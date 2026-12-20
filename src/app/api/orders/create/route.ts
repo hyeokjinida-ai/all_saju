@@ -8,6 +8,7 @@ import { GATE_COOKIE } from "@/lib/gate-experiment";
 import { DETAIL_COOKIE } from "@/lib/detail-experiment";
 import { recordGateOrder } from "@/lib/gate-order-attribution";
 import { capturePurchaseContext } from "@/lib/purchase-tracking";
+import { GRADE_PACK_NOTICE, gradeUpsellQuote, isGradePackRequest } from "@/lib/saju/grade-upsell";
 
 const bodySchema = z.object({
   productId: z.string().uuid(),
@@ -40,7 +41,12 @@ export async function POST(request: NextRequest) {
       "Server-Timing": Object.entries(timings).map(([name, duration]) => `${name};dur=${duration}`).join(", "),
     } });
   };
-  const parsed = bodySchema.safeParse(await request.json().catch(() => null));
+  const rawBody: unknown = await request.json().catch(() => null);
+  if (isGradePackRequest(rawBody, request.url)) {
+    return respond({ code: "SAJU_GRADE_PACK_UNAVAILABLE", error: GRADE_PACK_NOTICE,
+      quote: gradeUpsellQuote("wealth") }, 409);
+  }
+  const parsed = bodySchema.safeParse(rawBody);
   if (!parsed.success) {
     return respond({ error: "잘못된 요청입니다", details: parsed.error.flatten() }, 400);
   }

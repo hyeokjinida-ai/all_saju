@@ -37,6 +37,45 @@
   --card-gradient: linear-gradient(160deg, rgba(var(--gold-rgb), .04), rgba(255,255,255,.015));
 }
 .page { background: var(--ink); color: var(--bone-soft); word-break: keep-all; overflow-wrap: break-word; }
+.packPicker { padding: 24px 16px; text-align: left; color: var(--hanji); background: var(--ink-soft); border: 1px solid var(--gold-line); border-radius: 12px; min-width: 0; }
+.packChoices { min-width: 0; display: grid; gap: 12px; }
+.packTitle { margin-bottom: 20px; font-size: 21px; font-weight: 700; line-height: 1.6; }
+.packChoice { display: flex; align-items: flex-start; gap: 12px; padding: 16px; border: 1px solid var(--gold-line); border-radius: 8px; background: var(--ink); cursor: pointer; }
+.packChoice[data-selected="true"] { border-color: var(--grade-gold); box-shadow: inset 0 0 0 1px var(--grade-gold); background: rgba(var(--gold-rgb), .07); }
+.packChoice input { margin-top: 6px; width: 18px; height: 18px; flex-shrink: 0; accent-color: var(--grade-gold); }
+.packChoice input:focus-visible { outline: 2px solid var(--grade-gold); outline-offset: 4px; }
+.packChoiceBody { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.packChoiceBody > strong { font-size: 16px; line-height: 1.5; }
+.packChip { align-self: flex-start; padding: 3px 8px; border-radius: 4px; background: var(--grade-gold); color: var(--ink); font-size: 11px; font-weight: 800; }
+.packSub, .packPreview { color: var(--bone-faint); font-size: 12px; line-height: 1.8; }
+.packPreview { margin-top: 14px; }
+.packChoiceBody del { margin-top: 4px; color: var(--bone-faint); font-size: 12px; }
+.packOptionPrice { color: var(--grade-gold-bright); font-size: 27px; line-height: 1.3; font-weight: 800; }
+.packSaving { color: var(--grade-gold); font-size: 12px; line-height: 1.7; }
+.packDetails { margin: 24px 0; padding-top: 20px; border-top: 1px solid var(--gold-line); }
+.packHeading { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 20px; }
+.packHeading h3 { font-size: 19px; line-height: 1.6; font-weight: 700; }
+.packHeading > span { padding: 3px 8px; border: 1px solid var(--gold-line); border-radius: 4px; color: var(--grade-gold); font-size: 10px; }
+.packIncluded { display: flex; flex-direction: column; gap: 6px; margin: 12px 0 8px; font-size: 14px; line-height: 1.6; }
+.packIncluded span { color: var(--grade-gold-bright); font-weight: 700; }
+.packIncluded del { margin-right: 6px; color: var(--bone-faint); font-size: 12px; font-weight: 400; }
+.packIncluded small { margin-left: 4px; color: var(--seal-light); font-size: 11px; }
+.packWealth { margin-top: 20px; padding-top: 12px; border-top: 1px solid var(--gold-line); }
+.packWealth ol { display: grid; gap: 10px; margin: 18px 0; font-size: 13px; line-height: 1.7; }
+.packWealth li { display: flex; gap: 10px; }
+.packWealth li span { flex-shrink: 0; color: var(--grade-gold); }
+.packTotals { display: grid; gap: 12px; margin: 22px 0 12px; padding-top: 18px; border-top: 1px solid var(--gold-line); font-size: 13px; }
+.packTotals > div { display: flex; justify-content: space-between; gap: 10px; }
+.packTotals dd { flex-shrink: 0; font-variant-numeric: tabular-nums; }
+.packTotalDiscount { color: var(--grade-gold); }
+.packFinal { align-items: baseline; margin-top: 4px; padding-top: 16px; border-top: 1px solid var(--gold-line); }
+.packFinal dd { font-size: 28px; font-weight: 800; color: var(--grade-gold-bright); }
+.packLead { margin: 20px 0 12px; font-size: 13px; line-height: 1.7; text-align: center; }
+.packPicker .cta:disabled, .stickyBtn:disabled { cursor: not-allowed; opacity: .55; box-shadow: none; }
+.packBlocked { margin-top: 14px; color: var(--seal-light); font-size: 12px; line-height: 1.8; text-align: center; }
+.packSingleToggle { display: block; margin: 12px auto 0; min-height: 44px; padding: 10px; color: var(--grade-gold); font-size: 13px; text-decoration: underline; text-underline-offset: 4px; }
+.packSingleToggle:focus-visible { outline: 2px solid var(--grade-gold); outline-offset: 2px; }
+@media (max-width: 360px) { .packPicker { padding: 20px 12px; } .packChoice { padding: 14px 12px; } .packTitle { font-size: 19px; } .packFinal dd { font-size: 24px; } }
 .page :global(#start) { scroll-margin-top: 80px; }
 /* Only this funnel uses the wider report sheet; intro/form end at the first viewport. */
 :global(body):has(.page[data-grade-phase]) > :global(.max-w-md) { max-width: 560px; }

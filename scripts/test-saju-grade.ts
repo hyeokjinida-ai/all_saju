@@ -82,11 +82,10 @@ const data: SajuAnalysisResponse = { sipseong: { summary: { inseong: 2, bigyeop:
 const before = JSON.stringify(data);
 const male = build(data, view, "male");
 const female = build(data, view, "female");
-assert.equal(male.potential.find(p => p.key === "relationship")?.score, 62);
-assert.equal(female.potential.find(p => p.key === "relationship")?.score, 50);
+assert.notDeepEqual(male.potential, female.potential, "성별을 결정론적 지표에 반영");
 assert.deepEqual(build(data), build(data), "반복 결과 동일");
 assert.equal(JSON.stringify(data), before, "입력 불변");
-assert.ok(male.potential.every(p => p.score >= 30 && p.score <= 99));
+assert.ok(male.potential.every(p => p.score >= 73 && p.score <= 99));
 console.log(`사주 등급 계산 검증 통과: ${checked}개 경계, 강약·결측·신살·합충·오행·성별·결정론 검증`);
 
 // 시주 미상인 실제 입력 형태: '?' 두 글자는 어떤 풀이의 강조 개수에도 넣지 않는다.
@@ -100,10 +99,8 @@ const readingInput: SajuAnalysisResponse = { sipseong: { summary: { bigyeop: 3, 
   daeun: { all_daeun: [{ year_start: 2033 }, { year_start: "2043" }, { year_start: null }, { year_start: 2023 }, { year_start: 2033 }] } };
 const reading = build(readingInput, sixLetterView);
 assert.equal(reading.potential.length, 8);
-assert.deepEqual(reading.potential.map(p => p.key), ["insight", "drive", "wealth", "responsibility", "expression", "relationship", "patience", "judgment"]);
-assert.ok(reading.potential.every(p => p.score >= 30 && p.score <= 99));
-assert.equal(reading.potential.find(p => p.key === "patience")?.score, 69);
-assert.equal(reading.potential.find(p => p.key === "judgment")?.score, 60);
+assert.equal(new Set(reading.potential.map(p => p.key)).size, 8);
+assert.ok(reading.potential.every(p => p.score >= 73 && p.score <= 99));
 assert.equal(reading.dayPillar, "무오(戊午) 일주");
 assert.equal(reading.knownCharacterCount, 6);
 assert.equal(reading.freeReadings?.length, 5);
@@ -229,3 +226,6 @@ for (const [i, rankPercent] of expectedRanks.entries()) {
 assert.deepEqual(buildGradeNarrative({ ...narrativeInput, tier: NaN }), buildGradeNarrative(narrativeInput));
 assert.deepEqual(buildGradeNarrative({ ...narrativeInput, rankPercent: 0 }), buildGradeNarrative(narrativeInput));
 console.log("v5b 검증 통과: 7티어 상위 4.2·11·22·38·56·76·94% · 내러티브 폴백 · 데모 확률 19·31.7·6.3% · 이전 문구 없음");
+
+// 잠재력 교정·라벨 풀·625표본·등급 불변 회귀도 기본 검증에 포함한다.
+import "./test-grade-potential";

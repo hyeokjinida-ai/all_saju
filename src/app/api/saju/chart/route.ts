@@ -169,7 +169,8 @@ export async function POST(request: NextRequest) {
     if (body.slug === "saju-grade") {
       try {
         grade = buildSajuGrade({ analysis, view, teaser, name: body.nickname ?? null,
-          gender: body.gender, birthDate: body.birthDate });
+          gender: body.gender, birthDate: body.birthDate,
+          birthTime: body.timeUnknown ? null : body.birthTime, calendar: body.calendar });
       } catch {
         // 등급 계산 실패가 기존 명식·티저 응답을 막지 않게 한다.
       }

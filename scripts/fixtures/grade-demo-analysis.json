@@ -1,0 +1,13 @@
+{
+  "ganji": { "year": { "gan": "갑", "ji": "술" }, "month": { "gan": "기", "ji": "사" }, "day": { "gan": "무", "ji": "오" } },
+  "sipseong": { "summary": { "bigyeop": 3, "inseong": 2, "siksang": 0, "gwanseong": 0, "jaeseong": 0 } },
+  "sinStrength": { "strength": "태왕" },
+  "hwagae": { "hwagae": [{ "ji": "술" }] },
+  "dohwa": { "dohwa": [{ "ji": "오" }] },
+  "gyeokguk": { "name": "테스트 격국" },
+  "hapchung": [
+    { "type": "천간합", "source": "갑", "target": "기" },
+    { "type": "육합", "source": "사", "target": "신" },
+    { "type": "충", "source": "오", "target": "자" }
+  ]
+}
