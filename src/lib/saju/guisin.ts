@@ -252,7 +252,7 @@ export function buildGuisinReading(args: {
     spiritTitle: "니란 사람",
     lead: ELEMENT_LEAD[safeElement],
     paragraphs,
-    closing: "그게 뭐냐면—",
+    closing: "그 놈한테, 할매가 한마디 해 줄께—",
     dayPillar,
     strengthLabel,
     locks,
