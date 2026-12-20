@@ -222,7 +222,7 @@ export function GuisinSajuTeaser({
           <p className={styles.eyebrow}>— 여기서부터 잠김 —</p>
           <h2 id="guisin-locks" className={styles.lockIntroTitle}>다섯 갈래가<br />아직 막혀 있다</h2>
           <p className={styles.lockIntroBody}>
-            니 앞을 막은 놈의 정체부터 돈, 인연, 황금기까지 —<br />
+            니가 모르고 데리고 다니는 그게 뭔지부터 돈, 인연, 황금기까지 —<br />
             할매가 다 적어 놨는데 아직 못 본다.
           </p>
         </div>

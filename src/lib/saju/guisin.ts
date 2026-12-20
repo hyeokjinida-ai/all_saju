@@ -137,7 +137,7 @@ function relKind(relationship?: string | null): RelKind {
 
 /** 무료 풀이에 쓰는 5갈래 잠금 — 제목·설명 문장은 전부 명운록이 새로 쓴 것. */
 const GUISIN_LOCKS: { hanja: string; title: string; line: string }[] = [
-  { hanja: "鬼", title: "액운의 정체", line: "뭐가 니 발목을 잡고 있는지, 어디서 붙었는지, 어떻게 떼어내는지" },
+  { hanja: "鬼", title: "액운의 정체", line: "뭐가 니 발목을 잡고 있는지, 어디서 따라왔는지, 어떻게 떼어내는지" },
   { hanja: "欲", title: "기회와 허상", line: "눈앞에 번쩍이는 게 진짜 길인지, 꿈인지 가려내는 법" },
   { hanja: "情", title: "니 인연", line: "누가 귀인이고 누가 액운인지, 진짜 인연이 오는 때" },
   { hanja: "財", title: "니 돈의 크기", line: "니 그릇에 담길 돈의 규모, 새는 구멍, 크게 들어오는 때" },
@@ -147,7 +147,7 @@ const GUISIN_LOCKS: { hanja: string; title: string; line: string }[] = [
 /** 10편 52장 — 목차 제목과 장수(합 52). 유료 풀이의 차례를 미리 공개한다. */
 export const GUISIN_CHAPTERS: GuisinChapter[] = [
   { no: 1, title: "니 앞을 가로막은 액운의 정체", pages: 6 },
-  { no: 2, title: "붙은 놈을 다스리고 오히려 쓰는 법", pages: 5 },
+  { no: 2, title: "데리고 다니는 그걸 다스리고 오히려 쓰는 법", pages: 5 },
   { no: 3, title: "니가 벌게 될 돈의 크기", pages: 5 },
   { no: 4, title: "사업·이직, 나가야 할 때와 버텨야 할 때", pages: 5 },
   { no: 5, title: "진짜 인연이 들어오는 때", pages: 5 },
@@ -212,11 +212,11 @@ export function buildGuisinReading(args: {
   }
   paragraphs.push(REL_LINE[relKind(args.relationship)]);
   paragraphs.push("헌데 한 가지가 걸린다. 니 기운이 여기서 딱 막혀 있다. 누가 막은 것도 아닌데, 뭔가가 니 앞을 가로막고 있는 기라.");
-  paragraphs.push("뭐가 니 길을 막고 있는지, 할매가 한번 짚어 볼게.");
+  paragraphs.push("니가 모르고 데리고 다니는 게 뭔지, 할매가 한번 짚어 볼게.");
 
   const missingLead = missing[0] ? ELEMENT_KO[missing[0]] : ELEMENT_KO[safeElement];
   const masks = [
-    `니한테 붙은 건 ${missingLead} 기운을 타고 온 ███이다. ███ 무렵부터 니 기운을 갉아 먹기 시작했다.`,
+    `니가 데리고 다니는 그건 ${missingLead} 기운을 타고 온 ███이다. ███ 무렵부터 니 기운을 갉아 먹기 시작했다.`,
     "지금 눈앞에 번쩍이는 기회는 ███가 섞인 허상이다. 진짜 기회는 ███이 지난 뒤에 온다.",
     "니 곁에 오는 사람 중 ███은 귀인이 아니라 ███이다. 진짜 인연은 ███에 들어온다.",
     "니 돈의 그릇은 ███ 규모다. 새는 구멍은 ███이고, 크게 들어오는 때는 ███이다.",
@@ -252,7 +252,7 @@ export function buildGuisinReading(args: {
     spiritTitle: "니란 사람",
     lead: ELEMENT_LEAD[safeElement],
     paragraphs,
-    closing: "그놈의 정체가 뭐냐면—",
+    closing: "그게 뭐냐면—",
     dayPillar,
     strengthLabel,
     locks,

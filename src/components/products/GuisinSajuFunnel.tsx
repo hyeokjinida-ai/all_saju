@@ -10,7 +10,7 @@ type Props = Omit<ComponentProps<typeof SajuWizard>, "onGradePhase" | "onGradeBa
 
 // 할매가 풀어 주는 다섯 갈래 — 무료 결과의 잠금 카드와 같은 다섯이다(lib/saju/guisin.ts 의 GUISIN_LOCKS).
 const GUISIN_FIVE = [
-  { hanja: "鬼", title: "액운의 정체", line: "뭐가 니 발목을 잡고 있는지, 어디서 붙었는지, 어떻게 떼어내는지" },
+  { hanja: "鬼", title: "액운의 정체", line: "뭐가 니 발목을 잡고 있는지, 어디서 따라왔는지, 어떻게 떼어내는지" },
   { hanja: "欲", title: "기회와 허상", line: "눈앞에 번쩍이는 게 진짜 길인지, 꿈인지 가려내는 법" },
   { hanja: "情", title: "니 인연", line: "누가 귀인이고 누가 액운인지, 진짜 인연이 오는 때" },
   { hanja: "財", title: "니 돈의 크기", line: "니 그릇에 담길 돈의 규모, 새는 구멍, 크게 들어오는 때" },
@@ -90,14 +90,15 @@ export function GuisinSajuFunnel(props: Props) {
               </p>
               <p>
                 할매는 여덟 글자만 보지 않았다.<br />
-                니한테 붙어서 기운을 막고 있는 놈이 뭔지,<br />
-                그놈을 어떻게 다뤄야 길이 트이는지까지 짚어 줬다.<br />
+                니가 모르고 데리고 다니는 게 뭔지,<br />
+                그게 니 기운을 막고 있는 건 아닌지,<br />
+                어떻게 다뤄야 길이 트이는지까지 짚어 줬다.<br />
                 그래서 사람들이 할매를 부르던 이름이<br />
                 <strong>봉화 귀신 할매</strong>였제.
               </p>
             </div>
 
-            <p className={styles.heroHook}>“니한테 붙은 놈이 뭔지,<br />할매가 한번 봐 줄께.”</p>
+            <p className={styles.heroHook}>“니가 모르고 데리고 다니는 게 있당께.<br />그게 뭔지, 할매가 한번 봐 줄께.”</p>
 
             <div className={styles.heroCtaWrap}>
               <button type="button" className={styles.cta} onClick={start} data-guisin-hero-cta>
