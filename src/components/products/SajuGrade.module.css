@@ -177,7 +177,7 @@
 .sticky .cta { min-height: 50px; font-size: 14px; }
 .result { width: 100%; margin: 0; color: var(--bone-soft); }
 .resultHero { position: relative; overflow: hidden; padding: 35px 20px 32px; text-align: center; background: var(--moon-glow); }
-.seal { display: inline-flex; width: 42px; height: 45px; align-items: center; justify-content: center; border: 1px solid var(--seal-deep); color: var(--seal); font-size: 29px; transform: rotate(-5deg); }
+.seal { display: inline-block; width: 62px; height: 62px; object-fit: contain; transform: rotate(-4deg); filter: drop-shadow(0 5px 16px rgba(var(--seal-rgb), .35)); }
 .tier { margin-top: 18px; color: var(--grade-gold-bright); font-size: clamp(40px, 13vw, 56px); font-weight: 700; line-height: 1.2; letter-spacing: -.03em; text-shadow: 0 2px 28px rgba(var(--gold-rgb), 0.188); }
 .resultSection { padding: 34px 20px; border-top: 1px solid rgba(var(--gold-rgb), 0.161); }
 .resultTitle { margin-top: 8px; font-size: 25px; font-weight: 700; line-height: 1.5; color: var(--hanji); }
@@ -190,16 +190,10 @@
 .letterGlyph { display: block; font-size: 34px; line-height: 1.15; }
 .letterRead { display: block; margin-top: 6px; font-size: 15px; }
 .masked { margin-top: 23px; padding: 16px 13px; border-left: 2px solid var(--seal); background: rgba(var(--gold-rgb), 0.031); font-size: 12px; line-height: 1.8; color: var(--bone-soft); }
+.inlineLock { display: inline-block; width: 19px; height: 19px; margin-right: 6px; vertical-align: -4px; object-fit: contain; }
 .mask { margin: 0 5px; border-radius: 2px; background: rgba(var(--gold-rgb), 0.333); color: transparent; user-select: none; }
-.lockedWall { position: relative; overflow: hidden; padding: 24px 16px; border: 1px solid rgba(var(--gold-rgb), 0.251); text-align: center; }
-.blurLines { opacity: .5; filter: blur(5px); user-select: none; line-height: 2.5; letter-spacing: .25em; }
-.wallLabel { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 12px; padding: 20px; background: rgba(var(--ink-rgb), 0.302); font-size: 17px; font-weight: 700; color: var(--grade-gold-bright); }
-.preview { margin-top: 20px; padding: 24px 18px; border: 1px solid rgba(var(--gold-rgb), 0.251); border-radius: 10px; background: var(--card-gradient); box-shadow: 0 8px 24px #0003; }
-.preview:first-child { margin-top: 0; }
-.lockedChart { position: relative; display: flex; align-items: center; justify-content: center; height: 150px; margin: 32px 0 20px; }
-.lockedChart svg { position: absolute; width: 100%; height: 100%; opacity: .27; filter: blur(3px); }
-.lockBadge { position: relative; display: inline-flex; align-items: center; gap: 5px; padding: 8px 13px; border: 1px solid var(--grade-gold); background: var(--ink-soft); border-radius: 30px; font-size: 12px; font-weight: 600; color: var(--grade-gold); box-shadow: 0 5px 20px #0008; }
-.chartCurve { filter: drop-shadow(0 0 6px rgba(var(--gold-rgb),.55)); }
+.lockedWall { position: relative; overflow: hidden; border-radius: 8px; background: var(--ink); box-shadow: 0 14px 30px rgba(0, 0, 0, .32), 0 0 0 1px rgba(var(--gold-rgb), .18); }
+.lockedWallImage { display: block; width: 100%; height: auto; border-radius: 8px; }
 .timeline { display: flex; justify-content: space-between; gap: 4px; margin: 24px 0; }
 .timeline li { position: relative; flex: 1; min-width: 0; padding-top: 20px; border-top: 1px solid rgba(var(--gold-rgb), 0.6); text-align: center; font-size: 12px; color: var(--bone-soft); }
 .timeline li::before { position: absolute; top: -5px; left: calc(50% - 5px); width: 9px; height: 9px; content: ""; border: 1px solid var(--grade-gold); border-radius: 50%; background: var(--grade-gold); box-shadow: 0 0 0 4px rgba(var(--gold-rgb), 0.063); }
@@ -235,12 +229,13 @@
   --gold-pale: rgba(var(--seal-rgb),.18); --gold-line: rgba(var(--seal-rgb),.30);
 }
 .paperHead { padding-bottom: 20px; text-align: center; border-bottom: 1px solid rgba(var(--paper-ink-rgb),.22); }
-.paperSeal { display: inline-flex; width: 34px; height: 36px; align-items: center; justify-content: center; border: 1px solid var(--seal); color: var(--seal); font-size: 22px; transform: rotate(-4deg); }
+.paperSeal { display: inline-block; width: 50px; height: 50px; object-fit: contain; transform: rotate(-4deg); filter: drop-shadow(0 2px 6px rgba(var(--paper-ink-rgb), .24)); }
 .paperKicker { margin-top: 10px; font-size: 15px; line-height: 1.9; letter-spacing: .15em; color: var(--paper-muted); }
 .paperMeta { margin-top: 6px; font-size: 15px; line-height: 1.9; color: var(--paper-muted); }
 .paperSection { padding: 26px 0; border-top: 1px solid rgba(var(--paper-ink-rgb),.20); }
 .paperHead + .paperSection { border-top: 0; }
 .paperEyebrow { text-align: center; font-family: var(--font-myeongjo), "Gowun Batang", serif; font-size: 15px; line-height: 1.9; letter-spacing: .18em; color: var(--seal-text); }
+.paperEyebrow::after { display: block; width: 148px; height: 16px; margin: 1px auto 0; content: ""; background: url("/products/saju-grade/ornament-divider-seal.webp") center / contain no-repeat; opacity: .92; }
 .paperTitle { margin-top: 6px; text-align: center; font-family: var(--font-myeongjo), "Gowun Batang", "Noto Serif KR", serif; font-size: 25px; font-weight: 700; line-height: 1.9; color: var(--paper-ink); }
 .paperLead { margin-top: 14px; text-align: center; font-size: 15px; line-height: 1.9; color: var(--paper-muted); }
 .paperHook { position: relative; margin: 20px 0; padding: 28px 17px 17px; border-left: 4px solid var(--seal); border-radius: 2px 10px 10px 2px; background: linear-gradient(180deg, var(--hanji), var(--hanji-deep)); font-family: var(--font-myeongjo), "Gowun Batang", "Noto Serif KR", serif; font-size: 18px; font-weight: 700; line-height: 1.85; color: var(--seal-text); box-shadow: 0 5px 16px rgba(var(--paper-ink-rgb), 0.063); }
@@ -276,9 +271,7 @@
 .paper .letterRead { font-size: 15px; }
 .paper .masked { border-left: 3px solid var(--seal); background: var(--hanji-deep); font-size: 15px; line-height: 1.9; color: var(--paper-soft); }
 .paper .mask { margin: 0 5px; border-radius: 2px; background: repeating-linear-gradient(135deg, rgba(var(--paper-ink-rgb), .40) 0 4px, rgba(var(--paper-ink-rgb), .22) 4px 8px); color: transparent; }
-.paper .lockedWall { border-color: rgba(var(--seal-rgb),.32); border-left: 3px solid var(--seal); border-radius: 6px; background: var(--hanji-deep); }
-.paper .wallLabel { background: rgba(var(--hanji-rgb), .74); color: var(--seal-text); }
-.paper .blurLines { color: var(--paper-soft); opacity: .45; }
+.paper .lockedWall { border: 0; background: var(--ink); }
 
 .darkBridge { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 0; padding: 56px 20px 30px; background: linear-gradient(180deg, var(--hanji), var(--ink-soft) 32%, var(--ink) 84%); text-align: center; font-size: 11px; line-height: 1.8; letter-spacing: .15em; color: var(--grade-gold); }
 .darkBridge::before, .darkBridge::after { content: ""; flex: 1; max-width: 48px; height: 1px; background: linear-gradient(90deg, transparent, rgba(var(--gold-rgb), 0.4)); }
@@ -349,14 +342,15 @@
 .starReadBox { margin-top: 18px; padding: 13px 14px; border-left: 3px solid var(--seal); background: var(--hanji-deep); font-size: 15px; line-height: 1.9; color: var(--paper-soft); }
 .starReadBox > span { display: block; margin-bottom: 5px; font-size: 13px; letter-spacing: .12em; color: var(--paper-muted); }
 
-/* 다크: 차트 라벨 */
-.chartPill { position: absolute; padding: 3px 8px; border-radius: 999px; background: var(--ink); border: 1px solid rgba(var(--gold-rgb), .45); font-size: 10px; line-height: 1.5; color: var(--grade-gold-bright); white-space: nowrap; transform: translate(-50%, 0); }
+/* 다크: 결과 섹션 제목 아래 금빛 문양 */
+.resultTitle::after { display: block; width: 158px; height: 16px; margin: 10px auto 0; content: ""; background: url("/products/saju-grade/ornament-divider-gold.webp") center / contain no-repeat; opacity: .86; }
 
-/* 마지막 제안 카드 */
-.proposal { margin-top: 10px; padding: 32px 20px 28px; border-block: 1px solid var(--gold-deep); background: var(--moon-glow); text-align: center; }
-.secretGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 20px; padding: 0; list-style: none; text-align: left; }
-.secretTile { padding: 14px; border: 1px solid rgba(var(--gold-rgb),.34); border-radius: 6px; background: var(--card-gradient); font-size: 15px; line-height: 1.75; color: var(--hanji); }
-.secretNo { display: block; margin-bottom: 6px; color: var(--grade-gold); font-size: 11px; font-weight: 700; letter-spacing: .14em; }
+.preview { position: relative; margin-top: 20px; padding: 26px 18px 22px; border: 1px solid rgba(var(--gold-rgb), 0.251); border-radius: 10px; background-color: var(--ink-soft); background-image: url("/products/saju-grade/card-corner-tl.webp"), url("/products/saju-grade/card-corner-tr.webp"), url("/products/saju-grade/card-corner-bl.webp"), url("/products/saju-grade/card-corner-br.webp"), var(--card-gradient); background-repeat: no-repeat; background-position: left 4px top 4px, right 4px top 4px, left 4px bottom 4px, right 4px bottom 4px, center; background-size: 22px 22px, 22px 22px, 22px 22px, 22px 22px, auto; box-shadow: 0 8px 24px #0003; }
+.preview:first-child { margin-top: 0; }
+.cardCrest { display: block; width: 46px; height: 46px; margin: 0 auto 8px; object-fit: contain; filter: drop-shadow(0 0 10px rgba(var(--gold-rgb), .34)); }
+.lockedChart { position: relative; margin: 18px 0 14px; overflow: hidden; border-radius: 10px; box-shadow: 0 12px 28px rgba(0, 0, 0, .5), 0 0 0 1px rgba(var(--gold-rgb), .22); }
+.chartImage { display: block; width: 100%; height: auto; }
+.timelineLock { display: block; width: 17px; height: 17px; margin: 10px auto 0; object-fit: contain; filter: drop-shadow(0 0 5px rgba(var(--gold-rgb), .35)); }
 .proposalOffer { margin-top: 20px; padding-top: 18px; border-top: 1px solid rgba(var(--gold-rgb),.24); }
 .timerPill { display: inline-flex; align-items: center; gap: 5px; padding: 4px 11px; border-radius: 999px; background: var(--seal-deep); color: var(--hanji); font-size: 11px; line-height: 1.6; }
 .offerBadge { display: inline-block; padding: 5px 12px; border-radius: 4px; background: var(--seal); color: var(--hanji); font-size: 12px; font-weight: 700; letter-spacing: .04em; }
@@ -389,6 +383,12 @@
 .reviewTag { padding: 3px 8px; border-radius: 999px; background: rgba(var(--seal-rgb), .09); color: var(--seal-text); font-size: 10.5px; }
 .reviewHelp { flex-shrink: 0; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--hanji-deep); background: var(--hanji); font-size: 10.5px; color: var(--paper-muted); white-space: nowrap; }
 
+/* 마지막 제안 카드 */
+.proposal { margin-top: 10px; padding: 32px 20px 28px; border-block: 1px solid var(--gold-deep); background: var(--moon-glow); text-align: center; }
+.secretGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 20px; padding: 0; list-style: none; text-align: left; }
+.secretTile { padding: 16px 12px 14px; border: 1px solid rgba(var(--gold-rgb),.34); border-radius: 6px; background-color: var(--ink-soft); background-image: url("/products/saju-grade/card-corner-tl.webp"), url("/products/saju-grade/card-corner-tr.webp"), url("/products/saju-grade/card-corner-bl.webp"), url("/products/saju-grade/card-corner-br.webp"), var(--card-gradient); background-repeat: no-repeat; background-position: left 3px top 3px, right 3px top 3px, left 3px bottom 3px, right 3px bottom 3px, center; background-size: 15px 15px, 15px 15px, 15px 15px, 15px 15px, auto; font-size: 15px; line-height: 1.75; color: var(--hanji); }
+.secretIcon { display: block; width: 36px; height: 36px; margin: 0 auto 6px; object-fit: contain; filter: drop-shadow(0 0 8px rgba(var(--gold-rgb), .32)); }
+.secretNo { display: block; margin-bottom: 6px; color: var(--grade-gold); font-size: 11px; font-weight: 700; letter-spacing: .14em; }
 /* 5파트 목차 */
 .tocHeadBadge { display: inline-block; margin-top: 8px; padding: 4px 10px; border: 1px solid rgba(var(--gold-rgb),.4); border-radius: 4px; font-size: 11px; color: var(--grade-gold); }
 .tocList { display: grid; gap: 12px; margin-top: 24px; padding: 0; list-style: none; text-align: left; }
@@ -405,7 +405,7 @@
 .tocItem { display: flex; gap: 7px; padding: 4px 0; font-size: 12px; line-height: 1.7; color: var(--bone-soft); }
 .tocItemOpen { color: var(--grade-gold-bright); }
 .tocItemOpen::before { content: "✓"; color: var(--grade-gold); }
-.tocItemLock::before { content: "🔒"; font-size: 10px; }
+.tocItemLock::before { content: ""; flex-shrink: 0; width: 14px; height: 14px; margin-top: 3px; background: url("/products/saju-grade/lock-brass-96.webp") center / contain no-repeat; }
 .tocLockedLine { margin-top: 8px; font-size: 11.5px; line-height: 1.75; color: var(--bone-faint); }
 .tocFoot { margin-top: 16px; padding: 14px; border: 1px solid rgba(var(--gold-rgb),.2); border-radius: 6px; background: var(--card-gradient); text-align: center; }
 .tocFootText { font-size: 11.5px; color: var(--bone-soft); }
@@ -430,7 +430,6 @@
 .starReadBox > span { font-size: 15px; }
 .tocItemLock > span { filter: blur(2px); opacity: .65; user-select: none; }
 .tocLockedLine { filter: blur(2px); user-select: none; }
-.lockedChart svg { opacity: 1; filter: none; }
 .stickyBuy { box-sizing: border-box; overflow-wrap: break-word; }
 .stickyPrice { flex-wrap: wrap; gap: 2px 6px; }
 .stickyBtn { cursor: pointer; }
