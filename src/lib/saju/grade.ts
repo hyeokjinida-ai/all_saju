@@ -206,10 +206,10 @@ export function buildSajuGrade(args: {
   if (reasons.length < 2 && knownOhaeng.length) reasons.push(`확인된 오행 ${knownOhaeng.reduce((n, o) => n + o.count, 0)}글자 — 기운의 쏠림과 빈자리를 함께 살필 사주`);
   if (reasons.length < 2) reasons.push("아직 드러나지 않은 기운은 단정할 수 없습니다. 확인된 원국의 범위 안에서 읽어주세요.");
   if (reasons.length < 2) reasons.push("사주는 타고난 성향을 살피는 출발점입니다. 삶의 방향은 앞으로의 선택과 함께 달라집니다.");
-  const bubbles = [{ who: "박수무당", text: `네 사주, ${gradeLabel}이다.` }];
-  if (hanja && sp[dominant.key] > 0) bubbles.push({ who: "박수무당", text: `일간 ${hanja}${element}에 ${dominant.label} ${sp[dominant.key]}개까지 — 네가 가진 결을 먼저 봐라.` });
-  if (harmful) bubbles.push({ who: "박수무당", text: `다만 ${harmful.name} ${harmful.count}개가 등급을 깎고 있지.` });
-  if (bubbles.length < 2) bubbles.push({ who: "박수무당", text: "등급은 출발점이다. 네 길을 정하는 건 지금부터야." });
+  const bubbles = [{ who: "등급 판정관", text: `네 사주, ${gradeLabel}이다.` }];
+  if (hanja && sp[dominant.key] > 0) bubbles.push({ who: "등급 판정관", text: `일간 ${hanja}${element}에 ${dominant.label} ${sp[dominant.key]}개까지 — 네가 가진 결을 먼저 봐라.` });
+  if (harmful) bubbles.push({ who: "등급 판정관", text: `다만 ${harmful.name} ${harmful.count}개가 등급을 깎고 있지.` });
+  if (bubbles.length < 2) bubbles.push({ who: "등급 판정관", text: "등급은 출발점이다. 네 길을 정하는 건 지금부터야." });
   const knownLetters = (args.view?.pillars ?? []).flatMap(p => [p.gan, p.ji]).filter(g => text(g.char) && g.char !== "?");
   const knownCharacterCount = knownLetters.length;
   const extent = knownCharacterCount === 8 ? "여덟 글자" : `확인된 ${knownCharacterCount}글자`;

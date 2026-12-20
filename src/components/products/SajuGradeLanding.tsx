@@ -1,6 +1,5 @@
 import Image from "next/image";
 import Link from "next/link";
-import { BgMedia } from "./BgMedia";
 import { SajuGradeLadder } from "./SajuGradeLadder";
 import { SajuGradeStickyCta } from "./SajuGradeStickyCta";
 import styles from "./SajuGrade.module.css";
@@ -24,8 +23,8 @@ export function SajuGradeLanding({ priceLabel, compareLabel, children }: {
   return (
     <div className={`world-sangun mx-auto max-w-[560px] ${styles.page}`}>
       <header id="grade-hero" className={styles.hero}>
-        <BgMedia video="/products/sangun/face.mp4" img="/products/sangun/face.webp"
-          alt="촛불과 호랑이 병풍 앞에 선 얼굴 없는 박수무당" className={styles.heroMedia} priority />
+        <Image src="/products/saju-grade/hero.webp" alt="달빛 아래 검은 도포를 입고 부채를 든 젊은 도사"
+          fill priority sizes="(max-width: 560px) 100vw, 560px" className={styles.heroMedia} />
         <div>
           <p className="font-myeongjo text-[15px] tracking-[.35em]">명운록</p>
           <h1 className={`font-myeongjo ${styles.heroTitle}`}>정통 사주</h1>
@@ -44,6 +43,7 @@ export function SajuGradeLanding({ priceLabel, compareLabel, children }: {
       </header>
 
       <section className={`${styles.section} ${styles.rarity}`} aria-labelledby="grade-rarity">
+        <Image src="/products/saju-grade/rarity.webp" alt="" aria-hidden="true" fill sizes="(max-width: 560px) 100vw, 560px" className={styles.rarityMedia} />
         <p className={`font-myeongjo ${styles.eyebrow}`}>— 天 命 —</p>
         <h2 id="grade-rarity" className={`font-myeongjo ${styles.heading}`}>하늘이 내린<br />사주를 찾습니다.</h2>
         <p className={`mt-3 ${styles.body}`}>당신의 사주는 얼마나 희소할까요?</p>
@@ -72,12 +72,12 @@ export function SajuGradeLanding({ priceLabel, compareLabel, children }: {
           <h2 id="grade-comic-title" className={`font-myeongjo ${styles.heading}`}>같은 생일, 다른 등급?</h2>
         </div>
         <div className={styles.comic}>
-          <Image src="/products/sangun/t1-open.webp" alt="촛불 아래에서 펼친 사주 장부" width={840} height={1050} sizes="(max-width: 448px) 100vw, 448px" className={styles.comicImage} />
+          <Image src="/products/saju-grade/comic.webp" alt="같은 생일인데 1등급 금룡과 5등급 잉어로 갈린 두 친구" width={1200} height={900} sizes="(max-width: 448px) 100vw, 448px" className={styles.comicImage} />
           <p className={`font-myeongjo absolute left-5 top-5 ${styles.bubble}`}>나 1990년 5월 15일생.<br /><strong className="text-[#976b22]">1등급 용</strong> 나왔어!</p>
           <p className={`font-myeongjo absolute bottom-8 right-5 ${styles.bubble} ${styles.bubbleRight}`}>뭐? 나도 같은 날인데<br />왜 <strong className="text-[#53697d]">5등급 잉어</strong>야?!</p>
         </div>
-        <div className={`${styles.comic} mt-1`} style={{ minHeight: 280 }}>
-          <Image src="/products/sangun/t6-mark.webp" alt="사주 장부에 붉은 인장을 남기는 박수무당" width={840} height={1050} sizes="(max-width: 448px) 100vw, 448px" className={styles.comicImage} />
+        <div className={`${styles.comic} mt-1`} style={{ aspectRatio: "4 / 5", minHeight: 0 }}>
+          <Image src="/products/saju-grade/judge.webp" alt="별빛이 피어나는 사주 두루마리에 금빛 인장을 내리는 젊은 도사" width={800} height={1000} sizes="(max-width: 448px) 100vw, 448px" className={styles.comicImage} />
           <p className={`font-myeongjo absolute left-5 top-6 ${styles.bubble}`}>태어난 시간이 달라서요.<br />같은 날이어도,<br /><strong>여덟 글자는 다르니까요.</strong></p>
         </div>
         <p className={`px-6 py-4 ${styles.note}`}>등급 차이를 설명하기 위한 가상의 대화입니다. 실제 판정은 입력한 생년월일과 시각으로 확인합니다.</p>

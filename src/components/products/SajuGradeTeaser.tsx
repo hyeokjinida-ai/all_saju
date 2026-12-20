@@ -144,11 +144,11 @@ export function SajuGradeTeaser({ grade, loading, name, birthDate, price, compar
         <p className={`mt-5 ${styles.note}`}>등급은 기운의 강점과 보완점을 살피는 출발점입니다.<br />사람의 가치나 삶의 성패를 정하지 않습니다.</p>
       </section>
 
-      <section className={`${styles.resultSection} pb-8`} aria-label="박수무당의 한마디">
+      <section className={`${styles.resultSection} pb-8`} aria-label="등급 판정관의 한마디">
         <div className={styles.comic} style={{ minHeight: 420 }}>
-          <Image src="/products/sangun/t2-read.webp" alt="사주 장부를 펼쳐 읽는 박수무당" width={840} height={1050} sizes="(max-width: 448px) calc(100vw - 40px), 408px" className={styles.comicImage} />
+          <Image src="/products/saju-grade/judge.webp" alt="별빛이 피어나는 사주 두루마리에 금빛 인장을 내리는 젊은 도사" width={800} height={1000} sizes="(max-width: 448px) calc(100vw - 40px), 408px" className={styles.comicImage} />
           <div className="relative space-y-5 px-4 py-6">
-            <p className="text-[10px] tracking-[.15em] text-[#e1d1af]">등급 판정관 · 박수무당</p>
+            <p className="text-[10px] tracking-[.15em] text-[#e1d1af]">등급 판정관 · 명운록</p>
             {grade.bubbles.map((b, i) => <p key={i} className={`font-myeongjo ${styles.bubble} ${i % 2 ? styles.bubbleRight : ""}`}>{b.text}</p>)}
           </div>
         </div>
