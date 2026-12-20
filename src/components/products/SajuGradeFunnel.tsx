@@ -26,7 +26,7 @@ export function SajuGradeFunnel(props: Props) {
         </div>
         <div className={styles.heroSpace} aria-hidden="true" />
         <div className={styles.heroCtaBlock}>
-          <p className={styles.heroRank}>전체 여덟 글자 중 상위 <strong>2.1%</strong> 안에 드는 사주가 나옵니다</p>
+          <p className={styles.heroRank}>전체 여덟 글자 중 상위 <strong>4.2%</strong> 안에 드는 사주가 나옵니다</p>
           <button type="button" className={styles.cta} data-grade-hero-cta onClick={() => setPhase("form")}>
             내 사주 등급 바로 확인하기 <span aria-hidden="true">→</span>
           </button>

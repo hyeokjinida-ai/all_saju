@@ -33,7 +33,7 @@ export function SajuGradeLanding({ priceLabel, compareLabel, children }: {
         </div>
         <div className={styles.heroSpace} aria-hidden="true" />
         <div className={styles.heroCtaBlock} data-grade-hero-cta>
-          <p className={styles.heroRank}>전체 여덟 글자 중 상위 <strong>2.1%</strong> 안에 드는 사주가 나옵니다</p>
+          <p className={styles.heroRank}>전체 여덟 글자 중 상위 <strong>4.2%</strong> 안에 드는 사주가 나옵니다</p>
           <StartLink>내 사주 등급 바로 확인하기</StartLink>
           <p className={styles.caption}>회원가입 없이 30초면 확인</p>
         </div>
