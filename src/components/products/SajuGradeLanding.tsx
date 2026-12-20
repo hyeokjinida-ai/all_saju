@@ -97,7 +97,7 @@ export function SajuGradeLanding({ priceLabel, compareLabel, children }: {
         <p className={styles.eyebrow}>먼저 확인한 뒤, 더 깊이</p>
         <h2 id="grade-open" className={`font-myeongjo ${styles.heading}`}>등급은 무료로.<br />그다음 이야기는 선택으로.</h2>
         <div className="mt-7 grid grid-cols-2 divide-x divide-gold-line">
-          <div className="pr-4"><h3 className="font-myeongjo text-[18px] text-bone">무료로 보는 것</h3><ul className="mt-4 space-y-3 text-[12px] leading-relaxed text-[#bfb29b]">{["내 등급 · 상위 %", "판정 근거 · 기질 풀이", "잠재력 6가지 지표", "사주 원국 · 실제 신살"].map(t => <li key={t}>✓ {t}</li>)}</ul></div>
+          <div className="pr-4"><h3 className="font-myeongjo text-[18px] text-bone">무료로 보는 것</h3><ul className="mt-4 space-y-3 text-[12px] leading-relaxed text-[#bfb29b]">{["내 등급 · 상위 %", "판정 근거 · 기질 풀이", "잠재력 8가지 지표", "사주 원국 · 실제 신살"].map(t => <li key={t}>✓ {t}</li>)}</ul></div>
           <div className="pl-4"><h3 className="font-myeongjo text-[18px] text-gold-bright">유료로 여는 것</h3><ul className="mt-4 space-y-3 text-[12px] leading-relaxed text-[#d7c8a9]">{["돈이 열리는 시기", "직업 · 연애 풀이", "흉살에 대처하는 법", "앞으로의 10년 로드맵"].map(t => <li key={t}>↗ {t}</li>)}</ul></div>
         </div>
         <p className="mt-8 border-t border-gold-pale pt-5 text-center text-[12px]">전체 풀이 {compareLabel && <del className="mx-2 text-gold-soft">{compareLabel}</del>}<strong className="ml-2 text-[25px] text-gold-bright">{priceLabel}</strong></p>

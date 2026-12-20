@@ -193,9 +193,10 @@ export function SajuGradeTeaser({ grade, loading, name, birthDate, price, compar
         <section className={styles.paperSection} aria-labelledby="grade-potential">
           <p className={styles.paperEyebrow}>— 才 能 —</p>
           <h3 id="grade-potential" className={styles.paperTitle}>타고난 잠재력 — 여덟 글자가 가진 값</h3>
+          <p className={`mt-3 ${styles.note}`}>등급은 사주의 희소성(1~7등급), 아래 여덟 지표는 타고난 재능 점수를 살펴봅니다. 잘 펼칠 재능과 더 돌볼 자리를 함께 읽어보세요.</p>
           <div className={styles.potentials}>{grade.potential.map(p => <div key={p.key}>
             <h4 className="text-[13px] text-bone">{p.label}</h4>
-            <div className="mb-2 mt-1 flex flex-wrap items-baseline gap-x-2"><strong className={styles.potentialScore}>{p.score}</strong><span className="text-[10px] text-gold-soft">상위 {p.percent}%</span></div>
+            <div className="mb-2 mt-1 flex flex-wrap items-baseline gap-x-2"><strong className={styles.potentialScore}>{p.score}</strong>{p.percent !== null && <span className="text-[10px] text-gold-soft">상위 {p.percent}%</span>}</div>
             <div role="meter" aria-label={p.label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={p.score} className={styles.bar}><div className={styles.barFill} style={{ width: `${p.score}%` }} /></div>
           </div>)}</div>
           <p className={`mt-6 ${styles.note}`}>점수와 상위 %는 원국의 기운을 바탕으로 한 서비스 성향 지표입니다. 실제 인구 통계나 성공 확률을 뜻하지 않습니다.</p>

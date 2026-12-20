@@ -1,3 +1,4 @@
+import { buildGradePotential, type Potential } from "./grade-potential";
 import { ELEMENT_META, ELEMENT_ORDER, ILGAN_TITLE, type ElementKey, type ResultView } from "./result-view";
 import type { SajuAnalysisResponse } from "./saju-api";
 import type { SajuTeaser } from "./teaser";
@@ -19,7 +20,7 @@ export type SajuGrade = {
   tagline: string;
   ilgan: { hanja: string; ko: string; element: string; strength: string };
   ohaeng: { key: string; ko: string; hanja: string; count: number }[];
-  potential: { key: string; label: string; score: number; percent: number }[];
+  potential: Potential[];
   reasons: string[];
   sinsal: string[];
   bubbles: { who: string; text: string }[];
@@ -97,10 +98,6 @@ function formedSinsal(value: unknown): { name: string; count: number }[] {
   }));
 }
 
-function potentialPercent(n: number) {
-  return n >= 92 ? 3 : n >= 87 ? 5 : n >= 82 ? 8 : n >= 77 ? 12 : n >= 70 ? 18 : n >= 63 ? 25 : n >= 55 ? 35 : 45;
-}
-
 export function buildSajuGrade(args: {
   analysis: SajuAnalysisResponse;
   view: ResultView;
@@ -108,6 +105,8 @@ export function buildSajuGrade(args: {
   name?: string | null;
   gender?: "male" | "female";
   birthDate?: string | null;
+  birthTime?: string | null;
+  calendar?: "solar" | "lunar";
 }): SajuGrade {
   const raw = obj(args.analysis);
   const summary = obj(obj(raw.sipseong).summary);
@@ -164,16 +163,18 @@ export function buildSajuGrade(args: {
   ] as const;
   const dominant = traits.reduce((a, b) => sp[b.key] > sp[a.key] ? b : a);
   const archetype = [hanja ? ILGAN_TITLE[hanja] : "", sp[dominant.key] > 0 ? dominant.type : ""].filter(Boolean).join(" · ");
-  const potential = [
-    { key: "insight", label: "통찰력", score: 46 + sp.inseong * 15 + hwagae * 4 },
-    { key: "drive", label: "추진력", score: 46 + sp.bigyeop * 13 + sp.siksang * 6 },
-    { key: "wealth", label: "재물감각", score: 46 + sp.jaeseong * 16 + sp.siksang * 4 },
-    { key: "responsibility", label: "책임감", score: 46 + sp.gwanseong * 13 + sp.inseong * 5 },
-    { key: "expression", label: "표현력", score: 44 + sp.siksang * 15 + dohwa * 5 + hongyeom * 3 },
-    { key: "relationship", label: "관계운", score: 44 + (args.gender === "male" ? sp.jaeseong : sp.gwanseong) * 12 + sp.inseong * 3 + cheoneul * 5 },
-    { key: "patience", label: "인내심", score: 44 + sp.inseong * 10 + sp.gwanseong * 7 + (/약/.test(strength) ? 4 : /강|왕/.test(strength) ? 5 : /중화/.test(strength) ? 8 : 0) },
-    { key: "judgment", label: "판단력", score: 46 + sp.gwanseong * 11 + sp.inseong * 5 + (chungCount === 0 ? 4 : 0) },
-  ].map(p => { const score = clamp(p.score, 30, 99); return { ...p, score, percent: potentialPercent(score) }; });
+  const legacyPotential = {
+    insight: clamp(46 + sp.inseong * 15 + hwagae * 4, 30, 99),
+    drive: clamp(46 + sp.bigyeop * 13 + sp.siksang * 6, 30, 99),
+    wealth: clamp(46 + sp.jaeseong * 16 + sp.siksang * 4, 30, 99),
+    responsibility: clamp(46 + sp.gwanseong * 13 + sp.inseong * 5, 30, 99),
+    expression: clamp(44 + sp.siksang * 15 + dohwa * 5 + hongyeom * 3, 30, 99),
+    relationship: clamp(44 + (args.gender === "male" ? sp.jaeseong : sp.gwanseong) * 12 + sp.inseong * 3 + cheoneul * 5, 30, 99),
+  };
+  const potentialSeed = JSON.stringify(["myeongun-potential-v1", args.birthDate ?? "", args.birthTime ?? "",
+    args.gender ?? "female", args.calendar ?? "solar",
+    (args.view?.pillars ?? []).map(p => [p.gan.char, p.ji.char])]);
+  const potential = buildGradePotential(potentialSeed, legacyPotential);
   const reasons: string[] = [];
   if (hanja && strength) reasons.push(`일간 ${hanja}${element} · ${strength} — ${/약/.test(strength) ? "도움과 휴식이 갖춰질 때 제 힘을 오래 쓰는 사주" : /강|왕/.test(strength) ? `${ILGAN_TITLE[hanja]}처럼 자기 중심을 지키는 힘이 단단한 사주` : /중화/.test(strength) ? "나아갈 때와 물러설 때를 조율할 바탕을 지닌 사주" : ILGAN_TITLE[hanja]}`);
   const active = traits.filter(t => sp[t.key] > 0);
