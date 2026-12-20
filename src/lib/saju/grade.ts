@@ -1,6 +1,7 @@
 import { ELEMENT_META, ELEMENT_ORDER, ILGAN_TITLE, type ElementKey, type ResultView } from "./result-view";
 import type { SajuAnalysisResponse } from "./saju-api";
 import type { SajuTeaser } from "./teaser";
+import { buildGradeNarrative, type SajuGradeReading, type SajuGradeVariable, type SajuGradePivot, type SajuGradePartPreview } from "./grade-reading";
 
 export type SajuGrade = {
   tier: number;
@@ -25,10 +26,11 @@ export type SajuGrade = {
   // 추가 필드는 이전 등급 JSON을 읽는 화면과도 호환된다.
   dayPillar?: string;
   knownCharacterCount?: number;
-  freeReadings?: {
-    key: string; hanja: string; title: string; lead: string; focusElements: ElementKey[];
-    paragraphs: string[]; mask: string;
-  }[];
+  freeReadings?: SajuGradeReading[];
+  variables?: SajuGradeVariable[];
+  pivots?: SajuGradePivot[];
+  reportParts?: SajuGradePartPreview[];
+  tierNote?: string;
   daeunYears?: number[];
   secrets?: string[];
 };
@@ -46,29 +48,6 @@ const TIERS = [
 export const SAJU_GRADE_LADDER = TIERS.map((t, i) => ({
   tier: i + 1, animal: t.animal, hanja: t.hanja, rankPercent: t.rankPercent,
 }));
-
-const ILGAN_READING: Record<string, string> = {
-  甲: "큰 나무가 위로 가지를 뻗듯, 스스로 세운 기준을 따라 자라려는 기질입니다. 시작한 일에 의미가 있어야 오래 힘을 쏟습니다.",
-  乙: "풀꽃이 바람을 따라 휘듯, 상황을 읽고 다른 길을 찾는 유연함이 있습니다. 사람과 환경의 작은 변화도 민감하게 알아차리는 편입니다.",
-  丙: "태양이 주변을 밝히듯, 생각과 마음을 밖으로 드러내는 기질입니다. 함께 움직일 사람이 있을 때 활기가 살아나기 쉽습니다.",
-  丁: "등불이 한곳을 비추듯, 마음이 향한 대상에 깊이 집중하는 기질입니다. 가까운 사람의 작은 반응에도 마음을 쓰는 편입니다.",
-  戊: "큰 산이 제자리를 지키듯, 맡은 일을 끝까지 버티려는 기질입니다. 쉽게 흔들리지 않는 만큼, 이미 내린 결정을 바꾸는 데 시간이 필요합니다.",
-  己: "밭이 씨앗을 품듯, 일을 돌보고 차근차근 키우는 기질입니다. 눈에 띄는 한 번의 성과보다 생활 속에서 쌓이는 신뢰에 힘이 있습니다.",
-  庚: "무쇠를 벼려 도구를 만들듯, 복잡한 문제를 정리하고 결론을 내리려는 기질입니다. 기준이 선명한 만큼 다른 사람의 속도를 기다리는 연습이 도움이 됩니다.",
-  辛: "보석의 결을 다듬듯, 작은 차이와 완성도를 살피는 기질입니다. 스스로 세운 기준이 높아 자기 결과물에도 엄격한 편입니다.",
-  壬: "큰 강물이 물길을 넓히듯, 한 가지 관점에 머물기보다 여러 가능성을 살피는 기질입니다. 폭넓게 본 것을 하나의 방향으로 모을 때 힘이 살아납니다.",
-  癸: "이슬비가 땅을 적시듯, 드러나지 않는 분위기와 사정을 읽는 기질입니다. 충분히 살핀 뒤 움직이므로 조용해 보여도 속으로는 많은 생각을 합니다.",
-};
-
-const SUPPORT: Record<ElementKey, ElementKey> = { wood: "water", fire: "wood", earth: "fire", metal: "earth", water: "metal" };
-const WEALTH: Record<ElementKey, ElementKey> = { wood: "earth", fire: "metal", earth: "water", metal: "wood", water: "fire" };
-
-function strengthReading(strength: string) {
-  if (/약/.test(strength)) return "주변의 도움과 쉴 자리가 갖춰질 때 자기 힘을 오래 쓰는 사주입니다. 무리하게 혼자 감당하기보다, 믿을 만한 사람과 일의 몫을 나누는 편이 좋습니다.";
-  if (/강|왕/.test(strength)) return "자기 중심을 지키고 밀고 나가는 힘이 단단한 사주입니다. 다만 내 방식만 고집하면 마찰이 생길 수 있어, 다른 의견을 받아들이는 여유가 강점을 더 오래 지켜줍니다.";
-  if (/중화/.test(strength)) return "밀고 나갈 때와 한발 물러설 때를 조율할 바탕이 있습니다. 여러 역할을 한꺼번에 떠안기보다 지금 중요한 일에 힘을 모으는 것이 좋습니다.";
-  return "일간의 강약이 확인되지 않아 버티는 힘의 크기는 단정하지 않습니다. 확인된 글자의 기질부터 차근차근 살펴보세요.";
-}
 
 type Row = Record<string, unknown>;
 const obj = (v: unknown): Row => v !== null && typeof v === "object" && !Array.isArray(v) ? v as Row : {};
@@ -216,39 +195,26 @@ export function buildSajuGrade(args: {
   const keyline = `${extent}의 짜임으로 본 사주 등급, 상위 ${definition.rankPercent}% 구간입니다.`;
   const dayPillar = day && hanja && text(day.ji.char) && day.ji.char !== "?"
     ? `${text(day.gan.read)}${text(day.ji.read)}(${hanja}${day.ji.char}) 일주` : "";
-  const freeReadings: NonNullable<SajuGrade["freeReadings"]> = [];
-  if (hanja && elementKey && knownCharacterCount > 0) {
-    const countElements = (keys: ElementKey[]) => knownLetters.filter(g => keys.includes(g.element)).length;
-    const lead = (n: number, subject: string) => `${extent} 중 ${n}글자가 ${subject}에 큰 영향을 끼칩니다.`;
-    const support = SUPPORT[elementKey];
-    const wealth = WEALTH[elementKey];
-    const wealthMeta = ELEMENT_META[wealth];
-    const wealthCount = countElements([wealth]);
-    freeReadings.push({
-      key: "nature", hanja: "性 氣 質", title: "타고난 기질", focusElements: [elementKey],
-      lead: lead(countElements([elementKey]), "타고난 기질"),
-      paragraphs: [
-        `당신을 나타내는 일간은 ${text(day?.gan.read)}${ELEMENT_META[elementKey].ko}(${hanja}${element})입니다. ${ILGAN_READING[hanja]}`,
-        `일간의 강약은 ${strength || "미확인"}입니다. ${strengthReading(strength)}`,
-      ], mask: "이 기질이 가장 크게 빛나는 자리는 ███입니다.",
-    }, {
-      key: "self", hanja: "自 我", title: "자아와 기질", focusElements: [elementKey, support],
-      lead: lead(countElements([elementKey, support]), "자기 중심을 지키는 힘"),
-      paragraphs: [
-        `나와 같은 ${ELEMENT_META[elementKey].ko}(${element}) 기운과 나를 돕는 ${ELEMENT_META[support].ko}(${ELEMENT_META[support].hanja}) 기운을 함께 살폈습니다. ${extent}에서 이 두 기운은 ${countElements([elementKey, support])}글자입니다.`,
-        active.length ? `십성에서는 ${dominant.label} ${sp[dominant.key]}개가 가장 두드러집니다. ${dominant.reading}` : "십성 분포가 확인되지 않아 성향의 우선순위를 정하지 않습니다. 지금은 일간과 오행에서 드러난 기질까지 살펴보세요.",
-      ], mask: "이 성향이 관계에서 반복되는 순간은 ███입니다.",
-    }, {
-      key: "wealth", hanja: "財 物", title: "재물 감각", focusElements: [wealth],
-      lead: wealthCount ? lead(wealthCount, "재물을 다루는 감각") : `${extent}에서 재물에 해당하는 ${wealthMeta.ko}(${wealthMeta.hanja}) 기운은 보이지 않습니다.`,
-      paragraphs: [
-        `${hanja}${element} 일간에게 재물에 해당하는 오행은 ${wealthMeta.ko}(${wealthMeta.hanja})입니다. ${wealthCount ? `원국에 ${wealthCount}글자가 있어, 이 기운이 어느 자리에 놓였는지를 함께 살펴야 합니다.` : "이 기운이 없다고 재물이 없다는 뜻은 아닙니다. 성과를 만드는 습관과 앞으로 들어오는 흐름을 함께 봐야 합니다."}`,
-        typeof summary.jaeseong !== "number" || !Number.isFinite(summary.jaeseong) || summary.jaeseong < 0
-          ? "재성의 개수가 확인되지 않아 재물 성향의 강약은 단정하지 않습니다. 돈이 열리는 시기는 대운과 세운을 겹쳐 읽습니다."
-          : sp.jaeseong > 0 ? `십성에서 재성이 ${sp.jaeseong}개 확인됩니다. 성과를 현실의 보상으로 연결하려는 기질이 있습니다. 들어오는 돈뿐 아니라 지출과 책임의 범위도 함께 정하는 것이 좋습니다.` : `십성에서 재성은 ${sp.jaeseong}개입니다. ${sp.siksang > 0 ? `식상 ${sp.siksang}개의 표현과 생산 능력을 실제 수익으로 잇는 과정이 중요합니다.` : sp.bigyeop > 0 ? `비겁 ${sp.bigyeop}개의 자기 주도성을 살리되, 거래에서는 내 몫과 상대의 몫을 분명히 하는 것이 좋습니다.` : "수입과 지출을 기록하고, 성과를 보상으로 연결하는 구조부터 점검해 보세요."} 돈이 열리는 시기는 대운과 세운을 겹쳐 읽습니다.`,
-      ], mask: "재물이 열리는 시기와 지켜야 할 해는 ███입니다.",
-    });
-  }
+  const daeunYears = [...new Set(rows(obj(raw.daeun).all_daeun).map(r => r.year_start)
+    .filter((n): n is number => typeof n === "number" && Number.isInteger(n) && n >= 1800 && n <= 2300))].sort((a, b) => a - b).slice(0, 5);
+  const KO_TO_ELEMENT: Record<string, ElementKey> = { 목: "wood", 木: "wood", 화: "fire", 火: "fire", 토: "earth", 土: "earth", 금: "metal", 金: "metal", 수: "water", 水: "water" };
+  const yongsinRaw = text(obj(gk.yongsin)["오행"]);
+  const yongsinKey = [...yongsinRaw].map(ch => KO_TO_ELEMENT[ch]).find((k): k is ElementKey => !!k) ?? null;
+  const narrative = hanja && elementKey && knownCharacterCount > 0
+    ? buildGradeNarrative({
+        hanja, dayRead: text(day?.gan?.read), elementKey, strength,
+        sp,
+        jaeseongKnown: typeof summary.jaeseong === "number" && Number.isFinite(summary.jaeseong) && summary.jaeseong >= 0,
+        letterElements: knownLetters.map(g => g.element),
+        knownCharCount: knownCharacterCount,
+        lucky: presentLucky.map(([name, count]) => ({ name, count })),
+        harmful: formed.filter(s => HARMFUL.has(s.name)).map(s => ({ name: s.name, count: s.count })),
+        yeokma: movement?.count ?? 0,
+        chungCount, hapCount,
+        tier, score, gender: args.gender,
+        daeunYears, yongsinKey,
+      })
+    : null;
   const sinsal = [...new Set([...presentLucky.map(([name]) => name), ...formed.map(s => s.name)])];
   const strongestElement = knownOhaeng.reduce<(typeof ohaeng)[number] | null>((a, b) => !a || b.count > a.count ? b : a, null);
   const secrets = [
@@ -257,15 +223,18 @@ export function buildSajuGrade(args: {
     sinsal.length ? `${sinsal.length}종 신살의 발현` : "원국에서 확인된 신살 없음 · 대운과 만나는 자리",
     active.length ? `최다 십성 ${dominant.label} ${sp[dominant.key]}개의 흐름` : "십성이 드러나는 관계와 역할",
   ];
-  const daeunYears = [...new Set(rows(obj(raw.daeun).all_daeun).map(r => r.year_start)
-    .filter((n): n is number => typeof n === "number" && Number.isInteger(n) && n >= 1800 && n <= 2300))].sort((a, b) => a - b).slice(0, 5);
   return {
     tier, gradeLabel, animal: definition.animal, hanja: definition.hanja, rankPercent: definition.rankPercent,
     headline: definition.headline, verdict: definition.verdict, keyline, score, archetype,
     tagline: `${archetype ? `${archetype} — ` : ""}${gradeLabel} ${definition.animal}, 상위 ${definition.rankPercent}%`,
     ilgan: { hanja, ko: hanja ? text(day?.gan?.read) : "", element: hanja ? element : "", strength }, ohaeng, potential,
     reasons: reasons.slice(0, 4), sinsal,
-    dayPillar, knownCharacterCount, freeReadings, secrets, daeunYears,
+    dayPillar, knownCharacterCount, secrets, daeunYears,
+    freeReadings: narrative?.freeReadings ?? [],
+    variables: narrative?.variables ?? [],
+    pivots: narrative?.pivots ?? [],
+    reportParts: narrative?.reportParts ?? [],
+    tierNote: narrative?.tierNote ?? "",
     bubbles: bubbles.slice(0, 3),
     lockedToc: [
       { title: "이 등급이 돈으로 터지는 시기", teaser: "가장 크게 오르는 대운과 세운", mask: "네 재물이 열리는 해는 ███년입니다" },
