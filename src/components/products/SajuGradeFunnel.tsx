@@ -13,9 +13,8 @@ export function SajuGradeFunnel(props: Props) {
   return <div className={`world-sangun mx-auto w-full max-w-[560px] ${styles.page}`} data-grade-phase={phase}>
     {phase === "intro" ? (
       <header id="grade-hero" className={styles.hero}>
-        <video src="/products/saju-grade/hero.mp4" poster="/products/saju-grade/hero.webp"
-          autoPlay loop muted playsInline preload="auto" role="img"
-          aria-label="달빛 아래 검은 도포를 입고 부채를 든 젊은 도사" className={styles.heroMedia} />
+        <video src="/products/saju-grade/hero_v9_single.mp4" poster="/products/saju-grade/hero_v9_single.webp"
+          autoPlay muted loop playsInline preload="auto" aria-hidden="true" className={styles.heroMedia} />
         <div>
           <p className="font-myeongjo text-[15px] tracking-[.35em]">명운록</p>
           <h1 className={`font-myeongjo ${styles.heroTitle}`}>정통 사주</h1>
