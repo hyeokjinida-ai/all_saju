@@ -11,10 +11,12 @@ type Props = {
   sangun?: boolean;
   totalDiscount?: number;
   busy?: boolean;
+  /** 시트 제목 덮어쓰기 — 상품별 제목(예: 귀신사주 풀이). 없으면 기존 문구 그대로. */
+  title?: string;
   children: React.ReactNode;
 };
 
-export function PaySheet({ open, onClose, dark, sangun = false, totalDiscount = 0, busy = false, children }: Props) {
+export function PaySheet({ open, onClose, dark, sangun = false, totalDiscount = 0, busy = false, title, children }: Props) {
   const [mounted, setMounted] = useState(false);
   const [exitOpen, setExitOpen] = useState(false);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
@@ -87,7 +89,7 @@ export function PaySheet({ open, onClose, dark, sangun = false, totalDiscount = 
         >
           <div className={`${sangun ? "mb-3" : "mb-2"} flex items-center justify-between gap-3`}>
             <span id="pay-sheet-title" className={sangun ? "font-sans text-[20px] font-bold" : "font-myeongjo text-[15px] font-bold"} style={{ color: sangun ? "#FFFFFF" : dark ? "var(--bone)" : "#241a08" }}>
-              {sangun ? "박수무당 사주 결제 안내" : dark ? "장부를 펴려면" : "결제"}
+              {title ?? (sangun ? "박수무당 사주 결제 안내" : dark ? "장부를 펴려면" : "결제")}
             </span>
             <button ref={closeButtonRef} type="button" onClick={requestClose} aria-label="닫기" className={sangun ? "-mr-2 flex h-10 w-10 shrink-0 items-center justify-center text-[18px] text-[#BDBDC2] focus-visible:outline-[#E87964]" : "p-2 text-[18px] text-bone-faint"}>
               ✕

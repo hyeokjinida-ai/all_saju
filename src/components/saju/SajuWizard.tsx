@@ -25,6 +25,9 @@ import type { SajuTeaser } from "@/lib/saju/teaser";
 import type { SajuGrade } from "@/lib/saju/grade";
 import { SajuGradeTeaser } from "@/components/products/SajuGradeTeaser";
 import gradeStyles from "@/components/products/SajuGrade.module.css";
+import { GuisinSajuTeaser } from "@/components/products/GuisinSajuTeaser";
+import type { GuisinReading } from "@/lib/saju/guisin";
+import guisinStyles from "@/components/products/GuisinSaju.module.css";
 import type { PartnerFace } from "@/lib/saju/partner-face";
 import type { ResultView } from "@/lib/saju/result-view";
 import { WebtoonPage, type WebtoonCutData } from "@/components/webtoon/WebtoonPage";
@@ -446,13 +449,13 @@ export function SajuWizard({
   // **껍데기(색·대사·입력)는 여기로, 알맹이(티저 달력·인연 카피)는 isInyeon 으로** 가른다.
   // 주요 버튼(CTA) 칠 — 세 벌이 같은 자리에 반복되므로 한 곳에서 만든다.
   //   산군=금, 직녀=달빛, 그 외=기존 보라. 값은 각 세계관 랜딩의 CTA 와 같은 계열이다.
-  const ctaFill = imm || productSlug === "saju-grade"
+  const ctaFill = imm || productSlug === "saju-grade" || productSlug === "guisin-saju"
     ? { on: "linear-gradient(135deg,#efe6d2,#e8c96a 60%,#a9861f)", off: "rgba(232,201,106,0.12)", ink: "#241a08", glow: "0 8px 26px rgba(201,162,39,0.35)" }
     : isNight
       ? { on: "linear-gradient(180deg,#efeaf6,#d9c7e8)", off: "rgba(207,214,230,0.15)", ink: "var(--wine-deep)", glow: "0 8px 26px rgba(217,199,232,0.3)" }
       : { on: "linear-gradient(180deg,#ffffff,#f1eaff)", off: "rgba(150,90,255,0.15)", ink: "var(--wine-deep)", glow: "0 0 24px rgba(150,90,255,0.28)" };
   // 결제 시트 카드의 강조색(선택 테두리·가격·배지)
-  const sheetAccent = imm || productSlug === "saju-grade" ? "#e8c96a" : isNight ? "#d9c7e8" : "#c9a8ff";
+  const sheetAccent = imm || productSlug === "saju-grade" || productSlug === "guisin-saju" ? "#e8c96a" : isNight ? "#d9c7e8" : "#c9a8ff";
   /** 선택지 버튼은 **손님이 말하는 자리**라 상품별 말투가 다르다.
    *  산군=반말 하대(ban) · 직녀·견우=손님 반말(jik) · 그 외=해요체(label). 저장값(value)은 어느 쪽이든 같다.
    *  견우는 존댓말로 묻지만 버튼은 그대로 손님 반말이다 — 양쪽 다 존대면 손님이 을이 된다. */
@@ -509,6 +512,8 @@ export function SajuWizard({
   const [partnerBirthRaw, setPartnerBirthRaw] = useState("");
   const [teaser, setTeaser] = useState<SajuTeaser | null>(null);
   const [grade, setGrade] = useState<SajuGrade | null>(null);
+  // 귀신사주 — 무료 「魂 니란 사람」 풀이(/api/saju/chart 가 manseyeok 으로 조립해 내려준다)
+  const [guisin, setGuisin] = useState<GuisinReading | null>(null);
   const [pillars, setPillars] = useState<Pillar[] | null>(null);
   const [tokens, setTokens] = useState<Record<string, string>>({}); // 웹툰 말풍선에 꽂을 손님 값
   const [teaserLoading, setTeaserLoading] = useState(false);
@@ -560,7 +565,7 @@ export function SajuWizard({
     birthTime: "",
     timeUnknown: demo?.timeUnknown ?? false,
     gender: demo?.gender ?? "",
-    calendar: demo?.calendar ?? (productSlug === "saju-grade" ? "solar" : ""),
+    calendar: demo?.calendar ?? (productSlug === "saju-grade" || productSlug === "guisin-saju" ? "solar" : ""),
     partner: demo?.partner ?? "",
     relationship: demo?.relationship ?? "",
     job: demo?.job ?? "",
@@ -581,7 +586,7 @@ export function SajuWizard({
         // 새 항목(인연 방향·연애·직업)이 없던 시절의 저장본도 그대로 복원되게 기본값을 채운다
         setForm({
           ...draft.form,
-          calendar: productSlug === "saju-grade" ? draft.form.calendar || "solar" : draft.form.calendar,
+          calendar: productSlug === "saju-grade" || productSlug === "guisin-saju" ? draft.form.calendar || "solar" : draft.form.calendar,
           concernText: draft.form.concernText ?? "",
           partner: draft.form.partner ?? "",
           relationship: draft.form.relationship ?? "",
@@ -624,7 +629,7 @@ export function SajuWizard({
     const out = new Set(PROFILE_STEPS.filter((s) => !ask.includes(s)));
     // 재회는 공통 惑(7) 자리를 안 쓴다 — 같은 질문을 R_CONCERN_STEP 에서 뒤늦게 묻는다.
     if (isReunion) out.add(CONCERN_STEP);
-    if (productSlug === "saju-grade") out.add(CONCERN_STEP);
+    if (productSlug === "saju-grade" || productSlug === "guisin-saju") out.add(CONCERN_STEP);
     return out;
   }, [productSlug, isReunion]);
   const visibleSteps = useMemo(
@@ -688,6 +693,7 @@ export function SajuWizard({
     const assignment = productSlug === "sangun-sinjeom" ? assignDetail() : Promise.resolve(null);
     setTeaserLoading(true);
     if (productSlug === "saju-grade") setGrade(null);
+    if (productSlug === "guisin-saju") setGuisin(null);
     setPersonalData(null);
     setPersonalDetailReady(false);
     setDetailFailed(false);
@@ -720,6 +726,7 @@ export function SajuWizard({
       }
       if (json?.ok && json.tokens) setTokens(json.tokens as Record<string, string>);
       if (productSlug === "saju-grade" && json?.ok && json.grade) setGrade(json.grade as SajuGrade);
+      if (productSlug === "guisin-saju" && json?.ok && json.guisin) setGuisin(json.guisin as GuisinReading);
       if (json?.ok && json.personal) setPersonalData(json.personal as SangunPersonalData);
       if (json?.ok && json.teaser) {
         outcome = "ok";
@@ -790,7 +797,7 @@ export function SajuWizard({
   // Enter 키로 다음
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
-      if (productSlug === "saju-grade") return; // 빠른 폼은 네이티브 submit 으로만 전송한다.
+      if (productSlug === "saju-grade" || productSlug === "guisin-saju") return; // 빠른 폼은 네이티브 submit 으로만 전송한다.
       if (e.key === "Enter" && !e.isComposing && canNext() && step < total - 1) {
         if (emailGate) e.preventDefault();
         next();
@@ -1014,6 +1021,16 @@ export function SajuWizard({
           </button>
             ) : (
           <div className="space-y-2.5">
+            {/* 귀신사주 — 결제 시트에 상품명(귀신사주 풀이)·분량·앵커를 먼저 보여 준다. */}
+            {productSlug === "guisin-saju" && (
+              <div className="rounded-lg border border-[rgba(229,193,108,0.30)] bg-[rgba(229,193,108,0.06)] px-4 py-3 text-center">
+                <p className="font-myeongjo text-[16px] font-bold text-bone">귀신사주 풀이</p>
+                <p className="mt-1 text-[12px] text-bone-soft">
+                  총 10편 52장 · 대면 1회 <del>{formatKRW(selected.compareAtPrice ?? 500000)}</del> →{" "}
+                  <strong className="text-gold-bright">{formatKRW(effectivePrice)}</strong>
+                </p>
+              </div>
+            )}
             {/* 비회원 결제 — 이메일만 받고 바로 결제(로그인 강제 없음) */}
             {/* 라벨을 칸 **위에** 세운다 — 전엔 흐린 placeholder 뿐이라 입력칸인지 안 읽혔고
                 자동완성 속성이 없어 폰이 이메일을 채워 주지도 않았다(2026-09-20 ㉮-3). */}
@@ -1076,9 +1093,11 @@ export function SajuWizard({
                 산군은 끝까지 반말이되 돈 얘기만 평범한 한국어로 내려온다. */}
             {submitting
                 ? "주문 생성 중…"
-                : imm
-                  ? `${formatKRW(effectivePrice)} 결제하러 가기`
-                  : `${formatKRW(effectivePrice)} 결제하고 전체 보기`}
+                : productSlug === "guisin-saju"
+                  ? `${formatKRW(effectivePrice)} 결제하고 이어서 보기`
+                  : imm
+                    ? `${formatKRW(effectivePrice)} 결제하러 가기`
+                    : `${formatKRW(effectivePrice)} 결제하고 전체 보기`}
             </button>
             {/* 카카오 로그인 넛지는 제거했다 — provider 가 아직 안 열려서, 누르면 고객에게
                 "(관리자: Supabase에서 Kakao 활성화 필요)" 토스트가 그대로 떴다. 게다가 4050 은
@@ -1174,9 +1193,102 @@ export function SajuWizard({
       : "contents";
 
   useEffect(() => {
-    if (productSlug !== "saju-grade") return;
+    // 사주 등급·귀신사주 둘 다 같은 래퍼(페이즈 콜백)를 쓴다 — 폼↔결과 전환을 래퍼가 안다.
+    if (productSlug !== "saju-grade" && productSlug !== "guisin-saju") return;
     onGradePhase?.(demo || (step === teaserStep && !teaserLoading) ? "result" : "form");
   }, [productSlug, demo, step, teaserStep, teaserLoading, onGradePhase]);
+
+  // ── 귀신사주(鬼神四柱) — 봉화 안도순 할매(가상 캐릭터) 퍼널 ───────────────────
+  // 사주 등급의 한 화면 입력→결과 구조를 그대로 쓰되, 폼 항목이 다르고(연애 상태 포함),
+  // 결과는 GuisinSajuTeaser 가 魂 니란 사람 → 잠금 5갈래 → 목차 → 오퍼를 그린다.
+  // 결제 시트·토스 연동은 사주 등급과 같은 PaySheet + renderPayPanel() 을 그대로 쓴다.
+  if (productSlug === "guisin-saju") {
+    const resultReady = step === teaserStep && !teaserLoading;
+    const valid = isValidBirth(birthRaw) && !!form.birthDate && !!form.gender && !!form.calendar && !!form.relationship;
+    const GUISIN_REL = ["솔로", "연애 중", "기혼", "돌싱"] as const;
+    return <div className={`world-sangun ${resultReady || demo ? guisinStyles.resultRoot : guisinStyles.formRoot}`}>
+      {resultReady ? <GuisinSajuTeaser reading={guisin} loading={false} name={form.name.trim()}
+        price={price} compareAtPrice={compareAtPrice}
+        onBuyClick={openPaySheet} payInView={payActionInView} pillars={pillars} />
+      : demo ? <p role="status" className={guisinStyles.demoLoading}>할매가 여덟 글자를 꺼내 보고 있습니더…</p>
+      : <form className={guisinStyles.quickForm} aria-labelledby="guisin-form-title" aria-busy={teaserLoading}
+        onSubmit={e => { e.preventDefault(); if (valid && !teaserLoading) void loadTeaser(); }}>
+        <div className={guisinStyles.formHead}>
+          <button type="button" className={guisinStyles.formBack} aria-label="처음 화면으로 돌아가기"
+            disabled={teaserLoading} onClick={onGradeBack}>‹</button>
+          <p className={guisinStyles.eyebrow}>鬼神 · 귀신사주</p>
+          <h1 id="guisin-form-title" className={`font-myeongjo ${guisinStyles.formTitle}`}>할매한테 사주 보여주기</h1>
+          <p className={guisinStyles.formSubtitle}>생일과 태어난 시간만 알려주면 됩니다. 30초면 끝납니다.</p>
+        </div>
+        <fieldset disabled={teaserLoading} className={guisinStyles.formFields}>
+          <div className={guisinStyles.formField}>
+            <label htmlFor="guisin-name">이름 <span>(선택 — 할매가 불러 줄 이름)</span></label>
+            <input id="guisin-name" type="text" autoComplete="given-name" placeholder="예: 박지수"
+              value={form.name} onChange={e => up("name", e.target.value)} />
+          </div>
+          <fieldset className={guisinStyles.formField}>
+            <legend>성별</legend>
+            <div className={guisinStyles.formToggle}>{([["male", "남자"], ["female", "여자"]] as const).map(([value, label]) =>
+              <button key={value} type="button" aria-pressed={form.gender === value}
+                onClick={() => up("gender", value)}>{label}</button>)}</div>
+          </fieldset>
+          <fieldset className={guisinStyles.formField}>
+            <legend>연애 상태</legend>
+            <div className={guisinStyles.formToggle4}>{GUISIN_REL.map((value) =>
+              <button key={value} type="button" aria-pressed={form.relationship === value}
+                onClick={() => up("relationship", value)}>{value}</button>)}</div>
+          </fieldset>
+          <div className={guisinStyles.formField}>
+            <label htmlFor="guisin-birth">생년월일</label>
+            <input id="guisin-birth" type="text" inputMode="numeric" placeholder="1994.06.15" maxLength={10}
+              aria-describedby={birthRaw.length > 0 && !isValidBirth(birthRaw) ? "guisin-birth-hint" : undefined}
+              aria-invalid={birthRaw.length === 8 && !isValidBirth(birthRaw)} value={fmtBirth(birthRaw)}
+              onChange={e => {
+                const digits = e.target.value.replace(/\D/g, "").slice(0, 8);
+                setBirthRaw(digits);
+                up("birthDate", digits.length === 8 && isValidBirth(digits)
+                  ? `${digits.slice(0, 4)}-${digits.slice(4, 6)}-${digits.slice(6, 8)}` : "");
+              }} />
+            {birthRaw.length > 0 && birthRaw.length < 8 && <p id="guisin-birth-hint" className={guisinStyles.formHint}>
+              숫자 여덟 자리(연4 · 월2 · 일2)를 이어서 입력해 주세요</p>}
+            {birthRaw.length === 8 && !isValidBirth(birthRaw) && <p id="guisin-birth-hint" className={guisinStyles.formHint}>
+              올바른 날짜가 아니에요</p>}
+            <div className={guisinStyles.formToggle} aria-label="생일 달력">{([["solar", "양력"], ["lunar", "음력"]] as const).map(([value, label]) =>
+              <button key={value} type="button" aria-pressed={form.calendar === value}
+                onClick={() => up("calendar", value)}>{label}</button>)}</div>
+          </div>
+          <div className={guisinStyles.formField}>
+            <label htmlFor="guisin-time">태어난 시간</label>
+            <div className={guisinStyles.timeRow}>
+              <input id="guisin-time" type="time" value={form.birthTime} disabled={form.timeUnknown || teaserLoading}
+                onChange={e => up("birthTime", e.target.value)} />
+              <label className={guisinStyles.timeUnknown} htmlFor="guisin-time-unknown">
+                <input id="guisin-time-unknown" type="checkbox" checked={form.timeUnknown}
+                  onChange={e => up("timeUnknown", e.target.checked)} />태어난 시간 몰라요
+              </label>
+            </div>
+          </div>
+        </fieldset>
+        <button type="submit" disabled={!valid || teaserLoading} className={guisinStyles.cta}>
+          {teaserLoading ? <span role="status">할매가 여덟 글자를 꺼내 보고 있습니더…</span>
+            : <>사주 풀이 시작 <span aria-hidden="true">→</span></>}
+        </button>
+        {teaserLoading && <p className={guisinStyles.formWait}>촛불 켜고 장부 펴는 중입니더…</p>}
+        <p className={guisinStyles.formPrivacy}>{valid ? "입력하신 정보는 사주 풀이에만 씁니더." : "연애 상태와 생년월일까지 고르면 시작할 수 있습니더."}</p>
+      </form>}
+      <PaySheet open={payOpen} onClose={() => {
+        try {
+          track("pay_close", { slug: productSlug, email_started: guestEmail.length > 0,
+            email_valid: guestEmailValid, value: effectivePrice });
+        } catch {}
+        setPayOpen(false);
+      }} dark={true} sangun={false} title="귀신사주 풀이"
+        totalDiscount={checkoutSummary(selected.price, selected.compareAtPrice, isLoggedIn).totalDiscount}
+        busy={submitting}>
+        {renderPayPanel()}
+      </PaySheet>
+    </div>;
+  }
 
   if (productSlug === "saju-grade") {
     const resultReady = step === teaserStep && !teaserLoading;
