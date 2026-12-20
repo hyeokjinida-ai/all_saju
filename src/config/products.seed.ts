@@ -35,8 +35,9 @@ export const productsSeed: ProductSeed[] = [
     slug: "saju-grade",
     name: "사주 등급 확인",
     description: "당신의 여덟 글자로 매기는 1~7등급 — 같은 날 태어나도 등급은 다릅니다",
-    price: 29900,
-    compare_at_price: 49900,
+    // 2026-12-20: 천기문 동일가 34,900원 · 정가 54,600원(36%↓) — 형님 지시.
+    price: 34900,
+    compare_at_price: 54600,
     display_order: 24,
     is_active: true,
   },
