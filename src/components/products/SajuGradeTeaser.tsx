@@ -10,50 +10,6 @@ import type { ChartRow } from "@/lib/saju/teaser";
 import { formatKRW } from "@/lib/utils";
 import styles from "./SajuGrade.module.css";
 
-// ─────────────────────────────────────────────────────────────────────────────
-// [샘플 / 플레이스홀더 데이터 — 테스트 빌드 전용 · 운영 배포 금지]
-// 아래 SAMPLE_SOCIAL_PROOF 의 수치·닉네임·후기·카운트다운은 천기문 결과지의 구성을
-// 따라가 보기 위한 테스트용 샘플입니다. 실제 후기·실시간 열람·누적 구매·타이머가 아닙니다.
-// 운영에 올리기 전에 제거하거나 실제 데이터로 교체해야 합니다.
-// ─────────────────────────────────────────────────────────────────────────────
-const SAMPLE_SOCIAL_PROOF = {
-  liveViewers: 14,
-  todayViews: 372,
-  totalBuyers: 12795,
-  timerStartSeconds: 59 * 60 + 52,
-  liveRows: [
-    { name: "박○원", type: "안개 낀 새벽의 장인", chance: "8.3%" },
-    { name: "신○연", type: "햇살 좋은 오후의 분석가", chance: "12.4%" },
-    { name: "권○준", type: "밤 열두 시의 항해사", chance: "0.8%" },
-  ],
-  reviews: [
-    { title: "길어서 중간에 쉬긴 했는데, 고른 값은 함", stars: 5, when: "4일 전", who: "이○하 · 31세 여 · 직장인", pay: "카카오페이 결제 인증",
-      paragraphs: [
-        "평소엔 사주 본다는 소리도 안 듣고 사는데, 이건 그냥 재밌어서 봤다가 결제까지 갔음.",
-        "제일 놀란 건 재물 파트. 돈이 안 모이는 이유를 '쓰는 습관'이 아니라 내 여덟 글자 짜임으로 설명해 주는데, 읽으면서 '아 이건 좀 맞다' 소리가 나왔음.",
-        "유료는 대운 흐름이랑 직업 쪽인데, 앞으로 뭐를 조심해야 하는지가 구체적으로 적혀 있어서 저장해 두고 볼 만함.",
-      ], tags: ["#팩폭주의", "#재물파트"], helpful: 512 },
-    { title: "대기만성형이라고 끝난 줄 알았는데 반전", stars: 5, when: "1주일 전", who: "정○서 · 27세 여 · 취준생", pay: "네이버페이 결제 인증",
-      paragraphs: [
-        "무료로 본 유형이 대기만성형이라서 '나는 별로구나' 했는데, 전체 풀이는 끝이 전혀 달랐음.",
-        "기운이 비어 있는 자리를 지금 채우면 다음 대운에 오른다길래, 뭐를 채워야 하는지 순서대로 적혀 있는 게 제일 도움됐다.",
-        "솔직히 공포 영업처럼 겁만 주는 줄 알았는데 그건 아니고, 뭐를 미리 조심하라는 쪽이었음.",
-      ], tags: ["#대기만성반전", "#대운"], helpful: 287 },
-    { title: "내 사주가 왜 그렇게 굴러갔는지 이제야 알았음", stars: 5, when: "3일 전", who: "윤○민 · 35세 남 · 자영업", pay: "카카오페이 결제 인증",
-      paragraphs: [
-        "장사 시작하고 몇 년이 없이 부딪혔는데, 풀이에 있는 '재성이 0개일 때 돈이 새는 구조'라는 말이 딱 우리 가게 얘기였음ㅋㅋ",
-        "돈이 들어오는 달보다 나가는 달을 먼저 알려 주는 파트가 실전적이라, 사장 입장에서는 그쪽만으로도 뽑았다.",
-        "주변이랑 같은 날 태어나도 시간이 다르면 유형이 다르다더니, 그 얘기가 여기서 진짜로 계산돼 있는 게 신기했다.",
-      ], tags: ["#자영업", "#재물전략"], helpful: 342 },
-    { title: "유형 이름보다 '왜 이 유형인지'가 더 셈", stars: 4, when: "3일 전", who: "박○준 · 24세 남 · 대학생", pay: "토스페이 결제 인증",
-      paragraphs: [
-        "친구가 천하대부형 나왔다고 자랑해서 궁금해서 봤는데, 나는 대기만성형이었음. 근데 설명을 읽어 보면 납득 가는 게 있다.",
-        "무료 풀이만 봐도 다섯 장이 꽤 길어서 '이 정도면 무료로 너무 주는 거 아냐?' 싶었음.",
-        "성격 쪽은 반쯤 맞히고 반쯤 틀렸는데, 돈 얘기 나올 때부터는 급박해짐. 다음에 여유 생기면 전체 풀이도 열어볼 듯.",
-      ], tags: ["#유형이유", "#대학생"], helpful: 429 },
-  ],
-} as const;
-
 const REPORT_TOC = [
   ["나를 알아보기", "성격 · 기질 · 장단점"],
   ["타이밍의 기술", "돈이 열리는 시기"],
@@ -105,7 +61,6 @@ export function SajuGradeTeaser({ grade, loading, name, birthDate, price, compar
   pillars?: ResultView["pillars"] | null; chartRows?: ChartRow[];
 }) {
   const [mounted, setMounted] = useState(false);
-  const [sampleSec, setSampleSec] = useState(SAMPLE_SOCIAL_PROOF.timerStartSeconds);
   const [barH, setBarH] = useState(0);
   const [showBar, setShowBar] = useState(false);
   const articleRef = useRef<HTMLElement>(null);
@@ -113,9 +68,6 @@ export function SajuGradeTeaser({ grade, loading, name, birthDate, price, compar
   const chartFillId = useId();
   useEffect(() => {
     setMounted(true);
-    // 샘플 카운트다운은 00:00에서 멈추며 다시 시작하지 않는다.
-    const timer = setInterval(() => setSampleSec(s => Math.max(0, s - 1)), 1000);
-    return () => clearInterval(timer);
   }, []);
   useEffect(() => {
     const article = articleRef.current;
@@ -147,7 +99,6 @@ export function SajuGradeTeaser({ grade, loading, name, birthDate, price, compar
   const dayPillar = grade.dayPillar || (day ? `${day.gan.read}${day.ji.read}(${day.gan.char}${day.ji.char}) 일주` : "");
   const discount = compareAtPrice != null && compareAtPrice > price ? Math.round((1 - price / compareAtPrice) * 100) : 0;
   const years = grade.daeunYears ?? [];
-  const mmss = `${String(Math.floor(sampleSec / 60)).padStart(2, "0")}:${String(sampleSec % 60).padStart(2, "0")}`;
   const reportParts = grade.reportParts?.length ? grade.reportParts : REPORT_TOC.map(([title, body], no) => ({
     no, title, solved: [body, grade.lockedToc[no]?.teaser ?? "기질에 맞는 선택과 방향", "생활에서 실천할 방법"],
     locked: grade.lockedToc[no]?.mask ?? "자세한 풀이와 실천 방법은 ███입니다.",
@@ -291,57 +242,22 @@ export function SajuGradeTeaser({ grade, loading, name, birthDate, price, compar
       <section className={styles.proposal} aria-labelledby="grade-secrets">
         <p className={`font-myeongjo ${styles.eyebrow}`}>— 명운록의 마지막 제안 —</p>
         <h3 id="grade-secrets" className={`font-myeongjo mt-5 ${styles.resultTitle}`}>{person}{name ? "님" : ""} 사주엔<br />4가지 비밀이 잠겨 있습니다</h3>
-        <ol className={styles.secretGrid}>{(grade.secrets ?? ["일간의 의미", "오행의 작용", "신살의 발현", "십성의 흐름"]).map((t, i) => <li key={t} className={styles.secretTile}><span className={styles.secretNo}>0{i + 1}</span><span>{t}</span></li>)}</ol>
+        <ol className={styles.secretGrid}>{(grade.secrets ?? ["일간의 의미", "오행의 작용", "신살의 발현", "십성의 흐름"]).map((t, i) => <li key={t}><button type="button" onClick={onBuyClick} className={`${styles.secretTile} w-full h-full`}><span className={styles.secretNo}>0{i + 1}</span><span>{t}</span></button></li>)}</ol>
         <p className={`mt-5 ${styles.body}`}>이 4가지로 풀리는 이야기는 총 3개.<br />그중 1개 이야기의 앞부분만 읽으셨습니다.</p>
         <div className={styles.proposalOffer}>
-          <p className={styles.timerPill} data-sample-timer>⏰ {mmss} · 단 1회 한정</p>
-          <p className={`mt-4 ${styles.body}`}>정가 <del>{formatKRW(compareAtPrice ?? 54600)}</del> <strong className="text-[24px] text-gold-bright">{formatKRW(price)}</strong> <span className="text-gold-bright">{discount}% ↓</span></p>
+          <p className={styles.timerPill}>1회 구매 · 입금 확인 후 해금</p>
+          <p className={`mt-4 ${styles.body}`}><strong className="text-[24px] text-gold-bright">{formatKRW(price)}</strong> · 부가세 포함</p>
           <button type="button" onClick={onBuyClick} className={`mt-4 ${styles.cta}`}>{person}님, 정통 사주 풀이 열기 <span aria-hidden="true">→</span></button>
         </div>
       </section>
 
-      <section className={styles.resultSection} aria-label="샘플 사회적 증거" data-saju-sample="proof">
-        <div className={styles.proofLines}>
-          <p>✓ 지금 {SAMPLE_SOCIAL_PROOF.liveViewers}명이 함께 사주 풀이를 펼쳐보고 있어요</p>
-          <p>✓ 누적 {SAMPLE_SOCIAL_PROOF.totalBuyers.toLocaleString("ko-KR")}명이 자기 사주를 확인했어요</p>
-        </div>
-        <div className={styles.liveBox} data-saju-sample="live">
-          <p className={styles.liveHead}><span className={styles.liveDot} aria-hidden="true" />유료 풀이 {SAMPLE_SOCIAL_PROOF.liveViewers}명 열람 중</p>
-          <p className={styles.liveMeta}>오늘 {SAMPLE_SOCIAL_PROOF.todayViews}명 열람 · 누적 {SAMPLE_SOCIAL_PROOF.totalBuyers.toLocaleString("ko-KR")}명 구매</p>
-          <ul className={styles.liveRows}>{SAMPLE_SOCIAL_PROOF.liveRows.map(row => <li key={row.name} className={styles.liveRow}>
-            <span className={styles.liveAvatar} aria-hidden="true">{row.name[0]}</span>
-            <span className={styles.liveName}>{row.name}님<br />{row.type}</span>
-            <span className={styles.liveChance}>{row.chance}</span>
-            <span className={styles.liveNow}>● 열람 중</span>
-          </li>)}</ul>
-        </div>
-      </section>
-
-      <section className={`${styles.resultSection} text-center`} aria-labelledby="grade-reviews" data-saju-sample="reviews">
-        <h3 id="grade-reviews" className={`font-myeongjo ${styles.resultTitle}`}>전체 풀이를 먼저 열어본 분들의 후기입니다</h3>
-        <p className={styles.reviewBadge}>누적 {SAMPLE_SOCIAL_PROOF.totalBuyers.toLocaleString("ko-KR")}건 결제 인증</p>
-        {SAMPLE_SOCIAL_PROOF.reviews.map(review => <article key={review.title} className={styles.reviewCard}>
-          <div className={styles.reviewTitleRow}>
-            <h4 className={styles.reviewTitle}>{review.title}</h4>
-            <div><span className={styles.reviewStars} aria-label={`5점 만점에 ${review.stars}점`}>{"★".repeat(review.stars)}</span><span className={styles.reviewWhen}>{review.when}</span></div>
-          </div>
-          <p className={styles.reviewWho}>{review.who}</p>
-          <p className={styles.reviewPay}>✓ {review.pay}</p>
-          {review.paragraphs.map(paragraph => <p key={paragraph} className={styles.reviewBody}>{paragraph}</p>)}
-          <div className={styles.reviewFoot}>
-            <ul className={styles.reviewTags}>{review.tags.map(tag => <li key={tag} className={styles.reviewTag}>{tag}</li>)}</ul>
-            <span className={styles.reviewHelp}>👍 {review.helpful}명 도움됨</span>
-          </div>
-        </article>)}
-      </section>
-
       <section aria-label="전체 풀이 구매" className={styles.offer} data-pay-visible={payInView}>
-        <p className={styles.offerBadge}>{discount}% OFF · 오늘만</p>
+        <p className={styles.offerBadge}>무통장 입금 · 확인 후 전체 열람</p>
         <div className="mt-6 flex flex-wrap items-center justify-center gap-2 text-[13px]">
           {discount > 0 && <><span className="text-gold-soft">정가 <del>{formatKRW(compareAtPrice!)}</del></span><span aria-hidden="true">→</span></>}
         </div>
         <p className={`mt-2 ${styles.offerPrice}`}>{formatKRW(price)}</p>
-        <p className={`mt-4 ${styles.body}`}>이미 {SAMPLE_SOCIAL_PROOF.totalBuyers.toLocaleString("ko-KR")}명이 먼저 자기 사주를 확인했습니다</p>
+        <p className={`mt-4 ${styles.body}`}>원국에 바탕을 둔 다섯 장의 풀이와 실천 방법</p>
         <button type="button" onClick={onBuyClick} className={`mt-6 ${styles.cta}`}>{person}님, 정통 사주 풀이 열기 <span aria-hidden="true">→</span></button>
         <p className={`mt-5 ${styles.note}`}>무료로 본 건 유형까지 — 돈·직업·연애·흉살 대처는 전체 풀이에서 열립니다.</p>
       </section>
@@ -351,18 +267,18 @@ export function SajuGradeTeaser({ grade, loading, name, birthDate, price, compar
         <h2 id="grade-toc" className={`font-myeongjo ${styles.resultTitle}`}>{person}{name ? "님만" : "만"}을 위한 다섯 장의 리포트</h2>
         <p className={`mt-3 ${styles.body}`}>이 사주 조합은 전체의 상위 {grade.rankPercent}% 구간에 해당합니다</p>
         <p className={styles.tocHeadBadge}>{totalItems}개 항목 · 5개 파트</p>
-        <div className={styles.tocList}>{reportParts.map((part, i) => <details key={part.no} className={styles.tocPart} open={i === 0}>
-          <summary className={styles.tocSummary}>
+        <div className={styles.tocList}>{reportParts.map((part, i) => <div key={part.no} className={styles.tocPart}>
+          <button type="button" onClick={onBuyClick} className={`${styles.tocSummary} w-full text-left`} aria-label={`${part.title} 잠금 해제 안내`}>
             <span className={styles.tocNo}>{part.no}.</span>
             <span className={styles.tocPartTitle}>{part.title}</span>
             <span className={styles.tocCount}>{i === 0 ? 2 : 0} / {part.solved.length}</span>
-            <span className={styles.tocArrow} aria-hidden="true">▾</span>
-          </summary>
+            <span className={styles.tocArrow} aria-hidden="true">→</span>
+          </button>
           <div className={styles.tocBody}>
             <ul>{part.solved.map((line, j) => <li key={line} className={`${styles.tocItem} ${i === 0 && j < 2 ? styles.tocItemOpen : styles.tocItemLock}`}><span>{line}</span></li>)}</ul>
             <p className={styles.tocLockedLine}><MaskedText text={part.locked} /></p>
           </div>
-        </details>)}</div>
+        </div>)}</div>
         <div className={styles.tocFoot}>
           <p className={styles.tocFootText}>리포트 해금 <strong>2 / {totalItems}</strong> 항목</p>
           <div className={styles.tocBar} role="progressbar" aria-label="리포트 해금" aria-valuemin={0} aria-valuemax={totalItems} aria-valuenow={2}><div className={styles.tocBarFill} style={{ width: `${2 / totalItems * 100}%` }} /></div>
@@ -372,8 +288,8 @@ export function SajuGradeTeaser({ grade, loading, name, birthDate, price, compar
 
       {mounted && showBar && createPortal(<>
         <div aria-hidden="true" data-saju-sticky-spacer style={{ height: barH }} />
-        <aside ref={barRef} className={`world-sangun ${styles.stickyBuy}`} aria-label="전체 풀이 구매 고정바" data-saju-sticky="sample">
-          <div className={styles.stickyTimer} data-sample-timer><span aria-hidden="true">⏰</span> <strong>{mmss}</strong> · 단 1회 한정</div>
+        <aside ref={barRef} className={`world-sangun ${styles.stickyBuy}`} aria-label="전체 풀이 구매 고정바" data-saju-sticky="checkout">
+          <div className={styles.stickyTimer}>1회 구매 · 입금 확인 전 잠금 유지</div>
           <div className={styles.stickyRow}>
             <div className={styles.stickyPrice}>
               {compareAtPrice != null && compareAtPrice > price && <del>{formatKRW(compareAtPrice)}</del>}

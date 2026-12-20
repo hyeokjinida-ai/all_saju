@@ -6,6 +6,10 @@ out
 .env*
 !.env.example
 .DS_Store
+.local-data/
+.qa/
+.tmptmp/
+downloads/saju_grade/paywall_1221/
 *.tsbuildinfo
 next-env.d.ts
 # 로컬 스크래치 로그 (커밋 불필요)

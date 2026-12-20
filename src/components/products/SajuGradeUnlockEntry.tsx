@@ -1,0 +1,48 @@
+"use client";
+
+import { useRef, useState, type ComponentProps } from "react";
+import { SajuGradeTeaser } from "./SajuGradeTeaser";
+import { SAJU_GRADE_PRICE } from "@/config/saju-grade-checkout";
+import type { GradeResultInput } from "@/lib/saju-grade/schema";
+
+type Props = Omit<ComponentProps<typeof SajuGradeTeaser>, "onBuyClick" | "price" | "compareAtPrice" | "payInView"> & {
+  resultId?: string; birthTime: string; timeUnknown: boolean; gender: "male" | "female"; calendar: "solar" | "lunar";
+};
+export function SajuGradeUnlockEntry(props: Props) {
+  const id = useRef<string | null>(props.resultId ?? null);
+  const busy = useRef(false);
+  const [message, setMessage] = useState("");
+  async function openUnlock() {
+    if (busy.current || !props.grade) return;
+    busy.current = true;
+    setMessage("무료 결과를 저장하고 있어요…");
+    try {
+      id.current ??= crypto.randomUUID();
+      const input: GradeResultInput = {
+        sessionId: id.current, name: props.name, birthDate: props.birthDate,
+        birthTime: props.birthTime, timeUnknown: props.timeUnknown,
+        gender: props.gender, calendar: props.calendar,
+        grade: { ...props.grade, daeunYears: props.grade.daeunYears ?? [] },
+      };
+      const response = await fetch("/api/saju-grade", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "result", input }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error);
+      // 복구 편의용. 이 값으로 결제/해금 여부를 판단하지 않는다.
+      try {
+        localStorage.setItem(`saju-grade-result:${id.current}`, JSON.stringify({ ...props, resultId: id.current }));
+        localStorage.setItem("saju-grade-latest", id.current);
+      } catch { /* 저장소 차단 시에도 서버에 보관한 결과로 계속 진행 */ }
+      window.location.assign(`/products/saju-grade/unlock#${data.resultId}`);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "저장하지 못했어요. 다시 시도해 주세요.");
+      busy.current = false;
+    }
+  }
+  return <>
+    {message && <p role="status" className="fixed left-1/2 top-4 z-50 w-[calc(100%-32px)] max-w-sm -translate-x-1/2 rounded-lg border border-[#E5C16C] bg-[#0D0C0A] p-4 text-sm text-[#F7F2E7]">{message}</p>}
+    <SajuGradeTeaser {...props} price={SAJU_GRADE_PRICE} payInView={false} onBuyClick={() => void openUnlock()} />
+  </>;
+}

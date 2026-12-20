@@ -1,5 +1,7 @@
 "use client";
 
+import { SajuGradeUnlockEntry } from "@/components/products/SajuGradeUnlockEntry";
+
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
@@ -1182,9 +1184,10 @@ export function SajuWizard({
     const resultReady = step === teaserStep && !teaserLoading;
     const valid = isValidBirth(birthRaw) && !!form.birthDate && !!form.gender && !!form.calendar;
     return <div className={`world-sangun ${resultReady || demo ? gradeStyles.gradeResult : gradeStyles.gradeFormRoot}`}>
-      {resultReady ? <SajuGradeTeaser grade={grade} loading={false} name={form.name.trim()}
-        birthDate={form.birthDate} price={price} compareAtPrice={compareAtPrice}
-        onBuyClick={openPaySheet} payInView={payActionInView} pillars={pillars} chartRows={teaser?.chartRows} />
+      {resultReady ? <SajuGradeUnlockEntry key={`${form.birthDate}-${form.birthTime}-${form.gender}-${form.calendar}-${form.timeUnknown}`} grade={grade} loading={false} name={form.name.trim()}
+        birthDate={form.birthDate} birthTime={form.birthTime} timeUnknown={form.timeUnknown}
+        gender={form.gender as "male" | "female"} calendar={form.calendar as "solar" | "lunar"}
+        pillars={pillars} chartRows={teaser?.chartRows} />
       : demo ? <p role="status" className={gradeStyles.demoLoading}>만세력에서 여덟 글자를 꺼내는 중이에요…</p>
       : <form className={gradeStyles.quickForm} aria-labelledby="grade-form-title" aria-busy={teaserLoading}
         onSubmit={e => { e.preventDefault(); if (valid && !teaserLoading) void loadTeaser(); }}>
