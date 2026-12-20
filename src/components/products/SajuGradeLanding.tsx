@@ -28,17 +28,17 @@ export function SajuGradeLanding({ priceLabel, compareLabel, children }: {
         <div>
           <p className="font-myeongjo text-[15px] tracking-[.35em]">명운록</p>
           <h1 className={`font-myeongjo ${styles.heroTitle}`}>정통 사주</h1>
-          <p className="mt-3 text-[13px] tracking-[.03em] text-[#e3d8c6]">여덟 글자에 새겨진 당신의 자리</p>
+          <p className="mt-3 text-[13px] tracking-[.03em] text-[#e3d8c6]">같은 날 태어나도 사주는 다릅니다</p>
         </div>
         <div className={styles.heroSpace} aria-hidden="true" />
         <div>
           <h2 className={`font-myeongjo ${styles.heroHook}`}>나는 몇 등급일까?</h2>
-          <p className="mt-2 text-[14px] text-[#e5dccb]">당신의 사주 등급을 알려드립니다.</p>
-          <p className={styles.heroPill}>같은 날 태어나도 사주 등급은 다릅니다<br /><strong>1등급은 상위 4.2%</strong></p>
+          <p className="mt-2 text-[14px] text-[#e5dccb]">생년월일시만 넣으면 바로 나옵니다.</p>
+          <p className={styles.heroPill}>타고난 그릇은 여덟 글자에서 갈립니다<br /><strong>1등급은 상위 4.2%</strong></p>
         </div>
         <div className="mt-6" data-grade-hero-cta>
           <StartLink>무료로 사주등급 확인하기</StartLink>
-          <p className={styles.caption}>30초만 투자하면 나만의 사주 분석 완료</p>
+          <p className={styles.caption}>회원가입 없이 30초면 확인</p>
         </div>
       </header>
 
