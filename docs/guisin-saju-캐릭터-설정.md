@@ -23,6 +23,7 @@
 
 - 화면·공지에 **"가상 인물" 고지**를 넣었다: 랜딩 첫 화면 각주, FAQ("이거 진짜 할머니가 봤던 건가요?"), 결과 푸터, 안내 모달.
 - 파일 상수: `src/lib/saju/guisin.ts` 의 `GUISIN_CHARACTER`.
+  - 히어로 영상(2026-12-20): `public/products/guisin-saju/halmae_hero.mp4`(720×1280 · 10.04초 · 24fps · 무음 루프 · 2,193,690B) + 포스터 `halmae_hero.webp`(720×1280 · 80KB). `halmae.png`를 9:16 센터 크롭해 Higgsfield(claude.ai 커넥터) `kling3_0` mode std·sound off·10초·15크레딧(image-to-video)으로 생성, ffmpeg libx264 CRF18 +faststart로 2.19MB 경량화. 랜딩 첫 화면 배경 `<video autoplay muted playsinline loop preload="auto" poster>`(실패 시 포스터 폴백), 텍스트는 HTML 오버레이.
 
 ## 3. 말투 규칙
 

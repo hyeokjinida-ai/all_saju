@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useState, type ComponentProps } from "react";
-import Image from "next/image";
 import { SajuWizard } from "@/components/saju/SajuWizard";
 import styles from "./GuisinSaju.module.css";
 
@@ -58,6 +57,20 @@ export function GuisinSajuFunnel(props: Props) {
       {phase === "intro" ? (
         <>
           <header id="guisin-hero" className={styles.hero}>
+            <video
+              className={styles.heroMedia}
+              autoPlay
+              loop
+              muted
+              playsInline
+              preload="auto"
+              poster="/products/guisin-saju/halmae_hero.webp"
+              aria-hidden="true"
+              tabIndex={-1}
+            >
+              <source src="/products/guisin-saju/halmae_hero.mp4" type="video/mp4" />
+            </video>
+            <div className={styles.heroShade} aria-hidden="true" />
             <p className={styles.brand}>명운록</p>
             <div className={styles.brandRule} aria-hidden="true" />
             <div className={styles.heroSealRow}>
@@ -66,18 +79,7 @@ export function GuisinSajuFunnel(props: Props) {
             </div>
             <p className={styles.heroSub}>봉화 귀신 할매의 생전 사주 풀이</p>
 
-            <div className={styles.portraitFrame}>
-              <div className={styles.portraitImgWrap}>
-                <Image
-                  src="/products/guisin-saju/halmae.webp"
-                  alt="흑백 빈티지 사진 속 안도순 할머니의 초상"
-                  fill
-                  priority
-                  sizes="206px"
-                  className={styles.portraitImg}
-                />
-              </div>
-            </div>
+            <div className={styles.heroFaceSpace} aria-hidden="true" />
 
             <div className={styles.heroStory}>
               <p>
