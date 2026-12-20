@@ -61,7 +61,7 @@
 .result { margin-top: 20px; color: #e8dfcf; }
 .resultHero { position: relative; overflow: hidden; padding: 35px 8px 32px; text-align: center; background: radial-gradient(ellipse at 50% 45%, #44341b88, transparent 70%); }
 .seal { display: inline-flex; width: 42px; height: 45px; align-items: center; justify-content: center; border: 1px solid #bc7054; color: #d28a65; font-size: 29px; transform: rotate(-5deg); }
-.tier { margin-top: 18px; color: #f5de97; font-size: 80px; font-weight: 700; line-height: 1.2; letter-spacing: -.065em; text-shadow: 0 2px 28px #ddba5430; }
+.tier { margin-top: 18px; color: #f5de97; font-size: clamp(40px, 13vw, 56px); font-weight: 700; line-height: 1.2; letter-spacing: -.03em; text-shadow: 0 2px 28px #ddba5430; }
 .resultSection { padding: 34px 0; border-top: 1px solid #f0d98c29; }
 .resultTitle { margin-top: 8px; font-size: 25px; font-weight: 700; line-height: 1.5; color: #f1e6cf; }
 .potentials { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 18px; margin-top: 24px; }

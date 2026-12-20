@@ -1,11 +1,13 @@
 import { ELEMENT_META, ELEMENT_ORDER, ILGAN_TITLE, type ElementKey, type ResultView } from "./result-view";
 import type { SajuAnalysisResponse } from "./saju-api";
 import type { SajuTeaser } from "./teaser";
-import { buildGradeNarrative, type SajuGradeReading, type SajuGradeVariable, type SajuGradePivot, type SajuGradePartPreview } from "./grade-reading";
+import { buildGradeNarrative, GRADE_TYPE_NAMES, type SajuGradeReading, type SajuGradeVariable, type SajuGradePivot, type SajuGradePartPreview } from "./grade-reading";
 
 export type SajuGrade = {
   tier: number;
   gradeLabel: string;
+  typeName: string;
+  typeLine: string;
   animal: string;
   hanja: string;
   rankPercent: number;
@@ -44,6 +46,17 @@ const TIERS = [
   { min: 37, animal: "참새", hanja: "雀", rankPercent: 74, headline: "새벽을 여는 참새 — 작은 날갯짓으로 길을 여는 사주", verdict: "작은 실천을 이어가며 내 자리를 넓혀가는 사주예요. 치우친 기운을 보완하는 습관이 좋은 바탕이 돼요." },
   { min: 20, animal: "메기", hanja: "鯰", rankPercent: 92, headline: "물속에서 때를 기다리는 메기 — 채우는 만큼 오르는 사주", verdict: "가능성이 아직 물속에 잠겨 있는 자리예요. 부족한 기운을 채우고 자기에게 맞는 때를 준비해 보세요." },
 ] as const;
+
+// 티어 1~7 순서의 유형 한 줄 총평 (GRADE_TYPE_NAMES 와 같은 순서).
+const TYPE_LINES = [
+  "하늘을 등에 지고 크게 펼치는, 판을 키우는 부의 그릇",
+  "조용히 쌓아 크게 남기는, 티 안 나는 부자의 기질",
+  "한 수 앞을 읽고 내 판을 짜는 사람",
+  "없는 길도 내 기준으로 뚫어 놓는 사람",
+  "때를 만나면 한 번에 도약하는 사람",
+  "아직 빛을 안 봤을 뿐, 값은 이미 정해진 사람",
+  "바닥을 알면 반대로 튀어 오르는 사람",
+];
 
 export const SAJU_GRADE_LADDER = TIERS.map((t, i) => ({
   tier: i + 1, animal: t.animal, hanja: t.hanja, rankPercent: t.rankPercent,
@@ -132,6 +145,8 @@ export function buildSajuGrade(args: {
   if (text(gk.name) || text(obj(gk.yongsin)["오행"])) score += 5;
   score = clamp(score, 20, 98);
   const tierIndex = TIERS.findIndex(t => score >= t.min);
+  const typeName = GRADE_TYPE_NAMES[tierIndex] ?? GRADE_TYPE_NAMES[3];
+  const typeLine = TYPE_LINES[tierIndex] ?? TYPE_LINES[3];
   const tier = tierIndex + 1;
   const definition = TIERS[tierIndex];
   const gradeLabel = `${tier}등급`;
@@ -187,14 +202,14 @@ export function buildSajuGrade(args: {
   if (reasons.length < 2 && knownOhaeng.length) reasons.push(`확인된 오행 ${knownOhaeng.reduce((n, o) => n + o.count, 0)}글자 — 기운의 쏠림과 빈자리를 함께 살필 사주`);
   if (reasons.length < 2) reasons.push("아직 드러나지 않은 기운은 단정할 수 없습니다. 확인된 원국의 범위 안에서 읽어주세요.");
   if (reasons.length < 2) reasons.push("사주는 타고난 성향을 살피는 출발점입니다. 삶의 방향은 앞으로의 선택과 함께 달라집니다.");
-  const bubbles = [{ who: "등급 판정관", text: `네 사주, ${gradeLabel}이다.` }];
-  if (hanja && sp[dominant.key] > 0) bubbles.push({ who: "등급 판정관", text: `일간 ${hanja}${element}에 ${dominant.label} ${sp[dominant.key]}개까지 — 네가 가진 결을 먼저 봐라.` });
-  if (harmful) bubbles.push({ who: "등급 판정관", text: `다만 ${harmful.name} ${harmful.count}개가 등급을 깎고 있지.` });
-  if (bubbles.length < 2) bubbles.push({ who: "등급 판정관", text: "등급은 출발점이다. 네 길을 정하는 건 지금부터야." });
+  const bubbles = [{ who: "유형 판정관", text: `네 사주, ${typeName}이다.` }];
+  if (hanja && sp[dominant.key] > 0) bubbles.push({ who: "유형 판정관", text: `일간 ${hanja}${element}에 ${dominant.label} ${sp[dominant.key]}개까지 — 네가 가진 결을 먼저 봐라.` });
+  if (harmful) bubbles.push({ who: "유형 판정관", text: `다만 ${harmful.name} ${harmful.count}개가 발목을 잡고 있지.` });
+  if (bubbles.length < 2) bubbles.push({ who: "유형 판정관", text: "유형은 출발점이다. 네 길을 정하는 건 지금부터야." });
   const knownLetters = (args.view?.pillars ?? []).flatMap(p => [p.gan, p.ji]).filter(g => text(g.char) && g.char !== "?");
   const knownCharacterCount = knownLetters.length;
   const extent = knownCharacterCount === 8 ? "여덟 글자" : `확인된 ${knownCharacterCount}글자`;
-  const keyline = `${extent}의 짜임으로 본 사주 등급, 상위 ${definition.rankPercent}% 구간입니다.`;
+  const keyline = `${extent}의 짜임으로 본 사주 유형, 상위 ${definition.rankPercent}% 구간입니다.`;
   const dayPillar = day && hanja && text(day.ji.char) && day.ji.char !== "?"
     ? `${text(day.gan.read)}${text(day.ji.read)}(${hanja}${day.ji.char}) 일주` : "";
   const daeunYears = [...new Set(rows(obj(raw.daeun).all_daeun).map(r => r.year_start)
@@ -227,9 +242,9 @@ export function buildSajuGrade(args: {
     active.length ? `최다 십성 ${dominant.label} ${sp[dominant.key]}개의 흐름` : "십성이 드러나는 관계와 역할",
   ];
   return {
-    tier, gradeLabel, animal: definition.animal, hanja: definition.hanja, rankPercent: definition.rankPercent,
+    tier, gradeLabel, typeName, typeLine, animal: definition.animal, hanja: definition.hanja, rankPercent: definition.rankPercent,
     headline: definition.headline, verdict: definition.verdict, keyline, score, archetype,
-    tagline: `${archetype ? `${archetype} — ` : ""}${gradeLabel} ${definition.animal}, 상위 ${definition.rankPercent}%`,
+    tagline: `${archetype ? `${archetype} — ` : ""}${typeName}, 상위 ${definition.rankPercent}%`,
     ilgan: { hanja, ko: hanja ? text(day?.gan?.read) : "", element: hanja ? element : "", strength }, ohaeng, potential,
     reasons: reasons.slice(0, 4), sinsal,
     dayPillar, knownCharacterCount, secrets, daeunYears,
@@ -240,11 +255,11 @@ export function buildSajuGrade(args: {
     tierNote: narrative?.tierNote ?? "",
     bubbles: bubbles.slice(0, 3),
     lockedToc: [
-      { title: "이 등급이 돈으로 터지는 시기", teaser: "가장 크게 오르는 대운과 세운", mask: "네 재물이 열리는 해는 ███년입니다" },
-      { title: "이 등급이 직업에서 빛나는 자리", teaser: "맞는 일과 피해야 할 일", mask: "가장 빛나는 자리는 ███ 분야입니다" },
-      { title: "연애에서 이 등급이 작동하는 방식", teaser: "끌리는 상대와 조심할 인연", mask: "너를 흔드는 인연은 ███입니다" },
-      { title: "등급을 깎아먹는 흉살 피하는 법", teaser: "내 사주에 붙은 살 대처", mask: "이 살은 ███할 때 풀립니다" },
-      { title: "등급을 한 칸 올리는 10년 로드맵", teaser: "채워야 할 오행과 실천", mask: "지금 채워야 할 기운은 ███입니다" },
+      { title: "이 유형이 돈으로 터지는 시기", teaser: "가장 크게 오르는 대운과 세운", mask: "네 재물이 열리는 해는 ███년입니다" },
+      { title: "이 유형이 직업에서 빛나는 자리", teaser: "맞는 일과 피해야 할 일", mask: "가장 빛나는 자리는 ███ 분야입니다" },
+      { title: "연애에서 이 유형이 작동하는 방식", teaser: "끌리는 상대와 조심할 인연", mask: "너를 흔드는 인연은 ███입니다" },
+      { title: "기운을 깎아먹는 흉살 피하는 법", teaser: "내 사주에 붙은 살 대처", mask: "이 살은 ███할 때 풀립니다" },
+      { title: "운을 한 칸 올리는 10년 로드맵", teaser: "채워야 할 오행과 실천", mask: "지금 채워야 할 기운은 ███입니다" },
     ],
     ladder: SAJU_GRADE_LADDER.map(t => ({ ...t, mine: tier === t.tier })),
   };

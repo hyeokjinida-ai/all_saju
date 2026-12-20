@@ -46,6 +46,7 @@ const high: SajuAnalysisResponse = {
 assert.equal(build(high, balanced).score, 98);
 const expectedTier = (score: number) => score >= 90 ? 1 : score >= 82 ? 2 : score >= 72 ? 3 : score >= 61 ? 4 : score >= 49 ? 5 : score >= 37 ? 6 : 7;
 let checked = 0;
+const seen = new Set<string>();
 for (const target of [90, 89, 82, 81, 72, 71, 61, 60, 49, 48, 37, 36, 20]) {
   const delta = 101 - target;
   const chung = delta % 3 === 1 ? 2 : delta % 3 === 2 ? 1 : 0;
@@ -55,10 +56,13 @@ for (const target of [90, 89, 82, 81, 72, 71, 61, 60, 49, 48, 37, 36, 20]) {
     sibisinsals: Array.from({ length: harmful }, () => ({ name: "겁살", formed: true })) }, balanced);
   assert.equal(grade.score, target);
   assert.equal(grade.tier, expectedTier(target));
+  seen.add(grade.typeName);
   assert.equal(grade.ladder.filter(r => r.mine).length, 1);
   assert.equal(grade.ladder.find(r => r.mine)?.tier, grade.tier);
   checked++;
 }
+assert.equal(seen.size, 7);
+assert.ok([...seen].every(n => n.endsWith("형")));
 assert.equal(build({ sibisinsals: Array.from({ length: 100 }, () => ({ name: "겁살", formed: true })) }).score, 20);
 const incomplete = build({}, { ...view, pillars: [] });
 assert.equal(incomplete.archetype, "");
@@ -116,6 +120,10 @@ assert.equal(reading.reportParts?.length, 5);
 assert.deepEqual(reading.reportParts?.map(p => p.no), [0, 1, 2, 3, 4]);
 assert.ok(reading.reportParts!.every(p => p.solved.length === 3));
 assert.ok(reading.tierNote?.trim());
+assert.ok(reading.freeReadings!.every(r => !JSON.stringify(r).includes("등급")));
+assert.ok(reading.reportParts!.every(p => !JSON.stringify(p).includes("등급")));
+assert.ok(reading.bubbles.every(b => !b.text.includes("등급")));
+assert.ok(!reading.tierNote!.includes("등급"));
 assert.deepEqual(reading.daeunYears, [2023, 2033], "실제 숫자형 연도만 정렬·중복 제거");
 assert.equal(reading.secrets?.length, 4);
 assert.ok(!reading.reasons.some(r => /반영했어요|계산했어요/.test(r)));
@@ -131,6 +139,10 @@ const lowest = build({ sibisinsals: Array.from({ length: 100 }, () => ({ name: "
 const highest = build(high, balanced);
 assert.equal(highest.tier, 1);
 assert.equal(lowest.tier, 7);
+assert.equal(highest.typeName, "천하대부형");
+assert.equal(lowest.typeName, "반전잠재형");
+assert.ok(highest.typeLine.trim() && lowest.typeLine.trim());
+assert.notEqual(highest.typeLine, lowest.typeLine);
 assert.notEqual(highest.tierNote, lowest.tierNote, "등급에 맞춰 판정 해설이 달라진다");
 const gapView: ResultView = { ...view, pillars: view.pillars.map(p => ({ ...p,
   gan: { char: "甲", read: "갑", element: "wood" },
