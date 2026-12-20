@@ -1,0 +1,24 @@
+typecheck (exit 0)
+
+ads (exit 0)
+PASS saju ads: environment gates, queued order and no duplicates, five standard events, allowlisted payload, full UTM persistence/cookie validation, receipt-only Purchase deduplication
+PASS mocked server order attribution persistence and grade CAPI payload; no database or network used
+
+purchase (exit 0)
+PASS confirm handler: receipt before failed LLM, same ID on replay, canonical bundle amount, wrong amount/key/order rejected, no purchase before deposit
+PASS purchase rules, CAPI payload/privacy, CAS concurrency, timeout retry, 200-without-ack, cutoff/expiry, refunds, disabled config, Pixel dedup, missing Pixel, QA, blocked storage
+[purchase] CAPI configuration incomplete
+[confirm] 결과 생성 보류: 01000000-0000-4000-8000-000000000001 llm_error
+
+commissioning (exit 0)
+PASS: authenticated test-only commissioning, disabled-only gate, no DB or customers, canonical payload, stable duplicate, sanitized failures
+
+receipt-poller (exit 0)
+PASS: null confirm, delayed Pixel, same event ID, late confirm dedup, transient error, no overlapping fetch, unmount, bounded timeout and timeout reason
+
+grade (exit 0)
+사주 등급 계산 검증 통과: 13개 경계, 강약·결측·신살·합충·오행·성별·결정론 검증
+사주 등급 풀이 검증 통과: 시주 미상·실제 글자 개수·5장 무료 풀이·변수 3개·대운 시점·5파트·등급/일간 변주·결측
+v4 검증 통과: 잠재력 8지표·점수 범위·풀이별 출현 확률·6글자 확률 계산·결정론
+v5 검증 통과: 625개 표본·12500문단 강조 균형·1~2쌍·60% 미만·보조 문구 무강조
+v5b 검증 통과: 7티어 상위 4.2·11·22·38·56·76·94% · 내러티브 폴백 · 데모 확률 19·31.7·6.3% · 이전 문구 없음

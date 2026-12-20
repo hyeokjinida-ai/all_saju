@@ -1,0 +1,226 @@
+{
+  "method": "Installed Chrome, 390x844, 10 fresh contexts per build after one warmup; external resources blocked, Meta SDK mocked, all DB/payment APIs mocked; local HTTPS route proxy on port 3218. Load/FCP/LCP medians are local comparisons, not live Meta SDK or mobile-network guarantees.",
+  "samples": {
+    "no-pixel": [
+      {
+        "load": 296.7999999523163,
+        "fcp": 260,
+        "lcp": 260,
+        "cls": 0.0018631357756696781
+      },
+      {
+        "load": 246.60000002384186,
+        "fcp": 212,
+        "lcp": 212,
+        "cls": 0.0018669492940237363
+      },
+      {
+        "load": 336.09999990463257,
+        "fcp": 284,
+        "lcp": 284,
+        "cls": 0.0022496262207578215
+      },
+      {
+        "load": 293.89999997615814,
+        "fcp": 252,
+        "lcp": 252,
+        "cls": 0.0017512155024508745
+      },
+      {
+        "load": 289.2999999523163,
+        "fcp": 248,
+        "lcp": 248,
+        "cls": 0.00195760916304838
+      },
+      {
+        "load": 255.5,
+        "fcp": 216,
+        "lcp": 216,
+        "cls": 0.0018669492940237363
+      },
+      {
+        "load": 276.6999999284744,
+        "fcp": 240,
+        "lcp": 240,
+        "cls": 0.0018669492940237363
+      },
+      {
+        "load": 355.7999999523163,
+        "fcp": 300,
+        "lcp": 300,
+        "cls": 0.0019127115142724348
+      },
+      {
+        "load": 289.09999990463257,
+        "fcp": 236,
+        "lcp": 236,
+        "cls": 0.0018669492940237363
+      },
+      {
+        "load": 278.39999997615814,
+        "fcp": 244,
+        "lcp": 244,
+        "cls": 0.0018669492940237363
+      }
+    ],
+    "test-pixel": [
+      {
+        "load": 259.2999999523163,
+        "fcp": 204,
+        "lcp": 204,
+        "cls": 0.001744506580803988
+      },
+      {
+        "load": 285,
+        "fcp": 244,
+        "lcp": 244,
+        "cls": 0.002275923096864689
+      },
+      {
+        "load": 246.19999992847443,
+        "fcp": 212,
+        "lcp": 212,
+        "cls": 0.0018631357756696781
+      },
+      {
+        "load": 262.40000009536743,
+        "fcp": 228,
+        "lcp": 228,
+        "cls": 0.001744506580803988
+      },
+      {
+        "load": 262.5,
+        "fcp": 228,
+        "lcp": 228,
+        "cls": 0.0019127115142724348
+      },
+      {
+        "load": 290.59999990463257,
+        "fcp": 248,
+        "lcp": 248,
+        "cls": 0.0018669492940237363
+      },
+      {
+        "load": 310.7000000476837,
+        "fcp": 272,
+        "lcp": 272,
+        "cls": 0.0018669492940237363
+      },
+      {
+        "load": 273.2999999523163,
+        "fcp": 240,
+        "lcp": 240,
+        "cls": 0.00195760916304838
+      },
+      {
+        "load": 299.59999990463257,
+        "fcp": 252,
+        "lcp": 252,
+        "cls": 0.0023982875194592697
+      },
+      {
+        "load": 303.5,
+        "fcp": 256,
+        "lcp": 256,
+        "cls": 0.0019127115142724348
+      }
+    ]
+  },
+  "no-pixel": {
+    "events": [],
+    "requests": {
+      "pixelRequests": 0,
+      "dbRequests": 0
+    },
+    "orderCampaign": {
+      "utm_source": "meta",
+      "utm_medium": "paid_social",
+      "utm_campaign": "saju_grade_1221",
+      "utm_content": "A",
+      "utm_term": "S1"
+    }
+  },
+  "test-pixel": {
+    "events": [
+      [
+        "track",
+        "PageView",
+        {
+          "value": 34900,
+          "currency": "KRW",
+          "content_name": "saju-grade",
+          "content_ids": [
+            "saju-grade"
+          ]
+        }
+      ],
+      [
+        "track",
+        "Lead",
+        {
+          "value": 34900,
+          "currency": "KRW",
+          "content_name": "saju-grade",
+          "content_ids": [
+            "saju-grade"
+          ]
+        }
+      ],
+      [
+        "track",
+        "ViewContent",
+        {
+          "value": 34900,
+          "currency": "KRW",
+          "content_name": "saju-grade",
+          "content_ids": [
+            "saju-grade"
+          ]
+        }
+      ],
+      [
+        "track",
+        "InitiateCheckout",
+        {
+          "value": 34900,
+          "currency": "KRW",
+          "content_name": "saju-grade",
+          "content_ids": [
+            "saju-grade"
+          ]
+        }
+      ]
+    ],
+    "requests": {
+      "pixelRequests": 1,
+      "dbRequests": 0
+    },
+    "orderCampaign": {
+      "utm_source": "meta",
+      "utm_medium": "paid_social",
+      "utm_campaign": "saju_grade_1221",
+      "utm_content": "A",
+      "utm_term": "S1"
+    }
+  },
+  "medians": {
+    "no-pixel": {
+      "load": 289.2999999523163,
+      "fcp": 248,
+      "lcp": 248,
+      "cls": 0.0018669492940237363
+    },
+    "test-pixel": {
+      "load": 285,
+      "fcp": 244,
+      "lcp": 244,
+      "cls": 0.0019127115142724348
+    }
+  },
+  "delta": {
+    "load": -4.299999952316284,
+    "fcp": -4,
+    "lcp": -4,
+    "cls": 0.00004576222024869859
+  }
+}

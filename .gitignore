@@ -1,4 +1,6 @@
 node_modules
+.qa-tools/
+.tmptmp/
 .next
 .next-*
 out

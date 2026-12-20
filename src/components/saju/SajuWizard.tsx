@@ -534,6 +534,7 @@ export function SajuWizard({
   // 한쪽만 세면 팝업 전환 뒤 pay_view 가 통째로 사라져 퍼널이 끊긴다.
   const openPaySheet = useCallback(() => {
     setPayOpen(true);
+    if (productSlug === "saju-grade") track("grade_checkout", { slug: productSlug });
     track("pay_view", { slug: productSlug, via: "sheet" });
   }, [productSlug]);
   // 직녀 전용 이메일 화면(확인 → 이메일 → 티저). 단계 인덱스를 늘리지 않는다 —
@@ -1187,7 +1188,10 @@ export function SajuWizard({
         onBuyClick={openPaySheet} payInView={payActionInView} pillars={pillars} chartRows={teaser?.chartRows} />
       : demo ? <p role="status" className={gradeStyles.demoLoading}>만세력에서 여덟 글자를 꺼내는 중이에요…</p>
       : <form className={gradeStyles.quickForm} aria-labelledby="grade-form-title" aria-busy={teaserLoading}
-        onSubmit={e => { e.preventDefault(); if (valid && !teaserLoading) void loadTeaser(); }}>
+        onSubmit={e => { e.preventDefault(); if (valid && !teaserLoading) {
+          track("grade_lead", { slug: productSlug });
+          void loadTeaser();
+        } }}>
         <div className={gradeStyles.formHead}>
           <button type="button" className={gradeStyles.formBack} aria-label="처음 화면으로 돌아가기"
             disabled={teaserLoading} onClick={onGradeBack}>‹</button>

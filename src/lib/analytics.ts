@@ -7,6 +7,8 @@
 // ⚠️ 개인정보 금지: 이름·생년월일·시각·성별·이메일 등은 절대 보내지 않는다.
 //    단계 번호·상품 slug·금액(value)·통화만 보낸다(퍼널 분석용).
 
+import { captureCampaign } from "@/lib/campaign-attribution";
+import { metaPixelEnabled } from "@/lib/meta-pixel";
 import { isRecentPurchase, metaPurchaseEvent, type PurchaseReceipt } from "@/lib/purchase-event";
 
 type EventParams = Record<string, string | number | boolean | undefined>;
@@ -25,6 +27,9 @@ declare global {
 // wizard_step 은 단계마다 터져 노이즈라 픽셀로 안 보낸다 — 자체 DB 로만 퍼널을 본다.
 const META_STANDARD: Record<string, string> = {
   page_view: "PageView",
+  grade_lead: "Lead",
+  grade_result_view: "ViewContent",
+  grade_checkout: "InitiateCheckout",
   product_view: "ViewContent",       // 게이트를 넘어 상품(목차·가격)을 실제로 본 지점
   teaser_view: "AddToCart",          // 개인화 티저 = 자기 사주를 확인한 지점(구매 의사 최고조)
   begin_checkout: "InitiateCheckout",
@@ -33,16 +38,24 @@ const META_STANDARD: Record<string, string> = {
 
 /** 메타 픽셀로 같은 이벤트를 흘린다. 픽셀이 없으면(로컬·미설정) 조용히 넘어간다. */
 function sendMeta(event: string, params: EventParams): boolean {
-  if (process.env.NEXT_PUBLIC_VERCEL_ENV === "preview" || ["gate_qa", "detail_qa", "cta_qa", "demo"].some(k => new URLSearchParams(location.search).has(k))) return false;
-  try { if (sessionStorage.getItem("mr_cta_qa") === "1" || sessionStorage.getItem("mr_gate_qa") === "1" || sessionStorage.getItem("mr_detail_qa") === "1") return false; } catch { /* storage may be blocked */ }
+  if (!metaPixelEnabled()) return false;
+  // Grade content is counted when the actual result header enters the viewport.
+  if (params.slug === "saju-grade" && ["product_view", "teaser_view", "begin_checkout"].includes(event)) return false;
   const conversion = event === "purchase" ? metaPurchaseEvent(params.slug) : null;
   const std = conversion?.name ?? META_STANDARD[event];
   const method = conversion?.method ?? "track";
-  if (!std || !window.fbq) return false;
+  if (!std) return false;
+  if (!window.fbq) {
+    // Purchases already have a receipt poller and persistent deduplication.
+    if (event !== "purchase" && pendingMeta.length < 30) pendingMeta.push({ event, params: { ...params } });
+    return false;
+  }
   try {
     // 개인정보는 위 주석대로 애초에 params 에 없다 — 금액·통화만 넘어간다.
     const payload: Record<string, unknown> = {};
-    if (params.value !== undefined) payload.value = params.value;
+    const grade = params.slug === "saju-grade";
+    if (grade) Object.assign(payload, { value: 34900, currency: "KRW", content_name: "saju-grade" });
+    if (params.value !== undefined && (!grade || event === "purchase")) payload.value = params.value;
     if (params.currency !== undefined) payload.currency = params.currency;
     if (params.slug !== undefined) payload.content_ids = [params.slug];
     if (typeof params.eventId === "string") window.fbq(method, std, payload, { eventID: params.eventId });
@@ -51,6 +64,11 @@ function sendMeta(event: string, params: EventParams): boolean {
   } catch {
     return false;
   }
+}
+
+const pendingMeta: { event: string; params: EventParams }[] = [];
+export function flushMetaEvents(): void {
+  for (const item of pendingMeta.splice(0)) sendMeta(item.event, item.params);
 }
 
 const VISITOR_KEY = "mr_vid"; // localStorage — 고유 방문자(영속)
@@ -137,11 +155,11 @@ function creative(): string {
 // 이벤트 1건을 자체 수집 엔드포인트로 전송(페이지 이탈에도 살아남도록 beacon 우선).
 function send(event: string, params: EventParams, path?: string): void {
   if (typeof window === "undefined") return;
-  const cr = creative();
+  const cr = captureCampaign().utm_content ?? creative();
   try {
     // First-party attribution survives the external payment round trip. No saju
     // input or contact information is stored here; the server validates fields.
-    const attribution = { v: visitorId(), s: sessionId(), u: cr,
+    const attribution = { campaign: captureCampaign(), v: visitorId(), s: sessionId(), u: cr,
       qa: sessionStorage.getItem("mr_cta_qa") === "1" || sessionStorage.getItem("mr_gate_qa") === "1" || sessionStorage.getItem("mr_detail_qa") === "1"
         || ["gate_qa", "detail_qa", "cta_qa", "demo"].some(k => new URLSearchParams(location.search).has(k)) };
     document.cookie = `mr_purchase_context=${encodeURIComponent(JSON.stringify(attribution))}; Path=/; SameSite=Lax; Secure; Max-Age=86400`;
@@ -210,5 +228,5 @@ export function pageview(path: string): void {
   if (typeof window !== "undefined" && (location.pathname.startsWith("/dev/") || ["localhost", "127.0.0.1"].includes(location.hostname))) return;
   send("page_view", {}, path);
   // SPA 라우팅에서도 메타가 페이지뷰를 세게 한다(스크립트의 초기 1회만으로는 SPA 이동이 안 잡힌다).
-  sendMeta("page_view", {});
+  sendMeta("page_view", location.pathname === "/products/saju-grade" ? { slug: "saju-grade" } : {});
 }

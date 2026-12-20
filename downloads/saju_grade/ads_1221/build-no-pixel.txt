@@ -1,0 +1,107 @@
+   ▲ Next.js 15.5.18
+
+   Creating an optimized production build ...
+ ✓ Compiled successfully in 12.5s
+   Linting and checking validity of types ...
+
+   We detected TypeScript in your project and reconfigured your tsconfig.json file for you.
+   The following suggested values were added to your tsconfig.json. These values can be changed to fit your project's needs:
+
+     - include was updated to add '.next-no-pixel/types/**/*.ts'
+
+   Collecting page data ...
+   Generating static pages (0/55) ...
+   Generating static pages (13/55)
+   Generating static pages (27/55)
+   Generating static pages (41/55)
+ ✓ Generating static pages (55/55)
+   Finalizing page optimization ...
+   Collecting build traces ...
+
+Route (app)                                 Size  First Load JS
+┌ ○ /                                    2.35 kB         111 kB
+├ ○ /_not-found                            225 B         102 kB
+├ ○ /admin                                 193 B         105 kB
+├ ƒ /admin/analytics                       193 B         105 kB
+├ ƒ /admin/login                           225 B         102 kB
+├ ƒ /admin/logout                          225 B         102 kB
+├ ○ /admin/orders                          193 B         105 kB
+├ ƒ /admin/pnl                             193 B         105 kB
+├ ○ /admin/products                        193 B         105 kB
+├ ƒ /admin/products/[id]                   129 B         126 kB
+├ ○ /admin/products/new                    129 B         126 kB
+├ ○ /admin/reviews                         870 B         106 kB
+├ ○ /admin/webtoon                         193 B         105 kB
+├ ƒ /admin/webtoon/[productId]           7.08 kB         123 kB
+├ ƒ /api/admin/pnl/csv                     225 B         102 kB
+├ ƒ /api/admin/products                    225 B         102 kB
+├ ƒ /api/admin/products/[id]               225 B         102 kB
+├ ƒ /api/admin/products/upload             225 B         102 kB
+├ ƒ /api/admin/reviews                     225 B         102 kB
+├ ƒ /api/admin/webtoon                     225 B         102 kB
+├ ƒ /api/admin/webtoon/upload              225 B         102 kB
+├ ƒ /api/auth/signout                      225 B         102 kB
+├ ƒ /api/cron/pnl-snapshot                 225 B         102 kB
+├ ƒ /api/cron/purchase-tracking            225 B         102 kB
+├ ƒ /api/cron/purchase-tracking/test       225 B         102 kB
+├ ƒ /api/cron/recover-results              225 B         102 kB
+├ ƒ /api/experiments/sangun-cta            225 B         102 kB
+├ ƒ /api/experiments/sangun-detail         225 B         102 kB
+├ ƒ /api/experiments/sangun-gate           225 B         102 kB
+├ ƒ /api/generate-manseryeok               225 B         102 kB
+├ ƒ /api/orders/[orderId]/claim            225 B         102 kB
+├ ƒ /api/orders/[orderId]/contact          225 B         102 kB
+├ ƒ /api/orders/confirm                    225 B         102 kB
+├ ƒ /api/orders/create                     225 B         102 kB
+├ ƒ /api/orders/generate                   225 B         102 kB
+├ ƒ /api/orders/purchase-receipt           225 B         102 kB
+├ ƒ /api/questions/create                  225 B         102 kB
+├ ƒ /api/reviews                           225 B         102 kB
+├ ƒ /api/saju/chart                        225 B         102 kB
+├ ƒ /api/track                             225 B         102 kB
+├ ƒ /api/webhooks/toss                     225 B         102 kB
+├ ○ /apple-icon.png                          0 B            0 B
+├ ƒ /auth/callback                         225 B         102 kB
+├ ƒ /checkout/[orderId]                  5.18 kB         215 kB
+├ ○ /checkout/fail                        1.5 kB         117 kB
+├ ƒ /checkout/success                    3.21 kB         148 kB
+├ ○ /dev/gate-ab                          5.5 kB         107 kB
+├ ○ /dev/gyeonu-webtoon                  1.42 kB         120 kB
+├ ƒ /dev/jiknyeo-result                    184 B         109 kB
+├ ƒ /dev/kit                             6.31 kB         108 kB
+├ ƒ /dev/sangun-result                     640 B         106 kB
+├ ○ /icon.png                                0 B            0 B
+├ ƒ /jiknyeo                             3.37 kB         108 kB
+├ ○ /legal/privacy                         225 B         102 kB
+├ ○ /legal/refund-policy                   225 B         102 kB
+├ ○ /legal/terms                           225 B         102 kB
+├ ○ /login                               4.04 kB         203 kB
+├ ○ /manifest.webmanifest                  225 B         102 kB
+├ ƒ /mypage                                193 B         105 kB
+├ ƒ /mypage/orders                         193 B         105 kB
+├ ƒ /mypage/orders/[orderId]/review      2.51 kB         124 kB
+├ ƒ /mypage/reviews                        225 B         102 kB
+├ ○ /opengraph-image.png                     0 B            0 B
+├ ○ /products                              177 B         109 kB
+├ ƒ /products/[slug]                     72.1 kB         220 kB
+├ ○ /reset                               2.93 kB         198 kB
+├ ƒ /reset/update                        2.64 kB         192 kB
+├ ƒ /results/[resultId]                  49.5 kB         175 kB
+├ ƒ /results/analyzing-demo                162 B         106 kB
+├ ƒ /results/live                        2.66 kB         120 kB
+├ ○ /robots.txt                            225 B         102 kB
+├ ○ /signup                              4.02 kB         203 kB
+├ ○ /sitemap.xml                           225 B         102 kB
+└ ○ /twitter-image.png                       0 B            0 B
++ First Load JS shared by all             102 kB
+  ├ chunks/146-1bafdb6c616a2346.js       45.3 kB
+  ├ chunks/6fe292aa-0b516b7356f1fb66.js  54.2 kB
+  └ other shared chunks (total)          2.14 kB
+
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+
+Browserslist: browsers data (caniuse-lite) is 7 months old. Please run:
+  npx update-browserslist-db@latest
+  Why you should do it regularly: https://github.com/browserslist/update-db#readme

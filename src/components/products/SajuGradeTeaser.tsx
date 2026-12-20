@@ -8,6 +8,7 @@ import { ELEMENT_META, type ResultView, type ElementKey } from "@/lib/saju/resul
 import type { SajuGrade } from "@/lib/saju/grade";
 import type { ChartRow } from "@/lib/saju/teaser";
 import { formatKRW } from "@/lib/utils";
+import { track } from "@/lib/analytics";
 import styles from "./SajuGrade.module.css";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -111,6 +112,20 @@ export function SajuGradeTeaser({ grade, loading, name, birthDate, price, compar
   const articleRef = useRef<HTMLElement>(null);
   const barRef = useRef<HTMLElement>(null);
   const chartFillId = useId();
+  const resultHeroRef = useRef<HTMLElement>(null);
+  const resultTracked = useRef(false);
+  useEffect(() => {
+    const header = resultHeroRef.current;
+    if (loading || !grade || !header || resultTracked.current) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting || resultTracked.current) return;
+      resultTracked.current = true;
+      track("grade_result_view", { slug: "saju-grade" });
+      observer.disconnect();
+    }, { threshold: 0.1 });
+    observer.observe(header);
+    return () => observer.disconnect();
+  }, [loading, grade]);
   useEffect(() => {
     setMounted(true);
     // 샘플 카운트다운은 00:00에서 멈추며 다시 시작하지 않는다.
@@ -156,7 +171,7 @@ export function SajuGradeTeaser({ grade, loading, name, birthDate, price, compar
 
   return (
     <article ref={articleRef} className={`world-sangun ${styles.page} ${styles.result}`} data-saju-grade={grade.tier}>
-      <header className={styles.resultHero}>
+      <header ref={resultHeroRef} className={styles.resultHero}>
         <span className={`font-brush ${styles.seal}`} aria-hidden="true">命</span>
         <h2 className="font-myeongjo mt-5 text-[20px] font-bold text-bone">{name ? `${name}님의` : "당신의"} 사주 원본 분석</h2>
         {birthDate && <p className={`mt-2 ${styles.note}`}>{birthDate.replaceAll("-", ".")}</p>}
