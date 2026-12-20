@@ -37,6 +37,7 @@ export function assignGradeUpsell(unit: string): GradeUpsellVariant {
 }
 
 export function resolveGradeUpsell(enabled: boolean, override: string | null, unit: string): GradeUpsellVariant {
+  if (!enabled) return "control";
   if (override === "variant" || override === "control") return override;
   return enabled && unit ? assignGradeUpsell(unit) : "control";
 }

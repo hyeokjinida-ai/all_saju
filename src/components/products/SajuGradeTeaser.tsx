@@ -271,8 +271,8 @@ export function SajuGradeTeaser({ grade, loading, name, birthDate, price, compar
         <ol className={styles.secretGrid}>{(grade.secrets ?? ["일간의 의미", "오행의 작용", "신살의 발현", "십성의 흐름"]).map((t, i) => <li key={t}><button type="button" onClick={onBuyClick} className={`${styles.secretTile} w-full h-full`}><span className={styles.secretNo}>0{i + 1}</span><span>{t}</span></button></li>)}</ol>
         <p className={`mt-5 ${styles.body}`}>이 4가지로 풀리는 이야기는 총 3개.<br />그중 1개 이야기의 앞부분만 읽으셨습니다.</p>
         <div className={styles.proposalOffer}>
-          <p className={styles.timerPill}>1? ?? ? ?? ?? ? ??</p>
-          <p className={`mt-4 ${styles.body}`}>정가 <del>{formatKRW(shownRegular ?? 54600)}</del> <strong className="text-[24px] text-gold-bright">{formatKRW(shownPrice)}</strong> <span className="text-gold-bright">{shownDiscount}% ↓</span></p>
+          <p className={styles.timerPill}>1회 구매 · 결제 확인 후 해금</p>
+          <p className={`mt-4 ${styles.body}`}><strong className="text-[24px] text-gold-bright">{formatKRW(shownPrice)}</strong> · 부가세 포함</p>
           <button type="button" onClick={onBuyClick} disabled={pack} className={`mt-4 ${styles.cta}`}>
             {showUpsell ? `${person}님 사주 등급${pack ? " + 재물운 함께 받기" : " 전체 풀이"}` : `${person}님, 정통 사주 풀이 열기`} <span aria-hidden="true">→</span></button>
           {pack && <p className={styles.packBlocked}>{GRADE_PACK_NOTICE}</p>}
@@ -320,7 +320,7 @@ export function SajuGradeTeaser({ grade, loading, name, birthDate, price, compar
         <div aria-hidden="true" data-saju-sticky-spacer style={{ height: barH }} />
         <aside ref={barRef} className={`world-sangun ${styles.stickyBuy}`} aria-label="전체 풀이 구매 고정바" data-saju-sticky={showUpsell ? packSelection : "single"}>
           {pack && <p id={packStatusId} className={styles.packBlocked}>{GRADE_PACK_NOTICE}</p>}
-          <div className={styles.stickyTimer}>1? ?? ? ?? ?? ? ?? ??</div>
+          <div className={styles.stickyTimer}>1회 구매 · 결제 확인 전 잠금 유지</div>
           <div className={styles.stickyRow}>
             <div className={styles.stickyPrice}>
               {shownRegular != null && shownRegular > shownPrice && <del>{formatKRW(shownRegular)}</del>}

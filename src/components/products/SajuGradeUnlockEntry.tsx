@@ -4,6 +4,7 @@ import { useRef, useState, type ComponentProps } from "react";
 import { SajuGradeTeaser } from "./SajuGradeTeaser";
 import { SAJU_GRADE_PRICE } from "@/config/saju-grade-checkout";
 import type { GradeResultInput } from "@/lib/saju-grade/schema";
+import { track } from "@/lib/analytics";
 
 type Props = Omit<ComponentProps<typeof SajuGradeTeaser>, "onBuyClick" | "price" | "compareAtPrice" | "payInView"> & {
   resultId?: string; birthTime: string; timeUnknown: boolean; gender: "male" | "female"; calendar: "solar" | "lunar";
@@ -14,7 +15,9 @@ export function SajuGradeUnlockEntry(props: Props) {
   const [message, setMessage] = useState("");
   async function openUnlock() {
     if (busy.current || !props.grade) return;
+    if (props.upsellVariant && props.packSelection === "wealth") return;
     busy.current = true;
+    track("grade_checkout", { slug: "saju-grade" });
     setMessage("무료 결과를 저장하고 있어요…");
     try {
       id.current ??= crypto.randomUUID();

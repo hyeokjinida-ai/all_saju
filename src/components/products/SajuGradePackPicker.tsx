@@ -52,7 +52,7 @@ export function SajuGradePackPicker({ selection, onChange, name, onBuy }: {
       </div>}
       <dl className={styles.packTotals} data-testid="grade-pack-totals">
         <div><dt>{pack ? "정가 합계" : "정가"}</dt><dd>{formatKRW(quote.regularTotal)}</dd></div>
-        <div><dt>오늘만 할인</dt><dd>−{formatKRW(quote.saleDiscount)}</dd></div>
+        <div><dt>단품 할인</dt><dd>−{formatKRW(quote.saleDiscount)}</dd></div>
         {pack && <div><dt>패키지 추가 할인</dt><dd>−{formatKRW(quote.packDiscount)}</dd></div>}
         <div className={styles.packTotalDiscount}><dt>모두 할인</dt><dd>−{formatKRW(quote.totalDiscount)} ({quote.discountPercent}%)</dd></div>
         <div className={styles.packFinal}><dt>{pack ? "출시 예정 가격" : "전체 풀이"}</dt><dd>{formatKRW(quote.price)}</dd></div>

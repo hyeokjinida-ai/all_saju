@@ -4,8 +4,8 @@
 
 - 기본: `NEXT_PUBLIC_SAJU_GRADE_UPSELL` 미설정 또는 `0` → control.
 - A/B: 빌드 환경에서 `NEXT_PUBLIC_SAJU_GRADE_UPSELL=1` → 방문자 쿠키 `myr_grade_upsell_unit_v1`을 기준으로 결정론적 50:50 배정. 재빌드 필요.
-- QA: `/products/saju-grade?demo=1&upsell=variant` 또는 `upsell=control`. 강제 파라미터는 기본 off에서도 동작하지만 결제 잠금은 해제하지 않는다.
-- 중지: 환경변수를 `0`으로 바꾸고 재빌드. 강제 QA 주소는 계속 동작한다. UI 플래그와 서버 구매 잠금은 별개다.
+- QA: 환경변수를 `1`로 설정해 빌드한 경우에만 `/products/saju-grade?demo=1&upsell=variant` 또는 `upsell=control`로 그룹을 지정할 수 있다. 결제 잠금은 해제하지 않는다.
+- 중지: 환경변수를 `0`으로 바꾸고 재빌드. 미설정 또는 `1`이 아닌 경우 QA 파라미터도 control로 고정한다. UI 플래그와 서버 구매 잠금은 별개다.
 - 기본 단품 가격이 34,900원, 비교 가격이 54,600원일 때만 피커를 노출한다. 상품 가격이 달라지면 기존 화면으로 돌아간다.
 
 공용 계산은 `src/lib/saju/grade-upsell.ts`를 사용한다.

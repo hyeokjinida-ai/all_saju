@@ -13,7 +13,7 @@ export const resultInput = z.object({
     typeName: line, typeLine: line, verdict: line,
     ilgan: z.object({ hanja: line, ko: line, element: line, strength: line }),
     ohaeng: z.array(z.object({ key: line, ko: line, hanja: line, count: z.number().int().min(0).max(8) })).length(5),
-    potential: z.array(z.object({ key: line, label: line, score: z.number().min(0).max(100), percent: z.number().min(0).max(100) })).min(1).max(10),
+    potential: z.array(z.object({ key: line, label: line, score: z.number().min(0).max(100), percent: z.number().min(0).max(100).nullable() })).min(1).max(10),
     reasons: z.array(line).max(8), sinsal: z.array(line).max(30),
     daeunYears: z.array(z.number().int().min(1800).max(2300)).max(10).default([]),
   }),

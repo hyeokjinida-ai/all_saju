@@ -28,7 +28,8 @@ for (let i = 0; i < 10000; i++) {
   assert.equal(resolveGradeUpsell(false, null, unit), "control");
   assert.equal(resolveGradeUpsell(true, null, unit), assigned);
   assert.equal(assignGradeUpsell(unit), assigned);
-  assert.equal(resolveGradeUpsell(false, "variant", unit), "variant");
+  assert.equal(resolveGradeUpsell(false, "variant", unit), "control");
+  assert.equal(resolveGradeUpsell(true, "variant", unit), "variant");
   assert.equal(resolveGradeUpsell(true, "control", unit), "control");
 }
 assert.equal(variants, 5000);
@@ -45,7 +46,7 @@ console.log("업셀 검증 통과: 가격 항등식·잠금·기본 off·강제�
 
 // Direct handler invocation only: no HTTP order POST, no configured DB, no payment service.
 async function checkRoute() {
-  process.env.NEXT_PUBLIC_SITE_URL ||= "http://localhost:3216";
+  process.env.NEXT_PUBLIC_SITE_URL ||= "http://localhost:3219";
   process.env.NEXT_PUBLIC_SUPABASE_URL = "https://YOUR_PROJECT.supabase.co";
   process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||= "local-placeholder";
   process.env.NEXT_PUBLIC_TOSS_CLIENT_KEY ||= "local-placeholder";
@@ -54,7 +55,7 @@ async function checkRoute() {
     { checkoutSku: GRADE_PACK_SKU, displayedAmount: 1 },
     { productId: "00000000-0000-4000-8000-000000000000", sku: GRADE_WEALTH_SKU, displayedAmount: 34900 },
   ]) {
-    const request = new Request("http://localhost:3216/api/orders/create", {
+    const request = new Request("http://localhost:3219/api/orders/create", {
       method: "POST", body: JSON.stringify(body), headers: { "Content-Type": "application/json" },
     });
     const response = await POST(request as Parameters<typeof POST>[0]);
