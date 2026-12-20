@@ -19,11 +19,11 @@
 | 별칭 | 봉화 귀신 할매 |
 | 상품명 | 귀신사주 (鬼神四柱) |
 | 인장 | 鬼神 (주사 #B84333) |
-| 초상 | `public/products/guisin-saju/halmae.webp` — 1970년대 빈티지 흑백 사진풍. 남색 두루마기 + 흰 깃 + 자주 고름, 어두운 한지 벽, 왼쪽 창빛. 집 PC Codex `image_gen` 생성(2026-12-20). |
+| 초상 | `public/products/guisin-saju/halmae.webp` — **정본 얼굴: 힉스필드 Soul `soul_01_정면_환한웃음`**(2026-12-21 사용자 결정). 1970년대 빈티지 흑백 사진풍. 넓고 둥근 얼굴·깊은 이마 주름·실눈 미소·흰 잔머리·검정 배자+아이보리 동정 깃. 1536×2048 원본을 4:5(900×1125)로 잘라 webp(62KB). 같은 얼굴 기준 장면 컷 6장은 `halmae_scene_*.webp`(720×960, Codex `image_gen`, `soul_01.png` 레퍼런스 고정, 2026-12-21). |
 
 - 화면·공지에 **"가상 인물" 고지**를 넣었다: 랜딩 첫 화면 각주, FAQ("이거 진짜 할머니가 봤던 건가요?"), 결과 푸터, 안내 모달.
 - 파일 상수: `src/lib/saju/guisin.ts` 의 `GUISIN_CHARACTER`.
-  - 히어로 영상(2026-12-20): `public/products/guisin-saju/halmae_hero.mp4`(720×1280 · 10.04초 · 24fps · 무음 루프 · 2,193,690B) + 포스터 `halmae_hero.webp`(720×1280 · 80KB). `halmae.png`를 9:16 센터 크롭해 Higgsfield(claude.ai 커넥터) `kling3_0` mode std·sound off·10초·15크레딧(image-to-video)으로 생성, ffmpeg libx264 CRF18 +faststart로 2.19MB 경량화. 랜딩 첫 화면 배경 `<video autoplay muted playsinline loop preload="auto" poster>`(실패 시 포스터 폴백), 텍스트는 HTML 오버레이.
+  - 히어로 영상(2026-12-21 · Soul 01 얼굴 기준으로 재제작): `public/products/guisin-saju/halmae_hero.mp4`(720×1280 · 10.04초 · 24fps · 무음 루프 · 1,928,825B) + 포스터 `halmae_hero.webp`(720×1280 · 64KB). `soul_01.png`를 9:16 크롭(720×1280)해 Higgsfield `kling3_0` mode std·sound off·10초·15크레딧(image-to-video)으로 생성(웃는 표정·고개 움직임) → Python/ffmpeg 후처리로 2% 사인 푸시인·촛불 밝기 플리커·안개 드리프트·필름 그레인 추가 → libx264 CRF22 +faststart. (2026-12-20 1차 버전은 기존 `halmae.png` 얼굴에 '눈만 깜빡임' 수준이라 폐기.)
 
 ## 3. 말투 규칙
 
@@ -84,5 +84,5 @@
 - `src/components/products/GuisinSajuTeaser.tsx` — 무료 결과지(魂·잠금·목차·오퍼·샘플 증거·후기·고정바)
 - `src/components/products/GuisinSaju.module.css`
 - 수정: `src/components/saju/SajuWizard.tsx`(guisin 분기), `src/components/checkout/PaySheet.tsx`(title prop), `src/app/products/[slug]/page.tsx`, `src/app/api/saju/chart/route.ts`, `src/config/products.seed.ts`
-- 이미지: `public/products/guisin-saju/halmae.webp` (900×1125, Codex image_gen)
+- 이미지: `public/products/guisin-saju/halmae.webp` (900×1125 · Soul 01 기준 정본 초상), `halmae_hero.mp4` · `halmae_hero.webp` (히어로 루프 영상 · 포스터), `halmae_scene_threequarter.webp` · `halmae_scene_candle.webp` · `halmae_scene_yard.webp` · `halmae_scene_window.webp` · `halmae_scene_bujeok.webp` · `halmae_scene_back.webp` (장면 컷 720×960, 사용처 미배치)
 - 아직 없음: 유료 풀이(10편 52장) 생성·표시(`generate-result.ts` 분기), 주문 후 결과지 화면, 알림톡/카톡 링크 발송.
