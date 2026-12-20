@@ -1,7 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { SajuGradeLadder } from "./SajuGradeLadder";
-import { SajuGradeStickyCta } from "./SajuGradeStickyCta";
+import { SajuGradeLandingLayer } from "./SajuGradeLandingLayer";
 import styles from "./SajuGrade.module.css";
 
 const FAQ = [
@@ -13,7 +13,7 @@ const FAQ = [
   ["마음에 안 들면요?", "결과지가 제대로 만들어지지 않으면 전액 돌려드려요. 결과지를 열기 전이면 구매 후 7일 안에 취소할 수 있어요. 자세한 조건은 환불 안내에서 확인해 주세요."],
 ];
 
-function StartLink({ children = "내 사주 등급 확인하기" }: { children?: React.ReactNode }) {
+function StartLink({ children = "내 사주 등급 바로 확인하기" }: { children?: React.ReactNode }) {
   return <a href="#start" className={styles.cta}>{children}<span aria-hidden="true">→</span></a>;
 }
 
@@ -25,19 +25,16 @@ export function SajuGradeLanding({ priceLabel, compareLabel, children }: {
       <header id="grade-hero" className={styles.hero}>
         <Image src="/products/saju-grade/hero.webp" alt="달빛 아래 검은 도포를 입고 부채를 든 젊은 도사"
           fill priority sizes="(max-width: 560px) 100vw, 560px" className={styles.heroMedia} />
-        <div>
-          <p className="font-myeongjo text-[15px] tracking-[.35em]">명운록</p>
-          <h1 className={`font-myeongjo ${styles.heroTitle}`}>정통 사주</h1>
-          <p className="mt-3 text-[13px] tracking-[.03em] text-[#e3d8c6]">같은 날 태어나도 사주는 다릅니다</p>
+        <p className={`font-myeongjo ${styles.heroBrand}`}>명운록</p>
+        <div className={styles.heroSpace} aria-hidden="true" />
+        <div className={styles.heroCenter}>
+          <h1 className={`font-myeongjo ${styles.heroTitle}`}>하늘이 점지한<br />귀한 사주를 찾습니다</h1>
+          <p className={styles.heroSub}>내 여덟 글자는 몇 % 안에 들까요?</p>
         </div>
         <div className={styles.heroSpace} aria-hidden="true" />
-        <div>
-          <h2 className={`font-myeongjo ${styles.heroHook}`}>나는 몇 등급일까?</h2>
-          <p className="mt-2 text-[14px] text-[#e5dccb]">생년월일시만 넣으면 바로 나옵니다.</p>
-          <p className={styles.heroPill}>타고난 그릇은 여덟 글자에서 갈립니다<br /><strong>1등급은 상위 4.2%</strong></p>
-        </div>
-        <div className="mt-6" data-grade-hero-cta>
-          <StartLink>무료로 사주등급 확인하기</StartLink>
+        <div className={styles.heroCtaBlock} data-grade-hero-cta>
+          <p className={styles.heroRank}>전체 여덟 글자 중 상위 <strong>2.1%</strong> 안에 드는 사주가 나옵니다</p>
+          <StartLink>내 사주 등급 바로 확인하기</StartLink>
           <p className={styles.caption}>회원가입 없이 30초면 확인</p>
         </div>
       </header>
@@ -45,14 +42,14 @@ export function SajuGradeLanding({ priceLabel, compareLabel, children }: {
       <section className={`${styles.section} ${styles.rarity}`} aria-labelledby="grade-rarity">
         <Image src="/products/saju-grade/rarity.webp" alt="" aria-hidden="true" fill sizes="(max-width: 560px) 100vw, 560px" className={styles.rarityMedia} />
         <p className={`font-myeongjo ${styles.eyebrow}`}>— 天 命 —</p>
-        <h2 id="grade-rarity" className={`font-myeongjo ${styles.heading}`}>하늘이 내린<br />사주를 찾습니다.</h2>
-        <p className={`mt-3 ${styles.body}`}>당신의 사주는 얼마나 희소할까요?</p>
+        <h2 id="grade-rarity" className={`font-myeongjo ${styles.heading}`}>일곱 급 중<br />내 자리를 찾습니다</h2>
+        <p className={`mt-3 ${styles.body}`}>여덟 글자의 무게는 어디쯤일까요?</p>
         <div className={styles.gauge} aria-label="흔한 사주 0%에서 희귀 사주 100%까지, 상위 4.2% 위치 표시">
           <span className={styles.gaugeMarker}>상위 4.2%</span>
           <div className={styles.gaugeTrack} />
           <div className={styles.gaugeLabels}><span>0% · 흔한 사주</span><span>희귀 사주 · 100%</span></div>
         </div>
-        <p className="my-7 text-[14px] leading-[1.9]">전체 표본에서<br /><strong className="text-[24px] text-gold-bright">상위 4.2%</strong>의 사주가 있습니다.</p>
+        <p className="my-7 text-[14px] leading-[1.9]">명운록 기준<br /><strong className="text-[24px] text-gold-bright">상위 4.2%</strong> 안에 드는 사주가 있습니다.</p>
         <StartLink />
         <p className={`mt-4 ${styles.note}`}>상위 %는 본 서비스의 등급 산식에 따른 구간 지표입니다.<br />실제 인구 통계를 의미하지 않습니다.</p>
       </section>
@@ -124,7 +121,7 @@ export function SajuGradeLanding({ priceLabel, compareLabel, children }: {
         <Link href="/legal/refund-policy" className="text-[12px] text-gold-soft underline underline-offset-4">환불 안내 자세히 →</Link>
       </section>
       <div className="px-5 pb-12 pt-10">{children}</div>
-      <SajuGradeStickyCta />
+      <SajuGradeLandingLayer />
     </div>
   );
 }

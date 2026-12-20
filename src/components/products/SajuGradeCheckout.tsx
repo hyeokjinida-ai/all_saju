@@ -1,12 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { TossPaymentsWidgets } from "@tosspayments/tosspayments-sdk";
 import type { GradeResultInput } from "@/lib/saju-grade/schema";
+import type { SajuGrade } from "@/lib/saju/grade";
 import { businessInfo } from "@/config/site";
-import { SAJU_GRADE_PRICE, GRADE_CHAPTERS } from "@/config/saju-grade-checkout";
+import {
+  SAJU_GRADE_COUPON_PRICE, SAJU_GRADE_PRICE, GRADE_CHAPTERS,
+} from "@/config/saju-grade-checkout";
+import { readGradeCoupon, useGradeCoupon } from "@/lib/saju-grade/coupon-client";
 import type { GradeOrder } from "@/lib/saju-grade/store";
+import { SajuGradeDirectBirthForm } from "./SajuGradeDirectBirthForm";
 import styles from "./SajuGradeCheckout.module.css";
 
 type Snapshot = {
@@ -15,90 +20,185 @@ type Snapshot = {
   order: Pick<GradeOrder, "id" | "amount" | "depositor" | "status" | "createdAt" | "method" | "confirmedAt"> | null;
   bank: { bank: string; account: string; holder: string; ready: boolean };
   chapters: { title: string; paragraphs: string[] }[] | null;
+  price: number; listPrice: number; discount: number; couponApplied: boolean;
 };
+type SavedResult = {
+  name?: string; birthDate: string; birthTime?: string; timeUnknown?: boolean;
+  gender: "male" | "female"; calendar: "solar" | "lunar"; grade: SajuGrade;
+};
+type Receipt = { paymentKey?: string; orderId?: string; couponToken?: string | null };
+type DirectMarker = { createdAt: number; couponToken?: string | null; completedAt?: number };
+
 const won = (amount: number) => `${amount.toLocaleString("ko-KR")}원`;
+const isUuid = (value: string) => /^[0-9a-f-]{36}$/i.test(value);
+function parseJson<T>(raw: string | null, fallback: T): T {
+  try { return raw ? (JSON.parse(raw) as T) : fallback; } catch { return fallback; }
+}
+function savedResultInput(resultId: string): GradeResultInput | undefined {
+  const record = parseJson<SavedResult | null>(localStorage.getItem(`saju-grade-result:${resultId}`), null);
+  if (!record?.grade || !record.birthDate) return undefined;
+  return {
+    sessionId: resultId, name: record.name ?? "", birthDate: record.birthDate, birthTime: record.birthTime ?? "",
+    timeUnknown: !!record.timeUnknown, gender: record.gender, calendar: record.calendar,
+    grade: { ...record.grade, daeunYears: record.grade.daeunYears ?? [] },
+  };
+}
+function readMarker(resultId: string): DirectMarker | null {
+  return parseJson<DirectMarker | null>(localStorage.getItem(`saju-grade-direct:${resultId}`), null);
+}
+function writeMarker(resultId: string, patch: Partial<DirectMarker>) {
+  const current = readMarker(resultId) ?? { createdAt: Date.now() };
+  localStorage.setItem(`saju-grade-direct:${resultId}`, JSON.stringify({ ...current, ...patch }));
+}
+function readReceipt(resultId: string): Receipt {
+  return parseJson<Receipt>(localStorage.getItem(`saju-grade-payment:${resultId}`), {});
+}
+
 export function SajuGradeCheckout({ remote = false }: { remote?: boolean }) {
   const widgets = useRef<TossPaymentsWidgets | null>(null);
   const [widgetReady, setWidgetReady] = useState(false);
-  function savedInput(resultId: string): GradeResultInput | undefined {
-    if (!remote) return;
-    let record;
-    try { record = JSON.parse(localStorage.getItem(`saju-grade-result:${resultId}`) || "null"); } catch {}
-    if (!record?.grade) throw new Error("이 브라우저에 저장된 무료 결과가 없어요. 먼저 무료 결과를 확인해 주세요.");
-    return { sessionId: resultId, name: record.name, birthDate: record.birthDate, birthTime: record.birthTime,
-      timeUnknown: record.timeUnknown, gender: record.gender, calendar: record.calendar,
-      grade: { ...record.grade, daeunYears: record.grade.daeunYears ?? [] } };
-  }
   const [id, setId] = useState("");
+  const [direct, setDirect] = useState(false);
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [depositor, setDepositor] = useState("");
   const [consent, setConsent] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const depositorRef = useRef("");
+  const coupon = useGradeCoupon();
+
+  function resolveCouponToken(resultId: string): string | undefined {
+    const marker = readMarker(resultId);
+    return readReceipt(resultId).couponToken || marker?.couponToken || undefined;
+  }
+  function currentCouponToken(resultId: string): string | undefined {
+    return resolveCouponToken(resultId) || readGradeCoupon()?.token || undefined;
+  }
+
+  const refresh = useCallback(async (resultId: string, opts: { input?: GradeResultInput; couponToken?: string; receipt?: Receipt } = {}) => {
+    const receipt = opts.receipt ?? readReceipt(resultId);
+    const input = opts.input ?? savedResultInput(resultId);
+    const token = opts.couponToken ?? (resolveCouponToken(resultId) || readGradeCoupon()?.token || undefined);
+    const response = await fetch("/api/saju-grade", {
+      method: "POST", cache: "no-store",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${resultId}` },
+      body: JSON.stringify({
+        action: "status", input, depositor: depositorRef.current || input?.name || undefined,
+        ...(receipt.paymentKey ? { paymentKey: receipt.paymentKey, orderId: receipt.orderId } : {}),
+        couponToken: token,
+      }),
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "상태를 확인하지 못했어요.");
+    setSnapshot(data as Snapshot);
+    // 선결제 세션의 기본 표시 이름("고객")은 주문자명 입력칸에 채우지 않는다.
+    const personName = data.person && data.person !== "고객" ? data.person : "";
+    if (personName) {
+      setDepositor(previous => previous || personName);
+      if (!depositorRef.current) depositorRef.current = personName;
+    }
+    setError("");
+    return data as Snapshot;
+  }, []);
+
   async function payCard(resultId: string, order: NonNullable<Snapshot["order"]>) {
     try { localStorage.setItem("saju-grade-latest", resultId); } catch {
       throw new Error("카드결제 후 주문을 복구하려면 브라우저 저장소를 허용해 주세요.");
     }
-    const urls = { orderId: order.id, orderName: "명운록 사주 등급 전체 풀이",
+    const urls = {
+      orderId: order.id, orderName: "명운록 사주 등급 전체 풀이",
       successUrl: `${window.location.origin}/products/saju-grade/unlock?tossReturn=1`,
-      failUrl: `${window.location.origin}/products/saju-grade/unlock?tossFailed=1` };
+      failUrl: `${window.location.origin}/products/saju-grade/unlock?tossFailed=1`,
+    };
     if (snapshot?.tossUi === "widget") {
-      if (!widgets.current || !widgetReady) throw new Error("결제수단을 준비하고 있어요. 잠시 후 다시 시도해 주세요.");
+      if (!widgets.current || !widgetReady) throw new Error("결제수단을 띄우는 중이에요. 잠깐 뒤에 눌러 주세요.");
       await widgets.current.requestPayment(urls);
       return;
     }
-    if (snapshot?.tossUi !== "direct") throw new Error("카드결제 준비 중입니다.");
+    if (snapshot?.tossUi !== "direct") throw new Error("결제 화면을 열지 못했어요. 잠시 뒤에 다시 눌러 주세요.");
     const { loadPayment } = await import("@/lib/toss/client");
     const payment = await loadPayment(resultId);
-    await payment.requestPayment({ method: "CARD", amount: { currency: "KRW", value: order.amount },
-      ...urls,
-    });
+    await payment.requestPayment({ method: "CARD", amount: { currency: "KRW", value: order.amount }, ...urls });
   }
-  async function refresh(resultId: string) {
-    let receipt = {};
-    try { receipt = JSON.parse(localStorage.getItem(`saju-grade-payment:${resultId}`) || "{}"); } catch {}
-    const response = await fetch("/api/saju-grade", { cache: "no-store",
-      headers: { Authorization: `Bearer ${resultId}`, ...(remote ? { "Content-Type": "application/json" } : {}) },
-      ...(remote ? { method: "POST", body: JSON.stringify({ ...receipt, action: "status", input: savedInput(resultId) }) } : {}) });
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.error);
-    setSnapshot(data);
-    setDepositor(previous => previous || data.person);
-    setError("");
-  }
+
   useEffect(() => {
-    let resultId = window.location.hash.slice(1);
-    try { resultId ||= localStorage.getItem("saju-grade-latest") ?? ""; } catch {}
-    if (!/^[0-9a-f-]{36}$/i.test(resultId)) {
-      setError("저장된 무료 결과가 없어요. 먼저 사주 등급을 확인해 주세요."); return;
-    }
-    setId(resultId);
     const query = new URLSearchParams(window.location.search);
+    let resultId = window.location.hash.slice(1);
+    const directParam = query.get("direct") === "1";
+    if (directParam && !isUuid(resultId)) {
+      let resume = "";
+      try {
+        const latest = localStorage.getItem("saju-grade-latest") ?? "";
+        const marker = isUuid(latest) ? readMarker(latest) : null;
+        // 결제 중이거나 생년월일 입력 전인 선결제 세션이 있으면 이어서 진행한다.
+        if (isUuid(latest) && marker && !marker.completedAt) resume = latest;
+      } catch { /* 저장소 차단 시 새 세션으로 시작 */ }
+      resultId = resume || crypto.randomUUID();
+    } else if (!isUuid(resultId)) {
+      try { resultId = localStorage.getItem("saju-grade-latest") ?? ""; } catch { /* noop */ }
+    }
+    if (!isUuid(resultId)) {
+      setError(directParam ? "결제 정보를 확인해 주세요." : "저장된 무료 결과가 없어요. 먼저 사주 등급을 확인해 주세요.");
+      return;
+    }
+    let isDirect = directParam;
+    try {
+      const marker = readMarker(resultId);
+      if (marker) isDirect = true;
+      if (isDirect) {
+        if (!marker) writeMarker(resultId, { createdAt: Date.now(), couponToken: readGradeCoupon()?.token ?? null });
+        else if (!marker.couponToken && readGradeCoupon()?.token) writeMarker(resultId, { couponToken: readGradeCoupon()?.token ?? null });
+        localStorage.setItem("saju-grade-latest", resultId);
+      }
+    } catch { /* 저장소 차단 시 현재 화면 상태로만 진행 */ }
+    setDirect(isDirect);
+    setId(resultId);
+
     let input: GradeResultInput | undefined;
-    try { input = savedInput(resultId); } catch (err) { setError((err as Error).message); return; }
+    try { input = savedResultInput(resultId); } catch { /* noop */ }
+    if (!isDirect && !input) {
+      setError("이 브라우저에 저장된 무료 결과가 없어요. 먼저 무료 결과를 확인해 주세요.");
+      return;
+    }
+    const receipt = readReceipt(resultId);
+    const token = receipt.couponToken || readMarker(resultId)?.couponToken || readGradeCoupon()?.token || undefined;
     if (query.get("tossReturn") === "1") {
       setBusy(true);
-      void fetch("/api/saju-grade", { method: "POST",
+      if (isDirect && token) {
+        try { writeMarker(resultId, { couponToken: token }); } catch { /* noop */ }
+      }
+      void fetch("/api/saju-grade", {
+        method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${resultId}` },
-        body: JSON.stringify({ action: "confirm-card", paymentKey: query.get("paymentKey"),
-          orderId: query.get("orderId"), amount: Number(query.get("amount")), input }),
+        body: JSON.stringify({
+          action: "confirm-card", paymentKey: query.get("paymentKey"), orderId: query.get("orderId"),
+          amount: Number(query.get("amount")), input, depositor: input?.name || undefined, couponToken: token,
+        }),
       }).then(async response => {
         const data = await response.json();
         if (!response.ok) throw new Error(data.error);
-        localStorage.setItem(`saju-grade-payment:${resultId}`, JSON.stringify({ paymentKey: query.get("paymentKey"), orderId: query.get("orderId") }));
-        await refresh(resultId);
+        try {
+          localStorage.setItem(`saju-grade-payment:${resultId}`, JSON.stringify({
+            paymentKey: query.get("paymentKey"), orderId: query.get("orderId"), couponToken: token ?? null,
+          }));
+        } catch { /* noop */ }
         window.history.replaceState(null, "", `${window.location.pathname}#${resultId}`);
+        await refresh(resultId, { input, receipt: { paymentKey: query.get("paymentKey") ?? undefined, orderId: query.get("orderId") ?? undefined, couponToken: token ?? null }, couponToken: token });
       }).catch(err => setError(`${err.message} 승인 확인이 끝나지 않았습니다. 결제창을 다시 열지 말고 이 주소를 보관한 뒤 새로고침하거나 고객센터로 문의해 주세요.`))
-        .finally(() => setBusy(false));
+        .finally(() => { setBusy(false); setConfirming(false); });
+      setConfirming(true);
     } else {
       window.history.replaceState(null, "", `${window.location.pathname}#${resultId}`);
-      void refresh(resultId).then(() => {
+      void refresh(resultId, { input, couponToken: token }).then(() => {
         if (query.get("tossFailed")) setError("카드결제가 취소되었거나 승인되지 않았어요. 다시 시도할 수 있습니다.");
       }).catch(err => setError(err.message));
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
   useEffect(() => {
-    if (!id || snapshot?.mode !== "live" || !snapshot.liveReady || snapshot.tossUi !== "widget" || snapshot.order?.status === "paid") return;
+    if (!id || !snapshot || snapshot.mode !== "live" || !snapshot.liveReady || snapshot.tossUi !== "widget" || snapshot.order?.status === "paid") return;
     let cancelled = false;
     const rendered: { destroy: () => Promise<void> }[] = [];
     setWidgetReady(false);
@@ -106,7 +206,8 @@ export function SajuGradeCheckout({ remote = false }: { remote?: boolean }) {
       const { loadWidgets } = await import("@/lib/toss/client");
       const instance = await loadWidgets(id);
       if (cancelled) return;
-      await instance.setAmount({ currency: "KRW", value: SAJU_GRADE_PRICE });
+      // 서버가 검증한 금액(쿠폰 적용 시 24,900원 / 정가 34,900원)만 위젯에 세팅한다.
+      await instance.setAmount({ currency: "KRW", value: snapshot.price ?? SAJU_GRADE_PRICE });
       let methods;
       try { methods = await instance.renderPaymentMethods({ selector: "#saju-grade-payment-methods", variantKey: "new" }); }
       catch { if (cancelled) return; methods = await instance.renderPaymentMethods({ selector: "#saju-grade-payment-methods", variantKey: "DEFAULT" }); }
@@ -116,60 +217,107 @@ export function SajuGradeCheckout({ remote = false }: { remote?: boolean }) {
       rendered.push(agreement);
       if (cancelled) { await agreement.destroy(); return; }
       widgets.current = instance; setWidgetReady(true);
-    })().catch(() => { if (!cancelled) setError("결제수단을 불러오지 못했어요. 새로고침 후 다시 확인해 주세요."); });
+    })().catch(() => { if (!cancelled) setError("결제수단을 띄우지 못했어요. 화면을 새로 열어 주세요."); });
     return () => { cancelled = true; widgets.current = null; setWidgetReady(false); for (const view of rendered) void view.destroy().catch(() => {}); };
-  }, [id, snapshot?.mode, snapshot?.liveReady, snapshot?.tossUi, snapshot?.order?.status === "paid"]);
+  }, [id, snapshot?.mode, snapshot?.liveReady, snapshot?.tossUi, snapshot?.order?.status === "paid", snapshot?.price]);
+
   useEffect(() => {
     if (remote || !id || !snapshot?.order || snapshot.order.status === "paid") return;
     const timer = setInterval(() => {
       if (document.visibilityState === "visible") void refresh(id).catch(err => setError(err.message));
     }, 10000);
     return () => clearInterval(timer);
-  }, [id, snapshot?.order?.status]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id, snapshot?.order?.status, snapshot?.order?.method]);
+
   async function act(action: "order" | "deposit") {
     if (busy) return;
     setBusy(true); setError("");
     try {
-      const response = await fetch("/api/saju-grade", { method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${id}` },
-        body: JSON.stringify({ action, depositor: depositor.trim(), consent, input: savedInput(id) }),
+      const input = direct ? undefined : savedResultInput(id);
+      const token = currentCouponToken(id);
+      if (action === "order" && direct) {
+        try { writeMarker(id, { couponToken: token ?? null }); } catch { /* noop */ }
+      }
+      const response = await fetch("/api/saju-grade", {
+        method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${id}` },
+        body: JSON.stringify({
+          action, consent, depositor: depositor.trim() || undefined, input, couponToken: token,
+        }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error);
-      try { localStorage.setItem(`saju-grade-order:${id}`, JSON.stringify(data.order)); } catch {}
+      try { localStorage.setItem(`saju-grade-order:${id}`, JSON.stringify(data.order)); } catch { /* noop */ }
       if (action === "order" && data.order.method === "toss" && data.order.status !== "paid") {
-        setSnapshot(previous => previous ? { ...previous, order: data.order } : previous);
+        setSnapshot(previous => previous ? {
+          ...previous, order: data.order,
+          ...(typeof data.price === "number" ? { price: data.price, listPrice: data.listPrice ?? previous.listPrice, discount: data.discount ?? previous.discount, couponApplied: data.couponApplied ?? previous.couponApplied } : {}),
+        } : previous);
         await payCard(id, data.order);
         return;
       }
       await refresh(id);
       window.scrollTo({ top: 0, behavior: "instant" });
-    } catch (err) { setError(err instanceof Error ? err.message : "주문 처리에 실패했어요. 다시 시도해 주세요."); }
-    finally { setBusy(false); }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "주문 처리에 실패했어요. 다시 시도해 주세요.");
+    } finally { setBusy(false); }
   }
+
   const order = snapshot?.order;
   const paid = order?.status === "paid";
   const reported = order?.status === "deposit_reported";
   const live = snapshot?.mode === "live";
-  const ready = live ? snapshot.liveReady && snapshot.tossUi !== null && (snapshot.tossUi !== "widget" || widgetReady) : snapshot?.bank.ready;
-  return <div className={styles.page}>
-    <nav className={styles.nav}><Link href={`/products/saju-grade/result${id ? `#${id}` : ""}`}>‹ 무료 결과</Link><span>명운록 · 정통 사주</span></nav>
+  const price = snapshot?.price ?? (coupon ? SAJU_GRADE_COUPON_PRICE : SAJU_GRADE_PRICE);
+  const listPrice = snapshot?.listPrice ?? SAJU_GRADE_PRICE;
+  const couponApplied = snapshot?.couponApplied ?? !!coupon;
+  const ready = live
+    ? snapshot?.liveReady && snapshot?.tossUi !== null && (snapshot?.tossUi !== "widget" || widgetReady)
+    : snapshot?.bank.ready;
+  const directPayStage = !paid && direct && !order;
+  const birthStage = paid && direct && !snapshot?.chapters;
+  const receipt = id ? readReceipt(id) : {};
+  const navHref = direct ? "/products/saju-grade" : `/products/saju-grade/result${id ? `#${id}` : ""}`;
+
+  return <div className={styles.page} data-grade-checkout={direct ? "direct" : "free"} data-grade-price={price}
+    data-grade-coupon={couponApplied ? "applied" : "none"} data-grade-phase={!snapshot ? "loading" : birthStage ? "birth" : paid ? "paid" : "pay"}>
+    <nav className={styles.nav}><Link href={navHref}>{direct ? "‹ 사주 등급" : "‹ 무료 결과"}</Link><span>명운록 · 정통 사주</span></nav>
     {error && <p role="alert" className={styles.error}>{error}</p>}
     {!snapshot ? <div className={styles.card}>
-      <h1 className={styles.title}>{error ? "결과를 확인해 주세요" : "결과를 불러오고 있어요"}</h1>
-      <Link href="/products/saju-grade" className={`${styles.button} mt-6`}>무료 등급 확인하기</Link>
-    </div> : <>
-      <p className={styles.kicker}>命運錄 · {snapshot.typeName}</p>
+      <h1 className={styles.title}>{error ? "결제 정보를 확인해 주세요" : "불러오고 있어요"}</h1>
+      {confirming && <p className={styles.lead}>카드결제 승인을 확인하고 있어요…</p>}
+      <Link href="/products/saju-grade" className={`${styles.button} mt-6`}>사주 등급으로 돌아가기</Link>
+    </div> : birthStage && order ? <>
+      <span className={styles.status}>결제 완료 · 생년월일 입력 대기</span>
+      <h1 className={`font-myeongjo ${styles.title}`}>결제가 끝났어요.<br />이제 생년월일시만</h1>
+      <p className={styles.lead}>주문번호 {order.id}<br />확인 금액 {won(order.amount)} · {order.method === "toss" ? "카드결제" : "무통장 입금"}{order.confirmedAt ? ` · 승인 ${new Date(order.confirmedAt).toLocaleString("ko-KR")}` : ""}</p>
+      <SajuGradeDirectBirthForm
+        sessionId={id}
+        couponToken={currentCouponToken(id)}
+        paymentKey={receipt.paymentKey ?? ""}
+        orderId={order.id}
+        depositor={depositor || undefined}
+        onDone={next => {
+          try { writeMarker(id, { completedAt: Date.now() }); } catch { /* noop */ }
+          setSnapshot(next as Snapshot);
+          setError("");
+          window.scrollTo({ top: 0, behavior: "instant" });
+        }} />
+      <footer className={styles.business}>
+        <p>{businessInfo.companyName} · 대표 {businessInfo.representative}<br />사업자등록번호 {businessInfo.businessNumber}<br />통신판매업 신고 {businessInfo.mailOrderNumber}<br />{businessInfo.address}</p>
+        <p className="mt-3">고객센터 <a href={`mailto:${businessInfo.email}`}>{businessInfo.email}</a><br /><a href={`tel:${businessInfo.phone}`}>{businessInfo.phone}</a></p>
+      </footer>
+    </> : <>
+      <p className={styles.kicker}>命運錄 · {snapshot.typeName || "사주 등급 전체 풀이"}</p>
       {paid ? <>
         <span className={styles.status}>{order.method === "toss" ? "카드결제 승인 완료" : "입금 확인 완료"} · 전체 풀이 해금</span>
         <h1 className={`font-myeongjo ${styles.title}`}>{snapshot.person}님의<br />다섯 장을 엽니다</h1>
-        <p className={styles.lead}>주문번호 {order.id}<br />확인 금액 {won(order.amount)} · {order.method === "toss" ? "카드결제" : "무통장 입금"}</p>
+        <p className={styles.lead}>주문번호 {order.id}<br />확인 금액 {won(order.amount)} · {order.method === "toss" ? "카드결제" : "무통장 입금"}{couponApplied ? ` (10,000원 쿠폰 · 정가 ${won(listPrice)})` : ""}</p>
         {order.confirmedAt && <p className={styles.lead}>승인 상태: 완료 · 승인 시각 {new Date(order.confirmedAt).toLocaleString("ko-KR")}</p>}
-        <p className={styles.notice}>원국 지표에 바탕을 둔 규칙 기반 풀이입니다. 미래의 수익·만남·사건을 보장하지 않습니다.</p>
         {snapshot.chapters?.map((chapter, index) => <section className={`${styles.card} ${styles.paper}`} key={chapter.title}>
           <p>第 {index + 1} 章</p><h2 className="font-myeongjo">{chapter.title}</h2>
           {chapter.paragraphs.map(paragraph => <p key={paragraph}>{paragraph}</p>)}
         </section>)}
+        <p className={styles.smallNotice}>이 결과지는 사주 원국의 지표를 토대로 쓴 참고용 풀이입니다.</p>
       </> : order?.method === "toss" ? <>
         <span className={styles.status}>주문번호 발급 · 카드 승인 전</span>
         <h1 className={`font-myeongjo ${styles.title}`}>카드결제를<br />진행해 주세요</h1>
@@ -199,29 +347,45 @@ export function SajuGradeCheckout({ remote = false }: { remote?: boolean }) {
             void navigator.clipboard?.writeText(window.location.href).then(() => setError("주문 확인 주소를 복사했어요. 주소를 가진 분은 이 결과에 접근할 수 있으니 안전하게 보관해 주세요.")).catch(() => setError("주소창의 링크를 직접 저장해 주세요."));
           }}>주문 확인 주소 복사</button>
         </section>
+      </> : directPayStage ? <>
+        <h1 className={`font-myeongjo ${styles.title}`}>먼저 결제하고<br />생년월일은 나중에</h1>
+        <p className={styles.lead}>결제가 끝나면 생년월일시만 넣으면 됩니다.<br />만세력으로 여덟 글자를 계산해 유료 결과지 다섯 장을 바로 열어 드립니다.</p>
+        <section className={styles.card}><h2 className="font-myeongjo">결제하면 바로 열리는 다섯 장</h2>
+          <ol className={styles.chapters}>{GRADE_CHAPTERS.map(([title, description], index) => <li key={title}><strong>0{index + 1} · {title}</strong><span>{description}</span></li>)}</ol>
+          <p>다섯 장 모두 결제 뒤 입력하는 생년월일시로 계산한 원국을 바탕으로 씁니다.</p>
+        </section>
+        <section className={styles.card}><h2>가격과 제공 방식</h2>
+          {couponApplied && <p className={styles.couponLine} data-grade-coupon-line><span>10,000원 쿠폰 적용</span><del>{won(listPrice)}</del><strong>{won(price)}</strong></p>}
+          <div className={styles.price}>{won(price)}</div><p>부가세 포함 · 1회 구매 · 정기 결제 없음<br />{live ? "카드 승인 후 결과지 다섯 장을 바로 엽니다." : "결제 확인 후 결과지 다섯 장을 엽니다."}</p>
+          <label className={styles.label} htmlFor="grade-depositor">{live ? "주문자명" : "입금자명"} <span className={styles.optional}>(선택)</span><input className={styles.input} id="grade-depositor" autoComplete="name" maxLength={60} placeholder="비워도 됩니다" value={depositor} onChange={e => { setDepositor(e.target.value); depositorRef.current = e.target.value; }} /></label>
+          <label className={styles.consent}><input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} /><span>상품 내용, {live ? "카드결제" : "무통장 입금"} 방식, <Link href="/legal/refund-policy" className="underline" target="_blank">환불정책</Link>을 확인했으며, 결제 확인 후 콘텐츠 제공에 동의합니다.</span></label>
+          {!live && !ready && <p className={styles.notice}>입금 계좌를 준비하고 있습니다. 지금은 주문을 접수하거나 입금을 받을 수 없어요. 고객센터로 문의해 주세요.</p>}
+        </section>
+        <section className={styles.card}><h2>환불과 문의</h2><p>구매·이용 가능일로부터 7일 이내 청약철회를 요청할 수 있습니다. 디지털 콘텐츠 제공 개시 후에는 제한될 수 있으며, 이중 결제·서비스 미제공은 고객센터로 문의해 주세요.</p><p>결제 완료 전에는 유료 콘텐츠가 제공되지 않습니다. 정확한 적용 범위와 처리 일정은 <Link href="/legal/refund-policy" className="underline">환불정책 전문</Link>에서 확인하세요.</p></section>
       </> : <>
         <h1 className={`font-myeongjo ${styles.title}`}>{snapshot.person}님의 사주,<br />그다음 다섯 장</h1>
         <p className={styles.lead}>무료로 확인한 유형에서 한 걸음 더.<br />돈·일·관계의 선택을 구체적인 실천으로 이어갑니다. 생년월일을 다시 입력하지 않아도 됩니다.</p>
-        <section className={styles.card}><h2 className="font-myeongjo">입금 확인 후 풀리는 것</h2>
+        <section className={styles.card}><h2 className="font-myeongjo">결제 완료 즉시 열리는 것</h2>
           <ol className={styles.chapters}>{GRADE_CHAPTERS.map(([title, description], index) => <li key={title}><strong>0{index + 1} · {title}</strong><span>{description}</span></li>)}</ol>
-          <p>원국 지표를 해석한 규칙 기반 리포트입니다. 특정 연도의 수익이나 미래 사건을 예측·보장하지 않습니다.</p>
+          <p>다섯 장 모두 무료로 확인한 원국을 바탕으로 이어 씁니다.</p>
         </section>
         <section className={styles.card}><h2>잠금 전과 후</h2>
-          <table className={styles.compare}><thead><tr><th>내용</th><th>무료 결과</th><th>입금 확인 후</th></tr></thead><tbody>
+          <table className={styles.compare}><thead><tr><th>내용</th><th>무료 결과</th><th>결제 완료 후</th></tr></thead><tbody>
             <tr><td>유형·원국·잠재력</td><td>공개</td><td>그대로 보관</td></tr>
             <tr><td>다섯 장의 풀이</td><td>잠금</td><td>전체 열람</td></tr>
             <tr><td>상황별 실천 방법</td><td>미리보기</td><td>장별 안내</td></tr>
           </tbody></table>
         </section>
-        <section className={`${styles.card} ${styles.paper}`}><h2>구매 후기</h2><p>첫 구매 후기를 기다리고 있어요. 검증된 후기가 등록되면 이곳에서 확인할 수 있습니다.</p></section>
-        <section className={styles.card}><h2>가격과 제공 방식</h2><div className={styles.price}>{won(SAJU_GRADE_PRICE)}</div><p>부가세 포함 · 1회 구매 · 정기 결제 없음<br />{live ? "카드 승인" : "무통장 입금 확인"} 후 현재 결과의 다섯 장을 열람합니다.</p>
-          <label className={styles.label} htmlFor="grade-depositor">{live ? "주문자명" : "입금자명"}<input className={styles.input} id="grade-depositor" autoComplete="name" maxLength={60} value={depositor} onChange={e => setDepositor(e.target.value)} /></label>
+        <section className={styles.card}><h2>가격과 제공 방식</h2>
+          {couponApplied && <p className={styles.couponLine} data-grade-coupon-line><span>10,000원 쿠폰 적용</span><del>{won(listPrice)}</del><strong>{won(price)}</strong></p>}
+          <div className={styles.price}>{won(price)}</div><p>부가세 포함 · 1회 구매 · 정기 결제 없음<br />{live ? "카드 승인 후 현재 결과의 다섯 장을 바로 열람합니다." : "결제 확인 후 현재 결과의 다섯 장을 열람합니다."}</p>
+          <label className={styles.label} htmlFor="grade-depositor">{live ? "주문자명" : "입금자명"}<input className={styles.input} id="grade-depositor" autoComplete="name" maxLength={60} value={depositor} onChange={e => { setDepositor(e.target.value); depositorRef.current = e.target.value; }} /></label>
           <label className={styles.consent}><input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} /><span>상품 내용, {live ? "카드결제" : "무통장 입금"} 방식, <Link href="/legal/refund-policy" className="underline" target="_blank">환불정책</Link>을 확인했으며, 결제 확인 후 콘텐츠 제공에 동의합니다.</span></label>
-          {!ready && <p className={styles.notice}>{live ? "카드결제를 준비하고 있습니다. 아직 결제를 받을 수 없어요." : "입금 계좌를 준비하고 있습니다. 지금은 주문을 접수하거나 입금을 받을 수 없어요."} 고객센터로 문의해 주세요.</p>}
+          {!live && !ready && <p className={styles.notice}>입금 계좌를 준비하고 있습니다. 지금은 주문을 접수하거나 입금을 받을 수 없어요. 고객센터로 문의해 주세요.</p>}
         </section>
-        <section className={styles.card}><h2>환불과 문의</h2><p>구매·이용 가능일로부터 7일 이내 청약철회를 요청할 수 있습니다. 디지털 콘텐츠 제공 개시 후에는 제한될 수 있으며, 중복 입금·서비스 미제공은 고객센터로 문의해 주세요.</p><p>입금 확인 전에는 유료 콘텐츠가 제공되지 않습니다. 정확한 적용 범위와 처리 일정은 <Link href="/legal/refund-policy" className="underline">환불정책 전문</Link>에서 확인하세요.</p></section>
+        <section className={styles.card}><h2>환불과 문의</h2><p>구매·이용 가능일로부터 7일 이내 청약철회를 요청할 수 있습니다. 디지털 콘텐츠 제공 개시 후에는 제한될 수 있으며, 이중 결제·서비스 미제공은 고객센터로 문의해 주세요.</p><p>결제 완료 전에는 유료 콘텐츠가 제공되지 않습니다. 정확한 적용 범위와 처리 일정은 <Link href="/legal/refund-policy" className="underline">환불정책 전문</Link>에서 확인하세요.</p></section>
       </>}
-      {!paid && live && snapshot.tossUi === "widget" && <section className={styles.card} aria-label="카드결제 수단과 약관">
+      {!paid && live && snapshot.tossUi === "widget" && <section className={styles.card} aria-label="카드결제 수단과 약관" data-grade-widget>
         <h2>결제수단 선택</h2><div id="saju-grade-payment-methods" /><div id="saju-grade-agreement" />
       </section>}
       <footer className={styles.business}>
@@ -231,15 +395,15 @@ export function SajuGradeCheckout({ remote = false }: { remote?: boolean }) {
         <div className={styles.links}><a href="https://www.ftc.go.kr/bizCommPop.do?wrkr_no=2711302065" target="_blank" rel="noreferrer">공정위 사업자 정보 확인 ↗</a><Link href="/legal/terms">이용약관</Link><Link href="/legal/privacy">개인정보처리방침</Link><Link href="/legal/refund-policy">환불정책</Link></div>
       </footer>
       {!paid && <aside className={styles.sticky} aria-label="결제 진행">
-        <p>{order ? "결제 확인 전까지 전체 풀이 잠금 유지" : `${won(SAJU_GRADE_PRICE)} · ${live ? "카드결제" : "무통장 입금"} · 확인 후 해금`}</p>
+        <p>{order ? "결제 확인 전까지 전체 풀이 잠금 유지" : `${won(price)} · ${live ? "카드결제" : "무통장 입금"} · 확인 후 해금`}</p>
         {order?.method === "toss" ? <button className={styles.button} disabled={busy || !ready} onClick={() => {
           setBusy(true); void payCard(id, order).catch(err => setError(err.message)).finally(() => setBusy(false));
         }}>{busy ? "확인 중…" : "카드결제 진행"}</button> : reported ? <button className={styles.button} disabled={busy} onClick={() => {
           setBusy(true); void refresh(id).catch(err => setError(err.message)).finally(() => setBusy(false));
-        }}>{busy ? "확인 중…" : "입금 확인 상태 조회"}</button> : <button className={styles.button}
-          disabled={busy || !ready || (!order && (!consent || !depositor.trim()))}
+        }}>{busy ? "확인 중…" : "입금 확인 상태 조회"}</button> : <button className={styles.button} data-grade-order-button
+          disabled={busy || !ready || (!order && (!consent || (!direct && !depositor.trim())))}
           onClick={() => void act(order ? "deposit" : "order")}>
-          {busy ? "처리 중…" : order ? "입금했어요 · 확인 요청" : ready ? (live ? "카드결제로 주문하기" : "무통장 입금으로 주문하기") : live ? "카드결제 준비 중" : "입금 계좌 준비 중"}
+          {busy ? "처리 중…" : order ? "입금했어요 · 확인 요청" : live ? `${direct ? `${won(price)} ` : ""}카드결제로 주문하기` : "무통장 입금으로 주문하기"}
         </button>}
       </aside>}
     </>}

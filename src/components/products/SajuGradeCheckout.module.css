@@ -26,7 +26,7 @@
 .button:disabled { opacity: .5; cursor: default; }
 .button:focus-visible, .input:focus-visible { outline: 2px solid #F7F2E7; outline-offset: 3px; }
 .secondary { margin-top: 12px; border-color: #66542E; background: transparent; color: #E5C16C; }
-.sticky { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); z-index: 40; width: 100%; max-width: 448px; padding: 10px 16px calc(12px + env(safe-area-inset-bottom)); background: #0D0C0AF5; border-top: 1px solid #66542E; }
+.sticky { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); z-index: 40; width: 100%; max-width: 448px; padding: 10px 16px calc(12px + env(safe-area-inset-bottom)); background: #0D0B09; border-top: 1px solid #66542E; box-shadow: 0 -8px 24px rgba(0,0,0,.55); }
 .sticky p { margin-bottom: 8px; font-size: 12px; color: #D7CEBD; text-align: center; }
 .detail { display: grid; gap: 14px; margin-top: 20px; }
 .detail dt { font-size: 12px; color: #BCA881; }
@@ -36,3 +36,28 @@
 .business { margin-top: 32px; padding-top: 24px; border-top: 1px solid #403827; font-size: 12px; line-height: 1.9; color: #BFB29C; }
 .business a { text-decoration: underline; text-underline-offset: 3px; }
 .links { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 14px; }
+.couponLine { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; margin-top: 12px; padding: 10px 12px; border: 1px solid #8E2F22; border-radius: 8px; background: rgba(184,67,51,.14); font-size: 13px; color: #F7E1CB; }
+.couponLine span { padding: 2px 7px; border-radius: 4px; background: #B84333; color: #FFF6E8; font-size: 11px; font-weight: 800; }
+.couponLine del { color: #BCA881; font-size: 12px; }
+.couponLine strong { margin-left: auto; color: #F4DD9E; font-size: 18px; font-weight: 800; }
+.optional { color: #BCA881; font-size: 12px; font-weight: 400; }
+.birthCard { margin-top: 26px; padding: 22px 18px; border: 1px solid #66542E; border-radius: 12px; background: linear-gradient(135deg,#211D15,#141310); }
+.birthCard h2 { font-size: 21px; line-height: 1.6; font-weight: 700; }
+.birthCard .lead { margin-top: 8px; }
+.formGrid { display: grid; gap: 16px; margin-top: 18px; }
+.field { display: grid; gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0; font-size: 13px; font-weight: 600; color: #F7F2E7; }
+.field legend { margin-bottom: 8px; padding: 0; }
+.field > label > span em, .field > span em { color: #BCA881; font-style: normal; font-weight: 400; }
+.toggle { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.toggleBtn { min-height: 44px; padding: 8px; border: 1px solid #66542E; border-radius: 8px; background: transparent; color: #BCA881; font-size: 14px; font-weight: 500; cursor: pointer; }
+.toggleOn { border-color: #E5C16C; background: rgba(229,193,108,.14); color: #F4DD9E; box-shadow: inset 0 0 0 1px rgba(229,193,108,.35); }
+.timeRow { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.timeRow .input { flex: 1; margin-top: 0; }
+.checkboxRow { display: inline-flex; flex-shrink: 0; align-items: center; gap: 7px; font-size: 12px; font-weight: 400; color: #D7CEBD; cursor: pointer; }
+.checkboxRow input { width: 17px; height: 17px; accent-color: #E5C16C; }
+.formHint { margin: 0; font-size: 12px; font-weight: 400; line-height: 1.5; color: #E7A394; }
+.birthSubmit { margin-top: 22px; }
+.birthNote { margin-top: 12px; text-align: center; font-size: 11.5px; line-height: 1.7; color: #BCA881; }
+@media (max-width: 360px) { .timeRow { flex-wrap: wrap; } .checkboxRow { min-height: 32px; } }
+
+.smallNotice { margin: 22px 0 8px; font-size: 11.5px; line-height: 1.8; color: #9C917D; text-align: center; }

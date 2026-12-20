@@ -1,5 +1,9 @@
 // 가격은 무료 결과·주문 생성·입금 검증에 공통 사용한다.
 export const SAJU_GRADE_PRICE = 34_900;
+// 10,000원 쿠폰: 서버가 서명한 쿠폰 토큰이 있을 때만 이 금액이 허용된다.
+export const SAJU_GRADE_COUPON_CODE = "MYEONGUNROK10000";
+export const SAJU_GRADE_COUPON_DISCOUNT = 10_000;
+export const SAJU_GRADE_COUPON_PRICE = SAJU_GRADE_PRICE - SAJU_GRADE_COUPON_DISCOUNT;
 export const CHECKOUT_MODE: "manual" | "live" = "manual";
 export function gradeCheckoutMode(): "manual" | "live" {
   const mode = process.env.SAJU_GRADE_CHECKOUT_MODE;

@@ -11,7 +11,7 @@ export type GradeOrder = {
   status: "awaiting" | "awaiting_deposit" | "deposit_reported" | "paid";
   reportedAt?: string; confirmedAt?: string; confirmationReference?: string;
 };
-export type GradeRecord = { input: GradeResultInput; createdAt: string; order?: GradeOrder };
+export type GradeRecord = { input?: GradeResultInput; createdAt: string; order?: GradeOrder };
 // TODO(운영): 전용 DB·인증·보존/삭제 정책으로 교체. 기존 운영 Supabase는 사용하지 않는다.
 const root = path.join(process.cwd(), ".local-data", "saju-grade");
 const validId = /^[0-9a-f-]{36}$/i;
@@ -53,19 +53,43 @@ export async function createGradeResult(input: GradeResultInput) {
   return locked(async () => {
     const existing = await readGradeRecord(input.sessionId);
     if (!existing) await save(input.sessionId, { input, createdAt: new Date().toISOString() });
+    // 선결제(바로 결제)로 먼저 만든 주문 기록에 생년월일 결과를 나중에 붙인다.
+    else if (!existing.input) { existing.input = input; await save(input.sessionId, existing); }
     return input.sessionId;
   });
 }
-export async function createGradeOrder(id: string, depositor: string, method: GradeOrder["method"] = "manual") {
+export async function saveGradeInput(id: string, input: GradeResultInput) {
+  return locked(async () => {
+    const record = await readGradeRecord(id);
+    if (!record) throw new Error("주문을 찾을 수 없습니다.");
+    if (!record.input) { record.input = input; await save(id, record); }
+    return record;
+  });
+}
+export async function createGradeOrder(id: string, depositor: string, method: GradeOrder["method"] = "manual", amount: number = SAJU_GRADE_PRICE) {
   return locked(async () => {
     const record = await readGradeRecord(id);
     if (!record) throw new Error("무료 결과를 찾을 수 없습니다.");
     if (!record.order) {
-      record.order = { id: `SG-${randomUUID()}`, amount: SAJU_GRADE_PRICE, depositor, method,
-        createdAt: new Date().toISOString(), status: "awaiting_deposit" };
+      record.order = { id: `SG-${randomUUID()}`, amount, depositor, method,
+        createdAt: new Date().toISOString(), status: method === "toss" ? "awaiting" : "awaiting_deposit" };
       await save(id, record);
     }
     return record.order;
+  });
+}
+/** 선결제(바로 결제) 세션: 무료 결과 입력 없이 주문만 먼저 만든다. 생년월일은 결제 후에 붙는다. */
+export async function createDirectGradeOrder(id: string, depositor: string, method: GradeOrder["method"] = "manual", amount: number = SAJU_GRADE_PRICE) {
+  return locked(async () => {
+    const record = await readGradeRecord(id);
+    if (record?.order) return record.order;
+    const next: GradeRecord = {
+      createdAt: new Date().toISOString(),
+      order: { id: `SG-${randomUUID()}`, amount, depositor, method,
+        createdAt: new Date().toISOString(), status: method === "toss" ? "awaiting" : "awaiting_deposit" },
+    };
+    await save(id, next);
+    return next.order!;
   });
 }
 export async function reportGradeDeposit(id: string) {
@@ -120,5 +144,5 @@ export async function listGradeOrders() {
   const files = (await readdir(root)).filter(f => f.endsWith(".json"));
   const records = await Promise.all(files.map(f => readGradeRecord(f.slice(0, -5))));
   return records.filter((r): r is GradeRecord & { order: GradeOrder } => !!r?.order)
-    .map(r => ({ resultId: r.input.sessionId, ...r.order }));
+    .map(r => ({ resultId: r.input?.sessionId ?? "", ...r.order }));
 }
