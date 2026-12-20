@@ -10,8 +10,10 @@
 
 import Script from "next/script";
 import { usePathname, useSearchParams } from "next/navigation";
-import { Suspense, useEffect } from "react";
-import { pageview } from "@/lib/analytics";
+import { Suspense, useEffect, useState } from "react";
+import { captureCampaign } from "@/lib/campaign-attribution";
+import { metaPixelEnabled } from "@/lib/meta-pixel";
+import { flushMetaEvents, pageview } from "@/lib/analytics";
 
 // Clarity 프로젝트 ID 는 **비밀이 아니다** — 이 스크립트 태그로 사이트 HTML 에 그대로 실려 나간다.
 // 그래서 Vercel 환경변수(형님 로그인 필요)를 기다리지 않고 기본값을 코드에 둔다.
@@ -24,6 +26,7 @@ function RouteChangeTracker() {
   const pathname = usePathname();
   const search = useSearchParams();
   useEffect(() => {
+    captureCampaign();
     const qs = search?.toString();
     pageview(pathname + (qs ? `?${qs}` : ""));
   }, [pathname, search]);
@@ -32,6 +35,8 @@ function RouteChangeTracker() {
 
 export function Analytics() {
   const pathname = usePathname();
+  const [metaAllowed, setMetaAllowed] = useState(false);
+  useEffect(() => { setMetaAllowed(metaPixelEnabled()); }, [pathname]);
   if (pathname.startsWith("/dev/") || process.env.NODE_ENV !== "production") return null;
   const thirdParty = process.env.NEXT_PUBLIC_VERCEL_ENV !== "preview";
   return (
@@ -41,9 +46,13 @@ export function Analytics() {
           {`(function(c,l,a,r,i,t,y){c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);})(window,document,"clarity","script","${CLARITY_ID}");`}
         </Script>
       )}
-      {thirdParty && META_PIXEL_ID && (
-        <Script id="meta-pixel-init" strategy="afterInteractive">
-          {`!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');fbq('init','${META_PIXEL_ID}');fbq('track','PageView');`}
+      {metaAllowed && META_PIXEL_ID && (
+        <Script id="meta-pixel-init" strategy="lazyOnload" onReady={() => {
+          // Next invokes onReady before appending inline script children.
+          // Wait until the bootstrap has installed fbq before draining the queue.
+          queueMicrotask(flushMetaEvents);
+        }}>
+          {`!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');fbq('set','autoConfig',false,'${META_PIXEL_ID}');fbq('init','${META_PIXEL_ID}');`}
         </Script>
       )}
       <Suspense fallback={null}>

@@ -91,7 +91,8 @@ export function buildMetaEvent(row: PurchaseTrackingRow) {
       ...(subject ? { external_id: [createHash("sha256").update(subject).digest("hex")] } : {}),
       ...(typeof ctx.ua === "string" ? { client_user_agent: ctx.ua } : {}),
     },
-    custom_data: { value: row.amount, currency: "KRW", content_ids: [row.product_slug], content_type: "product" },
+    custom_data: { value: row.amount, currency: "KRW", content_ids: [row.product_slug], content_type: "product",
+      ...(row.product_slug === "saju-grade" ? { content_name: "saju-grade" } : {}) },
   };
 }
 

@@ -124,7 +124,9 @@ export const kimjungchul = localFont({
 
 // 진행 표시(10/10)·생년월일 입력처럼 자릿수가 흔들리면 안 되는 곳
 export const jetbrainsMono = JetBrains_Mono({
-  weight: ["400", "500"],
+  // Google's static 400/500 response now uses extensionless /l/font URLs,
+  // which Next 15's font loader cannot parse. Variable WOFF2 retains both weights.
+  weight: "variable",
   subsets: ["latin"],
   display: "swap",
   variable: "--font-mono",

@@ -2,12 +2,14 @@
 
 import { useState, type ComponentProps } from "react";
 import { SajuWizard } from "@/components/saju/SajuWizard";
+import { useCampaignAttribution } from "@/hooks/useCampaignAttribution";
 import styles from "./SajuGrade.module.css";
 
 type Phase = "intro" | "form" | "result";
 type Props = Omit<ComponentProps<typeof SajuWizard>, "onGradePhase" | "onGradeBack">;
 
 export function SajuGradeFunnel(props: Props) {
+  useCampaignAttribution();
   const [phase, setPhase] = useState<Phase>(props.demo ? "result" : "intro");
 
   return <div className={`world-sangun mx-auto w-full max-w-[560px] ${styles.page}`} data-grade-phase={phase}>
