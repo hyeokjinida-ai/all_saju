@@ -151,3 +151,53 @@ assert.notEqual(build({}, gapView).freeReadings![0].hook, build().freeReadings![
 assert.ok(!JSON.stringify([highest, lowest, build({}, gapView), male, female]).includes("undefined"));
 console.log("사주 등급 풀이 검증 통과: 시주 미상·실제 글자 개수·5장 무료 풀이·변수 3개·대운 시점·5파트·등급/일간 변주·결측");
 console.log("v4 검증 통과: 잠재력 8지표·점수 범위·풀이별 출현 확률·6글자 확률 계산·결정론");
+
+// v5: 모든 분기에서 20문단의 강조는 짧은 구절 1~2개이며 보조 문구에는 섞이지 않는다.
+const emphasisCases = [reading, build({}, sixLetterView), highest, lowest, male, female];
+for (const [char, element] of [["甲", "wood"], ["乙", "wood"], ["丙", "fire"], ["丁", "fire"], ["戊", "earth"], ["己", "earth"], ["庚", "metal"], ["辛", "metal"], ["壬", "water"], ["癸", "water"]] as const) {
+  const customView: ResultView = { ...sixLetterView, pillars: sixLetterView.pillars.map(p => p.isDay
+    ? { ...p, gan: { ...p.gan, char, element } } : p) };
+  for (const strength of ["신약", "태왕", "중화", "미확인"]) {
+    for (const dominant of ["bigyeop", "siksang", "jaeseong", "gwanseong", "inseong"] as const) {
+      for (const jaeseong of [0, 1, 3]) {
+        emphasisCases.push(build({ sinStrength: { strength }, sipseong: { summary: { [dominant]: 4, jaeseong } } }, customView));
+      }
+    }
+  }
+}
+const eightLetterView: ResultView = { ...view, pillars: [
+  { label: "태어난 시", gan: { char: "壬", read: "임", element: "water" }, ji: { char: "申", read: "신", element: "metal" } },
+  ...sixLetterView.pillars.filter(p => p.gan.char !== "?"),
+] };
+for (const summary of [{}, { jaeseong: 1 }, { jaeseong: 3 }, { bigyeop: 4 }, { siksang: 4 }]) {
+  emphasisCases.push(build({ sipseong: { summary } }, eightLetterView));
+  emphasisCases.push(build({ ...readingInput, sipseong: { summary }, sinStrength: { strength: "신약" } }, eightLetterView));
+}
+const evenView: ResultView = { ...eightLetterView, pillars: eightLetterView.pillars.map(p => p.ji.char === "戌"
+  ? { ...p, ji: { char: "亥", read: "해", element: "water" } } : p) };
+emphasisCases.push(build({}, evenView));
+for (const name of ["겁살", "재살", "천살", "지살", "년살", "월살", "망신살", "육해살"]) {
+  emphasisCases.push(build({ sibisinsals: [{ name, formed: true }],
+    hapchung: [relation("충"), relation("천간합"), relation("육합")] }, balanced));
+}
+let emphasizedParagraphs = 0;
+for (const grade of emphasisCases) {
+  assert.equal(grade.freeReadings!.length, 5);
+  for (const chapter of grade.freeReadings!) {
+    assert.equal(chapter.paragraphs.length, 4);
+    for (const field of [chapter.mask, chapter.lead, chapter.chanceNote]) assert.ok(!field.includes("**"));
+    for (const text of [...chapter.paragraphs, chapter.hook]) {
+      const clean = text.replace(/\*\*[^*]+\*\*/g, "");
+      assert.ok(!clean.includes("*"), `강조 미닫힘: ${chapter.key}: ${text}`);
+    }
+    for (const text of chapter.paragraphs) {
+      const phrases = [...text.matchAll(/\*\*([^*]+)\*\*/g)];
+      assert.ok(phrases.length >= 1 && phrases.length <= 2, `강조 1~2쌍: ${chapter.key}: ${text}`);
+      const plain = text.replace(/\*\*/g, "");
+      const markedLength = phrases.reduce((sum, match) => sum + match[1].length, 0);
+      assert.ok(markedLength < plain.length * .6, `강조 60% 미만: ${chapter.key}: ${text}`);
+      emphasizedParagraphs++;
+    }
+  }
+}
+console.log(`v5 검증 통과: ${emphasisCases.length}개 표본·${emphasizedParagraphs}문단 강조 균형·1~2쌍·60% 미만·보조 문구 무강조`);

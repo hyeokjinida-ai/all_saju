@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { PillarChart } from "@/components/saju/PillarChart";
 import { ELEMENT_META, type ResultView, type ElementKey } from "@/lib/saju/result-view";
@@ -70,6 +70,13 @@ function MaskedText({ text }: { text: string }) {
   return <>{text.split("███").map((part, i) => <span key={i}>{i > 0 && <span className={styles.mask} aria-label="잠긴 내용">███</span>}{part}</span>)}</>;
 }
 
+function EmphasisText({ text }: { text: string }) {
+  return <>{text.split(/(\*\*[^*]+\*\*)/g).map((part, i) =>
+    part.startsWith("**") && part.endsWith("**")
+      ? <strong key={i} className={styles.keyEmphasis}>{part.slice(2, -2)}</strong>
+      : part)}</>;
+}
+
 function MaskedLine({ text }: { text: string }) {
   return <div className={styles.masked}>
     <p><span aria-hidden="true">🔒 </span><MaskedText text={text} /></p>
@@ -100,13 +107,25 @@ export function SajuGradeTeaser({ grade, loading, name, birthDate, price, compar
   const [mounted, setMounted] = useState(false);
   const [sampleSec, setSampleSec] = useState(SAMPLE_SOCIAL_PROOF.timerStartSeconds);
   const [barH, setBarH] = useState(0);
+  const [showBar, setShowBar] = useState(false);
+  const articleRef = useRef<HTMLElement>(null);
   const barRef = useRef<HTMLElement>(null);
+  const chartFillId = useId();
   useEffect(() => {
     setMounted(true);
     // 샘플 카운트다운은 00:00에서 멈추며 다시 시작하지 않는다.
     const timer = setInterval(() => setSampleSec(s => Math.max(0, s - 1)), 1000);
     return () => clearInterval(timer);
   }, []);
+  useEffect(() => {
+    const article = articleRef.current;
+    if (!article) { setShowBar(false); return; }
+    const observer = new IntersectionObserver(([entry]) => setShowBar(entry.isIntersecting), {
+      root: null, threshold: 0,
+    });
+    observer.observe(article);
+    return () => observer.disconnect();
+  }, [loading, grade]);
   useEffect(() => {
     const bar = barRef.current;
     if (!bar) return;
@@ -115,7 +134,7 @@ export function SajuGradeTeaser({ grade, loading, name, birthDate, price, compar
     const observer = new ResizeObserver(measure);
     observer.observe(bar);
     return () => observer.disconnect();
-  }, [mounted, loading, grade]);
+  }, [mounted, showBar]);
 
   if (loading) return <p role="status" className="py-8 text-center text-bone-soft">만세력으로 당신의 사주를 펼치고 있어요…</p>;
   if (!grade) return <p role="status" className="font-myeongjo py-6 text-center text-[13px] leading-[1.9] text-bone-soft">지금은 무료 유형을 불러오지 못했어요.<br />잠시 뒤 다시 시도해 주세요.</p>;
@@ -136,7 +155,7 @@ export function SajuGradeTeaser({ grade, loading, name, birthDate, price, compar
   const totalItems = reportParts.reduce((sum, part) => sum + part.solved.length, 0);
 
   return (
-    <article className={`world-sangun ${styles.page} ${styles.result}`} data-saju-grade={grade.tier}>
+    <article ref={articleRef} className={`world-sangun ${styles.page} ${styles.result}`} data-saju-grade={grade.tier}>
       <header className={styles.resultHero}>
         <span className={`font-brush ${styles.seal}`} aria-hidden="true">命</span>
         <h2 className="font-myeongjo mt-5 text-[20px] font-bold text-bone">{name ? `${name}님의` : "당신의"} 사주 원본 분석</h2>
@@ -160,9 +179,9 @@ export function SajuGradeTeaser({ grade, loading, name, birthDate, price, compar
           <p className={styles.paperEyebrow}>— 命 式 —</p>
           <h3 id="grade-chart" className={styles.paperTitle}>사주팔자</h3>
           <p className={`mb-5 mt-2 ${styles.note}`}>천간과 지지 · 오행 · 십성 · 12운성</p>
-          {shown.length > 0 && <PillarChart shown={shown} rows={chartRows} />}
+          {shown.length > 0 && <div className={styles.paperChart}><PillarChart shown={shown} rows={chartRows} /></div>}
           {shown.length > 0 && shown.length < 4 && <p className={`mt-3 ${styles.note}`}>태어난 시각을 몰라 시주를 제외한 {shown.length * 2}글자로 풀이합니다.</p>}
-          <div className="mt-6 grid grid-cols-5 gap-2" aria-label="오행 분포">{grade.ohaeng.map(o => <div key={o.key} className="text-center"><p className="font-myeongjo text-[18px]" style={{ color: PAPER_ELEMENT_TEXT[o.key as ElementKey] }}>{o.hanja}</p><p className="mt-1 text-[15px] text-gold-soft">{o.ko}<br />{o.count}개</p><div className={`mt-2 ${styles.bar}`}><div className="h-full" style={{ width: `${total ? o.count / total * 100 : 0}%`, background: ELEMENT_META[o.key as ElementKey]?.bar }} /></div></div>)}</div>
+          <div className="mt-6 grid grid-cols-5 gap-2" aria-label="오행 분포">{grade.ohaeng.map(o => <div key={o.key} className="text-center"><p className="font-myeongjo text-[20px]" style={{ color: PAPER_ELEMENT_TEXT[o.key as ElementKey] }}>{o.hanja}</p><p className="mt-1 text-[15px] text-gold-soft">{o.ko}<br />{o.count}개</p><div className={`mt-2 ${styles.bar}`}><div className="h-full" style={{ width: `${total ? o.count / total * 100 : 0}%`, background: ELEMENT_META[o.key as ElementKey]?.bar }} /></div></div>)}</div>
           <h4 className="mt-7 text-[13px] font-semibold text-bone">12신살 · 귀인</h4>
           {grade.sinsal.length > 0 ? <ul className="mt-3 flex flex-wrap gap-2">{grade.sinsal.map(s => <li key={s} className="rounded-full border border-gold-line bg-[#c4a66c0a] px-3 py-1.5 text-[11px] text-gold-bright">{s}</li>)}</ul> : <p className={`mt-2 ${styles.note}`}>현재 확인된 신살이 없습니다.</p>}
         </section>
@@ -192,7 +211,7 @@ export function SajuGradeTeaser({ grade, loading, name, birthDate, price, compar
           <h3 id="grade-star" className={styles.paperTitle}>{person}{name ? "님" : ""}께 새겨진 여덟 글자의 지도</h3>
           <p className={styles.paperLead}>{person}{name ? "님이" : "이"} 타고난 명(命), 이제 첫 장을 엽니다.</p>
           <LetterTiles shown={shown} />
-          <p className={styles.starReadBox}><span>여덟 글자를 한 문장으로 읽으면</span>{grade.freeReadings?.[0]?.hook ?? grade.typeLine}</p>
+          <p className={styles.starReadBox}><span>여덟 글자를 한 문장으로 읽으면</span><EmphasisText text={grade.freeReadings?.[0]?.hook ?? grade.typeLine} /></p>
         </section>
 
         {(grade.freeReadings ?? []).map(reading => <section key={reading.key} className={styles.paperSection} aria-labelledby={`grade-reading-${reading.key}`}>
@@ -200,8 +219,8 @@ export function SajuGradeTeaser({ grade, loading, name, birthDate, price, compar
           <h3 id={`grade-reading-${reading.key}`} className={styles.paperTitle}>{reading.title}</h3>
           <p className={styles.paperLead}>{reading.lead}</p>
           <LetterTiles shown={shown} focusElements={reading.focusElements} label={`${reading.title}에 영향을 주는 글자`} />
-          {reading.hook && <p className={styles.paperHook}>{reading.hook}</p>}
-          <div className="space-y-3">{reading.paragraphs.map((p, i) => <p key={i} className={styles.paperBody}>{p}</p>)}</div>
+          {reading.hook && <p className={styles.paperHook}><EmphasisText text={reading.hook} /></p>}
+          <div className={styles.paperBodyList}>{reading.paragraphs.map((p, i) => <p key={i} className={styles.paperBody}><EmphasisText text={p} /></p>)}</div>
           <MaskedLine text={reading.mask} />
           <p className={styles.paperChance}>이 조합의 출현 확률 <strong>{reading.chancePercent}%</strong><br /><span>{reading.chanceNote}</span></p>
         </section>)}
@@ -224,17 +243,27 @@ export function SajuGradeTeaser({ grade, loading, name, birthDate, price, compar
           <h4 className="font-myeongjo mt-3 text-[22px] font-bold text-bone">시기별 재산 흐름</h4>
           <div className={styles.lockedChart} aria-label="재산 흐름은 잠금 상태이며, 그래프는 형식 예시입니다">
             <svg viewBox="0 0 300 120" preserveAspectRatio="none" aria-hidden="true">
-              <path d="M24 99 C52 99 68 32 108 32 S160 78 186 78 S244 14 276 14" fill="none" stroke="#d7b86c" strokeWidth="3" />
-              <g fill="#d7b86c"><circle cx="24" cy="99" r="4" /><circle cx="108" cy="32" r="4" /><circle cx="186" cy="78" r="4" /><circle cx="276" cy="14" r="4" /></g>
+              <defs><linearGradient id={chartFillId} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#e8c96a" stopOpacity=".45" />
+                <stop offset="100%" stopColor="#e8c96a" stopOpacity="0" />
+              </linearGradient></defs>
+              <path d="M0 24 H300 M0 54 H300 M0 84 H300" fill="none" stroke="#e8c96a" strokeOpacity=".12" strokeDasharray="3 5" />
+              <path d="M0 119 H300" stroke="#e8c96a" strokeOpacity=".25" />
+              <path d="M24 99 C52 99 68 32 108 32 S160 78 186 78 S244 14 276 14 L276 120 H24 Z" fill={`url(#${chartFillId})`} />
+              <path d="M24 99 C52 99 68 32 108 32 S160 78 186 78 S244 14 276 14" fill="none" stroke="#e8c96a" strokeWidth="2.5" className={styles.chartCurve} />
+              {[[24, 99], [108, 32], [186, 78], [276, 14]].map(([cx, cy]) => <g key={cx}>
+                <circle cx={cx} cy={cy} r="8" fill="#e8c96a" fillOpacity=".18" />
+                <circle cx={cx} cy={cy} r="4" fill="#e8c96a" stroke="#302619" strokeWidth="1.5" />
+              </g>)}
             </svg>
             <span className={styles.chartPill} style={{ left: "8%", top: "53%" }}>현재</span>
             <span className={styles.chartPill} style={{ left: "36%", top: "4%" }}>10년 뒤</span>
             <span className={styles.chartPill} style={{ left: "62%", top: "74%" }}>20년 뒤</span>
             <span className={styles.chartPill} style={{ left: "92%", top: "-10%" }}>30년 뒤</span>
-            <span className={styles.lockBadge}>🔒 흐름 분석 잠금</span>
+            <span className={styles.lockBadge}><span aria-hidden="true">🔒</span> 흐름 분석 잠금</span>
           </div>
           <p className={styles.note}>그래프는 형식 예시입니다 · 실제 금액을 표시한 것이 아닙니다.</p>
-          <p className="font-myeongjo mt-5 text-[15px] text-gold-bright">+ {grade.typeName} 전용 풀이</p>
+          <p className={`font-myeongjo ${styles.checkTitle}`}>+ {grade.typeName} 전용 풀이</p>
           <ul className={styles.checks}>{["30년 뒤 내 자산의 최대 규모", "재산을 두 배로 불리는 분배 전략", "손잡으면 재산이 무너지는 악연", "돈이 따라붙는 투자 성공 시기"].map(t => <li key={t}>{t}</li>)}</ul>
         </div>
         <div className={styles.preview}>
@@ -244,7 +273,7 @@ export function SajuGradeTeaser({ grade, loading, name, birthDate, price, compar
             {(years.length ? years.map(y => `${y}년`) : ["잠금", "잠금", "잠금", "잠금"]).map((label, i) => <li key={i}>{label}<span className="mt-3 block text-[13px]" aria-hidden="true">🔒</span></li>)}
           </ol>
           <p className={styles.note}>{years.length ? "만세력에서 확인한 대운 시작 연도입니다. 상세 흐름은 전체 풀이에서 열립니다." : "대운 시작 연도가 확인되지 않아 연도와 흐름을 표시하지 않습니다."}</p>
-          <p className="font-myeongjo mt-5 text-[15px] text-gold-bright">+ {grade.typeName} 전용 풀이</p>
+          <p className={`font-myeongjo ${styles.checkTitle}`}>+ {grade.typeName} 전용 풀이</p>
           <ul className={styles.checks}>{["취업운이 열리는 절호의 시기", "결혼하기 좋은 시기", "무엇을 해도 풀리는 행운의 시기", "크게 다칠 수 있는 사고 시기"].map(t => <li key={t}>{t}</li>)}</ul>
         </div>
       </section>
@@ -262,7 +291,7 @@ export function SajuGradeTeaser({ grade, loading, name, birthDate, price, compar
       <section className={styles.proposal} aria-labelledby="grade-secrets">
         <p className={`font-myeongjo ${styles.eyebrow}`}>— 명운록의 마지막 제안 —</p>
         <h3 id="grade-secrets" className={`font-myeongjo mt-5 ${styles.resultTitle}`}>{person}{name ? "님" : ""} 사주엔<br />4가지 비밀이 잠겨 있습니다</h3>
-        <ol className={styles.secretGrid}>{(grade.secrets ?? ["일간의 의미", "오행의 작용", "신살의 발현", "십성의 흐름"]).map(t => <li key={t} className={styles.secretTile}>{t}</li>)}</ol>
+        <ol className={styles.secretGrid}>{(grade.secrets ?? ["일간의 의미", "오행의 작용", "신살의 발현", "십성의 흐름"]).map((t, i) => <li key={t} className={styles.secretTile}><span className={styles.secretNo}>0{i + 1}</span><span>{t}</span></li>)}</ol>
         <p className={`mt-5 ${styles.body}`}>이 4가지로 풀리는 이야기는 총 3개.<br />그중 1개 이야기의 앞부분만 읽으셨습니다.</p>
         <div className={styles.proposalOffer}>
           <p className={styles.timerPill} data-sample-timer>⏰ {mmss} · 단 1회 한정</p>
@@ -341,7 +370,7 @@ export function SajuGradeTeaser({ grade, loading, name, birthDate, price, compar
         </div>
       </section>
 
-      {mounted && createPortal(<>
+      {mounted && showBar && createPortal(<>
         <div aria-hidden="true" data-saju-sticky-spacer style={{ height: barH }} />
         <aside ref={barRef} className={`world-sangun ${styles.stickyBuy}`} aria-label="전체 풀이 구매 고정바" data-saju-sticky="sample">
           <div className={styles.stickyTimer} data-sample-timer><span aria-hidden="true">⏰</span> <strong>{mmss}</strong> · 단 1회 한정</div>

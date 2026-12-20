@@ -24,6 +24,7 @@ import { DetailBoundary } from "@/components/products/DetailBoundary";
 import type { SajuTeaser } from "@/lib/saju/teaser";
 import type { SajuGrade } from "@/lib/saju/grade";
 import { SajuGradeTeaser } from "@/components/products/SajuGradeTeaser";
+import gradeStyles from "@/components/products/SajuGrade.module.css";
 import type { PartnerFace } from "@/lib/saju/partner-face";
 import type { ResultView } from "@/lib/saju/result-view";
 import { WebtoonPage, type WebtoonCutData } from "@/components/webtoon/WebtoonPage";
@@ -105,6 +106,9 @@ export type BundleOption = {
 
 // 단일 상품 직접 구매 위저드 — 입력을 모아 바로 주문을 생성한다.
 type Props = {
+  /** 사주 등급의 한 화면 입력 → 단독 결과 전환에만 사용한다. */
+  onGradePhase?: (phase: "form" | "result") => void;
+  onGradeBack?: () => void;
   productId: string;
   productSlug: string;
   productName: string;
@@ -417,6 +421,8 @@ export function SajuWizard({
   jiknyeoAssets,
   coldOpen = false,
   reviews = [],
+  onGradePhase,
+  onGradeBack,
 }: Props) {
   const imm = variant === "immersive";
   const [personalData, setPersonalData] = useState<SangunPersonalData | null>(null);
@@ -554,7 +560,7 @@ export function SajuWizard({
     birthTime: "",
     timeUnknown: demo?.timeUnknown ?? false,
     gender: demo?.gender ?? "",
-    calendar: demo?.calendar ?? "",
+    calendar: demo?.calendar ?? (productSlug === "saju-grade" ? "solar" : ""),
     partner: demo?.partner ?? "",
     relationship: demo?.relationship ?? "",
     job: demo?.job ?? "",
@@ -575,6 +581,7 @@ export function SajuWizard({
         // 새 항목(인연 방향·연애·직업)이 없던 시절의 저장본도 그대로 복원되게 기본값을 채운다
         setForm({
           ...draft.form,
+          calendar: productSlug === "saju-grade" ? draft.form.calendar || "solar" : draft.form.calendar,
           concernText: draft.form.concernText ?? "",
           partner: draft.form.partner ?? "",
           relationship: draft.form.relationship ?? "",
@@ -783,6 +790,7 @@ export function SajuWizard({
   // Enter 키로 다음
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
+      if (productSlug === "saju-grade") return; // 빠른 폼은 네이티브 submit 으로만 전송한다.
       if (e.key === "Enter" && !e.isComposing && canNext() && step < total - 1) {
         if (emailGate) e.preventDefault();
         next();
@@ -790,7 +798,7 @@ export function SajuWizard({
     };
     window.addEventListener("keydown", h);
     return () => window.removeEventListener("keydown", h);
-  }, [canNext, next, step, emailGate]);
+  }, [canNext, next, step, emailGate, productSlug]);
 
   function payload() {
     const concerns = [
@@ -1164,6 +1172,91 @@ export function SajuWizard({
     step === teaserStep
       ? "pointer-events-none fixed left-1/2 top-0 z-0 h-[100svh] w-full max-w-md -translate-x-1/2 overflow-hidden"
       : "contents";
+
+  useEffect(() => {
+    if (productSlug !== "saju-grade") return;
+    onGradePhase?.(demo || (step === teaserStep && !teaserLoading) ? "result" : "form");
+  }, [productSlug, demo, step, teaserStep, teaserLoading, onGradePhase]);
+
+  if (productSlug === "saju-grade") {
+    const resultReady = step === teaserStep && !teaserLoading;
+    const valid = isValidBirth(birthRaw) && !!form.birthDate && !!form.gender && !!form.calendar;
+    return <div className={`world-sangun ${resultReady || demo ? gradeStyles.gradeResult : gradeStyles.gradeFormRoot}`}>
+      {resultReady ? <SajuGradeTeaser grade={grade} loading={false} name={form.name.trim()}
+        birthDate={form.birthDate} price={price} compareAtPrice={compareAtPrice}
+        onBuyClick={openPaySheet} payInView={payActionInView} pillars={pillars} chartRows={teaser?.chartRows} />
+      : demo ? <p role="status" className={gradeStyles.demoLoading}>만세력에서 여덟 글자를 꺼내는 중이에요…</p>
+      : <form className={gradeStyles.quickForm} aria-labelledby="grade-form-title" aria-busy={teaserLoading}
+        onSubmit={e => { e.preventDefault(); if (valid && !teaserLoading) void loadTeaser(); }}>
+        <div className={gradeStyles.formHead}>
+          <button type="button" className={gradeStyles.formBack} aria-label="처음 화면으로 돌아가기"
+            disabled={teaserLoading} onClick={onGradeBack}>‹</button>
+          <p className={gradeStyles.eyebrow}>命 · 사주 등급 확인</p>
+          <h1 id="grade-form-title" className={`font-myeongjo ${gradeStyles.formTitle}`}>사주 등급 확인</h1>
+          <p className={gradeStyles.formSubtitle}>30초면 끝나요. 생일과 태어난 시간만 알려주세요.</p>
+        </div>
+        <fieldset disabled={teaserLoading} className={gradeStyles.formFields}>
+          <div className={gradeStyles.formField}>
+            <label htmlFor="grade-name">이름 <span>(선택)</span></label>
+            <input id="grade-name" type="text" autoComplete="given-name" placeholder="예: 박지수"
+              value={form.name} onChange={e => up("name", e.target.value)} />
+          </div>
+          <fieldset className={gradeStyles.formField}>
+            <legend>성별</legend>
+            <div className={gradeStyles.formToggle}>{([["male", "남자"], ["female", "여자"]] as const).map(([value, label]) =>
+              <button key={value} type="button" aria-pressed={form.gender === value}
+                onClick={() => up("gender", value)}>{label}</button>)}</div>
+          </fieldset>
+          <div className={gradeStyles.formField}>
+            <label htmlFor="grade-birth">생년월일</label>
+            <input id="grade-birth" type="text" inputMode="numeric" placeholder="1994.06.15" maxLength={10}
+              aria-describedby={birthRaw.length > 0 && !isValidBirth(birthRaw) ? "grade-birth-hint" : undefined}
+              aria-invalid={birthRaw.length === 8 && !isValidBirth(birthRaw)} value={fmtBirth(birthRaw)}
+              onChange={e => {
+                const digits = e.target.value.replace(/\D/g, "").slice(0, 8);
+                setBirthRaw(digits);
+                up("birthDate", digits.length === 8 && isValidBirth(digits)
+                  ? `${digits.slice(0, 4)}-${digits.slice(4, 6)}-${digits.slice(6, 8)}` : "");
+              }} />
+            {birthRaw.length > 0 && birthRaw.length < 8 && <p id="grade-birth-hint" className={gradeStyles.formHint}>
+              숫자 여덟 자리(연4 · 월2 · 일2)를 이어서 입력해 주세요</p>}
+            {birthRaw.length === 8 && !isValidBirth(birthRaw) && <p id="grade-birth-hint" className={gradeStyles.formHint}>
+              올바른 날짜가 아니에요</p>}
+            <div className={gradeStyles.formToggle} aria-label="생일 달력">{([["solar", "양력"], ["lunar", "음력"]] as const).map(([value, label]) =>
+              <button key={value} type="button" aria-pressed={form.calendar === value}
+                onClick={() => up("calendar", value)}>{label}</button>)}</div>
+          </div>
+          <div className={gradeStyles.formField}>
+            <label htmlFor="grade-time">태어난 시간</label>
+            <div className={gradeStyles.timeRow}>
+              <input id="grade-time" type="time" value={form.birthTime} disabled={form.timeUnknown || teaserLoading}
+                onChange={e => up("birthTime", e.target.value)} />
+              <label className={gradeStyles.timeUnknown} htmlFor="grade-time-unknown">
+                <input id="grade-time-unknown" type="checkbox" checked={form.timeUnknown}
+                  onChange={e => up("timeUnknown", e.target.checked)} />태어난 시간 몰라요
+              </label>
+            </div>
+          </div>
+        </fieldset>
+        <button type="submit" disabled={!valid || teaserLoading} className={gradeStyles.cta}>
+          {teaserLoading ? <span role="status">만세력으로 여덟 글자를 꺼내는 중이에요…</span>
+            : <>무료로 내 사주 등급 보기 <span aria-hidden="true">→</span></>}
+        </button>
+        <p className={gradeStyles.formPrivacy}>입력하신 정보는 사주 풀이에만 사용돼요.</p>
+      </form>}
+      <PaySheet open={payOpen} onClose={() => {
+        try {
+          track("pay_close", { slug: productSlug, email_started: guestEmail.length > 0,
+            email_valid: guestEmailValid, value: effectivePrice });
+        } catch {}
+        setPayOpen(false);
+      }} dark={true} sangun={false}
+        totalDiscount={checkoutSummary(selected.price, selected.compareAtPrice, isLoggedIn).totalDiscount}
+        busy={submitting}>
+        {renderPayPanel()}
+      </PaySheet>
+    </div>;
+  }
 
   return (
     <div

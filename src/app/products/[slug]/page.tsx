@@ -17,7 +17,7 @@ import { JiknyeoStory } from "@/components/products/JiknyeoStory";
 import { ProductViewBeacon } from "@/components/analytics/ProductViewBeacon";
 import { JiknyeoDetail } from "@/components/products/JiknyeoDetail";
 import { GyeonuLanding } from "@/components/products/GyeonuLanding";
-import { SajuGradeLanding } from "@/components/products/SajuGradeLanding";
+import { SajuGradeFunnel } from "@/components/products/SajuGradeFunnel";
 import { readJiknyeoAssets } from "@/lib/jiknyeo-assets";
 import { getProductReviews, type ProductReview } from "@/lib/home-data";
 import { formatKRW, formatDate } from "@/lib/utils";
@@ -423,10 +423,20 @@ export default async function ProductDetailPage({
 
       {/* 전용 웹툰 랜딩(페이지 전체) / 나머지: 기존 템플릿 */}
       {isSajuGrade ? (
-        <SajuGradeLanding priceLabel={formatKRW(product.price)}
-          compareLabel={product.compare_at_price ? formatKRW(product.compare_at_price) : undefined}>
-          {startSection}
-        </SajuGradeLanding>
+        <SajuGradeFunnel
+          productId={product.id}
+          productSlug={product.slug}
+          productName={product.name}
+          price={product.price}
+          compareAtPrice={product.compare_at_price ?? null}
+          bundles={bundles}
+          isLoggedIn={!!user}
+          initialConcerns={concernPreset ? [concernPreset] : undefined}
+          webtoonCuts={webtoonCuts}
+          coldOpen={coldOpen}
+          demo={demo}
+          jiknyeoAssets={jiknyeoAssets}
+        />
       ) : isMarriage ? (
         // 결혼: 청월당 상세페이지 시공법(타입 대비·글로우·네온 가림·크림 밴드)을 그대로 옮긴 랜딩.
         // 위저드는 이 페이지 하단(#start)에 있고 CTA 가 거기로 내린다.
