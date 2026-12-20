@@ -44,7 +44,7 @@ export function SajuGradeLanding({ priceLabel, compareLabel, children }: {
       </header>
 
       <section className={`${styles.section} ${styles.rarity}`} aria-labelledby="grade-rarity">
-        <p className={`font-myeongjo ${styles.eyebrow}`}>— 天 機 —</p>
+        <p className={`font-myeongjo ${styles.eyebrow}`}>— 天 命 —</p>
         <h2 id="grade-rarity" className={`font-myeongjo ${styles.heading}`}>하늘이 내린<br />사주를 찾습니다.</h2>
         <p className={`mt-3 ${styles.body}`}>당신의 사주는 얼마나 희소할까요?</p>
         <div className={styles.gauge} aria-label="흔한 사주 0%에서 희귀 사주 100%까지, 상위 3.9% 위치 표시">
