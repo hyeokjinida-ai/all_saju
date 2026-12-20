@@ -85,7 +85,7 @@ export async function POST(request: NextRequest) {
       // 기존 토스 승인 모듈 재사용. 기존 /api/orders/confirm의 운영 DB 쓰기는 호출하지 않는다.
       const confirmed = await confirmTossPayment({ orderId, amount, paymentKey });
       if (!confirmed.ok) return reply({ error: confirmed.error.message }, 402);
-      if (confirmed.data.status !== "DONE" || confirmed.data.orderId !== orderId || confirmed.data.totalAmount !== amount
+      if (confirmed.via !== "direct" || confirmed.data.status !== "DONE" || confirmed.data.orderId !== orderId || confirmed.data.totalAmount !== amount
         || confirmed.data.paymentKey !== paymentKey) return reply({ error: "카드결제 승인이 완료되지 않았습니다." }, 402);
       await confirmGradeCard(id.data, orderId, amount, paymentKey);
       return reply({ paid: true });
