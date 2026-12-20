@@ -3,6 +3,8 @@ import { redirect } from "next/navigation";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { Badge } from "@/components/ui/badge";
 import { formatKRW, formatDate } from "@/lib/utils";
+import { cookies } from "next/headers";
+import { previewEnabled, listPreviewOrders, PREVIEW_COOKIE } from "@/lib/saju/wealth-preview-store";
 
 export const metadata = { title: "결제 내역" };
 
@@ -13,6 +15,22 @@ const STATUS_LABEL: Record<string, string> = {
 };
 
 export default async function MyOrdersPage() {
+  if (previewEnabled()) {
+    const orders = await listPreviewOrders((await cookies()).get(PREVIEW_COOKIE)?.value);
+    return <main className="mx-auto max-w-md px-6 py-10 text-bone min-h-screen">
+      <h1 className="font-myeongjo text-2xl mb-4">주문내역 · 미리보기</h1>
+      <p className="text-sm mb-8">미리보기 · 가상 결제(실제 결제 아님)</p>
+      {!orders.length && <p>이 브라우저의 주문이 아직 없어요.</p>}
+      {orders.map(order => <article key={order.id} className="border-y border-hairline py-6 space-y-4 mb-6">
+        <h2 className="font-myeongjo text-xl">{order.grade && order.wealth ? '사주 등급 + 재물운 사주' : order.wealth ? '재물운 사주' : '사주 등급'}</h2>
+        <p>{formatKRW(order.amount)} · 결제완료 · 미리보기</p>
+        <p className="text-sm">{order.input.birthDate} · {order.input.gender === 'female' ? '여성' : '남성'} · {order.input.calendar === 'lunar' ? '음력' : '양력'} · {order.input.timeUnknown || !order.input.birthTime ? '시각 모름' : order.input.birthTime}</p>
+        {order.grade && <Link className="block underline text-gold-bright" href={`/results/wealth/${order.id}?grade=1`}>사주 등급 보기</Link>}
+        {order.wealth && <Link className="block underline text-gold-bright" href={`/results/wealth/${order.id}`}>재물운 보기</Link>}
+      </article>)}
+      <Link className="underline" href="/products/saju-grade/wealth">재물운 사주</Link>
+    </main>;
+  }
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/login?redirect=/mypage/orders");
