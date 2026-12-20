@@ -63,7 +63,7 @@ const REPORT_TOC = [
 ];
 
 const PAPER_ELEMENT_TEXT: Record<ElementKey, string> = {
-  wood: "#2f6b4a", fire: "#9c3f2a", earth: "#85641c", metal: "#56606c", water: "#36588f",
+  wood: "#2f6b4a", fire: "#9E3B2E", earth: "#85641c", metal: "#56606c", water: "#36588f",
 };
 
 function MaskedText({ text }: { text: string }) {
@@ -163,7 +163,7 @@ export function SajuGradeTeaser({ grade, loading, name, birthDate, price, compar
         <p className={`font-myeongjo ${styles.tier}`}>{grade.typeName}</p>
         <h3 className="font-myeongjo mt-3 text-[18px] font-bold leading-[1.8] text-bone">{grade.typeLine || grade.headline}</h3>
         <p className="mt-4 inline-block rounded-full border border-gold-line px-5 py-1.5 text-[16px] text-gold-bright">상위 {grade.rankPercent}%</p>
-        {dayPillar && <p className="mt-4 inline-block rounded-full bg-white/[.06] px-4 py-2 text-[12px] text-[#cabc9e]">{dayPillar}</p>}
+        {dayPillar && <p className="mt-4 inline-block rounded-full bg-[var(--gold-pale)] px-4 py-2 text-[12px] text-bone-soft">{dayPillar}</p>}
         <p className={`mt-6 ${styles.eyebrow}`}>아래로 <span aria-hidden="true">↓</span></p>
       </header>
 
@@ -183,7 +183,7 @@ export function SajuGradeTeaser({ grade, loading, name, birthDate, price, compar
           {shown.length > 0 && shown.length < 4 && <p className={`mt-3 ${styles.note}`}>태어난 시각을 몰라 시주를 제외한 {shown.length * 2}글자로 풀이합니다.</p>}
           <div className="mt-6 grid grid-cols-5 gap-2" aria-label="오행 분포">{grade.ohaeng.map(o => <div key={o.key} className="text-center"><p className="font-myeongjo text-[20px]" style={{ color: PAPER_ELEMENT_TEXT[o.key as ElementKey] }}>{o.hanja}</p><p className="mt-1 text-[15px] text-gold-soft">{o.ko}<br />{o.count}개</p><div className={`mt-2 ${styles.bar}`}><div className="h-full" style={{ width: `${total ? o.count / total * 100 : 0}%`, background: ELEMENT_META[o.key as ElementKey]?.bar }} /></div></div>)}</div>
           <h4 className="mt-7 text-[13px] font-semibold text-bone">12신살 · 귀인</h4>
-          {grade.sinsal.length > 0 ? <ul className="mt-3 flex flex-wrap gap-2">{grade.sinsal.map(s => <li key={s} className="rounded-full border border-gold-line bg-[#c4a66c0a] px-3 py-1.5 text-[11px] text-gold-bright">{s}</li>)}</ul> : <p className={`mt-2 ${styles.note}`}>현재 확인된 신살이 없습니다.</p>}
+          {grade.sinsal.length > 0 ? <ul className="mt-3 flex flex-wrap gap-2">{grade.sinsal.map(s => <li key={s} className="rounded-full border border-gold-line bg-[var(--gold-pale)] px-3 py-1.5 text-[11px] text-gold-bright">{s}</li>)}</ul> : <p className={`mt-2 ${styles.note}`}>현재 확인된 신살이 없습니다.</p>}
         </section>
 
         <section className={styles.paperSection} aria-labelledby="grade-potential">
@@ -244,16 +244,16 @@ export function SajuGradeTeaser({ grade, loading, name, birthDate, price, compar
           <div className={styles.lockedChart} aria-label="재산 흐름은 잠금 상태이며, 그래프는 형식 예시입니다">
             <svg viewBox="0 0 300 120" preserveAspectRatio="none" aria-hidden="true">
               <defs><linearGradient id={chartFillId} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#e8c96a" stopOpacity=".45" />
-                <stop offset="100%" stopColor="#e8c96a" stopOpacity="0" />
+                <stop offset="0%" stopColor="var(--grade-gold)" stopOpacity=".45" />
+                <stop offset="100%" stopColor="var(--grade-gold)" stopOpacity="0" />
               </linearGradient></defs>
-              <path d="M0 24 H300 M0 54 H300 M0 84 H300" fill="none" stroke="#e8c96a" strokeOpacity=".12" strokeDasharray="3 5" />
-              <path d="M0 119 H300" stroke="#e8c96a" strokeOpacity=".25" />
+              <path d="M0 24 H300 M0 54 H300 M0 84 H300" fill="none" stroke="var(--grade-gold)" strokeOpacity=".10" strokeDasharray="3 5" />
+              <path d="M0 119 H300" stroke="var(--grade-gold)" strokeOpacity=".22" />
               <path d="M24 99 C52 99 68 32 108 32 S160 78 186 78 S244 14 276 14 L276 120 H24 Z" fill={`url(#${chartFillId})`} />
-              <path d="M24 99 C52 99 68 32 108 32 S160 78 186 78 S244 14 276 14" fill="none" stroke="#e8c96a" strokeWidth="2.5" className={styles.chartCurve} />
+              <path d="M24 99 C52 99 68 32 108 32 S160 78 186 78 S244 14 276 14" fill="none" stroke="var(--grade-gold)" strokeWidth="2.5" className={styles.chartCurve} />
               {[[24, 99], [108, 32], [186, 78], [276, 14]].map(([cx, cy]) => <g key={cx}>
-                <circle cx={cx} cy={cy} r="8" fill="#e8c96a" fillOpacity=".18" />
-                <circle cx={cx} cy={cy} r="4" fill="#e8c96a" stroke="#302619" strokeWidth="1.5" />
+                <circle cx={cx} cy={cy} r="8" fill="var(--grade-gold)" fillOpacity=".18" />
+                <circle cx={cx} cy={cy} r="4" fill="var(--grade-gold-bright)" stroke="var(--ink)" strokeWidth="1.5" />
               </g>)}
             </svg>
             <span className={styles.chartPill} style={{ left: "8%", top: "53%" }}>현재</span>
@@ -282,7 +282,7 @@ export function SajuGradeTeaser({ grade, loading, name, birthDate, price, compar
         <div className={styles.comic} style={{ minHeight: 420 }}>
           <Image src="/products/saju-grade/judge.webp" alt="별빛이 피어나는 사주 두루마리에 금빛 인장을 내리는 젊은 도사" width={800} height={1000} sizes="(max-width: 448px) calc(100vw - 40px), 408px" className={styles.comicImage} />
           <div className="relative space-y-5 px-4 py-6">
-            <p className="text-[10px] tracking-[.15em] text-[#e1d1af]">유형 판정관 · 명운록</p>
+            <p className="text-[10px] tracking-[.15em] text-bone-soft">유형 판정관 · 명운록</p>
             {grade.bubbles.map((b, i) => <p key={i} className={`font-myeongjo ${styles.bubble} ${i % 2 ? styles.bubbleRight : ""}`}>{b.text}</p>)}
           </div>
         </div>

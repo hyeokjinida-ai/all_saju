@@ -352,8 +352,8 @@ export function buildGradeNarrative(input: GradeNarrativeInput): SajuGradeNarrat
   const extent = era(input.knownCharCount);
   const bucket = strengthBucket(strength);
   const tier = clampTier(input.tier);
-  const RANK_BY_TIER = [3.9, 9, 18, 33, 52, 74, 92] as const;
-  const tierRank = typeof input.rankPercent === "number" && input.rankPercent > 0 ? input.rankPercent : (RANK_BY_TIER[tier - 1] ?? 52);
+  const RANK_BY_TIER = [4.2, 11, 22, 38, 56, 76, 94] as const;
+  const tierRank = typeof input.rankPercent === "number" && input.rankPercent > 0 ? input.rankPercent : (RANK_BY_TIER[tier - 1] ?? 56);
   const chanceFor = (focus: ElementKey[]) => {
     const focusCount = Math.max(1, input.letterElements.filter(e => focus.includes(e)).length);
     const pct = Math.round(Math.min(99.9, Math.max(0.1, tierRank * focusCount / Math.max(1, input.knownCharCount))) * 10) / 10;

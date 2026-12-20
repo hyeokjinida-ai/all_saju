@@ -34,7 +34,7 @@ export function SajuGradeLanding({ priceLabel, compareLabel, children }: {
         <div>
           <h2 className={`font-myeongjo ${styles.heroHook}`}>나는 몇 등급일까?</h2>
           <p className="mt-2 text-[14px] text-[#e5dccb]">당신의 사주 등급을 알려드립니다.</p>
-          <p className={styles.heroPill}>같은 날 태어나도 사주 등급은 다릅니다<br /><strong>1등급은 상위 3.9%</strong></p>
+          <p className={styles.heroPill}>같은 날 태어나도 사주 등급은 다릅니다<br /><strong>1등급은 상위 4.2%</strong></p>
         </div>
         <div className="mt-6" data-grade-hero-cta>
           <StartLink>무료로 사주등급 확인하기</StartLink>
@@ -47,12 +47,12 @@ export function SajuGradeLanding({ priceLabel, compareLabel, children }: {
         <p className={`font-myeongjo ${styles.eyebrow}`}>— 天 命 —</p>
         <h2 id="grade-rarity" className={`font-myeongjo ${styles.heading}`}>하늘이 내린<br />사주를 찾습니다.</h2>
         <p className={`mt-3 ${styles.body}`}>당신의 사주는 얼마나 희소할까요?</p>
-        <div className={styles.gauge} aria-label="흔한 사주 0%에서 희귀 사주 100%까지, 상위 3.9% 위치 표시">
-          <span className={styles.gaugeMarker}>상위 3.9%</span>
+        <div className={styles.gauge} aria-label="흔한 사주 0%에서 희귀 사주 100%까지, 상위 4.2% 위치 표시">
+          <span className={styles.gaugeMarker}>상위 4.2%</span>
           <div className={styles.gaugeTrack} />
           <div className={styles.gaugeLabels}><span>0% · 흔한 사주</span><span>희귀 사주 · 100%</span></div>
         </div>
-        <p className="my-7 text-[14px] leading-[1.9]">전체 표본에서<br /><strong className="text-[24px] text-gold-bright">상위 3.9%</strong>의 사주가 있습니다.</p>
+        <p className="my-7 text-[14px] leading-[1.9]">전체 표본에서<br /><strong className="text-[24px] text-gold-bright">상위 4.2%</strong>의 사주가 있습니다.</p>
         <StartLink />
         <p className={`mt-4 ${styles.note}`}>상위 %는 본 서비스의 등급 산식에 따른 구간 지표입니다.<br />실제 인구 통계를 의미하지 않습니다.</p>
       </section>
@@ -61,7 +61,7 @@ export function SajuGradeLanding({ priceLabel, compareLabel, children }: {
         <p className={styles.eyebrow}>七 等 級 · 일곱 개의 자리</p>
         <h2 id="grade-ladder-title" className={`font-myeongjo ${styles.heading}`}>같은 날 태어나도<br />사주 등급은 다릅니다</h2>
         <SajuGradeLadder />
-        <p className={`mt-6 ${styles.body}`}><strong className="text-gold-bright">1등급은 상위 3.9%.</strong><br />같은 생일이어도 등급이 갈리는 이유는<br />태어난 시간과 여덟 글자의 짜임입니다.</p>
+        <p className={`mt-6 ${styles.body}`}><strong className="text-gold-bright">1등급은 상위 4.2%.</strong><br />같은 생일이어도 등급이 갈리는 이유는<br />태어난 시간과 여덟 글자의 짜임입니다.</p>
         <p className="font-myeongjo mb-5 mt-6 text-center text-[23px] text-bone">나는 몇 칸일까?</p>
         <StartLink />
       </section>
@@ -73,7 +73,7 @@ export function SajuGradeLanding({ priceLabel, compareLabel, children }: {
         </div>
         <div className={styles.comic}>
           <Image src="/products/saju-grade/comic.webp" alt="같은 생일인데 1등급 금룡과 5등급 잉어로 갈린 두 친구" width={1200} height={900} sizes="(max-width: 448px) 100vw, 448px" className={styles.comicImage} />
-          <p className={`font-myeongjo absolute left-5 top-5 ${styles.bubble}`}>나 1990년 5월 15일생.<br /><strong className="text-[#976b22]">1등급 용</strong> 나왔어!</p>
+          <p className={`font-myeongjo absolute left-5 top-5 ${styles.bubble}`}>나 1992년 8월 14일생.<br /><strong className="text-[#976b22]">1등급 용</strong> 나왔어!</p>
           <p className={`font-myeongjo absolute bottom-8 right-5 ${styles.bubble} ${styles.bubbleRight}`}>뭐? 나도 같은 날인데<br />왜 <strong className="text-[#53697d]">5등급 잉어</strong>야?!</p>
         </div>
         <div className={`${styles.comic} mt-1`} style={{ aspectRatio: "4 / 5", minHeight: 0 }}>

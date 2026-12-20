@@ -25,7 +25,7 @@ export function SajuGradeFunnel(props: Props) {
         <div>
           <h2 className={`font-myeongjo ${styles.heroHook}`}>나는 몇 등급일까?</h2>
           <p className="mt-2 text-[14px] text-[#e5dccb]">당신의 사주 등급을 알려드립니다.</p>
-          <p className={styles.heroPill}>같은 날 태어나도 사주 등급은 다릅니다<br /><strong>1등급은 상위 3.9%</strong></p>
+          <p className={styles.heroPill}>같은 날 태어나도 사주 등급은 다릅니다<br /><strong>1등급은 상위 4.2%</strong></p>
         </div>
         <div className="mt-6">
           <button type="button" className={styles.cta} data-grade-hero-cta onClick={() => setPhase("form")}>

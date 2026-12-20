@@ -38,13 +38,13 @@ export type SajuGrade = {
 };
 
 const TIERS = [
-  { min: 90, animal: "용", hanja: "龍", rankPercent: 3.9, headline: "하늘로 오르는 용 — 타고난 기운이 크게 트이는 사주", verdict: "여러 기운이 어우러져 크게 펼칠 바탕이 있어요. 좋은 때를 알아보고 꾸준히 움직이면 강점을 살릴 수 있어요." },
-  { min: 82, animal: "봉황", hanja: "鳳", rankPercent: 9, headline: "날개를 펴는 봉황 — 내 빛깔로 높이 오르는 사주", verdict: "타고난 강점과 조화를 함께 갖춘 자리예요. 자신에게 맞는 방향을 정할 때 가진 힘이 더 잘 드러나요." },
-  { min: 72, animal: "호랑이", hanja: "虎", rankPercent: 18, headline: "산을 지키는 호랑이 — 기운이 크게 트이는 자리", verdict: "자신만의 힘으로 길을 넓혀갈 바탕이 있어요. 강점을 살리고 치우친 기운을 돌보면 한결 단단해져요." },
-  { min: 61, animal: "거북", hanja: "龜", rankPercent: 33, headline: "길을 아는 거북 — 쌓을수록 단단해지는 사주", verdict: "서두르기보다 자기 속도를 지킬 때 힘이 쌓이는 자리예요. 부족한 기운을 살피며 꾸준히 나아가는 것이 좋아요." },
-  { min: 49, animal: "잉어", hanja: "鯉", rankPercent: 52, headline: "물길을 거스르는 잉어 — 때를 만나 도약하는 사주", verdict: "아직 펼치지 않은 가능성을 품고 있는 자리예요. 내게 맞는 환경과 흐름을 만나면 강점을 더 잘 쓸 수 있어요." },
-  { min: 37, animal: "참새", hanja: "雀", rankPercent: 74, headline: "새벽을 여는 참새 — 작은 날갯짓으로 길을 여는 사주", verdict: "작은 실천을 이어가며 내 자리를 넓혀가는 사주예요. 치우친 기운을 보완하는 습관이 좋은 바탕이 돼요." },
-  { min: 20, animal: "메기", hanja: "鯰", rankPercent: 92, headline: "물속에서 때를 기다리는 메기 — 채우는 만큼 오르는 사주", verdict: "가능성이 아직 물속에 잠겨 있는 자리예요. 부족한 기운을 채우고 자기에게 맞는 때를 준비해 보세요." },
+  { min: 90, animal: "용", hanja: "龍", rankPercent: 4.2, headline: "하늘로 오르는 용 — 타고난 기운이 크게 트이는 사주", verdict: "여러 기운이 어우러져 크게 펼칠 바탕이 있어요. 좋은 때를 알아보고 꾸준히 움직이면 강점을 살릴 수 있어요." },
+  { min: 82, animal: "봉황", hanja: "鳳", rankPercent: 11, headline: "날개를 펴는 봉황 — 내 빛깔로 높이 오르는 사주", verdict: "타고난 강점과 조화를 함께 갖춘 자리예요. 자신에게 맞는 방향을 정할 때 가진 힘이 더 잘 드러나요." },
+  { min: 72, animal: "호랑이", hanja: "虎", rankPercent: 22, headline: "산을 지키는 호랑이 — 기운이 크게 트이는 자리", verdict: "자신만의 힘으로 길을 넓혀갈 바탕이 있어요. 강점을 살리고 치우친 기운을 돌보면 한결 단단해져요." },
+  { min: 61, animal: "거북", hanja: "龜", rankPercent: 38, headline: "길을 아는 거북 — 쌓을수록 단단해지는 사주", verdict: "서두르기보다 자기 속도를 지킬 때 힘이 쌓이는 자리예요. 부족한 기운을 살피며 꾸준히 나아가는 것이 좋아요." },
+  { min: 49, animal: "잉어", hanja: "鯉", rankPercent: 56, headline: "물길을 거스르는 잉어 — 때를 만나 도약하는 사주", verdict: "아직 펼치지 않은 가능성을 품고 있는 자리예요. 내게 맞는 환경과 흐름을 만나면 강점을 더 잘 쓸 수 있어요." },
+  { min: 37, animal: "참새", hanja: "雀", rankPercent: 76, headline: "새벽을 여는 참새 — 작은 날갯짓으로 길을 여는 사주", verdict: "작은 실천을 이어가며 내 자리를 넓혀가는 사주예요. 치우친 기운을 보완하는 습관이 좋은 바탕이 돼요." },
+  { min: 20, animal: "메기", hanja: "鯰", rankPercent: 94, headline: "물속에서 때를 기다리는 메기 — 채우는 만큼 오르는 사주", verdict: "가능성이 아직 물속에 잠겨 있는 자리예요. 부족한 기운을 채우고 자기에게 맞는 때를 준비해 보세요." },
 ] as const;
 
 // 티어 1~7 순서의 유형 한 줄 총평 (GRADE_TYPE_NAMES 와 같은 순서).

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { buildSajuGrade } from "../src/lib/saju/grade";
+import { buildSajuGrade, SAJU_GRADE_LADDER } from "../src/lib/saju/grade";
+import { buildGradeNarrative, type GradeNarrativeInput } from "../src/lib/saju/grade-reading";
 import type { ResultView } from "../src/lib/saju/result-view";
 import type { SajuAnalysisResponse } from "../src/lib/saju/saju-api";
 
@@ -45,6 +46,8 @@ const high: SajuAnalysisResponse = {
 }; // balanced + high = 101 (클램프 전)
 assert.equal(build(high, balanced).score, 98);
 const expectedTier = (score: number) => score >= 90 ? 1 : score >= 82 ? 2 : score >= 72 ? 3 : score >= 61 ? 4 : score >= 49 ? 5 : score >= 37 ? 6 : 7;
+const expectedRanks = [4.2, 11, 22, 38, 56, 76, 94];
+assert.deepEqual(SAJU_GRADE_LADDER.map(t => t.rankPercent), expectedRanks, "명운록 7티어 상위 %");
 let checked = 0;
 const seen = new Set<string>();
 for (const target of [90, 89, 82, 81, 72, 71, 61, 60, 49, 48, 37, 36, 20]) {
@@ -56,6 +59,9 @@ for (const target of [90, 89, 82, 81, 72, 71, 61, 60, 49, 48, 37, 36, 20]) {
     sibisinsals: Array.from({ length: harmful }, () => ({ name: "겁살", formed: true })) }, balanced);
   assert.equal(grade.score, target);
   assert.equal(grade.tier, expectedTier(target));
+  assert.equal(grade.rankPercent, expectedRanks[grade.tier - 1]);
+  assert.deepEqual(grade.ladder.map(t => t.rankPercent), expectedRanks);
+  assert.doesNotMatch(JSON.stringify(grade), /상위 3\.9|3\.9%|1990(?:년\s*5월\s*15일|[.-]0?5[.-]15)/);
   seen.add(grade.typeName);
   assert.equal(grade.ladder.filter(r => r.mine).length, 1);
   assert.equal(grade.ladder.find(r => r.mine)?.tier, grade.tier);
@@ -106,6 +112,8 @@ assert.ok(reading.freeReadings!.every(r => typeof r.chancePercent === "number" &
 assert.ok(new Set(reading.freeReadings!.map(r => r.chancePercent)).size >= 2);
 assert.equal(reading.freeReadings![0].chancePercent, Math.round(reading.rankPercent * 3 / 6 * 10) / 10, "확인된 6글자 중 영향 글자 3개와 등급 상한으로 확률 계산");
 assert.equal(reading.freeReadings![2].chancePercent, Math.round(reading.rankPercent / 6 * 10) / 10, "영향 글자가 없을 때 최소 1개로 계산");
+assert.equal(reading.rankPercent, 38);
+assert.deepEqual(reading.freeReadings!.slice(0, 3).map(r => r.chancePercent), [19, 31.7, 6.3], "데모 38% × 3/6·5/6·1/6, 소수 첫째 자리 반올림");
 assert.deepEqual(build(readingInput, sixLetterView), build(readingInput, sixLetterView), "시주 미상에서도 확률을 포함한 전체 결과가 결정론적");
 assert.match(reading.freeReadings![0].lead, /확인된 6글자 중 3글자/);
 assert.match(reading.freeReadings![1].lead, /확인된 6글자 중 5글자/);
@@ -182,6 +190,8 @@ for (const name of ["겁살", "재살", "천살", "지살", "년살", "월살", 
 }
 let emphasizedParagraphs = 0;
 for (const grade of emphasisCases) {
+  assert.equal(grade.rankPercent, expectedRanks[grade.tier - 1]);
+  assert.doesNotMatch(JSON.stringify(grade), /상위 3\.9|3\.9%|1990(?:년\s*5월\s*15일|[.-]0?5[.-]15)/);
   assert.equal(grade.freeReadings!.length, 5);
   for (const chapter of grade.freeReadings!) {
     assert.equal(chapter.paragraphs.length, 4);
@@ -201,3 +211,21 @@ for (const grade of emphasisCases) {
   }
 }
 console.log(`v5 검증 통과: ${emphasisCases.length}개 표본·${emphasizedParagraphs}문단 강조 균형·1~2쌍·60% 미만·보조 문구 무강조`);
+
+// rankPercent가 생략된 이전 호출도 같은 명운록 수치를 사용한다.
+const narrativeInput: GradeNarrativeInput = {
+  hanja: "戊", dayRead: "무", elementKey: "earth", strength: "태왕",
+  sp: { bigyeop: 3, siksang: 0, jaeseong: 0, gwanseong: 0, inseong: 2 }, jaeseongKnown: true,
+  letterElements: ["earth", "fire", "earth", "fire", "wood", "earth"], knownCharCount: 6,
+  lucky: [], harmful: [], yeokma: 0, chungCount: 0, hapCount: 0,
+  tier: 4, score: 64, daeunYears: [], yongsinKey: null, nowYear: 2026,
+};
+for (const [i, rankPercent] of expectedRanks.entries()) {
+  const fallback = buildGradeNarrative({ ...narrativeInput, tier: i + 1 });
+  assert.deepEqual(fallback, buildGradeNarrative({ ...narrativeInput, tier: i + 1, rankPercent }), `티어 ${i + 1} 내러티브 폴백`);
+  assert.deepEqual(fallback.freeReadings.slice(0, 3).map(r => r.chancePercent),
+    [3, 5, 1].map(n => Math.round(rankPercent * n / 6 * 10) / 10));
+}
+assert.deepEqual(buildGradeNarrative({ ...narrativeInput, tier: NaN }), buildGradeNarrative(narrativeInput));
+assert.deepEqual(buildGradeNarrative({ ...narrativeInput, rankPercent: 0 }), buildGradeNarrative(narrativeInput));
+console.log("v5b 검증 통과: 7티어 상위 4.2·11·22·38·56·76·94% · 내러티브 폴백 · 데모 확률 19·31.7·6.3% · 이전 문구 없음");
