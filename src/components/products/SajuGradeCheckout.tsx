@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import type { TossPaymentsWidgets } from "@tosspayments/tosspayments-sdk";
+import type { GradeResultInput } from "@/lib/saju-grade/schema";
 import { businessInfo } from "@/config/site";
 import { SAJU_GRADE_PRICE, GRADE_CHAPTERS } from "@/config/saju-grade-checkout";
 import type { GradeOrder } from "@/lib/saju-grade/store";
@@ -9,12 +11,24 @@ import styles from "./SajuGradeCheckout.module.css";
 
 type Snapshot = {
   person: string; typeName: string; mode: "manual" | "live"; liveReady: boolean;
-  order: Pick<GradeOrder, "id" | "amount" | "depositor" | "status" | "createdAt" | "method"> | null;
+  tossUi: "direct" | "widget" | null;
+  order: Pick<GradeOrder, "id" | "amount" | "depositor" | "status" | "createdAt" | "method" | "confirmedAt"> | null;
   bank: { bank: string; account: string; holder: string; ready: boolean };
   chapters: { title: string; paragraphs: string[] }[] | null;
 };
 const won = (amount: number) => `${amount.toLocaleString("ko-KR")}원`;
-export function SajuGradeCheckout() {
+export function SajuGradeCheckout({ remote = false }: { remote?: boolean }) {
+  const widgets = useRef<TossPaymentsWidgets | null>(null);
+  const [widgetReady, setWidgetReady] = useState(false);
+  function savedInput(resultId: string): GradeResultInput | undefined {
+    if (!remote) return;
+    let record;
+    try { record = JSON.parse(localStorage.getItem(`saju-grade-result:${resultId}`) || "null"); } catch {}
+    if (!record?.grade) throw new Error("이 브라우저에 저장된 무료 결과가 없어요. 먼저 무료 결과를 확인해 주세요.");
+    return { sessionId: resultId, name: record.name, birthDate: record.birthDate, birthTime: record.birthTime,
+      timeUnknown: record.timeUnknown, gender: record.gender, calendar: record.calendar,
+      grade: { ...record.grade, daeunYears: record.grade.daeunYears ?? [] } };
+  }
   const [id, setId] = useState("");
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [error, setError] = useState("");
@@ -25,16 +39,27 @@ export function SajuGradeCheckout() {
     try { localStorage.setItem("saju-grade-latest", resultId); } catch {
       throw new Error("카드결제 후 주문을 복구하려면 브라우저 저장소를 허용해 주세요.");
     }
+    const urls = { orderId: order.id, orderName: "명운록 사주 등급 전체 풀이",
+      successUrl: `${window.location.origin}/products/saju-grade/unlock?tossReturn=1`,
+      failUrl: `${window.location.origin}/products/saju-grade/unlock?tossFailed=1` };
+    if (snapshot?.tossUi === "widget") {
+      if (!widgets.current || !widgetReady) throw new Error("결제수단을 준비하고 있어요. 잠시 후 다시 시도해 주세요.");
+      await widgets.current.requestPayment(urls);
+      return;
+    }
+    if (snapshot?.tossUi !== "direct") throw new Error("카드결제 준비 중입니다.");
     const { loadPayment } = await import("@/lib/toss/client");
     const payment = await loadPayment(resultId);
     await payment.requestPayment({ method: "CARD", amount: { currency: "KRW", value: order.amount },
-      orderId: order.id, orderName: "명운록 사주 등급 전체 풀이",
-      successUrl: `${window.location.origin}/products/saju-grade/unlock?tossReturn=1`,
-      failUrl: `${window.location.origin}/products/saju-grade/unlock?tossFailed=1`,
+      ...urls,
     });
   }
   async function refresh(resultId: string) {
-    const response = await fetch("/api/saju-grade", { cache: "no-store", headers: { Authorization: `Bearer ${resultId}` } });
+    let receipt = {};
+    try { receipt = JSON.parse(localStorage.getItem(`saju-grade-payment:${resultId}`) || "{}"); } catch {}
+    const response = await fetch("/api/saju-grade", { cache: "no-store",
+      headers: { Authorization: `Bearer ${resultId}`, ...(remote ? { "Content-Type": "application/json" } : {}) },
+      ...(remote ? { method: "POST", body: JSON.stringify({ ...receipt, action: "status", input: savedInput(resultId) }) } : {}) });
     const data = await response.json();
     if (!response.ok) throw new Error(data.error);
     setSnapshot(data);
@@ -49,17 +74,20 @@ export function SajuGradeCheckout() {
     }
     setId(resultId);
     const query = new URLSearchParams(window.location.search);
+    let input: GradeResultInput | undefined;
+    try { input = savedInput(resultId); } catch (err) { setError((err as Error).message); return; }
     if (query.get("tossReturn") === "1") {
       setBusy(true);
       void fetch("/api/saju-grade", { method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${resultId}` },
         body: JSON.stringify({ action: "confirm-card", paymentKey: query.get("paymentKey"),
-          orderId: query.get("orderId"), amount: Number(query.get("amount")) }),
+          orderId: query.get("orderId"), amount: Number(query.get("amount")), input }),
       }).then(async response => {
         const data = await response.json();
         if (!response.ok) throw new Error(data.error);
-        window.history.replaceState(null, "", `${window.location.pathname}#${resultId}`);
+        localStorage.setItem(`saju-grade-payment:${resultId}`, JSON.stringify({ paymentKey: query.get("paymentKey"), orderId: query.get("orderId") }));
         await refresh(resultId);
+        window.history.replaceState(null, "", `${window.location.pathname}#${resultId}`);
       }).catch(err => setError(`${err.message} 승인 확인이 끝나지 않았습니다. 결제창을 다시 열지 말고 이 주소를 보관한 뒤 새로고침하거나 고객센터로 문의해 주세요.`))
         .finally(() => setBusy(false));
     } else {
@@ -70,7 +98,29 @@ export function SajuGradeCheckout() {
     }
   }, []);
   useEffect(() => {
-    if (!id || !snapshot?.order || snapshot.order.status === "paid") return;
+    if (!id || snapshot?.mode !== "live" || !snapshot.liveReady || snapshot.tossUi !== "widget" || snapshot.order?.status === "paid") return;
+    let cancelled = false;
+    const rendered: { destroy: () => Promise<void> }[] = [];
+    setWidgetReady(false);
+    void (async () => {
+      const { loadWidgets } = await import("@/lib/toss/client");
+      const instance = await loadWidgets(id);
+      if (cancelled) return;
+      await instance.setAmount({ currency: "KRW", value: SAJU_GRADE_PRICE });
+      let methods;
+      try { methods = await instance.renderPaymentMethods({ selector: "#saju-grade-payment-methods", variantKey: "new" }); }
+      catch { if (cancelled) return; methods = await instance.renderPaymentMethods({ selector: "#saju-grade-payment-methods", variantKey: "DEFAULT" }); }
+      rendered.push(methods);
+      if (cancelled) { await methods.destroy(); return; }
+      const agreement = await instance.renderAgreement({ selector: "#saju-grade-agreement", variantKey: "AGREEMENT" });
+      rendered.push(agreement);
+      if (cancelled) { await agreement.destroy(); return; }
+      widgets.current = instance; setWidgetReady(true);
+    })().catch(() => { if (!cancelled) setError("결제수단을 불러오지 못했어요. 새로고침 후 다시 확인해 주세요."); });
+    return () => { cancelled = true; widgets.current = null; setWidgetReady(false); for (const view of rendered) void view.destroy().catch(() => {}); };
+  }, [id, snapshot?.mode, snapshot?.liveReady, snapshot?.tossUi, snapshot?.order?.status === "paid"]);
+  useEffect(() => {
+    if (remote || !id || !snapshot?.order || snapshot.order.status === "paid") return;
     const timer = setInterval(() => {
       if (document.visibilityState === "visible") void refresh(id).catch(err => setError(err.message));
     }, 10000);
@@ -82,13 +132,13 @@ export function SajuGradeCheckout() {
     try {
       const response = await fetch("/api/saju-grade", { method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${id}` },
-        body: JSON.stringify({ action, depositor: depositor.trim(), consent }),
+        body: JSON.stringify({ action, depositor: depositor.trim(), consent, input: savedInput(id) }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error);
       try { localStorage.setItem(`saju-grade-order:${id}`, JSON.stringify(data.order)); } catch {}
       if (action === "order" && data.order.method === "toss" && data.order.status !== "paid") {
-        await refresh(id);
+        setSnapshot(previous => previous ? { ...previous, order: data.order } : previous);
         await payCard(id, data.order);
         return;
       }
@@ -101,7 +151,7 @@ export function SajuGradeCheckout() {
   const paid = order?.status === "paid";
   const reported = order?.status === "deposit_reported";
   const live = snapshot?.mode === "live";
-  const ready = live ? snapshot.liveReady : snapshot?.bank.ready;
+  const ready = live ? snapshot.liveReady && snapshot.tossUi !== null && (snapshot.tossUi !== "widget" || widgetReady) : snapshot?.bank.ready;
   return <div className={styles.page}>
     <nav className={styles.nav}><Link href={`/products/saju-grade/result${id ? `#${id}` : ""}`}>‹ 무료 결과</Link><span>명운록 · 정통 사주</span></nav>
     {error && <p role="alert" className={styles.error}>{error}</p>}
@@ -114,6 +164,7 @@ export function SajuGradeCheckout() {
         <span className={styles.status}>{order.method === "toss" ? "카드결제 승인 완료" : "입금 확인 완료"} · 전체 풀이 해금</span>
         <h1 className={`font-myeongjo ${styles.title}`}>{snapshot.person}님의<br />다섯 장을 엽니다</h1>
         <p className={styles.lead}>주문번호 {order.id}<br />확인 금액 {won(order.amount)} · {order.method === "toss" ? "카드결제" : "무통장 입금"}</p>
+        {order.confirmedAt && <p className={styles.lead}>승인 상태: 완료 · 승인 시각 {new Date(order.confirmedAt).toLocaleString("ko-KR")}</p>}
         <p className={styles.notice}>원국 지표에 바탕을 둔 규칙 기반 풀이입니다. 미래의 수익·만남·사건을 보장하지 않습니다.</p>
         {snapshot.chapters?.map((chapter, index) => <section className={`${styles.card} ${styles.paper}`} key={chapter.title}>
           <p>第 {index + 1} 章</p><h2 className="font-myeongjo">{chapter.title}</h2>
@@ -170,6 +221,9 @@ export function SajuGradeCheckout() {
         </section>
         <section className={styles.card}><h2>환불과 문의</h2><p>구매·이용 가능일로부터 7일 이내 청약철회를 요청할 수 있습니다. 디지털 콘텐츠 제공 개시 후에는 제한될 수 있으며, 중복 입금·서비스 미제공은 고객센터로 문의해 주세요.</p><p>입금 확인 전에는 유료 콘텐츠가 제공되지 않습니다. 정확한 적용 범위와 처리 일정은 <Link href="/legal/refund-policy" className="underline">환불정책 전문</Link>에서 확인하세요.</p></section>
       </>}
+      {!paid && live && snapshot.tossUi === "widget" && <section className={styles.card} aria-label="카드결제 수단과 약관">
+        <h2>결제수단 선택</h2><div id="saju-grade-payment-methods" /><div id="saju-grade-agreement" />
+      </section>}
       <footer className={styles.business}>
         <p>{businessInfo.companyName} · 대표 {businessInfo.representative}<br />사업자등록번호 {businessInfo.businessNumber}<br />통신판매업 신고 {businessInfo.mailOrderNumber}<br />{businessInfo.address}</p>
         <p className="mt-3">고객센터 <a href={`mailto:${businessInfo.email}`}>{businessInfo.email}</a><br /><a href={`tel:${businessInfo.phone}`}>{businessInfo.phone}</a></p>

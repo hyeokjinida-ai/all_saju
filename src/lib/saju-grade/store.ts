@@ -3,11 +3,12 @@ import { mkdir, readFile, writeFile, rename, rm } from "node:fs/promises";
 import path from "node:path";
 import { SAJU_GRADE_PRICE } from "../../config/saju-grade-checkout";
 import type { GradeResultInput } from "./schema";
+export const REMOTE = !!process.env.VERCEL || process.env.SAJU_GRADE_REMOTE === "1";
 
 export type GradeOrder = {
   id: string; amount: number; depositor: string; createdAt: string;
   method: "manual" | "toss";
-  status: "awaiting_deposit" | "deposit_reported" | "paid";
+  status: "awaiting" | "awaiting_deposit" | "deposit_reported" | "paid";
   reportedAt?: string; confirmedAt?: string; confirmationReference?: string;
 };
 export type GradeRecord = { input: GradeResultInput; createdAt: string; order?: GradeOrder };
@@ -15,7 +16,7 @@ export type GradeRecord = { input: GradeResultInput; createdAt: string; order?: 
 const root = path.join(process.cwd(), ".local-data", "saju-grade");
 const validId = /^[0-9a-f-]{36}$/i;
 export function assertLocalStore() {
-  if (process.env.VERCEL) throw new Error("로컬 주문 저장소는 배포 환경에서 사용할 수 없습니다.");
+  if (REMOTE) throw new Error("로컬 주문 저장소는 배포 환경에서 사용할 수 없습니다.");
 }
 function filename(id: string) {
   if (!validId.test(id)) throw new Error("잘못된 결과 ID입니다.");
@@ -48,6 +49,7 @@ async function save(id: string, record: GradeRecord) {
   await rename(temporary, target);
 }
 export async function createGradeResult(input: GradeResultInput) {
+  if (REMOTE) return input.sessionId;
   return locked(async () => {
     const existing = await readGradeRecord(input.sessionId);
     if (!existing) await save(input.sessionId, { input, createdAt: new Date().toISOString() });

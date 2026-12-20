@@ -165,7 +165,7 @@ export function SajuGradeTeaser({ grade, loading, name, birthDate, price, compar
         <section className={styles.paperSection} aria-labelledby="grade-potential">
           <p className={styles.paperEyebrow}>— 才 能 —</p>
           <h3 id="grade-potential" className={styles.paperTitle}>타고난 잠재력 — 여덟 글자가 가진 값</h3>
-          <p className={`mt-3 ${styles.note}`}>등급은 사주의 희소성(1~7등급), 아래 여덟 지표는 타고난 재능 점수를 살펴봅니다. 잘 펼칠 재능과 더 돌볼 자리를 함께 읽어보세요.</p>
+          <p className={`mt-3 ${styles.note}`}>위 유형은 사주의 희소성을 헤아린 이름입니다. 아래 여덟 지표는 타고난 재능 점수를 살펴봅니다. 잘 펼칠 재능과 더 돌볼 자리를 함께 읽어보세요.</p>
           <div className={styles.potentials}>{grade.potential.map(p => <div key={p.key}>
             <h4 className="text-[13px] text-bone">{p.label}</h4>
             <div className="mb-2 mt-1 flex flex-wrap items-baseline gap-x-2"><strong className={styles.potentialScore}>{p.score}</strong>{p.percent !== null && <span className="text-[10px] text-gold-soft">상위 {p.percent}%</span>}</div>

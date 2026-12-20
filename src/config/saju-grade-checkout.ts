@@ -1,7 +1,10 @@
 // 가격은 무료 결과·주문 생성·입금 검증에 공통 사용한다.
 export const SAJU_GRADE_PRICE = 34_900;
 export const CHECKOUT_MODE: "manual" | "live" = "manual";
-export function gradeCheckoutMode(): "manual" | "live" { return CHECKOUT_MODE; }
+export function gradeCheckoutMode(): "manual" | "live" {
+  const mode = process.env.SAJU_GRADE_CHECKOUT_MODE;
+  return mode === "manual" || mode === "live" ? mode : process.env.VERCEL ? "live" : "manual";
+}
 export const GRADE_CHAPTERS = [
   ["이 유형이 돈으로 터지는 시기", "대운의 전환점과 돈을 지키는 준비"],
   ["이 유형이 직업에서 빛나는 자리", "잠재력에 맞는 업무와 선택 기준"],

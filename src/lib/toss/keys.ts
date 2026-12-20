@@ -1,4 +1,5 @@
 import { publicEnv, serverEnv } from "@/lib/env";
+import { gradeCheckoutMode } from "@/config/saju-grade-checkout";
 
 /**
  * 결제수단을 직접 그리는 자체창을 켜도 되는가 — **서버에서만** 판정한다(2026-09-21 운영 사고 뒤).
@@ -14,4 +15,21 @@ export function directPayReady(): boolean {
   const ck = /^(live|test)_ck_/.exec(publicEnv.NEXT_PUBLIC_TOSS_API_CLIENT_KEY);
   const sk = /^(live|test)_sk_/.exec(serverEnv().TOSS_API_SECRET_KEY);
   return !!ck && !!sk && ck[1] === sk[1];
+}
+
+export function widgetPayReady(): boolean {
+  const ck = /^(live|test)_gck_/.exec(publicEnv.NEXT_PUBLIC_TOSS_CLIENT_KEY);
+  const sk = /^(live|test)_gsk_/.exec(serverEnv().TOSS_SECRET_KEY);
+  return !!ck && !!sk && ck[1] === sk[1];
+}
+export function tossPayUi(): "direct" | "widget" | null {
+  return directPayReady() ? "direct" : widgetPayReady() ? "widget" : null;
+}
+export function liveReady(): boolean {
+  if (gradeCheckoutMode() !== "live") return false;
+  if (!process.env.VERCEL) return tossPayUi() !== null;
+  // The selected UI must use a live pair, even when another pair is configured.
+  return tossPayUi() === "direct"
+    ? publicEnv.NEXT_PUBLIC_TOSS_API_CLIENT_KEY.startsWith("live_ck_") && serverEnv().TOSS_API_SECRET_KEY.startsWith("live_sk_")
+    : tossPayUi() === "widget" && publicEnv.NEXT_PUBLIC_TOSS_CLIENT_KEY.startsWith("live_gck_") && serverEnv().TOSS_SECRET_KEY.startsWith("live_gsk_");
 }
