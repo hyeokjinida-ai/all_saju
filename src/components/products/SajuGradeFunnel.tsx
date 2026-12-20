@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import { useState, type ComponentProps } from "react";
 import { SajuWizard } from "@/components/saju/SajuWizard";
 import styles from "./SajuGrade.module.css";
@@ -14,8 +13,9 @@ export function SajuGradeFunnel(props: Props) {
   return <div className={`world-sangun mx-auto w-full max-w-[560px] ${styles.page}`} data-grade-phase={phase}>
     {phase === "intro" ? (
       <header id="grade-hero" className={styles.hero}>
-        <Image src="/products/saju-grade/hero.webp" alt="달빛 아래 검은 도포를 입고 부채를 든 젊은 도사"
-          fill priority sizes="(max-width: 560px) 100vw, 560px" className={styles.heroMedia} />
+        <video src="/products/saju-grade/hero.mp4" poster="/products/saju-grade/hero.webp"
+          autoPlay loop muted playsInline preload="auto" role="img"
+          aria-label="달빛 아래 검은 도포를 입고 부채를 든 젊은 도사" className={styles.heroMedia} />
         <div>
           <p className="font-myeongjo text-[15px] tracking-[.35em]">명운록</p>
           <h1 className={`font-myeongjo ${styles.heroTitle}`}>정통 사주</h1>
@@ -37,8 +37,8 @@ export function SajuGradeFunnel(props: Props) {
     ) : (
       // Keep the wizard mounted through loading → result so its input and checkout state survive.
       <div className={phase === "form" ? styles.formStage : undefined}>
-        {phase === "form" && <Image src="/products/saju-grade/hero.webp" alt="" fill priority
-          sizes="(max-width: 560px) 100vw, 560px" className={styles.formBackdrop} />}
+        {phase === "form" && <video src="/products/saju-grade/hero.mp4" poster="/products/saju-grade/hero.webp"
+          autoPlay loop muted playsInline preload="auto" aria-hidden="true" className={styles.formBackdrop} />}
         <SajuWizard {...props} onGradePhase={setPhase} onGradeBack={() => setPhase("intro")} />
       </div>
     )}
