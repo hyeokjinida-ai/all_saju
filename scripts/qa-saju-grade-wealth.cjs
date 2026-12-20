@@ -137,7 +137,7 @@ async function main() {
     const qa = { origin, checkedAt: new Date().toISOString(), viewport: options.viewport, consoleErrors, pageErrors, consoleErrorCount: consoleErrors.length, pageErrorCount: pageErrors.length,
       horizontalOverflowCount: overflow.filter(o => o.overflow).length, captures: overflow,
       chapterLengths: actualLengths, placeholders: 0, freeHtmlContainsFullReading: false, paidChapterCount: 8,
-      deterministic: direct.deterministic, uniqueSamples: direct.uniqueSamples, nameIndependent: direct.nameIndependent,
+      deterministic: direct.deterministic, uniqueSamples: direct.uniqueSamples, chapterUniqueCounts: direct.chapterUniqueCounts, nameIndependent: direct.nameIndependent,
       prices: { single: 14900, pack: 44800, regularPack: 69500, saleDiscount: 19700, packDiscount: 5000, totalDiscount: 24700, percent: 36 },
       forgedAmountChecks: forged, unauthorized: { noCookieLocked: true, otherOwnerLocked: true, otherInputRejected: direct.unauthorized.otherInput, fullTextAbsent: true, orderHistoryIsolated: true },
       packageSameInput: saved.input, entitlements: { grade: saved.grade, wealth: saved.wealth },

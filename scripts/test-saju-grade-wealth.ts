@@ -29,6 +29,14 @@ async function main() {
   }));
   assert.ok(lengths.every(ch => ch.reduce((s, n) => s + n.withoutSpaces, 0) >= 4000));
   assert.equal(new Set(readings.map(r => JSON.stringify(r))).size, 5);
+  const chapterUniqueCounts = readings[0].map((_, chapter) => {
+    const unique = new Set(readings.map(reading => reading[chapter].paragraphs.join('\n'))).size;
+    assert.equal(unique, wealthSamples.length, `${chapter + 1}부: 5개 입력의 본문이 모두 달라야 해요`);
+    return unique;
+  });
+  assert.match(readings[0][0].paragraphs[0], /^1994년생 여성분이고요\. 생일은 양력 6월 1일이에요\. 태어난 시각은 모르는 것으로 놓고/);
+  assert.match(readings[1][0].paragraphs[0], /태어난 시각은 9시 30분으로 놓고/);
+  assert.match(readings[3][0].paragraphs[0], /^1979년생 남성분이고요\. 생일은 음력 3월 8일이에요\./);
   for (const input of wealthSamples) {
     assert.deepEqual(buildWealthReading(input, analysis, view), buildWealthReading(input, analysis, view));
     assert.deepEqual(buildWealthReading({ ...input, name: '이름하나' } as WealthInput, analysis, view), buildWealthReading({ ...input, name: '다른이름' } as WealthInput, analysis, view));
@@ -89,7 +97,7 @@ async function main() {
   const out = 'C:/Users/pc/agents/out/wealth_1221';
   await mkdir(out, { recursive: true });
   await writeFile(`${out}/forged_amount_checks.json`, JSON.stringify(forged, null, 2));
-  await writeFile(`${out}/content_checks.json`, JSON.stringify({ lengths, deterministic: true, uniqueSamples: 5, nameIndependent: true, placeholders: 0, unauthorized: { missing: true, otherOwner: true, otherInput: true }, readings }, null, 2));
+  await writeFile(`${out}/content_checks.json`, JSON.stringify({ lengths, deterministic: true, uniqueSamples: 5, chapterUniqueCounts, nameIndependent: true, placeholders: 0, unauthorized: { missing: true, otherOwner: true, otherInput: true }, readings }, null, 2));
   console.log('재물운 검증 통과', JSON.stringify({ lengths: lengths[0], total: lengths[0].reduce((s, n) => s + n.withoutSpaces, 0), uniqueSamples: 5, forged: forged.length, permissions: true }));
 }
 void main();
