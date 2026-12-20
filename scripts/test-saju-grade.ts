@@ -77,3 +77,28 @@ assert.deepEqual(build(data), build(data), "반복 결과 동일");
 assert.equal(JSON.stringify(data), before, "입력 불변");
 assert.ok(male.potential.every(p => p.score >= 30 && p.score <= 99));
 console.log(`사주 등급 계산 검증 통과: ${checked}개 경계, 강약·결측·신살·합충·오행·성별·결정론 검증`);
+
+// 시주 미상인 실제 입력 형태: '?' 두 글자는 어떤 풀이의 강조 개수에도 넣지 않는다.
+const sixLetterView: ResultView = { ...view, pillars: [
+  { label: "태어난 시", gan: { char: "?", read: "", element: "earth" }, ji: { char: "?", read: "", element: "earth" } },
+  ...view.pillars,
+  { label: "태어난 달", gan: { char: "己", read: "기", element: "earth" }, ji: { char: "巳", read: "사", element: "fire" } },
+  { label: "태어난 해", gan: { char: "甲", read: "갑", element: "wood" }, ji: { char: "戌", read: "술", element: "earth" } },
+] };
+const reading = build({ sipseong: { summary: { bigyeop: 3, inseong: 2, jaeseong: 0 } }, sinStrength: { strength: "태왕" },
+  daeun: { all_daeun: [{ year_start: 2033 }, { year_start: "2043" }, { year_start: null }, { year_start: 2023 }, { year_start: 2033 }] } }, sixLetterView);
+assert.equal(reading.dayPillar, "무오(戊午) 일주");
+assert.equal(reading.knownCharacterCount, 6);
+assert.equal(reading.freeReadings?.length, 3);
+assert.match(reading.freeReadings![0].lead, /확인된 6글자 중 3글자/);
+assert.match(reading.freeReadings![1].lead, /확인된 6글자 중 5글자/);
+assert.match(reading.freeReadings![2].lead, /수\(水\) 기운은 보이지 않습니다/);
+assert.ok(reading.freeReadings!.every(r => r.paragraphs.length >= 2 && r.mask.includes("███")));
+assert.deepEqual(reading.daeunYears, [2023, 2033], "실제 숫자형 연도만 정렬·중복 제거");
+assert.equal(reading.secrets?.length, 4);
+assert.ok(!reading.reasons.some(r => /반영했어요|계산했어요/.test(r)));
+assert.deepEqual(incomplete.freeReadings, [], "일간 미상에는 기질을 지어내지 않는다");
+assert.deepEqual(incomplete.daeunYears, [], "대운이 없으면 연도를 지어내지 않는다");
+assert.match(build({}, sixLetterView).freeReadings![2].paragraphs[1], /개수가 확인되지 않아/, "미확인 재성을 0개로 단정하지 않는다");
+assert.ok(!JSON.stringify(reading).includes("undefined"));
+console.log("사주 등급 풀이 검증 통과: 시주 미상·일주·실제 글자 개수·3개 무료 풀이·대운 결측·근거 문구");
