@@ -3,7 +3,12 @@ import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
 import { chromium } from "@playwright/test";
 
-const base = "http://127.0.0.1:3216";
+// 다른 작업의 3214/3215/3216 서버에 주문을 쓰지 않도록 검수 서버를 명시한다.
+const base = process.env.PAYWALL_QA_BASE_URL;
+if (!base) throw new Error("PAYWALL_QA_BASE_URL에 이 worktree의 로컬 검수 서버 주소를 지정하세요.");
+const target = new URL(base);
+assert.ok(target.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(target.hostname), "QA requires a local HTTP server");
+assert.ok(!["3214", "3215", "3216"].includes(target.port), "3214/3215/3216 are reserved for other work");
 const out = "downloads/saju_grade/paywall_1221";
 await mkdir(out, { recursive: true });
 const fixture = JSON.parse(await readFile(".qa/paywall-fixture.json", "utf8"));

@@ -38,6 +38,12 @@ npx tsx scripts/saju-grade-orders.ts confirm <결과ID> 34900 "실제 은행 거
 
 ## 카드결제 준비
 
+2026-12-21 토스 연결 점검: 이 worktree의 `.env.local`과 명운록 본 저장소(`D:\옛노트북\OneDrive\Desktop\all_saju\.env`), 관련 `all_saju-*` 저장소를 읽기 전용으로 확인했다. `NEXT_PUBLIC_TOSS_CLIENT_KEY` / `TOSS_SECRET_KEY`는 문서용 샘플이며, 이 worktree의 `NEXT_PUBLIC_TOSS_API_CLIENT_KEY` / `TOSS_API_SECRET_KEY`는 비어 있다. 사용 가능한 가맹점 키 쌍은 확인하지 못했다. Vercel CLI·인증 토큰도 없어 원격 환경변수 조회는 생략했다. 키 값은 기록하지 않는다.
+
+따라서 `CHECKOUT_MODE = "manual"`을 유지한다. 토스 CDN·위젯/결제창과 `/products/saju-grade/unlock/success`, `/fail` 신규 경로는 연결하지 않았으며, 가상 성공 화면도 만들지 않았다. 실제 결제·승인 요청은 실행하지 않는다. 기존 비활성 카드 경로는 아래 설명처럼 후속 연결 전용이다.
+
+연결에 필요한 환경변수는 결제위젯 방식이면 `NEXT_PUBLIC_TOSS_CLIENT_KEY`와 `TOSS_SECRET_KEY`, 결제창 방식이면 `NEXT_PUBLIC_TOSS_API_CLIENT_KEY`와 `TOSS_API_SECRET_KEY`다. 문서 샘플 대신 같은 상점·같은 환경의 실제 발급 키 쌍이 필요하다. 후속 구현에서는 상품명 `명운록 사주 등급 다섯 장`, 고정 금액 34,900원, 기존 로컬 주문 ID, 전용 success/fail 라우트, CDN(`js.tosspayments.com`), 서버 승인 전 금액 대조 및 승인 후 store의 `paid` 기록을 연결해야 한다. 키 설정만으로 현재 manual 모드가 토스로 전환되지는 않는다.
+
 기존 `lib/toss/client.ts`의 `loadPayment`, `lib/toss/confirm.ts`의 `confirmTossPayment`를 재사용한다. 기존 `/api/orders/confirm`은 운영 DB를 쓰므로 호출하지 않는다. 현재 manual 모드에서는 카드승인 요청을 거부한다.
 
 `live`로 바꾸려면 같은 상점의 API 개별 연동 키 `NEXT_PUBLIC_TOSS_API_CLIENT_KEY`, `TOSS_API_SECRET_KEY`가 필요하다. `live_ck_`와 `live_sk_` 형식의 쌍 및 기존 `directPayReady` 검사를 모두 통과해야 결제 진입을 허용한다. 공개 키는 Next 빌드에 포함되므로 설정 변경 후 새 빌드가 필요하다. SDK 성공 리다이렉트만으로 해금하지 않고 서버 주문번호·금액·토스 승인 응답의 `DONE` 상태와 paymentKey를 확인한다.
@@ -50,19 +56,25 @@ npx tsx scripts/saju-grade-orders.ts confirm <결과ID> 34900 "실제 은행 거
 
 ```powershell
 npx tsc --noEmit
-$env:NEXT_DIST_DIR='.next-paywall-build'
+New-Item -ItemType Directory -Path '.qa\build-temp' -Force | Out-Null
+$env:TEMP=(Resolve-Path '.qa\build-temp').Path
+$env:TMP=$env:TEMP
+$env:NEXT_DIST_DIR='.next-toss-audit'
 npm run build
-npm run start -- --hostname 127.0.0.1 --port 3216
+npm run start -- --hostname 127.0.0.1 --port 3227
 ```
+
+Windows 공용 임시 폴더의 `WinSAT` 접근 오류를 피하기 위해 빌드 프로세스의 TEMP/TMP만 worktree 내부로 지정한다. 시스템 설정은 변경하지 않는다. 이 브랜치에는 `scripts/test-saju-grade-upsell.ts`와 해당 업셀 모듈이 없으므로 해당 테스트는 실행할 수 없다. 다른 업셀 브랜치의 기능을 이 결제 점검에 섞지 않는다.
 
 다른 터미널에서 합성 만세력 fixture를 생성하고 계좌 미설정 차단을 확인한다.
 
 ```powershell
 npx tsx scripts/fixtures/saju-grade-paywall.ts
+$env:PAYWALL_QA_BASE_URL='http://127.0.0.1:3227'
 $env:PAYWALL_QA_MISSING_BANK='1'
 node scripts/test-saju-grade-paywall.mjs
 ```
 
-전체 수동 플로우는 서버 프로세스에만 명백히 테스트로 표시한 은행·계좌·예금주 값을 넣어 3216에서 재시작한 뒤 `PAYWALL_QA_MISSING_BANK`를 제거하고 같은 스크립트를 실행한다. 테스트는 합성 주문에 CLI 확인을 실행한다. 실제 송금이나 매출이 아니다. 테스트 종료 후 테스트 계좌 설정을 제거하고 서버를 재시작한다.
+전체 수동 플로우는 서버 프로세스에만 명백히 테스트로 표시한 은행·계좌·예금주 값을 넣어 3227에서 재시작한 뒤 `PAYWALL_QA_MISSING_BANK`를 제거하고 같은 스크립트를 실행한다. 테스트는 합성 주문에 CLI 확인을 실행한다. 실제 송금이나 매출이 아니다. 테스트 종료 후 검수 서버를 종료한다. `3214/3215/3216`의 다른 작업 서버는 사용하거나 재시작하지 않는다. 테스트는 서버 주소를 명시하지 않거나 예약 포트를 지정하면 주문 생성 전에 중단한다.
 
 캡처·검증 JSON은 `downloads/saju_grade/paywall_1221/`에 저장한다. 개인정보가 포함될 수 있어 Git 추적에서 제외한다. 무료 만세력 API만 브라우저 fixture로 대체하고, 결제 안내·주문 API·로컬 기록·관리자 확인·해금은 실제 구현을 통과한다.
