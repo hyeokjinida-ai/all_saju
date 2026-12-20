@@ -194,3 +194,95 @@
   .rungGlyph { width: 28px; height: 28px; font-size: 23px; }
   .rungRank { font-size: 8px; }
 }
+
+/* 한지 안: 확률 줄 */
+.paperChance { margin-top: 18px; padding-top: 14px; border-top: 1px dashed rgba(120,90,45,.30); text-align: center; font-size: 15px; line-height: 1.9; color: #6b5b4a; }
+.paperChance strong { color: #9e3b2e; font-size: 22px; font-weight: 700; }
+.paperChance span { display: block; font-size: 15px; color: #7c6d5b; }
+.starReadBox { margin-top: 18px; padding: 13px 14px; border-left: 3px solid #9e3b2e; background: #efe6d4; font-size: 15px; line-height: 1.9; color: #4a3c30; }
+.starReadBox span { display: block; font-size: 13px; letter-spacing: .12em; color: #8a6a35; }
+
+/* 다크: 차트 라벨 */
+.chartPill { position: absolute; padding: 3px 8px; border-radius: 999px; background: #1b1611; border: 1px solid #8e7952; font-size: 10px; line-height: 1.5; color: #ead6a1; white-space: nowrap; transform: translate(-50%, 0); }
+
+/* 마지막 제안 카드 */
+.proposal { margin-top: 10px; padding: 28px 16px 22px; border: 1px solid #b79a57; border-radius: 4px; background: radial-gradient(ellipse at 50% 0, #3b2e17, #12100c 70%); text-align: center; }
+.secretGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 20px; padding: 0; list-style: none; text-align: left; }
+.secretTile { padding: 12px 10px; border: 1px solid rgba(232,201,106,.34); background: rgba(255,255,255,.03); font-size: 13px; line-height: 1.65; color: #f1e6cf; }
+.proposalOffer { margin-top: 20px; padding-top: 18px; border-top: 1px solid rgba(232,201,106,.24); }
+.timerPill { display: inline-flex; align-items: center; gap: 5px; padding: 4px 11px; border-radius: 999px; background: #6f2519; color: #ffd9cf; font-size: 11px; line-height: 1.6; }
+.offerBadge { display: inline-block; padding: 5px 12px; border-radius: 4px; background: #8e2f24; color: #fff3e6; font-size: 12px; font-weight: 700; letter-spacing: .04em; }
+
+/* 샘플 사회적 증거 */
+.proofLines { display: grid; gap: 7px; margin: 0 0 14px; text-align: center; font-size: 12px; line-height: 1.7; color: #c9bfae; }
+.liveBox { padding: 14px 14px 10px; border: 1px solid rgba(232,201,106,.28); border-radius: 12px; background: rgba(255,255,255,.035); }
+.liveHead { display: flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 700; color: #f1e6cf; }
+.liveDot { width: 7px; height: 7px; border-radius: 50%; background: #58c27d; box-shadow: 0 0 8px #58c27d; }
+.liveMeta { margin-top: 4px; font-size: 10.5px; color: #ad9f88; }
+.liveRows { margin-top: 10px; padding: 0; list-style: none; }
+.liveRow { display: flex; align-items: center; gap: 8px; padding: 9px 0; border-top: 1px solid rgba(232,201,106,.14); font-size: 11.5px; color: #d8ccb4; }
+.liveAvatar { display: inline-flex; width: 26px; height: 26px; align-items: center; justify-content: center; border-radius: 50%; background: rgba(232,201,106,.16); color: #e8d9a8; font-size: 12px; flex-shrink: 0; }
+.liveName { flex: 1; min-width: 0; }
+.liveChance { padding: 2px 7px; border-radius: 999px; border: 1px solid rgba(232,201,106,.3); font-size: 10px; color: #e8d9a8; white-space: nowrap; }
+.liveNow { font-size: 10px; color: #7fd39b; white-space: nowrap; }
+
+/* 후기 (한지 카드, 다크 위) */
+.reviewBadge { display: inline-block; margin-top: 10px; padding: 5px 12px; border-radius: 4px; background: #8e2f24; color: #fff3e6; font-size: 12px; font-weight: 700; }
+.reviewCard { margin-top: 14px; padding: 18px 16px 15px; border: 1px solid #e0d3bb; border-radius: 14px; background: #faf5ea; color: #2c231c; text-align: left; box-shadow: 0 8px 22px rgba(0,0,0,.35); }
+.reviewTitleRow { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.reviewTitle { font-family: var(--font-serif-kr), "Noto Serif KR", serif; font-size: 17px; font-weight: 700; line-height: 1.55; color: #241c16; }
+.reviewStars { flex-shrink: 0; font-size: 12px; letter-spacing: .02em; color: #d9a227; white-space: nowrap; }
+.reviewWhen { display: block; margin-top: 2px; text-align: right; font-size: 11px; color: #8b7a66; }
+.reviewWho { margin-top: 6px; font-size: 11.5px; color: #6b5b4a; }
+.reviewPay { display: inline-block; margin-top: 8px; padding: 3px 9px; border-radius: 999px; background: #ffe27a; color: #4a3a06; font-size: 10.5px; font-weight: 700; }
+.reviewBody { margin-top: 10px; font-size: 13.5px; line-height: 1.9; color: #31271f; word-break: keep-all; }
+.reviewFoot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 13px; }
+.reviewTags { display: flex; flex-wrap: wrap; gap: 5px; }
+.reviewTag { padding: 3px 8px; border-radius: 999px; background: #fde9e4; color: #a4462f; font-size: 10.5px; }
+.reviewHelp { flex-shrink: 0; padding: 3px 9px; border-radius: 999px; border: 1px solid #dccdb4; background: #fff; font-size: 10.5px; color: #6b5b4a; white-space: nowrap; }
+
+/* 5파트 목차 */
+.tocHeadBadge { display: inline-block; margin-top: 8px; padding: 4px 10px; border: 1px solid rgba(232,201,106,.4); border-radius: 4px; font-size: 11px; color: #f0d98c; }
+.tocList { display: grid; gap: 10px; margin-top: 20px; padding: 0; list-style: none; text-align: left; }
+.tocPart { border: 1px solid rgba(232,201,106,.24); border-radius: 5px; background: rgba(255,255,255,.03); }
+.tocSummary { display: flex; align-items: baseline; gap: 10px; padding: 14px 14px; cursor: pointer; list-style: none; }
+.tocSummary::-webkit-details-marker { display: none; }
+.tocNo { font-family: var(--font-myeongjo), serif; font-size: 22px; color: #ad9562; }
+.tocPartTitle { flex: 1; font-size: 15px; font-weight: 700; color: #f1e6cf; }
+.tocCount { font-size: 11px; color: #ad9f88; }
+.tocArrow { font-size: 11px; color: #ad9f88; transition: transform .15s; }
+.tocPart[open] .tocArrow { transform: rotate(180deg); }
+.tocBody { padding: 0 14px 14px; }
+.tocItem { display: flex; gap: 7px; padding: 4px 0; font-size: 12px; line-height: 1.7; color: #c4b8a2; }
+.tocItemOpen { color: #e7d9ad; }
+.tocItemOpen::before { content: "✓"; color: #7fd39b; }
+.tocItemLock::before { content: "🔒"; font-size: 10px; }
+.tocLockedLine { margin-top: 8px; font-size: 11.5px; line-height: 1.75; color: #ad9f88; }
+.tocFoot { margin-top: 16px; padding: 14px; border: 1px solid rgba(232,201,106,.2); border-radius: 6px; background: rgba(255,255,255,.03); text-align: center; }
+.tocFootText { font-size: 11.5px; color: #c9bfae; }
+.tocFootText strong { color: #f0d98c; }
+.tocBar { height: 5px; margin: 8px 0 6px; border-radius: 3px; background: rgba(255,255,255,.1); overflow: hidden; }
+.tocBarFill { height: 100%; background: linear-gradient(90deg, #9f7c39, #f0d98c); }
+
+/* 하단 고정바 (포털, 검은 바 + 금테 버튼) */
+.stickyBuy { position: fixed; z-index: 40; bottom: 0; left: 50%; width: 100%; max-width: 448px; transform: translateX(-50%); padding: 8px 14px calc(8px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid #a68b4b66; background: rgba(10,9,8,.97); box-shadow: 0 -4px 18px rgba(0,0,0,.5); }
+.stickyTimer { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: 999px; background: #6f2519; color: #ffd9cf; font-size: 10.5px; line-height: 1.7; }
+.stickyRow { display: flex; align-items: center; gap: 10px; margin-top: 6px; }
+.stickyPrice { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 6px; color: #ad9f88; font-size: 10.5px; }
+.stickyPrice strong { font-size: 18px; font-weight: 800; color: #f4dc94; letter-spacing: -.02em; }
+.stickyPrice em { font-style: normal; font-size: 11px; font-weight: 700; color: #e79a83; }
+.stickyBtn { flex-shrink: 0; min-height: 46px; padding: 10px 18px; border: 1px solid #ffe5a3; border-radius: 6px; background: linear-gradient(110deg, #f5dc8f, #e6be63); color: #241b0e; font-size: 15px; font-weight: 800; line-height: 1.4; box-shadow: 0 4px 18px #0004; }
+
+/* 작은 화면에서도 카드·목차·포털이 문서 폭 안에 들어간다. */
+.result :is(.reviewTitle, .tocPartTitle, .tocBody, .secretTile) { min-width: 0; overflow-wrap: anywhere; }
+.reviewTitleRow > div, .tocNo, .tocCount, .tocArrow { flex-shrink: 0; }
+.reviewFoot { flex-wrap: wrap; }
+.secretTile { display: grid; place-items: center; text-align: center; }
+.starReadBox span { font-size: 15px; }
+.tocItemLock > span { filter: blur(2px); opacity: .65; user-select: none; }
+.tocLockedLine { filter: blur(2px); user-select: none; }
+.lockedChart svg { opacity: 1; filter: none; }
+.stickyBuy { box-sizing: border-box; overflow-wrap: break-word; }
+.stickyPrice { flex-wrap: wrap; gap: 2px 6px; }
+.stickyBtn { cursor: pointer; }
+.stickyBtn:focus-visible { outline: 2px solid #fff0bf; outline-offset: 3px; }

@@ -67,6 +67,7 @@ assert.deepEqual(incomplete.sinsal, []);
 assert.ok(incomplete.reasons.length >= 2 && incomplete.bubbles.length >= 2);
 assert.ok(!JSON.stringify(incomplete).includes("undefined"));
 assert.equal(incomplete.lockedToc.length, 5);
+assert.equal(incomplete.potential.length, 8, "일간 미상에도 잠재력 8지표 유지");
 const data: SajuAnalysisResponse = { sipseong: { summary: { inseong: 2, bigyeop: 3, jaeseong: 1 } }, hwagae: { hwagae: [{ ji: "술" }] } };
 const before = JSON.stringify(data);
 const male = build(data, view, "male");
@@ -85,12 +86,23 @@ const sixLetterView: ResultView = { ...view, pillars: [
   { label: "태어난 달", gan: { char: "己", read: "기", element: "earth" }, ji: { char: "巳", read: "사", element: "fire" } },
   { label: "태어난 해", gan: { char: "甲", read: "갑", element: "wood" }, ji: { char: "戌", read: "술", element: "earth" } },
 ] };
-const reading = build({ sipseong: { summary: { bigyeop: 3, inseong: 2, jaeseong: 0 } }, sinStrength: { strength: "태왕" },
-  daeun: { all_daeun: [{ year_start: 2033 }, { year_start: "2043" }, { year_start: null }, { year_start: 2023 }, { year_start: 2033 }] } }, sixLetterView);
+const readingInput: SajuAnalysisResponse = { sipseong: { summary: { bigyeop: 3, inseong: 2, jaeseong: 0 } }, sinStrength: { strength: "태왕" },
+  daeun: { all_daeun: [{ year_start: 2033 }, { year_start: "2043" }, { year_start: null }, { year_start: 2023 }, { year_start: 2033 }] } };
+const reading = build(readingInput, sixLetterView);
+assert.equal(reading.potential.length, 8);
+assert.deepEqual(reading.potential.map(p => p.key), ["insight", "drive", "wealth", "responsibility", "expression", "relationship", "patience", "judgment"]);
+assert.ok(reading.potential.every(p => p.score >= 30 && p.score <= 99));
+assert.equal(reading.potential.find(p => p.key === "patience")?.score, 69);
+assert.equal(reading.potential.find(p => p.key === "judgment")?.score, 60);
 assert.equal(reading.dayPillar, "무오(戊午) 일주");
 assert.equal(reading.knownCharacterCount, 6);
 assert.equal(reading.freeReadings?.length, 5);
 assert.deepEqual(reading.freeReadings?.map(r => r.key), ["nature", "self", "wealth", "crisis", "daeun"]);
+assert.ok(reading.freeReadings!.every(r => typeof r.chancePercent === "number" && r.chancePercent > 0 && r.chancePercent < 100 && r.chanceNote.trim().length > 0));
+assert.ok(new Set(reading.freeReadings!.map(r => r.chancePercent)).size >= 2);
+assert.equal(reading.freeReadings![0].chancePercent, Math.round(reading.rankPercent * 3 / 6 * 10) / 10, "확인된 6글자 중 영향 글자 3개와 등급 상한으로 확률 계산");
+assert.equal(reading.freeReadings![2].chancePercent, Math.round(reading.rankPercent / 6 * 10) / 10, "영향 글자가 없을 때 최소 1개로 계산");
+assert.deepEqual(build(readingInput, sixLetterView), build(readingInput, sixLetterView), "시주 미상에서도 확률을 포함한 전체 결과가 결정론적");
 assert.match(reading.freeReadings![0].lead, /확인된 6글자 중 3글자/);
 assert.match(reading.freeReadings![1].lead, /확인된 6글자 중 5글자/);
 assert.match(reading.freeReadings![2].lead, /수\(水\) 기운은 보이지 않습니다/);
@@ -126,3 +138,4 @@ const gapView: ResultView = { ...view, pillars: view.pillars.map(p => ({ ...p,
 assert.notEqual(build({}, gapView).freeReadings![0].hook, build().freeReadings![0].hook, "일간별 기질 hook 변주");
 assert.ok(!JSON.stringify([highest, lowest, build({}, gapView), male, female]).includes("undefined"));
 console.log("사주 등급 풀이 검증 통과: 시주 미상·실제 글자 개수·5장 무료 풀이·변수 3개·대운 시점·5파트·등급/일간 변주·결측");
+console.log("v4 검증 통과: 잠재력 8지표·점수 범위·풀이별 출현 확률·6글자 확률 계산·결정론");

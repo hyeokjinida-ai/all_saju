@@ -14,6 +14,8 @@ export type SajuGradeReading = {
   /** "확인된 6글자 중 3글자가 …" */
   lead: string;
   focusElements: ElementKey[];
+  chancePercent: number;
+  chanceNote: string;
   paragraphs: string[];
   mask: string;
 };
@@ -66,6 +68,7 @@ export type GradeNarrativeInput = {
   hapCount: number;
   tier: number;
   score: number;
+  rankPercent?: number;
   gender?: "male" | "female";
   daeunYears: number[];
   yongsinKey: ElementKey | null;
@@ -312,6 +315,18 @@ export function buildGradeNarrative(input: GradeNarrativeInput): SajuGradeNarrat
   const extent = era(input.knownCharCount);
   const bucket = strengthBucket(strength);
   const tier = clampTier(input.tier);
+  const RANK_BY_TIER = [3.9, 9, 18, 33, 52, 74, 92] as const;
+  const tierRank = typeof input.rankPercent === "number" && input.rankPercent > 0 ? input.rankPercent : (RANK_BY_TIER[tier - 1] ?? 52);
+  const chanceFor = (focus: ElementKey[]) => {
+    const focusCount = Math.max(1, input.letterElements.filter(e => focus.includes(e)).length);
+    const pct = Math.round(Math.min(99.9, Math.max(0.1, tierRank * focusCount / Math.max(1, input.knownCharCount))) * 10) / 10;
+    const chanceNote = pct <= 1 ? "이 조합을 타고난 사람은 손에 꼽을 만큼 드뭅니다."
+      : pct <= 5 ? "이 조합을 타고난 사람은 극히 드뭅니다."
+      : pct <= 15 ? "이 조합을 타고난 사람은 흔하지 않습니다."
+      : pct <= 35 ? "이 조합은 아무에게나 주어지지 않습니다."
+      : "이 조합은 흔한 편이지만, 쓰는 방식은 사람마다 다릅니다.";
+    return { chancePercent: pct, chanceNote };
+  };
   const nowYear = input.nowYear ?? new Date().getFullYear();
   const years = input.daeunYears.slice(0, 5);
   const curYear = [...years].filter(y => y <= nowYear).pop() ?? null;
@@ -490,6 +505,7 @@ export function buildGradeNarrative(input: GradeNarrativeInput): SajuGradeNarrat
       hook: ilgan.hook,
       lead: leadFor(countOf([elementKey]), "타고난 기질"),
       focusElements: [elementKey],
+      ...chanceFor([elementKey]),
       paragraphs: natureParagraphs,
       mask: "이 기질이 가장 크게 빛나는 자리는 ███입니다.",
     },
@@ -498,6 +514,7 @@ export function buildGradeNarrative(input: GradeNarrativeInput): SajuGradeNarrat
       hook: shadow.hook,
       lead: leadFor(selfCount, "자기 중심을 지키는 힘"),
       focusElements: [elementKey, support],
+      ...chanceFor([elementKey, support]),
       paragraphs: selfParagraphs,
       mask: "이 성향이 관계에서 반복되는 순간은 ███입니다.",
     },
@@ -506,6 +523,7 @@ export function buildGradeNarrative(input: GradeNarrativeInput): SajuGradeNarrat
       hook: wealthHook,
       lead: wealthCount ? leadFor(wealthCount, "재물을 다루는 감각") : `${extent}에서 재물에 해당하는 ${wealthMeta.ko}(${wealthMeta.hanja}) 기운은 보이지 않습니다.`,
       focusElements: [wealth],
+      ...chanceFor([wealth]),
       paragraphs: wealthParagraphs,
       mask: "재물이 열리는 시기와 지켜야 할 해는 ███입니다.",
     },
@@ -514,6 +532,7 @@ export function buildGradeNarrative(input: GradeNarrativeInput): SajuGradeNarrat
       hook: topRisk.hook,
       lead: crisisLead,
       focusElements: missing.length ? missing.map(m => m.key) : [strongest.key],
+      ...chanceFor(missing.length ? missing.map(m => m.key) : [strongest.key]),
       paragraphs: crisisParagraphs,
       mask: "이 기운이 가장 크게 흔들리는 해는 ███년입니다.",
     },
@@ -522,6 +541,7 @@ export function buildGradeNarrative(input: GradeNarrativeInput): SajuGradeNarrat
       hook: daeunHook,
       lead: daeunLead,
       focusElements: [yongsinKey],
+      ...chanceFor([yongsinKey]),
       paragraphs: daeunParagraphs,
       mask: nextYear ? `${nextYear}년 문이 열리기 전에 손에 쥐고 있어야 할 것은 ███입니다.` : "가장 크게 뚫리는 해는 ███년입니다.",
     },

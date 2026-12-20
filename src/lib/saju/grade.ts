@@ -156,6 +156,8 @@ export function buildSajuGrade(args: {
     { key: "responsibility", label: "책임감", score: 46 + sp.gwanseong * 13 + sp.inseong * 5 },
     { key: "expression", label: "표현력", score: 44 + sp.siksang * 15 + dohwa * 5 + hongyeom * 3 },
     { key: "relationship", label: "관계운", score: 44 + (args.gender === "male" ? sp.jaeseong : sp.gwanseong) * 12 + sp.inseong * 3 + cheoneul * 5 },
+    { key: "patience", label: "인내심", score: 44 + sp.inseong * 10 + sp.gwanseong * 7 + (/약/.test(strength) ? 4 : /강|왕/.test(strength) ? 5 : /중화/.test(strength) ? 8 : 0) },
+    { key: "judgment", label: "판단력", score: 46 + sp.gwanseong * 11 + sp.inseong * 5 + (chungCount === 0 ? 4 : 0) },
   ].map(p => { const score = clamp(p.score, 30, 99); return { ...p, score, percent: potentialPercent(score) }; });
   const reasons: string[] = [];
   if (hanja && strength) reasons.push(`일간 ${hanja}${element} · ${strength} — ${/약/.test(strength) ? "도움과 휴식이 갖춰질 때 제 힘을 오래 쓰는 사주" : /강|왕/.test(strength) ? `${ILGAN_TITLE[hanja]}처럼 자기 중심을 지키는 힘이 단단한 사주` : /중화/.test(strength) ? "나아갈 때와 물러설 때를 조율할 바탕을 지닌 사주" : ILGAN_TITLE[hanja]}`);
@@ -212,6 +214,7 @@ export function buildSajuGrade(args: {
         yeokma: movement?.count ?? 0,
         chungCount, hapCount,
         tier, score, gender: args.gender,
+        rankPercent: definition.rankPercent,
         daeunYears, yongsinKey,
       })
     : null;
