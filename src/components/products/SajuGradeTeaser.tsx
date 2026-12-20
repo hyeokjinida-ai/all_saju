@@ -204,11 +204,11 @@ export function SajuGradeTeaser({ grade, loading, name, birthDate, price, compar
 
         <section className={styles.paperSection} aria-label="전체 명식 분석 잠금">
           <div className={styles.lockedWall}>
-            <div className={styles.blurLines} aria-hidden="true">대운과 세운이 만나는 자리<br />재물 직업 관계의 흐름<br />합과 충에 숨은 전환점<br />내 기운을 살리는 선택</div>
-            <div className={`font-myeongjo ${styles.wallLabel}`}><span aria-hidden="true">🔒</span><p>전체 명식 풀이에서<br />확인할 수 있습니다</p></div>
+            <div className={styles.blurLines} aria-hidden="true">돈이 들어오는 해, 돈이 새는 해<br />지금 붙잡으면 안 되는 사람<br />몸이 먼저 틀어지는 시기<br />일을 바꿔야 하는 달</div>
+            <div className={`font-myeongjo ${styles.wallLabel}`}><span aria-hidden="true">🔒</span><p>당신의 다음 3년은<br />여기서 잠겨 있습니다</p></div>
           </div>
           <p className={styles.paperBody}>여기까지 읽으신 내용은 당신의 사주 여덟 글자만으로 본 결과입니다.{shown.length < 4 && " 태어난 시각을 모르는 경우 시주는 제외합니다."} 유료 전체 풀이에서는 여기에 대운(10년 흐름), 세운(올 한 해의 흐름), 신살, 합과 충을 겹쳐 봅니다.</p>
-          <p className={styles.paperBody}>지금 보신 건 당신이라는 설계도의 표지 한 장입니다.</p>
+          <p className={styles.paperBody}>여기까지가 무료로 볼 수 있는 데까지입니다. 돈도, 직업도, 사람도, 시기도 결론은 아직 안 나왔습니다.</p>
         </section>
       </div>
 
@@ -269,8 +269,9 @@ export function SajuGradeTeaser({ grade, loading, name, birthDate, price, compar
         <p className={`font-myeongjo ${styles.eyebrow}`}>— 명운록의 마지막 제안 —</p>
         <h3 id="grade-secrets" className={`font-myeongjo mt-5 ${styles.resultTitle}`}>{person}{name ? "님" : ""} 사주엔<br />4가지 비밀이 잠겨 있습니다</h3>
         <ol className={styles.secretGrid}>{(grade.secrets ?? ["일간의 의미", "오행의 작용", "신살의 발현", "십성의 흐름"]).map((t, i) => <li key={t}><button type="button" onClick={onBuyClick} className={`${styles.secretTile} w-full h-full`}><span className={styles.secretNo}>0{i + 1}</span><span>{t}</span></button></li>)}</ol>
-        <p className={`mt-5 ${styles.body}`}>이 4가지로 풀리는 이야기는 총 3개.<br />그중 1개 이야기의 앞부분만 읽으셨습니다.</p>
+        <p className={`mt-5 ${styles.body}`}>이 네 가지가 만드는 이야기는 모두 세 편입니다.<br />1편은 앞부분만 보셨고, 2편과 3편은 한 줄도 못 보셨습니다.</p>
         <div className={styles.proposalOffer}>
+          <p className={styles.body}>사주에서 큰 기회는 보통 십 년에 한 번씩 돌아옵니다. 이번 기회를 놓치면 다음은 십 년 뒤입니다.</p>
           <p className={styles.timerPill}>1회 구매 · 결제 확인 후 해금</p>
           <p className={`mt-4 ${styles.body}`}><strong className="text-[24px] text-gold-bright">{formatKRW(shownPrice)}</strong> · 부가세 포함</p>
           <button type="button" onClick={onBuyClick} disabled={pack} className={`mt-4 ${styles.cta}`}>
