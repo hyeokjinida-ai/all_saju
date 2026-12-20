@@ -8,19 +8,20 @@ import { ELEMENT_META, type ResultView, type ElementKey } from "@/lib/saju/resul
 import type { SajuGrade } from "@/lib/saju/grade";
 import type { ChartRow } from "@/lib/saju/teaser";
 import { formatKRW } from "@/lib/utils";
+import { SajuGradePackPicker } from "./SajuGradePackPicker";
+import { GRADE_PACK_NOTICE, gradeUpsellQuote, type GradePackSelection } from "@/lib/saju/grade-upsell";
 import styles from "./SajuGrade.module.css";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // [샘플 / 플레이스홀더 데이터 — 테스트 빌드 전용 · 운영 배포 금지]
-// 아래 SAMPLE_SOCIAL_PROOF 의 수치·닉네임·후기·카운트다운은 천기문 결과지의 구성을
+// 아래 SAMPLE_SOCIAL_PROOF 의 수치·닉네임·후기는 천기문 결과지의 구성을
 // 따라가 보기 위한 테스트용 샘플입니다. 실제 후기·실시간 열람·누적 구매·타이머가 아닙니다.
-// 운영에 올리기 전에 제거하거나 실제 데이터로 교체해야 합니다.
+// 운영에 올리기 전에 제거하거나 실제 데이터로 교체해야 합니다. 샘플 타이머는 제거했습니다.
 // ─────────────────────────────────────────────────────────────────────────────
 const SAMPLE_SOCIAL_PROOF = {
   liveViewers: 14,
   todayViews: 372,
   totalBuyers: 12795,
-  timerStartSeconds: 59 * 60 + 52,
   liveRows: [
     { name: "박○원", type: "안개 낀 새벽의 장인", chance: "8.3%" },
     { name: "신○연", type: "햇살 좋은 오후의 분석가", chance: "12.4%" },
@@ -99,23 +100,21 @@ function LetterTiles({ shown, focusElements, label = "여덟 글자의 지도" }
 }
 
 export function SajuGradeTeaser({ grade, loading, name, birthDate, price, compareAtPrice, onBuyClick, payInView,
-  pillars, chartRows = [] }: {
+  pillars, chartRows = [], upsellVariant = false, packSelection = "saju", onPackChange }: {
   grade: SajuGrade | null; loading: boolean; name: string; birthDate: string; price: number;
   compareAtPrice?: number | null; onBuyClick?: () => void; payInView: boolean;
   pillars?: ResultView["pillars"] | null; chartRows?: ChartRow[];
+  upsellVariant?: boolean; packSelection?: GradePackSelection; onPackChange?: (value: GradePackSelection) => void;
 }) {
   const [mounted, setMounted] = useState(false);
-  const [sampleSec, setSampleSec] = useState(SAMPLE_SOCIAL_PROOF.timerStartSeconds);
   const [barH, setBarH] = useState(0);
   const [showBar, setShowBar] = useState(false);
   const articleRef = useRef<HTMLElement>(null);
   const barRef = useRef<HTMLElement>(null);
   const chartFillId = useId();
+  const packStatusId = useId();
   useEffect(() => {
     setMounted(true);
-    // 샘플 카운트다운은 00:00에서 멈추며 다시 시작하지 않는다.
-    const timer = setInterval(() => setSampleSec(s => Math.max(0, s - 1)), 1000);
-    return () => clearInterval(timer);
   }, []);
   useEffect(() => {
     const article = articleRef.current;
@@ -147,7 +146,12 @@ export function SajuGradeTeaser({ grade, loading, name, birthDate, price, compar
   const dayPillar = grade.dayPillar || (day ? `${day.gan.read}${day.ji.read}(${day.gan.char}${day.ji.char}) 일주` : "");
   const discount = compareAtPrice != null && compareAtPrice > price ? Math.round((1 - price / compareAtPrice) * 100) : 0;
   const years = grade.daeunYears ?? [];
-  const mmss = `${String(Math.floor(sampleSec / 60)).padStart(2, "0")}:${String(sampleSec % 60).padStart(2, "0")}`;
+  const showUpsell = upsellVariant && !!onPackChange;
+  const pack = showUpsell && packSelection === "wealth";
+  const quote = gradeUpsellQuote(packSelection);
+  const shownPrice = showUpsell ? quote.price : price;
+  const shownRegular = showUpsell ? quote.regularTotal : compareAtPrice;
+  const shownDiscount = showUpsell ? quote.discountPercent : discount;
   const reportParts = grade.reportParts?.length ? grade.reportParts : REPORT_TOC.map(([title, body], no) => ({
     no, title, solved: [body, grade.lockedToc[no]?.teaser ?? "기질에 맞는 선택과 방향", "생활에서 실천할 방법"],
     locked: grade.lockedToc[no]?.mask ?? "자세한 풀이와 실천 방법은 ███입니다.",
@@ -155,7 +159,7 @@ export function SajuGradeTeaser({ grade, loading, name, birthDate, price, compar
   const totalItems = reportParts.reduce((sum, part) => sum + part.solved.length, 0);
 
   return (
-    <article ref={articleRef} className={`world-sangun ${styles.page} ${styles.result}`} data-saju-grade={grade.tier}>
+    <article ref={articleRef} className={`world-sangun ${styles.page} ${styles.result}`} data-saju-grade={grade.tier} data-grade-upsell={showUpsell ? "variant" : "control"}>
       <header className={styles.resultHero}>
         <span className={`font-brush ${styles.seal}`} aria-hidden="true">命</span>
         <h2 className="font-myeongjo mt-5 text-[20px] font-bold text-bone">{name ? `${name}님의` : "당신의"} 사주 원본 분석</h2>
@@ -294,9 +298,10 @@ export function SajuGradeTeaser({ grade, loading, name, birthDate, price, compar
         <ol className={styles.secretGrid}>{(grade.secrets ?? ["일간의 의미", "오행의 작용", "신살의 발현", "십성의 흐름"]).map((t, i) => <li key={t} className={styles.secretTile}><span className={styles.secretNo}>0{i + 1}</span><span>{t}</span></li>)}</ol>
         <p className={`mt-5 ${styles.body}`}>이 4가지로 풀리는 이야기는 총 3개.<br />그중 1개 이야기의 앞부분만 읽으셨습니다.</p>
         <div className={styles.proposalOffer}>
-          <p className={styles.timerPill} data-sample-timer>⏰ {mmss} · 단 1회 한정</p>
-          <p className={`mt-4 ${styles.body}`}>정가 <del>{formatKRW(compareAtPrice ?? 54600)}</del> <strong className="text-[24px] text-gold-bright">{formatKRW(price)}</strong> <span className="text-gold-bright">{discount}% ↓</span></p>
-          <button type="button" onClick={onBuyClick} className={`mt-4 ${styles.cta}`}>{person}님, 정통 사주 풀이 열기 <span aria-hidden="true">→</span></button>
+          <p className={`mt-4 ${styles.body}`}>정가 <del>{formatKRW(shownRegular ?? 54600)}</del> <strong className="text-[24px] text-gold-bright">{formatKRW(shownPrice)}</strong> <span className="text-gold-bright">{shownDiscount}% ↓</span></p>
+          <button type="button" onClick={onBuyClick} disabled={pack} className={`mt-4 ${styles.cta}`}>
+            {showUpsell ? `${person}님 사주 등급${pack ? " + 재물운 함께 받기" : " 전체 풀이"}` : `${person}님, 정통 사주 풀이 열기`} <span aria-hidden="true">→</span></button>
+          {pack && <p className={styles.packBlocked}>{GRADE_PACK_NOTICE}</p>}
         </div>
       </section>
 
@@ -336,6 +341,7 @@ export function SajuGradeTeaser({ grade, loading, name, birthDate, price, compar
       </section>
 
       <section aria-label="전체 풀이 구매" className={styles.offer} data-pay-visible={payInView}>
+        {showUpsell ? <SajuGradePackPicker selection={packSelection} onChange={onPackChange!} name={person} onBuy={onBuyClick} /> : <>
         <p className={styles.offerBadge}>{discount}% OFF · 오늘만</p>
         <div className="mt-6 flex flex-wrap items-center justify-center gap-2 text-[13px]">
           {discount > 0 && <><span className="text-gold-soft">정가 <del>{formatKRW(compareAtPrice!)}</del></span><span aria-hidden="true">→</span></>}
@@ -344,6 +350,7 @@ export function SajuGradeTeaser({ grade, loading, name, birthDate, price, compar
         <p className={`mt-4 ${styles.body}`}>이미 {SAMPLE_SOCIAL_PROOF.totalBuyers.toLocaleString("ko-KR")}명이 먼저 자기 사주를 확인했습니다</p>
         <button type="button" onClick={onBuyClick} className={`mt-6 ${styles.cta}`}>{person}님, 정통 사주 풀이 열기 <span aria-hidden="true">→</span></button>
         <p className={`mt-5 ${styles.note}`}>무료로 본 건 유형까지 — 돈·직업·연애·흉살 대처는 전체 풀이에서 열립니다.</p>
+        </>}
       </section>
 
       <section className={styles.resultSection} aria-labelledby="grade-toc">
@@ -372,15 +379,16 @@ export function SajuGradeTeaser({ grade, loading, name, birthDate, price, compar
 
       {mounted && showBar && createPortal(<>
         <div aria-hidden="true" data-saju-sticky-spacer style={{ height: barH }} />
-        <aside ref={barRef} className={`world-sangun ${styles.stickyBuy}`} aria-label="전체 풀이 구매 고정바" data-saju-sticky="sample">
-          <div className={styles.stickyTimer} data-sample-timer><span aria-hidden="true">⏰</span> <strong>{mmss}</strong> · 단 1회 한정</div>
+        <aside ref={barRef} className={`world-sangun ${styles.stickyBuy}`} aria-label="전체 풀이 구매 고정바" data-saju-sticky={showUpsell ? packSelection : "single"}>
+          {pack && <p id={packStatusId} className={styles.packBlocked}>{GRADE_PACK_NOTICE}</p>}
           <div className={styles.stickyRow}>
             <div className={styles.stickyPrice}>
-              {compareAtPrice != null && compareAtPrice > price && <del>{formatKRW(compareAtPrice)}</del>}
-              <strong>{formatKRW(price)}</strong>
-              {discount > 0 && <em>{discount}%↓</em>}
+              {shownRegular != null && shownRegular > shownPrice && <del>{formatKRW(shownRegular)}</del>}
+              <strong>{formatKRW(shownPrice)}</strong>
+              {shownDiscount > 0 && <em>{shownDiscount}%↓</em>}
             </div>
-            <button type="button" onClick={onBuyClick} className={styles.stickyBtn}>지금 받기 <span aria-hidden="true">→</span></button>
+            <button type="button" onClick={onBuyClick} disabled={pack} aria-describedby={pack ? packStatusId : undefined}
+              className={styles.stickyBtn}>{showUpsell ? pack ? "재물운 함께 받기" : "사주 등급 전체 풀이" : "지금 받기"} <span aria-hidden="true">→</span></button>
           </div>
         </aside>
       </>, document.body)}
