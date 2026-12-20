@@ -31,7 +31,7 @@ $env:TMP = $env:TEMP
 node --require ./.verify-temp-scores1221/font-loader-shim.cjs node_modules/next/dist/bin/next build
 git restore -- tsconfig.json
 # 실행 환경의 SAJU_API_URL은 QA fixture(127.0.0.1:13219)로 설정한다.
-node node_modules/next/dist/bin/next start -p 3219 -H 0.0.0.0
+node node_modules/next/dist/bin/next start -p 3220 -H 0.0.0.0
 node scripts/qa-saju-grade-wealth.cjs
 ```
 

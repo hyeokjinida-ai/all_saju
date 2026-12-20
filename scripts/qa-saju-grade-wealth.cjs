@@ -2,7 +2,7 @@ const { chromium } = require(require('node:path').resolve(__dirname, '../../all_
 const fs = require('node:fs/promises');
 const assert = require('node:assert/strict');
 const out = 'C:/Users/pc/agents/out/wealth_1221';
-const origin = 'http://localhost:3219';
+const origin = process.env.QA_ORIGIN || 'http://localhost:3220';
 async function main() {
   const browser = await chromium.launch({ headless: true, channel: 'chrome' });
   const options = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 1,
@@ -58,7 +58,7 @@ async function main() {
     const singleUrl = page.url();
     await page.locator('#chapter-1').scrollIntoViewIfNeeded();
     await capture('02_재물운_결제후_첫장');
-    await page.locator('#chapter-8').scrollIntoViewIfNeeded();
+    await page.locator('#chapter-8').evaluate(node => node.scrollIntoView({ block: 'start' }));
     await capture('03_재물운_결제후_마지막장');
     const actualLengths = await page.getByTestId('wealth-chapter').evaluateAll(nodes => nodes.map(node => {
       const text = [...node.querySelectorAll('p')].slice(1).map(p => p.textContent).join('\n');
@@ -133,11 +133,8 @@ async function main() {
     await page.locator('[data-saju-sticky]').waitFor({ timeout: 30000 });
     assert.equal(await page.getByTestId('saju-grade-pack-picker').count(), 0);
     const forged = JSON.parse(await fs.readFile(`${out}/forged_amount_checks.json`, 'utf8'));
-    const report = await ctx.newPage(); watch(report);
-    await report.setContent(`<html lang="ko"><meta charset="utf-8"><body style="margin:0;padding:24px;box-sizing:border-box;background:#171512;color:#e6ddcb;font:16px/1.8 sans-serif"><h1 style="font-size:25px">금액 위조 거부 확인</h1><p>주문 핸들러 직접 호출<br>인증·DB 접근 이전에 거부</p>${forged.map(c => `<section style="border-top:1px solid #65563f;padding:12px 0"><strong>${c.sku.includes('pack') ? '패키지' : '재물운 단품'} · 요청 ${c.displayedAmount.toLocaleString()}원</strong><br>${c.status} ${c.body.code}<br>서버 금액 ${c.body.quote.price.toLocaleString()}원</section>`).join('')}</body></html>`);
-    await capture('07_금액위조_거부', report);
     const overlap = JSON.parse(await fs.readFile(`${out}/overlap_check.json`, 'utf8'));
-    const qa = { viewport: options.viewport, consoleErrors, pageErrors, consoleErrorCount: consoleErrors.length, pageErrorCount: pageErrors.length,
+    const qa = { origin, checkedAt: new Date().toISOString(), viewport: options.viewport, consoleErrors, pageErrors, consoleErrorCount: consoleErrors.length, pageErrorCount: pageErrors.length,
       horizontalOverflowCount: overflow.filter(o => o.overflow).length, captures: overflow,
       chapterLengths: actualLengths, placeholders: 0, freeHtmlContainsFullReading: false, paidChapterCount: 8,
       deterministic: direct.deterministic, uniqueSamples: direct.uniqueSamples, nameIndependent: direct.nameIndependent,
