@@ -510,7 +510,7 @@ export function buildGradeNarrative(input: GradeNarrativeInput): SajuGradeNarrat
       mask: "재물이 열리는 시기와 지켜야 할 해는 ███입니다.",
     },
     {
-      key: "crisis", hanja: "危 機", title: "숨은 위기 — 이 사주가 흔들리는 자리",
+      key: "crisis", hanja: "危 機", title: "숨은 위기 — 흔들리는 자리",
       hook: topRisk.hook,
       lead: crisisLead,
       focusElements: missing.length ? missing.map(m => m.key) : [strongest.key],

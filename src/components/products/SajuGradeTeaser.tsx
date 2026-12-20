@@ -183,7 +183,7 @@ export function SajuGradeTeaser({ grade, loading, name, birthDate, price, compar
 
       {!!grade.pivots?.length && <section className={styles.resultSection} aria-labelledby="grade-pivots">
         <p className={styles.eyebrow}>모르고 지나치면 손해 보는 시점</p>
-        <h3 id="grade-pivots" className={`font-myeongjo ${styles.resultTitle}`}>이 시점을 지나치면,<br />같은 10년을 두 번 손해 봅니다</h3>
+        <h3 id="grade-pivots" className={`font-myeongjo ${styles.resultTitle}`}>이 시점을 지나치면<br />같은 10년을<br />두 번 손해 봅니다</h3>
         <ol className={styles.pivots}>{grade.pivots.map((p, i) => <li key={`${p.kind}-${i}`} className={styles.pivot} data-kind={p.kind}>
           <p className={`font-myeongjo ${styles.pivotWhen}`}>{p.when}</p>
           <h4 className={styles.pivotTitle}>{p.title}</h4>
