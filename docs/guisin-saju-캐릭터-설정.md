@@ -86,3 +86,24 @@
 - 수정: `src/components/saju/SajuWizard.tsx`(guisin 분기), `src/components/checkout/PaySheet.tsx`(title prop), `src/app/products/[slug]/page.tsx`, `src/app/api/saju/chart/route.ts`, `src/config/products.seed.ts`
 - 이미지: `public/products/guisin-saju/halmae.webp` (900×1125 · Soul 01 기준 정본 초상), `halmae_hero.mp4` · `halmae_hero.webp` (히어로 루프 영상 · 포스터), `halmae_scene_threequarter.webp` · `halmae_scene_candle.webp` · `halmae_scene_yard.webp` · `halmae_scene_window.webp` · `halmae_scene_bujeok.webp` · `halmae_scene_back.webp` (장면 컷 720×960, 사용처 미배치)
 - 아직 없음: 유료 풀이(10편 52장) 생성·표시(`generate-result.ts` 분기), 주문 후 결과지 화면, 알림톡/카톡 링크 발송.
+
+
+## 8. 유료 풀이(10편 52장) 생성·표시 (2026-12-21)
+
+이 절은 위 5~7절의 초기 미구현·전체 시드 실행 안내를 대체한다. 운영 등록은 `scripts/seed-guixin-product.ts`로 귀신사주 한 행만 준비하며, 이번 작업에서는 실행하지 않았다.
+
+- `src/lib/saju/guisin.ts`: 마지막 편 제목의 구분자 충돌 수정, 총 52장 상수와 결정론적 페이지 분할 추가. 소제목 구획을 우선하고 부족하면 블록·문장 경계로 분할한다.
+- `src/lib/saju/guisin-prompt.ts`: 할매 사투리·10편 목차·무료 풀이 확정값·다섯 갈래 고정 표기. 무료 판정과 잠금의 빈칸을 유료 풀이로 이어 준다.
+- `src/lib/saju/prompt.ts`: 귀신사주 전용 스타일, 장당 분량과 소제목 수, 시기 데이터 제공. 기존 다른 상품의 분기는 보존한다.
+- `src/lib/saju/normalize-voice.ts`: dialect 옵션으로 니/네와 다섯 갈래 한자를 보존한다. 따옴표 안 대사는 2인칭 교정에서 보호하고 기존 반말·존댓말 상품 동작을 유지한다.
+- `src/lib/saju/generate-result.ts`: 무료 판정 주입 → 기존 챕터 생성 → 다섯 갈래 메타데이터 부착 → 사투리 후처리 → 기존 완성도/핵심편 게이트 → 결과 저장. 추가질문에도 같은 사투리 후처리를 적용한다.
+- `src/components/saju/GuisinResult.tsx`, `src/app/results/[resultId]/page.tsx`: 먹빛 표지·초상·다섯 갈래 앵커·열 편·한지 52장·미완성 안내·창작 캐릭터 고지. raw_analysis가 없으면 목차 상수로 안전하게 렌더한다.
+- `src/app/dev/guisin-result/page.tsx`: 개발 모드에서만 임시폴더 샘플을 실제 결과지와 같은 부품으로 표시한다. 운영 빌드에서는 404다.
+- `scripts/test-guixin-result-flow.ts`: 주문/상품/입력/결과 저장은 메모리 Supabase 모크, 만세력과 LLM은 실제 경로를 사용한다. 운영 business 테이블·결제·메일 네트워크를 차단한다. 샘플 결과와 분석 JSON 및 요약 JSON을 os.tmpdir()에 남긴다.
+- `scripts/seed-guixin-product.ts`, `docs/guisin-saju-운영등록.md`: 귀신사주만 추가하는 멱등 등록 준비물·확인 SQL·되돌리기 절차. 전체 `seed:products`는 saju-grade까지 추가하므로 사용하지 않는다.
+
+검증: `tsc --noEmit` exit 0, 격리된 `.next-verify-guixin` 빌드 exit 0, 실제 생성 플로우 `__FLOW_OK__`(10개 체크 전부 PASS). 최종 샘플은 10편 52장·총 20,775자, 사투리 표지 125건, 금지 어미/호칭 0건, pending 0개다. 분할 경계·순서 보존·52장 SSR·앵커·부분결과·기존 대명사 회귀 검사와 기존 `verify-result-gate.ts`도 통과했다. 실제 샘플의 원국·이름·고지를 포함한 SSR도 10편 52장을 확인했다.
+
+초기 실측에서 인용 대사의 존댓말 2건을 발견해 사투리 간접화법 지시를 보강했다. 다음 실측에서는 재물 갈래 표기 누락을 발견해 다섯 갈래 이름을 해당 편 본문 앞에 고정 메타데이터로 부착했다. 이후 최종 실측에서 전 항목이 통과했다. 빌드가 변경한 tsconfig.json은 복원했고, 임시 산출물은 커밋에서 제외했다.
+
+남은 일: 담당자의 3215 서버 갱신 후 `/dev/guisin-result` 시각 검수, 별도 운영 상품 등록·머지·배포. 무료 후기·실시간 열람의 샘플 표시는 기존대로 유지하며 운영 전 실제 데이터 전환이 필요하다. LLM 문체와 사실 일관성은 입력별 추가 표본 검수가 필요하다.

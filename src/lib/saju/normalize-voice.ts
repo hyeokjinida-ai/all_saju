@@ -185,10 +185,10 @@ function stripInternalTerms(t: string): string {
 
 /** 한글·ASCII·통용 기호가 아닌 글자를 걷어낸다. 모델이 드물게 다른 문자권 글자를 흘린다
  *  (2026-08-24 실측: 문장 끝에 구자라트 문자 2자). 조판이 깨지고 손님은 오류로 읽는다. */
-function stripAlienChars(t: string): string {
+function stripAlienChars(t: string, dialect = false): string {
   return t.replace(
     /[^\u0020-\u007E\uAC00-\uD7A3\u3130-\u318F\u00B7\u2013\u2014\u2018\u2019\u201C\u201D\u2026\u300C-\u300F\u3010\u3011\u25A0-\u25FF\u2605\u2606\u00D7\u2103\uFF05\n\r\t]/g,
-    "",
+    (char) => dialect && "鬼欲情財運".includes(char) ? char : "",
   );
 }
 
@@ -297,9 +297,9 @@ export function countSubheadingNumbers(t: string): number {
 
 export function normalizeResultVoice(
   md: string,
-  opts: { banmal: boolean; name?: string | null },
+  opts: { banmal: boolean; name?: string | null; dialect?: boolean },
 ): { text: string; fixed: NormalizeReport } {
-  const count = (re: RegExp) => (md.match(re) ?? []).length;
+  const count = (re: RegExp) => ((opts.dialect ? md.replace(/[鬼欲情財運]/g, "") : md).match(re) ?? []).length;
   const fixed: NormalizeReport = [];
   const note = (rule: string, before: number) => {
     if (before > 0) fixed.push({ rule, before });
@@ -316,8 +316,8 @@ export function normalizeResultVoice(
       /[^\u0020-\u007E\uAC00-\uD7A3\u3130-\u318F\u00B7\u2013\u2014\u2018\u2019\u201C\u201D\u2026\u300C-\u300F\u3010\u3011\u25A0-\u25FF\u2605\u2606\u00D7\u2103\uFF05\n\r\t]/g,
     ),
   );
-  if (!opts.banmal) note("반말 대명사", count(/(^|[\s(])(너는|너를|너와|너도|너에게|네게|네가|네 [가-힣])/g));
-  if (opts.banmal) note("당신", count(/당신/g));
+  if (!opts.banmal && !opts.dialect) note("반말 대명사", count(/(^|[\s(])(너는|너를|너와|너도|너에게|네게|네가|네 [가-힣])/g));
+  if (opts.banmal && !opts.dialect) note("당신", count(/당신/g));
   const extraMarks = md
     .split(/(?=\n###\s)/)
     .reduce((n, c) => n + Math.max(0, (c.match(/==[^=]+==/g) ?? []).length - 1), 0);
@@ -329,15 +329,24 @@ export function normalizeResultVoice(
   out = stripHanjaParens(out);
   out = humanizeVerdicts(out);
   out = stripInternalTerms(out);
-  out = stripAlienChars(out);
+  out = stripAlienChars(out, opts.dialect);
   out = fixDanglingEmphasis(out);
   // 볼드 벗기기는 **짝을 맞춘 뒤에** 한다 — 짝이 어긋난 줄은 위에서 먼저 고쳐 놓아야 안전하다
   out = unboldLongRuns(out);
   out = keepOneHighlightPerChapter(out);
   out = stripSubheadingNumbers(out);
-  if (opts.banmal) out = fixSecondPerson(out, opts.name);
+  if (opts.dialect) out = fixDialectSecondPerson(out);
+  else if (opts.banmal) out = fixSecondPerson(out, opts.name);
   // 존댓말 상품은 반대 방향 - 반말로 넘어간 대명사를 되돌린다(대사는 건드리지 않는다)
   else out = fixInformalPronounsToPolite(out);
 
   return { text: out, fixed };
+}
+
+/** 귀신사주: 인용 대사를 보존하고 본문의 호칭만 사투리로 교정한다. */
+function fixDialectSecondPerson(t: string): string {
+  const { masked, restore } = maskQuotes(t);
+  return restore(masked.replace(/당신의/g, "네").replace(/당신은/g, "니는")
+    .replace(/당신이/g, "네가").replace(/당신을/g, "니를").replace(/당신에게/g, "니한테")
+    .replace(/당신과/g, "니랑").replace(/당신도/g, "니도").replace(/당신/g, "니"));
 }

@@ -7,7 +7,7 @@
 // · 실존 인물(김귀자·김귀순 등)의 이름·사진·문구를 쓰지 않는다. 「안도순」은 가상 인물이다.
 // · 무료 풀이는 만세력 실측값(일간 오행·십성·신강약·빠진 오행)과 입력(연애 상태·생일)에서
 //   결정론적으로 조립한다 — 같은 입력이면 같은 글이 나온다(등급 계산과 같은 원칙).
-// · 유료 풀이(10편 52장)는 이번 1차 범위 밖이다. locks/chapters 는 결과 화면의 잠금·목차용 데이터다.
+// · 무료 잠금 목차와 유료 결과지는 같은 편 제목·장수와 페이지 분할 함수를 공유한다.
 
 import type { SajuAnalysisResponse } from "./saju-api";
 import type { ResultView, ElementKey } from "./result-view";
@@ -155,7 +155,7 @@ export const GUISIN_CHAPTERS: GuisinChapter[] = [
   { no: 7, title: "욕심 때문에 놓친 인연", pages: 5 },
   { no: 8, title: "니 곁에 오는 귀인, 세 번의 얼굴", pages: 5 },
   { no: 9, title: "몸이 먼저 보내는 경고와 대비법", pages: 5 },
-  { no: 10, title: "인생의 황금기 — 판이 뒤집히는 해", pages: 6 },
+  { no: 10, title: "인생의 황금기, 판이 뒤집히는 해", pages: 6 },
 ];
 
 export function buildGuisinReading(args: {
@@ -259,4 +259,41 @@ export function buildGuisinReading(args: {
     chapters: GUISIN_CHAPTERS,
     totalPages,
   };
+}
+
+/** 목차와 조판이 공유하는 총 장수. */
+export const GUISIN_TOTAL_PAGES = GUISIN_CHAPTERS.reduce((sum, chapter) => sum + chapter.pages, 0);
+
+/** 굵은 소제목 구획을 우선하고, 블록·문장 순서를 보존해 장수를 맞춘다. */
+export function splitGuisinChapterPages(body: string, pages: number): string[] {
+  if (pages <= 0) return [body];
+  const target = Math.max(1, Math.floor(pages));
+  const blocks = body.split(/\n\s*\n/).map(b => b.trim()).filter(Boolean);
+  const sections: string[][] = [];
+  let intro: string[] = [];
+  for (const block of blocks) {
+    if (/^\*\*[^*\n]+\*\*$/.test(block)) {
+      sections.push([...intro, block]);
+      intro = [];
+    } else if (sections.length) sections[sections.length - 1].push(block);
+    else intro.push(block);
+  }
+  if (sections.length === target) return sections.map(s => s.join("\n\n").trim());
+  const units = blocks.length >= target ? blocks : blocks.flatMap(b => b.split(/(?<=[.!?…])\s+/).map(s => s.trim()).filter(Boolean));
+  const count = Math.min(target, units.length);
+  const out: string[] = [];
+  let start = 0;
+  for (let group = 0; group < count; group++) {
+    const remaining = count - group;
+    const budget = units.slice(start).reduce((n, b) => n + b.length, 0) / remaining;
+    let end = start + 1;
+    let size = units[start].length;
+    while (end < units.length - remaining + 1 && Math.abs(size + units[end].length - budget) < Math.abs(size - budget)) {
+      size += units[end++].length;
+    }
+    if (remaining === 1) end = units.length;
+    out.push(units.slice(start, end).join("\n\n").trim());
+    start = end;
+  }
+  return out;
 }

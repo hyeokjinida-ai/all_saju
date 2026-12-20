@@ -1,3 +1,6 @@
+import { buildGuisinReading } from "./guisin";
+import { buildGuisinFactsBlock, GUISIN_BRANCH_LABELS } from "./guisin-prompt";
+import { buildResultView } from "./result-view";
 // =====================================================
 // 결과 생성 — 멱등 공유 함수
 // =====================================================
@@ -270,6 +273,18 @@ function keyFactsFor(
   // 안 물었거나 "아직 모르겠다"면 undefined → 이성 인연으로 계산(예전 동작).
   const { partnerSex } = parseProfileTags(input.concerns);
   const extra: string[] = [];
+  if (slug === "guisin-saju") {
+    try {
+      const view = buildResultView({ myeongsik: chart.myeongsik, rawAnalysis: analysis,
+        name: input.name, birthDate: input.birth_date, birthTime: input.birth_time,
+        timeUnknown: input.time_unknown, gender: input.gender, calendar: input.calendar,
+        concerns: input.concerns, showScores: false });
+      const reading = buildGuisinReading({ analysis, view, name: input.name, gender: input.gender,
+        calendar: input.calendar, birthDate: input.birth_date,
+        relationship: parseProfileTags(input.concerns).relationship ?? null });
+      extra.push(buildGuisinFactsBlock(reading));
+    } catch { console.warn("[generate] 귀신사주 확정값 조립 실패"); }
+  }
   // "돈 들어오는 달": 점수·좋은/나쁜 달을 확정값으로 주입(챕터 간 모순 방지)
   if (slug === "wealth-saju") extra.push(buildWealthFactsBlock(analysis));
   // "인연 들어오는 달": 점수·달·해·나이대 확정값 주입
@@ -471,10 +486,18 @@ async function buildAndSaveOne(args: {
     prescriptionBlock: plan.prescriptionBlock,
   });
   const llm = await generateByChapters(title, chapters);
+  if (slug === "guisin-saju") {
+    // 잠금 해제 표기는 모델이 생략해도 사라지면 안 되는 고정 메타데이터다.
+    // 본문 앞 도입 블록이므로 소제목/장수/출고 게이트에는 영향을 주지 않는다.
+    llm.text = llm.text.replace(/^(###\s+(\d+)\.[^\n]*\n)/gm, (heading, _whole: string, no: string) => {
+      const label = GUISIN_BRANCH_LABELS[Number(no)];
+      return label ? `${heading}\n${label}\n` : heading;
+    });
+  }
 
   // 기계적으로 정답이 하나인 위반(문어 명령형·괄호 한자·내부 판정값·2인칭 호칭)은 후처리로 못 박는다.
   // 프롬프트로 부탁해서는 안 지켜진다는 걸 실측으로 확인했다(normalize-voice.ts 주석 참고).
-  const norm = normalizeResultVoice(llm.text, { banmal: slug === "sangun-sinjeom", name: input.name });
+  const norm = normalizeResultVoice(llm.text, { banmal: slug === "sangun-sinjeom", dialect: slug === "guisin-saju", name: input.name });
   if (norm.fixed.length) {
     console.info(`[generate] 문체 교정(${slug}):`, norm.fixed.map((f) => `${f.rule} ${f.before}건`).join(" · "));
   }
@@ -643,6 +666,7 @@ export async function answerExtraQuestionById(
 
   const norm = normalizeResultVoice(text, {
     banmal: parent.product_slug === "sangun-sinjeom",
+    dialect: parent.product_slug === "guisin-saju",
     name: input.name,
   });
 
