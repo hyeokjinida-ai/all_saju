@@ -22,6 +22,8 @@ import { assignDetail, type DetailChoice } from "@/lib/detail-assignment-client"
 import { SANGUN_DETAIL_AB_ACTIVE } from "@/config/sangun-detail-rollout";
 import { DetailBoundary } from "@/components/products/DetailBoundary";
 import type { SajuTeaser } from "@/lib/saju/teaser";
+import type { SajuGrade } from "@/lib/saju/grade";
+import { SajuGradeTeaser } from "@/components/products/SajuGradeTeaser";
 import type { PartnerFace } from "@/lib/saju/partner-face";
 import type { ResultView } from "@/lib/saju/result-view";
 import { WebtoonPage, type WebtoonCutData } from "@/components/webtoon/WebtoonPage";
@@ -438,13 +440,13 @@ export function SajuWizard({
   // **껍데기(색·대사·입력)는 여기로, 알맹이(티저 달력·인연 카피)는 isInyeon 으로** 가른다.
   // 주요 버튼(CTA) 칠 — 세 벌이 같은 자리에 반복되므로 한 곳에서 만든다.
   //   산군=금, 직녀=달빛, 그 외=기존 보라. 값은 각 세계관 랜딩의 CTA 와 같은 계열이다.
-  const ctaFill = imm
+  const ctaFill = imm || productSlug === "saju-grade"
     ? { on: "linear-gradient(135deg,#efe6d2,#e8c96a 60%,#a9861f)", off: "rgba(232,201,106,0.12)", ink: "#241a08", glow: "0 8px 26px rgba(201,162,39,0.35)" }
     : isNight
       ? { on: "linear-gradient(180deg,#efeaf6,#d9c7e8)", off: "rgba(207,214,230,0.15)", ink: "var(--wine-deep)", glow: "0 8px 26px rgba(217,199,232,0.3)" }
       : { on: "linear-gradient(180deg,#ffffff,#f1eaff)", off: "rgba(150,90,255,0.15)", ink: "var(--wine-deep)", glow: "0 0 24px rgba(150,90,255,0.28)" };
   // 결제 시트 카드의 강조색(선택 테두리·가격·배지)
-  const sheetAccent = imm ? "#e8c96a" : isNight ? "#d9c7e8" : "#c9a8ff";
+  const sheetAccent = imm || productSlug === "saju-grade" ? "#e8c96a" : isNight ? "#d9c7e8" : "#c9a8ff";
   /** 선택지 버튼은 **손님이 말하는 자리**라 상품별 말투가 다르다.
    *  산군=반말 하대(ban) · 직녀·견우=손님 반말(jik) · 그 외=해요체(label). 저장값(value)은 어느 쪽이든 같다.
    *  견우는 존댓말로 묻지만 버튼은 그대로 손님 반말이다 — 양쪽 다 존대면 손님이 을이 된다. */
@@ -500,6 +502,7 @@ export function SajuWizard({
   // 그 사람 생년월일도 같은 8자리 마스크로 받는다(네이티브 date 는 연도 칸이 6자리까지 먹는다).
   const [partnerBirthRaw, setPartnerBirthRaw] = useState("");
   const [teaser, setTeaser] = useState<SajuTeaser | null>(null);
+  const [grade, setGrade] = useState<SajuGrade | null>(null);
   const [pillars, setPillars] = useState<Pillar[] | null>(null);
   const [tokens, setTokens] = useState<Record<string, string>>({}); // 웹툰 말풍선에 꽂을 손님 값
   const [teaserLoading, setTeaserLoading] = useState(false);
@@ -614,6 +617,7 @@ export function SajuWizard({
     const out = new Set(PROFILE_STEPS.filter((s) => !ask.includes(s)));
     // 재회는 공통 惑(7) 자리를 안 쓴다 — 같은 질문을 R_CONCERN_STEP 에서 뒤늦게 묻는다.
     if (isReunion) out.add(CONCERN_STEP);
+    if (productSlug === "saju-grade") out.add(CONCERN_STEP);
     return out;
   }, [productSlug, isReunion]);
   const visibleSteps = useMemo(
@@ -676,6 +680,7 @@ export function SajuWizard({
     let outcome = "failed";
     const assignment = productSlug === "sangun-sinjeom" ? assignDetail() : Promise.resolve(null);
     setTeaserLoading(true);
+    if (productSlug === "saju-grade") setGrade(null);
     setPersonalData(null);
     setPersonalDetailReady(false);
     setDetailFailed(false);
@@ -707,6 +712,7 @@ export function SajuWizard({
         setPillars(Array.isArray(json.view?.pillars) ? (json.view.pillars as Pillar[]) : null);
       }
       if (json?.ok && json.tokens) setTokens(json.tokens as Record<string, string>);
+      if (productSlug === "saju-grade" && json?.ok && json.grade) setGrade(json.grade as SajuGrade);
       if (json?.ok && json.personal) setPersonalData(json.personal as SangunPersonalData);
       if (json?.ok && json.teaser) {
         outcome = "ok";
@@ -1164,7 +1170,9 @@ export function SajuWizard({
       // world-sangun: 공용 --gold-*/--bone-* 토큰이 자수정 보라값이라, 이 클래스로 신당 색을 덮는다.
       // (안 덮으면 손님 이름·원국 한자 같은 핵심이 보라로 나온다 — globals.css 주석 참고)
       className={
-        imm
+        productSlug === "saju-grade"
+          ? "world-sangun relative flex min-h-[560px] flex-col overflow-hidden rounded-md border border-gold-line bg-[var(--sangun-ink)]"
+          : imm
           ? "world-sangun wizard-immersive relative flex w-full flex-col overflow-hidden"
           : isJiknyeoWorld
             // 직녀도 산군과 같은 **전체화면 몰입**으로 세운다(2026-08-23).
@@ -1429,7 +1437,7 @@ export function SajuWizard({
         {/* STEP 0 — 이름 */}
         {step === 0 && (
           <input
-            autoFocus
+            autoFocus={productSlug !== "saju-grade"}
             className="ap-input text-center"
             type="text"
             // 「홍길동」은 서식 예시의 말이라 이 화면에서 손님이 자기를 대입할 이름이 아니다.
@@ -2085,6 +2093,7 @@ export function SajuWizard({
         {step === teaserStep && (
           newDetail && !teaserLoading ? <DetailBoundary onFailure={failPersonalDetail}><SangunPersonalDetail data={personalData!} price={price} payOpen={payOpen} inlinePayVisible={payActionInView} onReady={markPersonalDetailReady} onBuy={openPaySheet} /></DetailBoundary> : <TeaserStep
             teaser={teaser}
+            grade={grade}
             pillars={pillars}
             loading={teaserLoading}
             imm={imm}
@@ -2159,7 +2168,7 @@ export function SajuWizard({
             email_valid: guestEmailValid, value: effectivePrice });
         } catch {}
         setPayOpen(false);
-      }} dark={imm} sangun={productSlug === "sangun-sinjeom"}
+      }} dark={imm || productSlug === "saju-grade"} sangun={productSlug === "sangun-sinjeom"}
         totalDiscount={checkoutSummary(selected.price, selected.compareAtPrice, isLoggedIn).totalDiscount}
         busy={submitting}>
         {renderPayPanel()}
@@ -2579,6 +2588,7 @@ function ColdOpenVideo({
 // 티저를 못 만든 경우(한도·API 장애)에도 결제 흐름은 그대로 살아 있어야 하므로 조용히 비운다.
 function TeaserStep({
   teaser,
+  grade,
   pillars,
   loading,
   imm,
@@ -2599,6 +2609,7 @@ function TeaserStep({
   payInView,
 }: {
   teaser: SajuTeaser | null;
+  grade: SajuGrade | null;
   pillars: Pillar[] | null;
   loading: boolean;
   imm: boolean;
@@ -2665,6 +2676,11 @@ function TeaserStep({
       </div>
     );
   }
+
+  if (productSlug === "saju-grade") return <SajuGradeTeaser
+    grade={grade} loading={loading} name={name} birthDate={birthDate} price={price}
+    compareAtPrice={compareAtPrice} onBuyClick={onBuyClick} payInView={payInView}
+    pillars={pillars} chartRows={teaser?.chartRows} />;
 
   // 시 모름이면 시주가 "?" 로 오므로 빼고 센다(년·월·일 = 여섯 글자).
   const shown = (pillars ?? []).slice().reverse().filter((p) => p.gan.char !== "?");

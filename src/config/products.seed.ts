@@ -31,6 +31,15 @@ export type ProductSeed = {
 // 살아 있는 것 4행: sangun-sinjeom · inyeon-saju · bundle-sangun-inyeon · extra-question
 // ═══════════════════════════════════════════════════════════
 export const productsSeed: ProductSeed[] = [
+  {
+    slug: "saju-grade",
+    name: "사주 등급 확인",
+    description: "당신의 여덟 글자로 매기는 1~7등급 — 같은 날 태어나도 등급은 다릅니다",
+    price: 19900,
+    compare_at_price: 29900,
+    display_order: 24,
+    is_active: true,
+  },
   // (비활성 2026-08-11) 2상품 오픈으로 내림. 진입 미끼가 필요하다는 데이터가 나오면
   // 되살리는 대신 3,900~4,900 미끼를 새로 설계하는 쪽이 낫다(운세위키 가격파괴 공식).
   {

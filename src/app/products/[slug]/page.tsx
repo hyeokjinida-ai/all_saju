@@ -17,6 +17,7 @@ import { JiknyeoStory } from "@/components/products/JiknyeoStory";
 import { ProductViewBeacon } from "@/components/analytics/ProductViewBeacon";
 import { JiknyeoDetail } from "@/components/products/JiknyeoDetail";
 import { GyeonuLanding } from "@/components/products/GyeonuLanding";
+import { SajuGradeLanding } from "@/components/products/SajuGradeLanding";
 import { readJiknyeoAssets } from "@/lib/jiknyeo-assets";
 import { getProductReviews, type ProductReview } from "@/lib/home-data";
 import { formatKRW, formatDate } from "@/lib/utils";
@@ -54,6 +55,9 @@ export async function generateMetadata({
   } else {
     const s = productsSeed.find((x) => x.slug === slug && x.is_active && !x.is_addon);
     p = s ? { name: s.name, description: s.description } : null;
+  }
+  if (!p && slug === "saju-grade") {
+    p = productsSeed.find(x => x.slug === slug && x.is_active) ?? null;
   }
   if (!p) return { title: "상품" };
   // 공유 썸네일 — 없으면 카톡·메타에 링크가 **그림 없이 글자만** 뜬다(2026-09-06 운영 실측: og:image 0건).
@@ -283,6 +287,11 @@ export default async function ProductDetailPage({
     }
   }
 
+  // DB 행이 아직 없으면 후속 UUID 조회를 끝낸 뒤 코드 상품으로 채운다.
+  if (!product && slug === "saju-grade") {
+    const seed = productsSeed.find(p => p.slug === slug && p.is_active);
+    product = seed ? { id: "saju-grade", ...seed } : null;
+  }
   if (!product) notFound();
 
   // 어드민에서 채운 카피가 있으면 그것, 없으면 코드 표(config/product-pitch.ts)
@@ -297,9 +306,10 @@ export default async function ProductDetailPage({
   // 견우(재회) — 광고 착지. 공용 보라 템플릿엔 세계관이 한 줄도 없어 손님이 티저에서야
   // 화자를 처음 만났다(2026-09-04). 랜딩이 위저드를 소유하고 CTA 는 #start 로 내린다.
   const isReunion = product.slug === "reunion-saju";
+  const isSajuGrade = product.slug === "saju-grade";
   // 풀스크린 랜딩(웹툰·몰입·클론)은 공용 컨테이너(좌우 여백 + max-w-2xl)를 쓰지 않는다 —
   // 감싸면 풀블리드 섹션이 안쪽으로 밀려 카드 여백 규격이 통째로 어긋난다(실측: 20px 설계가 44px).
-  const isWealth = !!Story || isSangunStory || isMarriage || isReunion;
+  const isWealth = !!Story || isSangunStory || isMarriage || isReunion || isSajuGrade;
 
   // 사실 기반 시의성(가짜 타이머 X) — 오늘(한국 시간) 기준 흐름 반영
   const today = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", year: "numeric", month: "long", day: "numeric" }).format(new Date());
@@ -309,7 +319,7 @@ export default async function ProductDetailPage({
 
   // 입력 위저드 + 안심 + 신뢰 스트립 — 템플릿·웹툰 양쪽 공유.
   // 웹툰(Story) 페이지에선 보라 템플릿 토큰 대신 먹빛 스킨(상품별 포인트색)으로 톤을 통일한다.
-  const storyAccent = Story ? (product.slug === "inyeon-saju" ? "#d9c7e8" : "#e8c96a") : null;
+  const storyAccent = isSajuGrade ? "#e8c96a" : Story ? (product.slug === "inyeon-saju" ? "#d9c7e8" : "#e8c96a") : null;
   const isSangun = product.slug === "sangun-sinjeom";
   // 직녀 몰입 랜딩(게이트→스토리→입력). `?view=doc` 이면 기존 문서형(InyeonWebtoon)으로 되돌린다 —
   // 새 구조가 안 맞을 때 배포를 되돌리지 않고 주소 하나로 비교할 수 있는 문이다.
@@ -326,7 +336,7 @@ export default async function ProductDetailPage({
         {isSangun ? "이제 네 차례다" : "지금 바로 시작"}
       </h2>
       <p className={`text-sm mb-3 text-center ${storyAccent ? "" : "text-bone-soft"}`} style={storyAccent ? { color: "#9aa3b8" } : undefined}>
-        {isSangun ? "하나씩만 답해라 — 2분이면 된다." : "한 번에 하나씩, 차근차근 — 2분이면 충분해요."}
+        {isSajuGrade ? "생년월일부터 차근차근, 내 등급을 무료로 확인해요." : isSangun ? "하나씩만 답해라 — 2분이면 된다." : "한 번에 하나씩, 차근차근 — 2분이면 충분해요."}
       </p>
       <p className={`text-[13px] mb-4 text-center leading-relaxed ${storyAccent ? "" : "text-bone-soft"}`} style={storyAccent ? { color: "#9aa3b8" } : undefined}>
         <span className={storyAccent ? "" : "text-gold-bright"} style={storyAccent ? { color: storyAccent } : undefined}>✓</span> {isSangun ? "시각을 몰라도 된다" : "태어난 시각 몰라도 돼요"}&nbsp;&nbsp;
@@ -412,7 +422,12 @@ export default async function ProductDetailPage({
       {!isSangunStory && !isJiknyeoStory && <ProductViewBeacon slug={product.slug} />}
 
       {/* 전용 웹툰 랜딩(페이지 전체) / 나머지: 기존 템플릿 */}
-      {isMarriage ? (
+      {isSajuGrade ? (
+        <SajuGradeLanding priceLabel={formatKRW(product.price)}
+          compareLabel={product.compare_at_price ? formatKRW(product.compare_at_price) : undefined}>
+          {startSection}
+        </SajuGradeLanding>
+      ) : isMarriage ? (
         // 결혼: 청월당 상세페이지 시공법(타입 대비·글로우·네온 가림·크림 밴드)을 그대로 옮긴 랜딩.
         // 위저드는 이 페이지 하단(#start)에 있고 CTA 가 거기로 내린다.
         <JiknyeoDetail

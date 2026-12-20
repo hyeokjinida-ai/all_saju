@@ -71,6 +71,7 @@ export const HOME_ROWS: { key: RowKey; label: string; tab: string }[] = [
 
 /** 빌더 이전 상품들의 카테고리 — products.category 가 비었을 때만 쓴다. */
 export const CATEGORY_FALLBACK: Record<string, RowKey> = {
+  "saju-grade": "life",
   "inyeon-saju": "love",
   "marriage-saju": "love",
   "sangun-sinjeom": "sinjeom",

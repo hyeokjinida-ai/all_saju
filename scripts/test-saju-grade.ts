@@ -1,0 +1,79 @@
+import assert from "node:assert/strict";
+import { buildSajuGrade } from "../src/lib/saju/grade";
+import type { ResultView } from "../src/lib/saju/result-view";
+import type { SajuAnalysisResponse } from "../src/lib/saju/saju-api";
+
+const view: ResultView = {
+  brand: { title: "", sub: "" }, ilgan: { element: "earth", title: "", type: "" }, birthLine: "",
+  pillars: [{ label: "나 · 태어난 날", isDay: true,
+    gan: { char: "戊", read: "무", element: "earth" }, ji: { char: "午", read: "오", element: "fire" } }],
+  ohaeng: [], categories: [],
+};
+const build = (analysis: SajuAnalysisResponse = {}, customView = view, gender: "male" | "female" = "female") =>
+  buildSajuGrade({ analysis, view: customView, gender });
+
+assert.equal(build().score, 50);
+assert.equal(build({ sinStrength: { strength: "신약(신강 아님)" } }).score, 53, "약 판정 우선");
+assert.equal(build({ sinStrength: { strength: "태왕" } }).score, 58);
+assert.equal(build({ sinStrength: { strength: "중화" } }).score, 62);
+assert.equal(build({ sinStrength: { strength: "알 수 없음" } }).score, 50);
+assert.equal(build({ sipseong: { summary: { bigyeop: 5, inseong: 1 } } }).score, 52, "십성 가점과 쏠림 감점");
+assert.equal(build({ sipseong: { summary: { bigyeop: NaN, inseong: -2, siksang: Infinity } } }).score, 50);
+
+const sinsal: SajuAnalysisResponse = { sibisinsals: { sibisinsals: [
+  { name: "겁살", formed: true }, { name: "재살", formed: false }, { name: "망신살" },
+] } };
+assert.equal(build(sinsal).score, 47, "formed=true만 반영");
+assert.deepEqual(build(sinsal).sinsal, ["겁살"]);
+assert.equal(build({ dohwa: { formed: false, dohwa: [{ ji: "오" }] }, hwagae: {}, guiin: { cheoneul: [] } }).score, 50);
+assert.equal(build({ dohwa: { dohwa: [{ ji: "오" }] } }).score, 51);
+
+const relation = (type: string) => ({ type, source: "갑", target: "기" });
+assert.equal(build({ hapchung: [relation("천간합"), relation("육합"), relation("삼합")] }).score, 54);
+assert.equal(build({ hapchung: [relation("충"), relation("지지충"), relation("천간충(확장)")] }).score, 46);
+assert.equal(build({ hapchung: [{ type: "충" }, { meaning: "합과 충" }, relation("알 수 없음")] }).score, 50);
+const balanced: ResultView = { ...view, ohaeng: ["wood", "fire", "earth", "metal", "water"].map(key => ({ key: key as ResultView["ohaeng"][number]["key"], count: 1 })) };
+assert.equal(build({}, balanced).score, 55);
+assert.equal(build({}, { ...balanced, ohaeng: balanced.ohaeng.map(o => ({ ...o, count: o.key === "water" ? 0 : 1 })) }).score, 47);
+
+// 상한에서 3점·2점 감점을 조합해 모든 경계 점수를 정확하게 만든다.
+const high: SajuAnalysisResponse = {
+  sinStrength: { strength: "중화" }, sipseong: { summary: { bigyeop: 1, siksang: 1, jaeseong: 1, gwanseong: 1, inseong: 1 } },
+  guiin: { cheoneul: [{ ji: "자" }], geumyeo: [{ ji: "자" }] },
+  hwagae: { hwagae: [{ ji: "술" }] }, dohwa: { dohwa: [{ ji: "오" }] }, hongyeom: { hongyeom: [{ ji: "인" }] },
+  gyeokguk: { yongsin: { 오행: "목" } },
+}; // balanced + high = 101 (클램프 전)
+assert.equal(build(high, balanced).score, 98);
+const expectedTier = (score: number) => score >= 90 ? 1 : score >= 82 ? 2 : score >= 72 ? 3 : score >= 61 ? 4 : score >= 49 ? 5 : score >= 37 ? 6 : 7;
+let checked = 0;
+for (const target of [90, 89, 82, 81, 72, 71, 61, 60, 49, 48, 37, 36, 20]) {
+  const delta = 101 - target;
+  const chung = delta % 3 === 1 ? 2 : delta % 3 === 2 ? 1 : 0;
+  const harmful = (delta - chung * 2) / 3;
+  assert.ok(Number.isInteger(harmful) && harmful >= 0);
+  const grade = build({ ...high, hapchung: Array.from({ length: chung }, () => relation("충")),
+    sibisinsals: Array.from({ length: harmful }, () => ({ name: "겁살", formed: true })) }, balanced);
+  assert.equal(grade.score, target);
+  assert.equal(grade.tier, expectedTier(target));
+  assert.equal(grade.ladder.filter(r => r.mine).length, 1);
+  assert.equal(grade.ladder.find(r => r.mine)?.tier, grade.tier);
+  checked++;
+}
+assert.equal(build({ sibisinsals: Array.from({ length: 100 }, () => ({ name: "겁살", formed: true })) }).score, 20);
+const incomplete = build({}, { ...view, pillars: [] });
+assert.equal(incomplete.archetype, "");
+assert.equal(incomplete.ilgan.hanja, "");
+assert.deepEqual(incomplete.sinsal, []);
+assert.ok(incomplete.reasons.length >= 2 && incomplete.bubbles.length >= 2);
+assert.ok(!JSON.stringify(incomplete).includes("undefined"));
+assert.equal(incomplete.lockedToc.length, 5);
+const data: SajuAnalysisResponse = { sipseong: { summary: { inseong: 2, bigyeop: 3, jaeseong: 1 } }, hwagae: { hwagae: [{ ji: "술" }] } };
+const before = JSON.stringify(data);
+const male = build(data, view, "male");
+const female = build(data, view, "female");
+assert.equal(male.potential.find(p => p.key === "relationship")?.score, 62);
+assert.equal(female.potential.find(p => p.key === "relationship")?.score, 50);
+assert.deepEqual(build(data), build(data), "반복 결과 동일");
+assert.equal(JSON.stringify(data), before, "입력 불변");
+assert.ok(male.potential.every(p => p.score >= 30 && p.score <= 99));
+console.log(`사주 등급 계산 검증 통과: ${checked}개 경계, 강약·결측·신살·합충·오행·성별·결정론 검증`);

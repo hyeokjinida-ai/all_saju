@@ -31,6 +31,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     slugs = productsSeed.filter((p) => p.is_active && !p.is_addon).map((p) => p.slug);
   }
 
+  // DB 등록 전에도 코드 폴백으로 공개되는 신규 상품은 색인할 수 있다.
+  if (!slugs.includes("saju-grade")) slugs.push("saju-grade");
+
   const productRoutes: MetadataRoute.Sitemap = slugs.map((slug) => ({
     url: `${base}/products/${slug}`,
     lastModified: now,
