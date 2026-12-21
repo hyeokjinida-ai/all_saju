@@ -1,0 +1,69 @@
+/* 재물운 사주 결과지 — 사주 등급 유료(v11.2) 토큰: 먹빛 #0F0F12 · 한지 #EFE7D6 · 한지 카드 #F6EDD9 · 금박 · 인주 #9E3B2E */
+.page { width: 100%; max-width: 448px; margin: 0 auto; background: #0F0F12; color: #F6EDD9; word-break: keep-all; overflow-wrap: anywhere; font-family: "Pretendard Variable", Pretendard, "Noto Sans KR", sans-serif; }
+.page * { box-sizing: border-box; }
+.serif { font-family: var(--font-myeongjo), "Noto Serif KR", "Nanum Myeongjo", serif; }
+
+.hero { padding: 0 20px 30px; }
+.nav { display: flex; justify-content: space-between; align-items: center; height: 44px; border-bottom: 1px solid #241F1A; font-size: 12.5px; color: #C9BFA9; }
+.nav span:last-child { font-size: 11px; color: #8A7C66; }
+.pill { display: inline-block; margin-top: 22px; padding: 6px 12px; border: 1px solid #D4A037; border-radius: 14px; background: rgba(15, 15, 18, .78); font-size: 10.5px; font-weight: 700; color: #F5C76B; }
+.eyebrow { margin-top: 26px; font-size: 11px; letter-spacing: .22em; color: #D4A037; text-align: center; }
+.h1 { margin-top: 10px; font-size: 27px; line-height: 1.42; font-weight: 700; text-align: center; color: #F6EDD9; }
+.sub { margin-top: 10px; font-size: 13px; line-height: 1.6; text-align: center; color: #C9BFA9; }
+
+.goldCard { margin-top: 24px; padding: 20px 18px 18px; border: 1px solid #A9873C; border-radius: 10px; background: linear-gradient(180deg, #F8EBC4, #EED690 55%, #E0BE6E); color: #2A2219; text-align: center; }
+.seal { display: inline-flex; align-items: center; justify-content: center; width: 42px; height: 42px; border: 1.5px solid #9E3B2E; border-radius: 4px; font-size: 24px; font-weight: 900; color: #9E3B2E; }
+.goldKicker { margin-top: 10px; font-size: 11.5px; font-weight: 700; color: #64543E; }
+.goldTitle { margin-top: 2px; font-size: 20px; font-weight: 700; }
+.score { margin-top: 4px; font-size: 58px; line-height: 1.1; font-weight: 900; }
+.score small { margin-left: 2px; font-size: 18px; font-weight: 700; }
+.skim { margin-top: 14px; display: grid; gap: 8px; text-align: left; }
+.skimRow { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border-radius: 9px; background: rgba(255, 253, 247, .55); text-decoration: none; color: #2A2219; }
+.skimRow span { font-size: 12px; font-weight: 700; color: #64543E; white-space: nowrap; }
+.skimRow strong { font-size: 14.5px; font-weight: 800; text-align: right; }
+.skimRow em { font-style: normal; margin-left: 4px; font-size: 11px; color: #9E3B2E; }
+.scrollHint { margin-top: 18px; font-size: 11.5px; color: #8A7C66; text-align: center; }
+
+.hanji { background: #EFE7D6; color: #2A2219; padding: 26px 20px 30px; }
+.toc { padding: 18px; border: 1px solid #D5AC91; border-radius: 10px; background: #F6EDD9; }
+.tocHead { display: flex; align-items: baseline; justify-content: space-between; }
+.tocHead h2 { font-size: 22px; font-weight: 700; }
+.tocHead span { font-size: 10.5px; font-weight: 700; color: #C9A45C; }
+.toc ol { margin-top: 10px; list-style: none; padding: 0; }
+.toc li a { display: flex; gap: 10px; padding: 9px 0; border-bottom: 1px solid #E3D5BC; font-size: 13px; line-height: 1.45; color: #2A2219; text-decoration: none; }
+.toc li:last-child a { border-bottom: 0; }
+.toc li b { flex: 0 0 auto; width: 30px; font-size: 11px; color: #9E3B2E; }
+
+.chapter { margin-top: 16px; padding: 18px; border: 1px solid #D5AC91; border-radius: 11px; background: #F6EDD9; scroll-margin-top: 12px; }
+.chHead { display: flex; justify-content: space-between; font-size: 11px; color: #8A7C66; }
+.chHead b { letter-spacing: .12em; color: #C9A45C; }
+.chTitle { margin-top: 6px; font-size: 20px; line-height: 1.45; font-weight: 700; color: #2A2219; }
+.oneLine { margin-top: 10px; font-size: 15px; line-height: 1.75; font-weight: 700; color: #2A2219; }
+
+.card { margin-top: 14px; padding: 14px; border: 1px solid #D9C08A; border-radius: 10px; background: #FBF1D8; }
+.cardKicker { font-size: 11px; font-weight: 700; letter-spacing: .04em; color: #8A6A1F; }
+.cardValue { margin-top: 4px; display: flex; align-items: baseline; gap: 6px; }
+.cardValue strong { font-size: 30px; line-height: 1.15; font-weight: 900; color: #2A2219; }
+.cardValue span { font-size: 13px; font-weight: 700; color: #9E3B2E; }
+.cardNote { margin-top: 4px; font-size: 11px; line-height: 1.6; color: #64543E; }
+.chips { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { padding: 4px 10px; border: 1px solid #D9C08A; border-radius: 12px; background: #FFFDF7; font-size: 11px; font-weight: 700; color: #2A2219; }
+.chipIn { border-color: #C9A45C; background: #F5E3B0; color: #6A4E12; }
+.chipOut { border-color: #E0B4A8; background: #F3E1DB; color: #9E3B2E; }
+.months { margin-top: 10px; display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
+.month { padding: 6px 0; border-radius: 5px; background: #E9DFC9; font-size: 11px; font-weight: 700; text-align: center; color: #64543E; }
+.monthIn { background: #D4A037; color: #FFFDF7; }
+.monthOut { background: #9E3B2E; color: #FFFDF7; }
+.monthFocus { box-shadow: inset 0 0 0 2px #2A2219; }
+
+.para { margin-top: 12px; font-size: 14px; line-height: 1.85; color: #2A2219; }
+.more { margin-top: 10px; border-top: 1px dashed #D9C9A8; }
+.more summary { cursor: pointer; padding: 10px 0 2px; font-size: 12.5px; font-weight: 700; color: #9E3B2E; list-style: none; }
+.more summary::-webkit-details-marker { display: none; }
+.more[open] summary { color: #8A7C66; }
+
+.footer { padding: 26px 20px calc(40px + env(safe-area-inset-bottom)); border-top: 1px solid #241F1A; text-align: center; }
+.footer p { font-size: 11px; line-height: 1.7; color: #8A7C66; }
+.footerTitle { font-size: 20px !important; line-height: 1.5 !important; font-weight: 700; color: #F6EDD9 !important; }
+.copy { display: block; width: 100%; max-width: 300px; margin: 16px auto 0; min-height: 50px; border: 1px solid #FFE8A3; border-radius: 25px; background: linear-gradient(180deg, #F5C76B, #D4A037); color: #2A1B08; font-size: 15px; font-weight: 800; cursor: pointer; }
+.copyNote { margin-top: 8px; }

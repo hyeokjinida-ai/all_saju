@@ -12,6 +12,7 @@ import {
 import { readGradeCoupon, useGradeCoupon } from "@/lib/saju-grade/coupon-client";
 import type { GradeOrder } from "@/lib/saju-grade/store";
 import { SajuGradeDirectBirthForm } from "./SajuGradeDirectBirthForm";
+import { WealthUpsellCard } from "./WealthUpsellCard";
 import styles from "./SajuGradeCheckout.module.css";
 
 type Snapshot = {
@@ -317,6 +318,8 @@ export function SajuGradeCheckout({ remote = false }: { remote?: boolean }) {
           <p>第 {index + 1} 章</p><h2 className="font-myeongjo">{chapter.title}</h2>
           {chapter.paragraphs.map(paragraph => <p key={paragraph}>{paragraph}</p>)}
         </section>)}
+        {/* 재물운 업셀 — 같은 명식(이 브라우저에 저장된 무료 결과 입력)으로 한 번 눌러 결제창까지 */}
+        {snapshot.chapters && <WealthUpsellCard input={(() => { try { return savedResultInput(id); } catch { return undefined; } })()} placement="grade-paid" />}
         <p className={styles.smallNotice}>이 결과지는 사주 원국의 지표를 토대로 쓴 참고용 풀이입니다.</p>
       </> : order?.method === "toss" ? <>
         <span className={styles.status}>주문번호 발급 · 카드 승인 전</span>

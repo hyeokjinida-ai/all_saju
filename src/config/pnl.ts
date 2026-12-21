@@ -73,6 +73,7 @@ const LLM_FALLBACK_BY_SLUG: Record<string, number> = {
   "monthly-luck": 45,
   "today-fortune": 6,
   "extra-question": 6, // 1장
+  "saju-grade-wealth": 0, // 규칙 기반 8부 — LLM 호출 0회(wealth-result.ts)
 };
 export const LLM_FALLBACK_DEFAULT = 60;
 

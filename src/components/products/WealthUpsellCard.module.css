@@ -1,0 +1,30 @@
+/* 재물운 업셀 카드 — 사주 등급 유료 결과지 §08(먹빛 #0F0F12 + 금박 카드) 토큰 */
+/* 좌우 여백은 넣는 화면이 준다(결제 완료 화면 .page 20px · 결과지 섹션 20px) — 카드가 겹여백으로 좁아지지 않게 */
+.wrap { margin-top: 30px; padding: 28px 0 30px; border-top: 1px solid #241F1A; background: transparent; color: #F6EDD9; text-align: center; word-break: keep-all; overflow-wrap: anywhere; font-family: "Pretendard Variable", Pretendard, "Noto Sans KR", sans-serif; }
+.wrap * { box-sizing: border-box; }
+.serif { font-family: var(--font-myeongjo), "Noto Serif KR", "Nanum Myeongjo", serif; }
+.eyebrow { font-size: 11px; letter-spacing: .22em; color: #D4A037; }
+.bubble { position: relative; margin: 14px auto 0; max-width: 310px; padding: 12px 16px; border: 1.5px solid #1A1410; border-radius: 17px; background: #FFFDF7; color: #111111; font-size: 15.5px; line-height: 1.5; font-weight: 700; box-shadow: 0 3px 10px rgba(15, 11, 9, .3); }
+.bubble::after { content: ""; position: absolute; left: 50%; bottom: -9px; width: 14px; height: 14px; transform: translateX(-50%) rotate(45deg); border-right: 1.5px solid #1A1410; border-bottom: 1.5px solid #1A1410; background: #FFFDF7; }
+.body { margin: 18px auto 0; max-width: 330px; font-size: 13px; line-height: 1.65; color: #C9BFA9; }
+.bullets { margin: 14px auto 0; max-width: 300px; padding: 0; list-style: none; text-align: left; }
+.bullets li { display: flex; gap: 8px; padding: 3px 0; font-size: 12.5px; line-height: 1.55; color: #F6EDD9; }
+.bullets li::before { content: "✓"; font-weight: 700; color: #F5C76B; }
+.card { margin-top: 18px; padding: 20px 18px; border: 1px solid #A9873C; border-radius: 10px; background: linear-gradient(180deg, #F8EBC4, #EED690 55%, #E0BE6E); color: #2A2219; }
+.seal { display: inline-flex; align-items: center; justify-content: center; width: 42px; height: 42px; border: 1.5px solid #9E3B2E; border-radius: 4px; font-size: 24px; font-weight: 900; color: #9E3B2E; }
+.name { margin-top: 8px; font-size: 21px; font-weight: 700; }
+.meta { margin-top: 2px; font-size: 11px; font-weight: 700; color: #64543E; }
+.price { margin-top: 6px; font-size: 30px; font-weight: 900; }
+.desc { margin: 6px auto 0; max-width: 280px; font-size: 11.5px; line-height: 1.5; font-weight: 500; color: #64543E; }
+.toc { margin: 14px 0 0; padding: 10px 12px; list-style: none; border-radius: 9px; background: rgba(255, 253, 247, .55); text-align: left; display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; }
+.toc li { font-size: 11px; line-height: 1.45; color: #2A2219; }
+.toc b { margin-right: 4px; color: #9E3B2E; }
+.label { display: block; margin-top: 14px; text-align: left; font-size: 12px; font-weight: 700; color: #2A2219; }
+.input { display: block; width: 100%; height: 46px; margin-top: 6px; padding: 10px 12px; border: 1px solid #A9873C; border-radius: 8px; background: #FFFDF7; color: #111111; font-size: 16px; }
+.input:focus-visible { outline: 2px solid #2A2219; outline-offset: 2px; }
+.hint { margin-top: 5px; text-align: left; font-size: 11px; line-height: 1.5; color: #64543E; }
+.cta { display: block; width: 100%; min-height: 50px; margin-top: 14px; padding: 12px 16px; border: 0; border-radius: 25px; background: #2A2219; color: #F5C76B; font-size: 15px; font-weight: 800; cursor: pointer; }
+.cta:disabled { opacity: .6; cursor: default; }
+.cta:focus-visible { outline: 2px solid #2A2219; outline-offset: 3px; }
+.error { margin-top: 10px; font-size: 12px; line-height: 1.6; font-weight: 700; color: #9E3B2E; }
+.note { margin-top: 12px; font-size: 10.5px; color: #8A7C66; }
