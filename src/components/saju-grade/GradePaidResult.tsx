@@ -227,11 +227,35 @@ function DataCard({ card }: { card: GradeCard }) {
 }
 
 // ── 본문 조각 ───────────────────────────────────────────────
-/** detail 안 **굵게** → <strong>. 짝이 안 맞으면 원문 그대로. */
-function withBold(text: string): ReactNode {
-  const parts = text.split("**");
-  if (parts.length < 3 || parts.length % 2 === 0) return text.replace(/\*\*/g, "");
-  return parts.map((p, i) => (i % 2 ? <strong key={i} style={{ color: C.text, background: "rgba(212,160,55,.18)" }}>{p}</strong> : p));
+const BOLD_STYLE: CSSProperties = { color: C.text, background: "rgba(212,160,55,.18)" };
+/**
+ * 자세히 보기 굵게. 생성기는 본문에서 별표를 떼고 굵게 낱말을 `bold[]`에 따로 둔다(본문에 글자 그대로 있는 것만) —
+ * 그 낱말을 본문에서 찾아 칠한다(긴 것부터, 한 문단에 낱말마다 한 번). 별표가 남은 옛 저장본은 별표 짝으로 칠한다.
+ */
+function withBold(text: string, bold: string[]): ReactNode {
+  if (text.includes("**")) {
+    const parts = text.split("**");
+    if (parts.length < 3 || parts.length % 2 === 0) return text.replace(/\*\*/g, "");
+    return parts.map((p, i) => (i % 2 ? <strong key={i} style={BOLD_STYLE}>{p}</strong> : p));
+  }
+  const words = [...bold].filter((w) => w && text.includes(w)).sort((a, b) => b.length - a.length);
+  if (!words.length) return text;
+  const hits: { at: number; w: string }[] = [];
+  for (const w of words) {
+    const at = text.indexOf(w);
+    if (hits.some((h) => at < h.at + h.w.length && h.at < at + w.length)) continue; // 겹치면 긴 쪽만
+    hits.push({ at, w });
+  }
+  hits.sort((a, b) => a.at - b.at);
+  const out: ReactNode[] = [];
+  let last = 0;
+  hits.forEach((h, i) => {
+    if (h.at > last) out.push(text.slice(last, h.at));
+    out.push(<strong key={i} style={BOLD_STYLE}>{h.w}</strong>);
+    last = h.at + h.w.length;
+  });
+  if (last < text.length) out.push(text.slice(last));
+  return out;
 }
 const plainLen = (t: string[]) => t.join("").replace(/\*\*/g, "").length;
 
@@ -280,7 +304,7 @@ function ChapterView({ ch, partTitle, guestName, dosa }: { ch: GradeChapter; par
                 </summary>
                 <div style={{ padding: "0 16px 16px" }}>
                   {ch.detail.map((d, i) => (
-                    <p key={i} style={{ margin: i ? "12px 0 0" : 0, fontSize: 14.5, lineHeight: "25px", color: C.text, wordBreak: "keep-all" }}>{withBold(d)}</p>
+                    <p key={i} style={{ margin: i ? "12px 0 0" : 0, fontSize: 14.5, lineHeight: "25px", color: C.text, wordBreak: "keep-all" }}>{withBold(d, ch.bold)}</p>
                   ))}
                 </div>
               </details>
