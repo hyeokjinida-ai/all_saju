@@ -46,7 +46,8 @@ export function SajuGradeUnlockEntry(props: Props) {
         localStorage.setItem(`saju-grade-result:${id.current}`, JSON.stringify({ ...props, resultId: id.current }));
         localStorage.setItem("saju-grade-latest", id.current);
       } catch { /* 저장소 차단 시에도 서버에 보관한 결과로 계속 진행 */ }
-      window.location.assign(`/products/saju-grade/unlock#${data.resultId}`);
+      // v11.2 웹툰형은 피그마 /pay 결제 페이지(146:2)를 거친 뒤 실결제(unlock)로 이어진다.
+      window.location.assign(`${variant === "webtoon" ? "/products/saju-grade/pay" : "/products/saju-grade/unlock"}#${data.resultId}`);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "저장하지 못했어요. 다시 시도해 주세요.");
       busy.current = false;

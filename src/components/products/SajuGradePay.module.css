@@ -1,0 +1,103 @@
+/* 사주 등급 v11.2 /pay 결제 페이지 — 피그마 v11.2_결제페이지_pay_390(146:2) 정본 */
+.page { box-sizing: border-box; width: 100%; max-width: 448px; min-height: 100svh; margin: 0 auto; padding: 14px 14px calc(28px + env(safe-area-inset-bottom)); background: #F4EEE0; color: #1D1812; font-family: 'Pretendard Variable', 'Pretendard', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif; overflow-wrap: anywhere; }
+.page * { box-sizing: border-box; }
+.loading { padding: 48px 0; text-align: center; font-size: 14px; color: #6B6152; }
+.error { margin: 0 0 10px; padding: 12px 14px; border: 1px solid #B84333; border-radius: 10px; background: #FFF3EF; font-size: 13px; line-height: 1.6; color: #8E2F22; }
+.emptyCard { margin-top: 48px; padding: 28px 20px; border: 1px solid #E7DCC6; border-radius: 18px; background: #FFFDF8; text-align: center; }
+.emptyTitle { margin: 0; font-size: 22px; font-weight: 700; color: #1D1812; }
+.emptyLead { margin: 10px 0 0; font-size: 13px; line-height: 1.7; color: #6B6152; }
+.emptyLink { display: inline-block; margin-top: 18px; padding: 12px 20px; border-radius: 12px; background: linear-gradient(180deg, #F4D97E, #C29A48); color: #17130C; font-size: 14px; font-weight: 800; text-decoration: none; }
+
+.card { margin-top: 12px; padding: 22px 18px 20px; border: 1px solid #EADFC9; border-radius: 18px; background: #FFFDF8; box-shadow: 0 2px 10px rgba(70, 50, 20, .06); }
+.heroTitle { margin: 2px 0 0; font-size: 27px; font-weight: 700; line-height: 1.35; letter-spacing: -.02em; color: #1D1812; }
+.heroSub { margin: 8px 0 0; font-size: 12.5px; line-height: 1.5; color: #6B6152; }
+
+/* Screen 1 — 항목별 구성표 */
+.table { width: 100%; margin-top: 16px; border-collapse: collapse; font-size: 13px; }
+.table th { padding: 9px 4px; background: #F3EAD7; color: #6B6152; font-size: 12px; font-weight: 700; text-align: left; }
+.table th:first-child { padding-left: 12px; border-radius: 8px 0 0 8px; }
+.table th:last-child { border-radius: 0 8px 8px 0; }
+.thAll { color: #B84333 !important; text-align: center !important; }
+.table td { padding: 13px 4px; border-bottom: 1px solid #E7DCC6; vertical-align: middle; }
+.table td:first-child { padding-left: 6px; font-weight: 700; color: #1D1812; }
+.table td:nth-child(2) { font-size: 12px; color: #6B6152; }
+.tdAll { text-align: right; font-weight: 700; color: #1D1812; white-space: nowrap; }
+.tdSmall { font-size: 10.5px; font-weight: 600 !important; line-height: 1.5; white-space: normal; }
+.check { margin-left: 2px; color: #1F7A4D; font-weight: 800; }
+.muted { color: #8A7E6C !important; }
+.rowOpen td { background: #F3E7D0; border-bottom: 0; }
+.rowOpen td:first-child { border-radius: 8px 0 0 8px; }
+.rowOpen td:last-child { border-radius: 0 8px 8px 0; }
+.rowSub td { padding: 10px 12px 12px; border-bottom: 1px solid #E7DCC6; background: #F7EFDF; }
+.rowSub ol { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; font-size: 12px; color: #6B6152; }
+.tableNote { margin: 18px 0 0; text-align: center; font-size: 12.5px; font-weight: 700; color: #1D1812; }
+
+/* 각 화면 하단 결제 바 */
+.payBar { padding: 16px 6px 6px; text-align: center; }
+.payBtn { display: block; width: 100%; height: 56px; padding: 0 12px; border: 1px solid #B8903C; border-radius: 14px; background: linear-gradient(180deg, #F4D97E 0%, #E5C16C 48%, #C29A48 100%); color: #17130C; font-size: 18px; font-weight: 800; letter-spacing: -.01em; box-shadow: 0 6px 16px rgba(194, 154, 72, .35), inset 0 1px 0 rgba(255, 255, 255, .5); cursor: pointer; }
+.payBtn:disabled { opacity: .65; cursor: default; }
+.payBtn:focus-visible { outline: 2px solid #8E2F22; outline-offset: 3px; }
+.terms { margin: 10px 0 0; font-size: 10.5px; line-height: 1.6; color: #8A7E6C; }
+.termsLink { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+
+/* Screen 2 — 실시간 열람 + 환불 안내 */
+.liveRow { display: flex; align-items: center; gap: 7px; margin: 14px 2px 0; padding: 10px 12px; border: 1px solid #EADFC9; border-radius: 12px; background: #FFFDF8; font-size: 12px; color: #1D1812; }
+.liveDot { flex-shrink: 0; width: 8px; height: 8px; border-radius: 50%; background: #2E9E63; box-shadow: 0 0 0 3px rgba(46, 158, 99, .16); }
+.liveText { flex: 1; min-width: 0; font-weight: 600; }
+.liveTime { flex-shrink: 0; font-size: 11px; color: #8A7E6C; }
+.refundBadge { display: inline-block; padding: 5px 12px; border-radius: 8px; background: #B84333; color: #FFFDF8; font-size: 11.5px; font-weight: 700; line-height: 1.4; }
+.sectionTitle { margin: 14px 0 0; font-size: 25px; font-weight: 700; line-height: 1.35; letter-spacing: -.02em; color: #1D1812; }
+.sectionTitleLeft { margin: 0; font-size: 21px; font-weight: 700; line-height: 1.4; letter-spacing: -.01em; color: #1D1812; }
+.refundSub { margin: 10px 0 0; font-size: 12.5px; line-height: 1.6; color: #6B6152; }
+.refundSub strong { color: #B84333; }
+.refundList { margin: 12px 0 0; padding: 0; list-style: none; }
+.refundList li { display: flex; gap: 12px; padding: 16px 0; border-bottom: 1px solid #E7DCC6; }
+.refundList li:last-child { padding-bottom: 4px; border-bottom: 0; }
+.refundNo { flex-shrink: 0; width: 22px; font-family: var(--font-myeongjo), 'Noto Serif KR', serif; font-size: 16px; font-weight: 700; line-height: 1.5; color: #C29A48; }
+.refundList h3 { margin: 0; font-size: 14px; font-weight: 800; line-height: 1.45; color: #1D1812; }
+.refundList p { margin: 5px 0 0; font-size: 12px; line-height: 1.55; color: #6B6152; }
+
+/* Screen 3 — 후기 캐러셀 · 분석 정보 · 결과 받을 휴대번호 */
+.reviewTop { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.reviewStars { font-size: 14px; letter-spacing: 1px; color: #C29A48; }
+.reviewVia { font-size: 11px; color: #8A7E6C; }
+.reviewQuote { margin: 12px 0 0; font-size: 13.5px; line-height: 1.65; color: #1D1812; word-break: keep-all; }
+.reviewQuote mark { padding: 0 2px; background: linear-gradient(transparent 55%, #F4D97E 55%); color: inherit; font-weight: 700; }
+.reviewWho { margin: 10px 0 0; font-size: 12px; color: #6B6152; }
+.carousel { display: flex; align-items: center; justify-content: center; gap: 16px; margin-top: 14px; font-size: 12px; font-weight: 700; color: #1D1812; }
+.carouselBtn { width: 26px; height: 26px; padding: 0; border: 1px solid #E7DCC6; border-radius: 50%; background: #FFFDF8; color: #1D1812; font-size: 14px; line-height: 1; }
+.carouselBtn:disabled { opacity: .5; }
+.checkNotice { margin: 12px 6px 0; font-size: 11.5px; line-height: 1.5; color: #6B6152; }
+.infoHead { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.editPill { flex-shrink: 0; padding: 5px 12px; border-radius: 999px; background: #EFE9DC; color: #6B6152; font-size: 11.5px; font-weight: 700; text-decoration: none; }
+.infoList { margin: 14px 0 0; }
+.infoList > div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 11px 0; border-bottom: 1px solid #E7DCC6; }
+.infoList > div:last-child { border-bottom: 0; }
+.infoList dt { flex-shrink: 0; font-size: 12.5px; color: #6B6152; }
+.infoList dd { margin: 0; text-align: right; font-size: 13px; font-weight: 700; color: #1D1812; }
+.phoneLead { margin: 6px 0 0; font-size: 12px; line-height: 1.5; color: #6B6152; }
+.phoneInput { display: block; width: 100%; height: 50px; margin-top: 14px; padding: 0 14px; border: 1px solid #D9C9A8; border-radius: 12px; background: #F7F1E4; color: #1D1812; font-size: 16px; font-weight: 600; outline: none; }
+.phoneInput::placeholder { color: #A99C86; font-weight: 500; }
+.phoneInput:focus-visible { border-color: #C29A48; box-shadow: 0 0 0 2px rgba(194, 154, 72, .25); }
+
+/* Screen 4 — 결제수단 */
+.methodTitle { margin: 16px 0 0; font-size: 18px; font-weight: 800; line-height: 1.4; color: #1D1812; }
+.methodGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+.methodBtn { position: relative; display: flex; align-items: center; justify-content: center; height: 60px; padding: 0 10px; border: 1px solid #E7DCC6; border-radius: 12px; background: #FFFDF8; color: #1D1812; font-size: 15px; font-weight: 800; cursor: pointer; }
+.methodBtn[aria-pressed="true"] { border-color: #2D2A24; box-shadow: inset 0 0 0 1px #2D2A24; background: #F7F3E9; }
+.method_naverpay[aria-pressed="true"] { background: #EEF5F0; }
+.methodBadge { position: absolute; top: -9px; left: 10px; padding: 2px 8px; border-radius: 999px; background: #2F6BD8; color: #FFFFFF; font-size: 10px; font-weight: 700; line-height: 1.5; }
+.method_naverpay { color: #1E7A45; }
+.method_kakaopay { color: #1D1812; }
+.kakaoWord { display: inline-flex; align-items: center; justify-content: center; width: 74px; height: 26px; border-radius: 999px; background: #FEE500; color: #1D1812; font-size: 13px; font-weight: 800; }
+.tossWord { color: #2F6BD8; font-size: 15px; font-weight: 800; }
+.tossWord b { font-weight: 800; }
+.method_card { color: #1D1812; }
+.widgetBox { margin-top: 16px; padding-top: 14px; border-top: 1px dashed #E7DCC6; }
+.widgetLabel { margin: 0 0 8px; font-size: 12px; font-weight: 700; color: #6B6152; }
+.summaryTitle { margin: 0; font-size: 19px; font-weight: 800; line-height: 1.4; color: #1D1812; }
+.summarySub { margin: 6px 0 0; font-size: 12.5px; color: #6B6152; }
+.summaryRow { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-top: 12px; padding-top: 12px; border-top: 1px solid #E7DCC6; font-size: 13px; color: #6B6152; }
+.summaryRow:first-of-type { margin-top: 16px; }
+.summaryRegular { color: #8A7E6C; }
+.summaryPrice { font-size: 20px; font-weight: 800; color: #B84333; }

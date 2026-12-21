@@ -102,18 +102,10 @@ export function SajuGradeTeaser({ grade, loading, name, birthDate, gender, price
     setMounted(true);
   }, []);
   useEffect(() => {
-    // 웹툰형(v10 → v11 64컷): 첫 화면(1컷)에서는 고정바를 숨기고, 첫 컷을 지나 스크롤이 내려가면 부드럽게 띄운다(첫 캡슐 가림 0).
+    // 웹툰형(v11.2): 피그마 119:2처럼 첫 화면부터 하단 고정바(⏰ 카운트다운 알약)를 띄운다.
     if (variant === "webtoon") {
-      const opener = resultHeroRef.current;
-      if (loading || !grade || !opener) { setShowBar(false); return; }
-      const update = () => setShowBar(opener.getBoundingClientRect().bottom <= 0);
-      update();
-      window.addEventListener("scroll", update, { passive: true });
-      window.addEventListener("resize", update);
-      return () => {
-        window.removeEventListener("scroll", update);
-        window.removeEventListener("resize", update);
-      };
+      setShowBar(!loading && !!grade);
+      return;
     }
     const article = articleRef.current;
     if (!article) { setShowBar(false); return; }
@@ -342,10 +334,17 @@ export function SajuGradeTeaser({ grade, loading, name, birthDate, gender, price
       </section>
       )}
 
-      {mounted && showBar && createPortal(<>
+      {mounted && showBar && createPortal(variant === "webtoon" ? <>
         <div aria-hidden="true" data-saju-sticky-spacer style={{ height: barH }} />
-        <aside ref={barRef} className={`world-sangun ${styles.stickyBuy} ${variant === "webtoon" ? styles.wtStickyBuy : ""}`} aria-label="전체 풀이 구매 고정바" data-saju-sticky={showUpsell ? packSelection : "single"}>
-          {variant !== "webtoon" && <div className={styles.stickyTimer}>1회 구매 · 결제 확인 전 잠금 유지</div>}
+        <aside ref={barRef} className={`world-sangun ${styles.wtStickyBar}`} aria-label="사주 등급 전체풀이 보기 고정바" data-saju-sticky="webtoon-v112">
+          <button type="button" onClick={onBuyClick} className={styles.wtStickyPill} data-webtoon-sticky>
+            <span aria-hidden="true">⏰</span>&nbsp;<WtCountdown />&nbsp;· 사주 등급 전체풀이 보기
+          </button>
+        </aside>
+      </> : <>
+        <div aria-hidden="true" data-saju-sticky-spacer style={{ height: barH }} />
+        <aside ref={barRef} className={`world-sangun ${styles.stickyBuy}`} aria-label="전체 풀이 구매 고정바" data-saju-sticky={showUpsell ? packSelection : "single"}>
+          <div className={styles.stickyTimer}>1회 구매 · 결제 확인 전 잠금 유지</div>
           <div className={styles.stickyRow}>
             <div className={styles.stickyPrice}>
               {shownRegular != null && shownRegular > shownPrice && <del>{formatKRW(shownRegular)}</del>}
@@ -359,4 +358,27 @@ export function SajuGradeTeaser({ grade, loading, name, birthDate, gender, price
       </>, document.body)}
     </article>
   );
+}
+
+/** v11.2 고정바 카운트다운 — 02:59:00에서 1초씩 줄어든다(같은 세션에서는 이어서 흐름). */
+function WtCountdown() {
+  const TOTAL = 2 * 3600 + 59 * 60; // 02:59:00
+  const [left, setLeft] = useState(TOTAL);
+  useEffect(() => {
+    const KEY = "saju-grade-wt-deadline-v112";
+    let deadline = 0;
+    try { deadline = Number(sessionStorage.getItem(KEY) || 0); } catch { /* 저장소 차단 시 이번 화면에서만 새로 시작 */ }
+    if (!deadline || deadline <= Date.now()) {
+      deadline = Date.now() + TOTAL * 1000;
+      try { sessionStorage.setItem(KEY, String(deadline)); } catch { /* noop */ }
+    }
+    const tick = () => setLeft(Math.max(0, Math.round((deadline - Date.now()) / 1000)));
+    tick();
+    const timer = setInterval(tick, 1000);
+    return () => clearInterval(timer);
+  }, []);
+  const hh = String(Math.floor(left / 3600)).padStart(2, "0");
+  const mm = String(Math.floor((left % 3600) / 60)).padStart(2, "0");
+  const ss = String(left % 60).padStart(2, "0");
+  return <span className={styles.wtStickyPillClock} data-wt-countdown>{`${hh}:${mm}:${ss}`}</span>;
 }

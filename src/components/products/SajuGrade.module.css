@@ -503,26 +503,35 @@
 @keyframes couponRise { from { transform: translateY(44px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .directBar, .couponSheet, .couponDim { animation: none; } }
 
-/* ── 웹툰 말풍선형 무료 결과 (?v=webtoon · v9) — 먹빛 컷 · 한지 데이터 카드 · 금박 말풍선 ── */
-.wt { width: 100%; background: var(--ink); }
-.wtOpening { position: relative; background: var(--ink); }
-.wtScene { position: relative; background: var(--ink); }
-.wtCut { position: relative; isolation: isolate; overflow: hidden; background: #0b0a08; }
-.wtCut::after { position: absolute; z-index: 1; inset: 0; content: ""; pointer-events: none; background: linear-gradient(180deg, rgba(13,12,10,.34) 0%, rgba(13,12,10,0) 22%, rgba(13,12,10,0) 70%, rgba(13,12,10,.42) 100%); }
-.wtCutLand { aspect-ratio: 3 / 2; }
+/* ── 웹툰 말풍선형 무료 결과 (?v=webtoon · v11.2) — 먹빛 컷 · 한지 데이터 카드 · 꼬리 말풍선/캡슐 ── */
+.wt { width: 100%; background: #0F0F12; container-type: inline-size; --wt-u: calc(100cqw / 390); }
+.wtOpening { position: relative; background: #0F0F12; }
+.wtScene { position: relative; background: #0F0F12; }
+.wtCut { position: relative; isolation: isolate; overflow: hidden; background: #17161A; }
+.wtCut45 { aspect-ratio: 4 / 5; }
+.wtCut32 { aspect-ratio: 3 / 2; }
 .wtCut23 { aspect-ratio: 2 / 3; }
-.wtCutImage { display: block; width: 100%; max-width: 100%; height: auto; }
 .wtCutImageCover { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.wtCutPoint .wtCutImageCover { object-position: 50% 50%; }
-.wtCutExplain .wtCutImageCover { object-position: 50% 50%; }
-.wtCutSecret .wtCutImageCover { object-position: 50% 50%; }
-/* 꼬리 없는 가운데 정렬 캡슐(pill) — 천기문 v9처럼.
-   컷 안에는 머리 위 여백에 1줄 캡슐 1개만 얹고, 이어지는 대사는 컷 바깥(컷과 카드 사이)에 가운데 정렬로 세로로 쌓는다. */
-.wtCutPills { position: absolute; z-index: 2; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 0 16px; pointer-events: none; }
-.wtCutPillsTop { top: 8px; }
-.wtCutPillsBottom { bottom: 14px; }
-/* v11 64컷 — 캡슐이 컷 상단 8% 어두운 여백(390폭 기준 약 47px) 안에 들어가도록 슬림하게 */
-.wtCutPills .wtCapsule { padding: 7px 16px 8px; font-size: clamp(13.5px, 3.55vw, 15px); box-shadow: 0 4px 14px rgba(0,0,0,.5); }
+/* v11.2 컷 안쪽 꼬리 말풍선 — 흰색(#FFFDF7) · #1A1410 2px · radius 17 · 16px Bold */
+.wtBubble { position: absolute; z-index: 2; box-sizing: border-box; padding: calc(var(--wt-u) * 8.5) calc(var(--wt-u) * 13); border: calc(var(--wt-u) * 2) solid #1A1410; border-radius: calc(var(--wt-u) * 17); background: #FFFDF7; box-shadow: 0 calc(var(--wt-u) * 3) calc(var(--wt-u) * 8) rgba(15, 11, 9, .23); pointer-events: none; }
+.wtBubbleText { margin: 0; font-size: calc(var(--wt-u) * 16); font-weight: 700; line-height: 1.38; letter-spacing: -.01em; text-align: center; color: #111111; white-space: pre-line; word-break: keep-all; }
+.wtBubbleTail { position: absolute; display: block; width: calc(var(--wt-u) * 24); height: calc(var(--wt-u) * 14); overflow: visible; }
+.wtBubbleTop .wtBubbleTail { bottom: calc(var(--wt-u) * -11.5); }
+.wtBubbleBottom .wtBubbleTail { top: calc(var(--wt-u) * -11.5); transform: rotate(180deg); }
+.wtTailRight .wtBubbleTail { right: calc(var(--wt-u) * 14); }
+.wtTailLeft .wtBubbleTail { left: calc(var(--wt-u) * 14); }
+.wtTailCenter .wtBubbleTail { left: 50%; margin-left: calc(var(--wt-u) * -12); }
+/* 컷 64 말풍선 꼬리 — 남자 도사(m)=왼쪽 · 여자 도사(f)=오른쪽 */
+.wtDosaM .wtTailCut64 .wtBubbleTail { left: calc(var(--wt-u) * 48); }
+.wtDosaF .wtTailCut64 .wtBubbleTail { left: calc(var(--wt-u) * 116); }
+/* 컷 63·64 최종 말풍선 — 흰색(#FFFFFF) · stroke #29232B 65% 1.1px · 16.5px Bold */
+.wtBubbleFinal { border: calc(var(--wt-u) * 1.1) solid rgba(41, 35, 43, .65); border-radius: calc(var(--wt-u) * 20); background: #FFFFFF; box-shadow: 0 calc(var(--wt-u) * 2) calc(var(--wt-u) * 7) rgba(18, 11, 24, .21); }
+.wtBubbleFinal .wtBubbleText { font-size: calc(var(--wt-u) * 16.5); line-height: 1.34; }
+.wtTailCut64.wtBubbleFinal { border-radius: calc(var(--wt-u) * 24); }
+/* 컷 사이 꼬리 없는 캡슐 — 먹색(#0F0F12) 여백 위 15.5px Bold */
+.wtGap { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(var(--wt-u) * 8); padding: calc(var(--wt-u) * 16) calc(var(--wt-u) * 14); box-sizing: border-box; background: #0F0F12; }
+.wtGapCapsule { width: fit-content; max-width: 100%; margin: 0; padding: calc(var(--wt-u) * 8.5) calc(var(--wt-u) * 15) calc(var(--wt-u) * 9); border: calc(var(--wt-u) * 1.25) solid #2A2118; border-radius: calc(var(--wt-u) * 20); background: #FFFDF7; color: #111111; font-size: calc(var(--wt-u) * 15.5); font-weight: 700; line-height: 1.42; letter-spacing: -.01em; text-align: center; white-space: pre-line; word-break: keep-all; box-shadow: 0 calc(var(--wt-u) * 4) calc(var(--wt-u) * 10) rgba(0, 0, 0, .28); }
+.wtGapCapsuleFinal { padding: calc(var(--wt-u) * 14) calc(var(--wt-u) * 15); border: calc(var(--wt-u) * 1.1) solid rgba(41, 35, 43, .65); border-radius: calc(var(--wt-u) * 26); background: #FFFFFF; font-size: calc(var(--wt-u) * 16.5); line-height: 1.34; box-shadow: 0 calc(var(--wt-u) * 2) calc(var(--wt-u) * 7) rgba(18, 11, 24, .21); }
 .wtCaps { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 18px 8px; }
 .wtCapsule { width: fit-content; max-width: 100%; margin: 0; padding: 10px 20px 11px; border: 1.5px solid rgba(42,34,27,.34); border-radius: 26px; background: rgba(247,242,231,.97); color: var(--paper-ink); font-family: var(--font-myeongjo), "Gowun Batang", "Noto Serif KR", serif; font-size: clamp(14px, 3.7vw, 15.5px); font-weight: 700; line-height: 1.55; letter-spacing: -.01em; text-align: center; box-shadow: 0 8px 22px rgba(0,0,0,.42); word-break: keep-all; }
 .wtKey { color: var(--seal-text); font-weight: 800; }
@@ -612,12 +621,15 @@
 .wtSummaryHeadline { margin: 6px 0 0; text-align: center; font-size: 15.5px; font-weight: 700; line-height: 1.75; color: var(--seal-text); }
 .wtSummaryLine { margin: 8px 0 0; text-align: center; font-size: 14px; line-height: 1.8; color: var(--paper-soft); }
 .wtSummaryVerdict { margin: 14px 0 0; padding: 13px 14px; border-left: 3px solid var(--seal); border-radius: 2px 6px 6px 2px; background: var(--hanji-deep); font-size: 14px; line-height: 1.9; color: var(--paper-soft); }
-.wtSummaryMetrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 16px; }
-.wtMetric { min-width: 0; padding: 10px 4px 9px; border: 1px solid rgba(var(--seal-rgb), .22); border-radius: 8px; background: rgba(255,255,255,.55); text-align: center; }
-.wtMetricTop { border-color: var(--seal); background: rgba(var(--seal-rgb), .08); box-shadow: inset 0 0 0 1px rgba(var(--seal-rgb), .3); }
-.wtMetricLabel { display: block; font-size: 11.5px; line-height: 1.4; color: var(--paper-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.wtMetricScore { display: block; margin-top: 2px; font-size: 24px; font-weight: 800; line-height: 1.2; letter-spacing: -.02em; color: var(--seal-text); }
-.wtMetricPct { display: block; font-style: normal; font-size: 10.5px; line-height: 1.4; color: var(--paper-muted); }
+.wtSummaryMetrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; margin-top: 16px; }
+.wtMetric { min-width: 0; padding: 8px 11px 9px; border: 1px solid #D7C39F; border-radius: 6px; background: #FFF8E9; text-align: left; }
+.wtMetricTop { border-color: var(--seal); box-shadow: inset 0 0 0 1px rgba(var(--seal-rgb), .3); }
+.wtMetricHead { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
+.wtMetricLabel { min-width: 0; font-size: 12px; line-height: 1.4; color: var(--paper-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wtMetricScore { flex-shrink: 0; font-size: 20px; font-weight: 800; line-height: 1.15; letter-spacing: -.02em; color: var(--seal-text); }
+.wtMetricPct { display: block; margin-top: 2px; font-style: normal; font-size: 10.5px; line-height: 1.35; color: var(--paper-soft); }
+.wtMetricBar { height: 5px; margin-top: 5px; border-radius: 3px; background: #E2D4BB; overflow: hidden; }
+.wtMetricBar > div { height: 100%; border-radius: 3px; background: var(--seal); }
 .wtSummarySecrets { display: grid; gap: 6px; margin: 16px 0 0; padding: 0; list-style: none; }
 .wtSummarySecrets li { display: flex; align-items: center; gap: 9px; padding: 9px 11px; border-radius: 7px; background: var(--hanji-deep); font-size: 13.5px; line-height: 1.5; color: var(--paper-soft); }
 .wtSecretNo { flex-shrink: 0; font-family: var(--font-myeongjo), serif; font-size: 15px; color: var(--seal-text); }
@@ -685,8 +697,33 @@
 .wtYongsin { display: flex; flex-direction: column; align-items: center; margin-top: 12px; }
 .wtYongsinHanja { margin: 0; font-size: 56px; font-weight: 700; line-height: 1.1; }
 .wtYongsinKo { margin: 2px 0 0; font-size: 15px; font-weight: 800; line-height: 1.5; color: var(--paper-ink); }
-/* v10 슬림 고정바 — 첫 컷을 지나면 표시, 78px, 카운트다운 없음 */
-.wtStickyBuy { box-sizing: border-box; min-height: 78px; padding: 0 14px env(safe-area-inset-bottom, 0px); display: flex; align-items: center; }
-.wtStickyBuy .stickyRow { width: 100%; margin-top: 0; }
-.wtStickyBuy .stickyBtn { min-height: 46px; }
-.wtStickyBuy .stickyPrice strong { font-size: 19px; }
+/* v11.2 컷 64 안쪽 하단 금빛 발광 CTA — "네 사주 전체 풀이, 열어봐." (보라 0%) */
+.wtGoldCtaWrap { position: absolute; z-index: 3; left: 0; right: 0; bottom: 0; height: calc(var(--wt-u) * 114); pointer-events: none; }
+.wtGoldCtaGlow { position: absolute; left: 50%; bottom: calc(var(--wt-u) * 13); width: calc(var(--wt-u) * 326); height: calc(var(--wt-u) * 75); transform: translateX(-50%); border-radius: 999px; background: linear-gradient(180deg, #FFE8A3 0%, #F5C76B 50%, #D4A037 100%); opacity: .53; filter: blur(calc(var(--wt-u) * 14)); pointer-events: none; }
+.wtGoldCtaParticles { position: absolute; inset: 0; overflow: hidden; }
+.wtGoldDot { position: absolute; display: block; border-radius: 50%; }
+.wtGoldStar { position: absolute; display: block; clip-path: polygon(50% 0%, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0% 50%, 39% 39%); }
+.wtGoldCta { position: absolute; left: 50%; bottom: calc(var(--wt-u) * 20); display: flex; align-items: center; justify-content: center; width: calc(var(--wt-u) * 300); height: calc(var(--wt-u) * 52); padding: 0; transform: translateX(-50%); border: calc(var(--wt-u) * 1.2) solid #FFF7DC; border-radius: calc(var(--wt-u) * 26); background: linear-gradient(180deg, #FFFFFF 0%, #FFF7DC 100%); color: #2A1B08; font-size: calc(var(--wt-u) * 16); font-weight: 700; line-height: 1; letter-spacing: -.01em; cursor: pointer; pointer-events: auto; box-shadow: 0 0 0 calc(var(--wt-u) * 1.5) rgba(245, 199, 107, .75), 0 0 calc(var(--wt-u) * 13) rgba(245, 199, 107, .8), 0 0 calc(var(--wt-u) * 10) calc(var(--wt-u) * 3) rgba(245, 199, 107, .93), 0 0 calc(var(--wt-u) * 5) calc(var(--wt-u) * 2) rgba(255, 232, 163, .95), 0 0 calc(var(--wt-u) * 1.25) calc(var(--wt-u) * 4) rgba(255, 247, 220, .9), 0 calc(var(--wt-u) * 6) calc(var(--wt-u) * 16) rgba(212, 160, 55, .35); }
+.wtGoldCta:hover { filter: brightness(1.04); }
+.wtGoldCta:active { transform: translateX(-50%) scale(.985); }
+.wtGoldCta:focus-visible { outline: 2px solid #FFE8A3; outline-offset: 4px; }
+.wtGoldCtaCore { position: relative; z-index: 1; }
+/* 09_이용후기 — 먹색 위 한지 후기 카드 30건 (피그마 145:20) */
+.wtReviews { padding: 50px 16px 40px; background: #0F0F12; text-align: center; }
+.wtRevEyebrow { margin: 0; font-size: 11px; font-weight: 600; letter-spacing: .24em; line-height: 1.55; color: #C9A45C; }
+.wtRevTitle { margin: 7px 0 0; font-size: 28px; font-weight: 700; line-height: 1.3; color: #F6EDD9; }
+.wtRevLead { margin: 8px 0 0; font-size: 13px; line-height: 1.62; color: #B7AD9C; }
+.wtRevList { display: flex; flex-direction: column; gap: 11px; margin: 27px 0 0; padding: 0; list-style: none; text-align: left; }
+.wtRevCard { padding: 16px 17px 17px; border: 1px solid #D9C9A8; border-radius: 15px; background: #F6EDD9; box-shadow: 0 4px 12px rgba(0, 0, 0, .28); }
+.wtRevTop { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.wtRevEmail { font-size: 13px; font-weight: 600; line-height: 18px; color: #1D1812; }
+.wtRevRating { flex-shrink: 0; font-size: 13px; font-weight: 700; line-height: 18px; color: #A87A1E; }
+.wtRevMeta { display: flex; justify-content: space-between; gap: 10px; margin-top: 4px; font-size: 11px; line-height: 14px; color: #8A7C66; }
+.wtRevText { margin: 10px 0 0; font-size: 12.5px; line-height: 19px; white-space: pre-line; color: #2A231A; word-break: keep-all; }
+/* v11.2 고정바 — 다크바(#0F0F12) 위 알약(#1B1D33 · #2E3152) 카운트다운 CTA */
+.wtStickyBar { position: fixed; z-index: 40; bottom: 0; left: 50%; box-sizing: border-box; width: 100%; max-width: 560px; height: 78px; padding: 13px 20px; transform: translateX(-50%); display: flex; align-items: center; background: #0F0F12; }
+.wtStickyPill { display: flex; align-items: center; justify-content: center; width: 100%; height: 52px; padding: 0 14px; border: 1px solid #2E3152; border-radius: 26px; background: #1B1D33; color: #FFFFFF; font-size: 14px; font-weight: 700; line-height: 20px; letter-spacing: -.01em; white-space: nowrap; box-shadow: 0 6px 16px rgba(0, 0, 0, .45); cursor: pointer; }
+.wtStickyPill:hover { filter: brightness(1.08); }
+.wtStickyPill:focus-visible { outline: 2px solid #FFE8A3; outline-offset: 3px; }
+.wtStickyPillClock { font-variant-numeric: tabular-nums; }
+@media (max-width: 359px) { .wtStickyPill { font-size: 12.5px; } }

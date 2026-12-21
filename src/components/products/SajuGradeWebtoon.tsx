@@ -1,25 +1,29 @@
 "use client";
 
 import Image from "next/image";
-import type { ReactNode, Ref } from "react";
+import { Fragment, type CSSProperties, type ReactNode, type Ref } from "react";
 import { PillarChart } from "@/components/saju/PillarChart";
 import { ELEMENT_META, type ElementKey, type ResultView } from "@/lib/saju/result-view";
 import type { SajuGrade } from "@/lib/saju/grade";
 import type { ChartRow } from "@/lib/saju/teaser";
 import { formatKRW } from "@/lib/utils";
+import { SAJU_GRADE_WEBTOON_REVIEWS } from "./SajuGradeWebtoonReviews";
 import styles from "./SajuGrade.module.css";
 
-// 웹툰 말풍선형 무료 결과(v9 → v10 → v11 64컷) — 천기문 result-v9 구조를 참고해 명운록 톤으로 다시 쓴 판.
+// 웹툰 말풍선형 무료 결과(v11 → v11.2 64컷) — 천기문 result-v9 구조를 참고해 명운록 톤으로 다시 쓴 판.
 // 기본 v6 결과지(SajuGradeTeaser)는 그대로 두고, `?v=webtoon`·쿠키 `saju_grade_rv=webtoon`일 때만 이 본문이 선다.
-// v11 배치 원칙(full64_storyboard.md 8구간 64컷 + 대사 v3 · 청월당 말투):
-//  · 64컷 = 여자 도사 f01~f64(male 손님) / 남자 도사 m01~m64(female·미상 손님), 세로 2:3(780×1170 webp).
-//  · 컷마다 HTML 캡슐 말풍선을 이미지 위에 얹는다 — 첫 캡슐은 상단 8% 어두운 여백, 둘째 캡슐은 하단.
+// v11.2 배치 원칙(피그마 10_사주등급_v11_상페_디자인 v11.2 · 남 119:2 / 여 119:232 · /pay 146:2):
+//  · 64컷 = 여자 도사 f01~f64(남성 손님) / 남자 도사 m01~m64(여성·미상 손님). 성별 반대 분기.
+//  · 컷 비율: 01 = 4:5 · 03·10·11·15·17·25·29·34·41·44·48·57·58 = 3:2 가로 · 나머지 2:3 세로.
+//  · 컷 안쪽 = 도사 쪽을 향한 꼬리 있는 흰 말풍선(16px Pretendard Bold, 인주 강조 #9E3B2E).
+//  · 컷 사이 = 먹색(#0F0F12) 여백 위 꼬리 없는 캡슐 1~2개(15.5px).
 //  · 8구간: ① 오프닝(1~6) ② 원국(7~14) ③ 일주·납음(15~22) ④ 돈그릇·재물(23~32)
-//          ⑤ 귀인·신살(33~42) ⑥ 오행·용신(43~52) ⑦ 재능·잠재력(53~60) ⑧ 총평 직전·마무리(61~64).
+//          ⑤ 귀인·신살(33~42) ⑥ 오행·용신(43~52) ⑦ 재능·잠재력(53~60) ⑧ 총평·마무리(61~64).
 //  · 한지 데이터 카드: 01 原局(컷 7 뒤) → 02 十神(컷 25 뒤) → 03 貴人·神煞(컷 38 뒤) → 04 五行(컷 44 뒤)
-//    → 05 用神(컷 49 뒤) → 06 才能(컷 55 뒤) → 총평 카드(컷 62 뒤) → 符 총점 → 5부·15장 목차 → 컷 63~64 + 마무리 CTA.
+//    → 05 用神(컷 49 뒤) → 06 才能(컷 55 뒤) → 총평 카드(컷 62 뒤) → 符 총점 → 5부·15장 목차 → 컷 63~64.
+//  · 컷 63 하단 말풍선 · 컷63↔64 여백 캡슐 · 컷 64 하단 금빛 발광 CTA("네 사주 전체 풀이, 열어봐.") → 09_이용후기 30건.
 //  · 자리표시자는 전부 grade.ts·chartRows 계산값에 바인딩하고, 값이 없으면 자연스러운 대체 문장으로 분기한다.
-//  · 컷 1~3만 eager(1컷은 priority), 나머지는 lazy. 허위 사회적 증거(후기·동시접속·카운트다운)는 넣지 않는다.
+//  · 컷 1~3만 eager(1컷은 priority), 나머지는 lazy.
 
 /** 구간 번호(1~8) — 64컷 흐름. */
 function sectionOf(no: number): number {
@@ -49,20 +53,13 @@ const REPORT_TOC = [
 
 const CUT_SIZES = "(max-width: 560px) 100vw, 560px";
 
-// 마무리 캡슐 3줄 — 대사 v3 (청월당 말투)
-const CLOSING_CAPSULES = [
-  "운도 흐르는 때가 있어. 그때를 알면 잡을 수 있지.",
-  "언제 트이는지 어디서 막히는지… 전체 풀이에 하나씩 다 짚어 뒀어.",
-  "궁금하면 지금 열어 봐. 네 얘기 다 해 줄게.",
-];
-
-// 일간 오행 → 납음 구간(17~18컷) 문장. 천기문 예시(불)처럼 오행마다 한 줄씩.
+// 일간 오행 → 납음 구간(17~18컷) 문장. 천기문 예시(불)처럼 오행마다 두 줄씩.
 const ELEMENT_LORE: Record<ElementKey, { flame: string; glow: string }> = {
-  wood: { flame: "위로 쭉 뻗어 오르는 나무. 오행은 목이야.", glow: "밖으로 뻗어 나가는 기운." },
-  fire: { flame: "한낮의 해처럼 타오르는 불. 오행은 화야.", glow: "사방을 환하게 비추는 기운." },
-  earth: { flame: "무엇이든 다 품어 안는 흙. 오행은 토야.", glow: "무겁게 받아 주는 기운." },
-  metal: { flame: "벼려서 단단해진 쇠. 오행은 금이야.", glow: "끝을 딱 맺어 주는 기운." },
-  water: { flame: "스며들어 채우는 물. 오행은 수야.", glow: "빈 곳을 조용히 채우는 기운." },
+  wood: { flame: "위로 쭉 뻗어 오르는 나무.\n오행은 목이야.", glow: "밖으로 뻗어 나가는 기운." },
+  fire: { flame: "한낮의 해처럼 타오르는 불.\n오행은 화야.", glow: "사방을 환하게 비추는 기운." },
+  earth: { flame: "무엇이든 다 품어 안는 흙.\n오행은 토야.", glow: "무겁게 받아 주는 기운." },
+  metal: { flame: "벼려서 단단해진 쇠.\n오행은 금이야.", glow: "끝을 딱 맺어 주는 기운." },
+  water: { flame: "스며들어 채우는 물.\n오행은 수야.", glow: "빈 곳을 조용히 채우는 기운." },
 };
 
 // 용신 오행 → 색·방향(49컷, 用神 카드).
@@ -106,6 +103,99 @@ const SINSAL_DESC: Record<string, string> = {
   육해살: "인연이든 건강이든 무리하지 말라는 살이야",
 };
 
+/** 피그마 v11.2 컷별 말풍선/캡슐 배치 실측(390px 기준 px) — tree_119_2_v5.json · tree_119_232_v5.json. */
+type WtBubbleGeom = { x: number; y: number; w: number; h: number; horiz: "left" | "right" | "center"; vert: "top" | "bottom"; tailh: "left" | "right" | "center" | "cut64" };
+type WtGapGeom = { h: number; caps: { x: number; w: number; h: number }[] };
+type WtCutGeom = { aspect: "45" | "32" | "23"; bubbles: WtBubbleGeom[]; gap?: WtGapGeom };
+
+const CUT_GEOM: Record<number, WtCutGeom> = {
+  1: { aspect: "45", bubbles: [{ x: 18, y: 108, w: 117, h: 56, horiz: "left", vert: "top", tailh: "right" }, { x: 211, y: 374, w: 159, h: 80, horiz: "right", vert: "bottom", tailh: "left" }] },
+  2: { aspect: "23", bubbles: [{ x: 22, y: 439, w: 191, h: 80, horiz: "left", vert: "bottom", tailh: "right" }] },
+  3: { aspect: "32", bubbles: [], gap: { h: 120, caps: [{ x: 108, w: 174, h: 40 }, { x: 132, w: 126, h: 40 }] } },
+  4: { aspect: "23", bubbles: [], gap: { h: 168, caps: [{ x: 111.5, w: 167, h: 40 }, { x: 64, w: 262, h: 40 }] } },
+  5: { aspect: "23", bubbles: [{ x: 203, y: 42, w: 169, h: 56, horiz: "right", vert: "top", tailh: "left" }, { x: 20, y: 467, w: 211, h: 58, horiz: "left", vert: "bottom", tailh: "right" }] },
+  6: { aspect: "23", bubbles: [], gap: { h: 108, caps: [{ x: 109.5, w: 171, h: 61 }] } },
+  7: { aspect: "23", bubbles: [{ x: 22, y: 81, w: 119, h: 56, horiz: "left", vert: "top", tailh: "right" }, { x: 160, y: 467, w: 206, h: 80, horiz: "right", vert: "bottom", tailh: "left" }] },
+  8: { aspect: "23", bubbles: [{ x: 262, y: 76, w: 111, h: 56, horiz: "right", vert: "top", tailh: "left" }], gap: { h: 93, caps: [{ x: 116.5, w: 157, h: 61 }] } },
+  9: { aspect: "23", bubbles: [{ x: 19, y: 100, w: 96, h: 56, horiz: "left", vert: "top", tailh: "right" }, { x: 166, y: 429, w: 203, h: 80, horiz: "right", vert: "bottom", tailh: "left" }] },
+  10: { aspect: "32", bubbles: [], gap: { h: 93, caps: [{ x: 111.5, w: 167, h: 61 }] } },
+  11: { aspect: "32", bubbles: [], gap: { h: 168, caps: [{ x: 136, w: 118, h: 40 }, { x: 93.5, w: 203, h: 40 }] } },
+  12: { aspect: "23", bubbles: [{ x: 23, y: 470, w: 174, h: 80, horiz: "left", vert: "bottom", tailh: "right" }] },
+  13: { aspect: "23", bubbles: [{ x: 246, y: 83, w: 127, h: 56, horiz: "right", vert: "top", tailh: "left" }, { x: 19, y: 441, w: 159, h: 80, horiz: "left", vert: "bottom", tailh: "right" }] },
+  14: { aspect: "23", bubbles: [], gap: { h: 108, caps: [{ x: 71.5, w: 247, h: 40 }] } },
+  15: { aspect: "32", bubbles: [{ x: 19, y: 187, w: 203, h: 58, horiz: "left", vert: "bottom", tailh: "right" }] },
+  16: { aspect: "23", bubbles: [], gap: { h: 168, caps: [{ x: 127.5, w: 135, h: 40 }, { x: 92, w: 206, h: 40 }] } },
+  17: { aspect: "32", bubbles: [], gap: { h: 93, caps: [{ x: 100.5, w: 189, h: 61 }] } },
+  18: { aspect: "23", bubbles: [{ x: 196, y: 38, w: 174, h: 56, horiz: "right", vert: "top", tailh: "left" }, { x: 22, y: 481, w: 182, h: 58, horiz: "left", vert: "bottom", tailh: "right" }] },
+  19: { aspect: "23", bubbles: [], gap: { h: 108, caps: [{ x: 99, w: 192, h: 40 }] } },
+  20: { aspect: "23", bubbles: [], gap: { h: 93, caps: [{ x: 69.5, w: 251, h: 61 }] } },
+  21: { aspect: "23", bubbles: [{ x: 16, y: 88, w: 137, h: 56, horiz: "left", vert: "top", tailh: "right" }, { x: 252, y: 478, w: 120, h: 58, horiz: "right", vert: "bottom", tailh: "left" }] },
+  22: { aspect: "23", bubbles: [], gap: { h: 108, caps: [{ x: 115.5, w: 159, h: 61 }] } },
+  23: { aspect: "23", bubbles: [{ x: 20, y: 56, w: 198, h: 56, horiz: "left", vert: "top", tailh: "right" }] },
+  24: { aspect: "23", bubbles: [{ x: 168, y: 51, w: 203, h: 56, horiz: "right", vert: "top", tailh: "left" }, { x: 21, y: 489, w: 171, h: 58, horiz: "left", vert: "bottom", tailh: "right" }] },
+  25: { aspect: "32", bubbles: [{ x: 17, y: 14, w: 90, h: 56, horiz: "left", vert: "top", tailh: "right" }, { x: 226, y: 167, w: 145, h: 80, horiz: "right", vert: "bottom", tailh: "left" }] },
+  26: { aspect: "23", bubbles: [], gap: { h: 168, caps: [{ x: 92, w: 206, h: 40 }, { x: 65.5, w: 259, h: 40 }] } },
+  27: { aspect: "23", bubbles: [{ x: 20, y: 53, w: 137, h: 56, horiz: "left", vert: "top", tailh: "right" }, { x: 226, y: 445, w: 142, h: 80, horiz: "right", vert: "bottom", tailh: "left" }] },
+  28: { aspect: "23", bubbles: [{ x: 200, y: 55, w: 169, h: 56, horiz: "right", vert: "top", tailh: "left" }, { x: 23, y: 468, w: 209, h: 58, horiz: "left", vert: "bottom", tailh: "right" }] },
+  29: { aspect: "32", bubbles: [], gap: { h: 141, caps: [{ x: 120.5, w: 149, h: 40 }, { x: 118, w: 154, h: 61 }] } },
+  30: { aspect: "23", bubbles: [{ x: 19, y: 55, w: 180, h: 56, horiz: "left", vert: "top", tailh: "right" }, { x: 210, y: 450, w: 159, h: 80, horiz: "right", vert: "bottom", tailh: "left" }] },
+  31: { aspect: "23", bubbles: [], gap: { h: 108, caps: [{ x: 104.5, w: 181, h: 61 }] } },
+  32: { aspect: "23", bubbles: [{ x: 18, y: 49, w: 174, h: 56, horiz: "left", vert: "top", tailh: "right" }, { x: 189, y: 443, w: 181, h: 80, horiz: "right", vert: "bottom", tailh: "left" }] },
+  33: { aspect: "23", bubbles: [{ x: 219, y: 51, w: 152, h: 56, horiz: "right", vert: "top", tailh: "left" }, { x: 21, y: 480, w: 127, h: 58, horiz: "left", vert: "bottom", tailh: "right" }] },
+  34: { aspect: "32", bubbles: [], gap: { h: 168, caps: [{ x: 90.5, w: 209, h: 40 }, { x: 104, w: 182, h: 40 }] } },
+  35: { aspect: "23", bubbles: [{ x: 20, y: 101, w: 63, h: 56, horiz: "left", vert: "top", tailh: "right" }, { x: 199, y: 443, w: 169, h: 80, horiz: "right", vert: "bottom", tailh: "left" }] },
+  36: { aspect: "23", bubbles: [{ x: 141, y: 461, w: 230, h: 58, horiz: "right", vert: "bottom", tailh: "left" }] },
+  37: { aspect: "23", bubbles: [{ x: 260, y: 48, w: 109, h: 56, horiz: "right", vert: "top", tailh: "left" }, { x: 23, y: 453, w: 90, h: 58, horiz: "left", vert: "bottom", tailh: "right" }] },
+  38: { aspect: "23", bubbles: [{ x: 182, y: 462, w: 192, h: 80, horiz: "right", vert: "bottom", tailh: "left" }] },
+  39: { aspect: "23", bubbles: [], gap: { h: 108, caps: [{ x: 86.5, w: 217, h: 40 }] } },
+  40: { aspect: "23", bubbles: [{ x: 17, y: 459, w: 212, h: 80, horiz: "left", vert: "bottom", tailh: "right" }] },
+  41: { aspect: "32", bubbles: [], gap: { h: 93, caps: [{ x: 97.5, w: 195, h: 61 }] } },
+  42: { aspect: "23", bubbles: [{ x: 222, y: 67, w: 151, h: 56, horiz: "right", vert: "top", tailh: "left" }, { x: 19, y: 450, w: 183, h: 80, horiz: "left", vert: "bottom", tailh: "right" }] },
+  43: { aspect: "23", bubbles: [], gap: { h: 168, caps: [{ x: 104.5, w: 181, h: 40 }, { x: 105, w: 180, h: 40 }] } },
+  44: { aspect: "32", bubbles: [], gap: { h: 120, caps: [{ x: 135.5, w: 119, h: 40 }, { x: 77.5, w: 235, h: 40 }] } },
+  45: { aspect: "23", bubbles: [{ x: 21, y: 71, w: 148, h: 56, horiz: "left", vert: "top", tailh: "right" }, { x: 164, y: 451, w: 203, h: 80, horiz: "right", vert: "bottom", tailh: "left" }] },
+  46: { aspect: "23", bubbles: [{ x: 237, y: 76, w: 135, h: 56, horiz: "right", vert: "top", tailh: "left" }, { x: 20, y: 447, w: 155, h: 80, horiz: "left", vert: "bottom", tailh: "right" }] },
+  47: { aspect: "23", bubbles: [], gap: { h: 108, caps: [{ x: 118, w: 154, h: 40 }] } },
+  48: { aspect: "32", bubbles: [], gap: { h: 72, caps: [{ x: 87, w: 216, h: 40 }] } },
+  49: { aspect: "23", bubbles: [{ x: 234, y: 43, w: 138, h: 78, horiz: "right", vert: "top", tailh: "left" }] },
+  50: { aspect: "23", bubbles: [{ x: 20, y: 31, w: 133, h: 78, horiz: "left", vert: "top", tailh: "right" }], gap: { h: 72, caps: [{ x: 95.5, w: 199, h: 40 }] } },
+  51: { aspect: "23", bubbles: [], gap: { h: 168, caps: [{ x: 134.5, w: 121, h: 40 }, { x: 71, w: 248, h: 40 }] } },
+  52: { aspect: "23", bubbles: [{ x: 18, y: 82, w: 122, h: 56, horiz: "left", vert: "top", tailh: "right" }, { x: 171, y: 472, w: 199, h: 58, horiz: "right", vert: "bottom", tailh: "left" }] },
+  53: { aspect: "23", bubbles: [], gap: { h: 168, caps: [{ x: 127, w: 136, h: 40 }, { x: 109.5, w: 171, h: 40 }] } },
+  54: { aspect: "23", bubbles: [{ x: 191, y: 40, w: 183, h: 56, horiz: "right", vert: "top", tailh: "left" }, { x: 18, y: 448, w: 142, h: 80, horiz: "left", vert: "bottom", tailh: "right" }] },
+  55: { aspect: "23", bubbles: [{ x: 22, y: 68, w: 140, h: 56, horiz: "left", vert: "top", tailh: "right" }, { x: 173, y: 478, w: 193, h: 58, horiz: "right", vert: "bottom", tailh: "left" }] },
+  56: { aspect: "23", bubbles: [{ x: 160, y: 37, w: 212, h: 56, horiz: "right", vert: "top", tailh: "left" }, { x: 20, y: 473, w: 221, h: 58, horiz: "left", vert: "bottom", tailh: "right" }] },
+  57: { aspect: "32", bubbles: [], gap: { h: 120, caps: [{ x: 134.5, w: 121, h: 40 }, { x: 102.5, w: 185, h: 40 }] } },
+  58: { aspect: "32", bubbles: [], gap: { h: 168, caps: [{ x: 113.5, w: 163, h: 40 }, { x: 81.5, w: 227, h: 40 }] } },
+  59: { aspect: "23", bubbles: [{ x: 20, y: 65, w: 166, h: 56, horiz: "left", vert: "top", tailh: "right" }, { x: 209, y: 465, w: 159, h: 80, horiz: "right", vert: "bottom", tailh: "left" }] },
+  60: { aspect: "23", bubbles: [], gap: { h: 108, caps: [{ x: 106.5, w: 177, h: 61 }] } },
+  61: { aspect: "23", bubbles: [], gap: { h: 168, caps: [{ x: 120, w: 150, h: 40 }, { x: 114.5, w: 161, h: 40 }] } },
+  62: { aspect: "23", bubbles: [{ x: 138, y: 32, w: 235, h: 56, horiz: "right", vert: "top", tailh: "left" }, { x: 19, y: 462, w: 235, h: 58, horiz: "left", vert: "bottom", tailh: "right" }] },
+  // 컷 63~64 — 컷63 상단 말풍선 · 컷63↔64 사이 꼬리 없는 캡슐 · 컷64 상단 말풍선(꼬리 좌/우 분기) + 컷64 안쪽 하단 금빛 발광 CTA
+  63: { aspect: "23", bubbles: [{ x: 88, y: 21, w: 214, h: 52, horiz: "center", vert: "top", tailh: "center" }], gap: { h: 96, caps: [{ x: 74, w: 242, h: 52 }] } },
+  64: { aspect: "23", bubbles: [{ x: 101, y: 20, w: 188, h: 72, horiz: "center", vert: "top", tailh: "cut64" }] },
+};
+
+// 금빛 발광 CTA(157:56/157:105) 빛 입자 32개 — 프레임(390×114) 기준 상대좌표.
+const GOLD_CTA_PARTICLES: { x: number; y: number; s: number; c: string; o: number; star?: boolean }[] = [
+  { x: 18.2, y: 54.2, s: 1.5, c: "#FFE8A3", o: 0.48 }, { x: 23.4, y: 63.4, s: 3.2, c: "#F5C76B", o: 0.55 },
+  { x: 29.6, y: 46.6, s: 2.9, c: "#D4A037", o: 0.62 }, { x: 35, y: 36, s: 4, c: "#FFF7DC", o: 0.98, star: true },
+  { x: 21.9, y: 76.9, s: 2.3, c: "#FFE8A3", o: 0.76 }, { x: 34, y: 89, s: 2, c: "#F5C76B", o: 0.83 },
+  { x: 44.1, y: 99.1, s: 1.7, c: "#FFE8A3", o: 0.9 }, { x: 51.3, y: 25.3, s: 3.4, c: "#D4A037", o: 0.49 },
+  { x: 59.4, y: 28.4, s: 3.1, c: "#F5C76B", o: 0.56 }, { x: 75.6, y: 21.6, s: 2.8, c: "#FFE8A3", o: 0.63 },
+  { x: 91, y: 16, s: 4, c: "#FFE8A3", o: 0.98, star: true }, { x: 103.9, y: 25.9, s: 2.2, c: "#F5C76B", o: 0.77 },
+  { x: 127.1, y: 22.1, s: 1.9, c: "#D4A037", o: 0.84 }, { x: 147.2, y: 18.2, s: 1.6, c: "#FFE8A3", o: 0.91 },
+  { x: 175.4, y: 16.4, s: 3.3, c: "#F5C76B", o: 0.5 }, { x: 194, y: 25, s: 4, c: "#FFF7DC", o: 0.98, star: true },
+  { x: 211.6, y: 16.6, s: 2.7, c: "#FFE8A3", o: 0.64 }, { x: 237.8, y: 21.8, s: 2.4, c: "#D4A037", o: 0.71 },
+  { x: 259.9, y: 19.9, s: 2.1, c: "#F5C76B", o: 0.78 }, { x: 282.1, y: 25.1, s: 1.8, c: "#FFE8A3", o: 0.85 },
+  { x: 297, y: 17, s: 4, c: "#FFE8A3", o: 0.98, star: true }, { x: 314.4, y: 22.4, s: 3.2, c: "#F5C76B", o: 0.51 },
+  { x: 335.6, y: 28.6, s: 2.9, c: "#D4A037", o: 0.58 }, { x: 348.7, y: 39.7, s: 2.6, c: "#FFE8A3", o: 0.65 },
+  { x: 362.9, y: 47.9, s: 2.3, c: "#F5C76B", o: 0.72 }, { x: 369, y: 60, s: 4, c: "#FFF7DC", o: 0.98, star: true },
+  { x: 356.1, y: 74.1, s: 1.7, c: "#FFE8A3", o: 0.86 }, { x: 365.3, y: 84.3, s: 3.4, c: "#D4A037", o: 0.93 },
+  { x: 339.4, y: 100.4, s: 3.1, c: "#F5C76B", o: 0.52 }, { x: 284.6, y: 102.6, s: 2.8, c: "#FFE8A3", o: 0.59 },
+  { x: 196.8, y: 104.8, s: 2.5, c: "#F5C76B", o: 0.66 }, { x: 107.9, y: 101.9, s: 2.2, c: "#FFE8A3", o: 0.73 },
+];
+
 function plain(text: string) {
   return text.replace(/\*\*/g, "").replace(/███/g, "…");
 }
@@ -127,6 +217,14 @@ function countWord(n: number) {
   if (n === 4) return "넷이나";
   return `${n}개나`;
 }
+/** 두 자리 / 세 자리 — 귀한 별 개수(컷 38). */
+function countPlaces(n: number) {
+  if (n === 1) return "한 자리";
+  if (n === 2) return "두 자리";
+  if (n === 3) return "세 자리";
+  if (n === 4) return "네 자리";
+  return `${n}자리`;
+}
 
 /** 이름 호격 — 받침 있으면 '아', 없으면 '야' (혁진 → 혁진아, 지수 → 지수야). 빈 이름이면 "". */
 function vocative(name: string) {
@@ -147,6 +245,26 @@ function strengthClass(strength: string): "strong" | "balanced" | "weak" | "" {
   if (/중화/.test(strength)) return "balanced";
   if (/약/.test(strength)) return "weak";        // 중약·신약·태약
   return "";
+}
+
+/** 꼬리 있는 말풍선 — 도사 쪽(가운데)을 향해 컷 안쪽 위/아래로 꼬리가 붙는다. */
+function WtBubbleTail() {
+  return (
+    <svg className={styles.wtBubbleTail} viewBox="0 0 24 14" aria-hidden="true" focusable="false">
+      <path d="M2 0 C7 1.5 10 7 12 13 C14 7 17 1.8 22 0 Z" fill="#FFFDF7" />
+      <path d="M2 0 C7 1.5 10 7 12 13 C14 7 17 1.8 22 0" fill="none" stroke="#1A1410" strokeWidth="2" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+/** 꼬리 있는 최종 말풍선(컷 63·64)용 — stroke #29232B 65% · 흰색(#FFFFFF) */
+function WtFinalTail({ cut64 }: { cut64?: boolean }) {
+  return (
+    <svg className={`${styles.wtBubbleTail} ${styles.wtFinalTail} ${cut64 ? styles.wtFinalTail64 : ""}`} viewBox="0 0 24 14" aria-hidden="true" focusable="false">
+      <path d="M2 0 C7 1.5 10 7 12 13 C14 7 17 1.8 22 0 Z" fill="#FFFFFF" />
+      <path d="M2 0 C7 1.5 10 7 12 13 C14 7 17 1.8 22 0" fill="none" stroke="#29232B" strokeOpacity="0.65" strokeWidth="1.1" strokeLinecap="round" />
+    </svg>
+  );
 }
 
 export type SajuGradeWebtoonProps = {
@@ -194,7 +312,7 @@ export function SajuGradeWebtoon({
   const sinsalNames = sinsal.length > 5 ? `${sinsal.slice(0, 5).join("·")} 외 ${sinsal.length - 5}개` : sinsal.join("·");
   const sinsal1 = sinsal[0] ?? "";
   const sinsal2 = sinsal[1] ?? "";
-  const sinsalLine = (s: string) => (s ? `${s}은 ${SINSAL_DESC[s] ?? "네 원국에서 작동하는 살이야"}.` : "");
+  const sinsalLine = (s: string) => (s ? <><strong className={styles.wtKey}>{s}</strong>은 {SINSAL_DESC[s] ?? "네 원국에서 작동하는 살이야"}</> : "");
   const potential = grade.potential ?? [];
   const topPotential = potential.reduce<(typeof potential)[number] | null>((a, b) => (!a || b.score > a.score ? b : a), null);
   const secrets = grade.secrets?.length ? grade.secrets : ["일간의 의미", "오행의 작용", "신살의 발현", "십성의 흐름"];
@@ -227,136 +345,199 @@ export function SajuGradeWebtoon({
   const yongsinIsExplicit = !!yongsinFromChart;
   const colorDir = yongsinKey ? ELEMENT_COLOR_DIR[yongsinKey] : null;
 
-  const strongestName = strongest ? `${strongest.ko}(${strongest.hanja})` : "";
-  const strongestJosa = strongest ? josa(strongest.ko, "이", "가") : "";
+  const strongestJosa = strongest ? josa(strongest.ko, "은", "는") : "는";
   const missingJosa = missingLast ? josa(missingLast, "은", "는") : "는";
 
-  // ── 64컷 대사(대사 v3 · 청월당 말투) — 동적 자리표시자는 위 계산값으로 채우고, 값이 없으면 대체 분기 ──
-  const cutCaps: ReactNode[][] = [
+  // ── v11.2 64컷 대사 — 피그마 tree_119_2_v5(남자 도사)·tree_119_232_v5(여자 도사) 정본.
+  //    컷 안 말풍선(bubble) · 컷 사이 캡슐(gap)을 나눠 담고, 동적 자리표시자는 위 계산값으로 채운다.
+  const bubbleText: Record<number, ReactNode[]> = {
     // ① 오프닝 — 01~06
-    [nameVoc ? `왔어, ${nameVoc}?` : "잘 왔어.", "어머… 이거 흔한 팔자가 아닌데?"], // 01
-    [dateKo ? `${dateKo}생 맞지? 하나도 안 빼고 다 봤어.` : "네 사주 하나도 안 빼고 다 봤어."], // 02
-    ["가운데 이 글자 보이지?", "이게 바로 너야."], // 03
-    ["이 글자를 가운데 두고", "나머지가 어떻게 받쳐 주는지 볼 거야."], // 04
-    ["차 마시다 말고 보니까", "좋은 팔자네? 이건 틀림없어."], // 05
-    ["좋은 데는 이유가 있어. 하나씩 다 풀어 줄게."], // 06
+    1: [
+      nameVoc ? <>왔어, <strong className={styles.wtKey}>{nameVoc}</strong>?</> : "잘 왔어.",
+      dosaPrefix === "m" ? "허… 이거\n흔한 팔자가 아닌데?" : "어머… 이거\n흔한 팔자가 아닌데?",
+    ],
+    2: [dateKo ? <><strong className={styles.wtKey}>{dateKo}</strong>생 맞지?{"\n"}하나도 안 빼고 다 봤어.</> : "네 사주 하나도 안 빼고 다 봤어."],
+    5: ["차 마시다 말고 보니까", "좋은 팔자네? 이건 틀림없어."],
     // ② 원국 — 07~14
-    [shown.length === 4 ? "해·달·날·시." : "해·달·날.", "네 기둥부터 하나씩 펴 볼게. 같이 보자."], // 07
-    [ilganText ? <>가운데 <strong className={styles.wtKey}>{ilganText}</strong>.</> : "가운데 이 글자.", "이 글자가 네 기질을 제일 잘 보여 주거든."], // 08
-    ilganText && strength
-      ? [<>너는 <strong className={styles.wtKey}>{ilganText}</strong>.</>,
-         strengthKind === "strong"
-           ? <><strong className={styles.wtKey}>{strength}</strong> 기운이구나? 미는 힘 하나는 끝내주겠어.</>
-           : strengthKind === "balanced"
-             ? <><strong className={styles.wtKey}>{strength}</strong> 기운이네? 어느 쪽으로도 안 치우쳤어.</>
-             : strengthKind === "weak"
-               ? <><strong className={styles.wtKey}>{strength}</strong> 기운이구나. 받쳐 주는 사람 만나면 터져.</>
-               : "기운의 세기까지 보면 더 정확할 텐데."]
-      : strength
-        ? ["타고난 기운부터 볼게.", <>기운의 세기까지 보면 더 정확할 텐데.</>]
-        : ["타고난 기운부터 볼게."], // 09
-    ["이제 기운이 센 편인지 약한 편인지 보자."], // 10
-    ["월주랑 년주가", "널 얼마나 받쳐 주는지 볼게."], // 11
-    ["여기 이 칸이 널 받쳐 주는 기둥이야."], // 12
-    ["이 칸은 뿌리야.", "네가 휘청해도 이게 있으면 다시 서."], // 13
-    ["받쳐 주는 게 이만큼이면 든든하지?"], // 14
+    7: [shown.length === 4 ? "해·달·날·시." : "해·달·날.", "네 기둥부터 하나씩 펴 볼게.\n같이 보자."],
+    8: [ilganText ? <>가운데 <strong className={styles.wtKey}>{ilganText}</strong>.</> : "가운데 이 글자."],
+    9: [
+      ilganText ? <>너는 <strong className={styles.wtKey}>{ilganText}</strong>.</> : "타고난 기운부터 볼게.",
+      strengthKind === "strong"
+        ? <><strong className={styles.wtKey}>{strength}</strong> 기운이구나?{"\n"}미는 힘 하나는 끝내주겠어.</>
+        : strengthKind === "balanced"
+          ? <><strong className={styles.wtKey}>{strength}</strong> 기운이네?{"\n"}어느 쪽으로도 안 치우쳤어.</>
+          : strengthKind === "weak"
+            ? <><strong className={styles.wtKey}>{strength}</strong> 기운이구나.{"\n"}받쳐 주는 사람 만나면 터져.</>
+            : "기운의 세기까지 보면 더 정확할 텐데.",
+    ],
+    12: ["여기 이 칸이\n널 받쳐 주는 기둥이야."],
+    13: ["이 칸은 뿌리야.", "네가 휘청해도\n이게 있으면 다시 서."],
     // ③ 일주·납음 — 15~22
-    [ilju ? <>네 일주는 <strong className={styles.wtKey}>{ilju}</strong>구나?</> : "네 일주는 하늘의 한 글자."], // 15
-    ["일주 글자 하나에", "네 하늘 결이 다 들어 있거든."], // 16
-    [dayElement ? ELEMENT_LORE[dayElement].flame : "하늘에 오른 기운."], // 17
-    [dayElement ? ELEMENT_LORE[dayElement].glow : "두루 비추는 기운.", "그게 네 결이야. 알겠지?"], // 18
-    ["그래서 한마디로 뭐냐면…"], // 19
-    [grade.typeLine || "네 사주를 한 줄로 말하면…"], // 20
-    ["그래서 네 사주는", <><strong className={styles.wtKey}>{grade.typeName}</strong>이야.</>], // 21
-    [<>흔한 팔자가 아니야. 상위 <strong className={styles.wtKey}>{grade.rankPercent}%</strong> 안이거든.</>], // 22
+    15: [ilju ? <>네 일주는 <strong className={styles.wtKey}>{ilju}</strong>구나?</> : "네 일주는 하늘의 한 글자."],
+    18: [dayElement ? ELEMENT_LORE[dayElement].glow : "두루 비추는 기운.", "그게 네 결이야. 알겠지?"],
+    21: ["그래서 네 사주는", <><strong className={styles.wtKey}>{grade.typeName}</strong>이야.</>],
     // ④ 돈그릇·재물 — 23~32
-    ["그럼 이제 돈 얘기 해 볼까?"], // 23
-    ["돈 맡은 자리가 어디 있나…", "돋보기 들고 찾아볼게."], // 24
-    jaeseongCount != null
+    23: ["그럼 이제 돈 얘기 해 볼까?"],
+    24: ["돈 맡은 자리가 어디 있나…", "돋보기 들고 찾아볼게."],
+    25: jaeseongCount != null
       ? [<>재성 <strong className={styles.wtKey}>{jaeseongCount}개</strong>.</>,
-         jaeseongCount === 0 ? "어라? 돈 글자가 하나도 안 보이네?" : "네 사주 안에 돈 글자가 제대로 들어 있구나?"]
-      : ["네 사주에서", "돈 글자부터 세어 볼게."], // 25
-    jaeseongCount === 0
+         jaeseongCount === 0
+           ? (dosaPrefix === "m" ? "흠… 돈 글자가\n하나도 안 보이네?" : "어라? 돈 글자가\n하나도 안 보이네?")
+           : "네 사주 안에 돈 글자가\n제대로 들어 있구나?"]
+      : ["네 사주에서", "돈 글자부터 세어 볼게."],
+    27: ["솔직히 말하면 너", "하고 싶은 일이\n돈보다 먼저 보여."],
+    28: ["하고 싶은 거 앞에서는", "통장이 뒤로 밀리는 거 알지?"],
+    30: ["직함보다 실력부터 보고", "남이 공짜로\n얹혀가는 건 못 참아."],
+    32: ["돈은 네 손끝에서 나와.", "그게 언제 터지는지는…\n아직 안 봤지."],
+    // ⑤ 귀인·신살 — 33~42
+    33: ["다음은 뭐가 있나…", "귀인 있나 보자."],
+    35: [hasSinsal ? (dosaPrefix === "m" ? "오호." : "어라?") : "어라?", hasSinsal ? "네 사주에 귀한 기운이\n꽤 많이 붙었는데?" : "붙은 별이 하나도 없네? 깨끗하구나."],
+    36: [hasSinsal
+      ? <><strong className={styles.wtKey}>{sinsalNames}</strong>{sinsalMany ? "가" : "이"} 다 붙어 있네?</>
+      : "붙은 살 없이 깨끗한 사주야. 이런 팔자도 드물지."],
+    37: ["하나 둘 셋…", hasSinsal ? <><strong className={styles.wtKey}>{sinsal.length}자리</strong>네?</> : "하나도 없네. 빈 자리구나."],
+    38: [hasSinsal
+      ? <>귀한 별이 <strong className={styles.wtKey}>{countPlaces(sinsal.length)}</strong> 붙었어.{"\n"}사람 복이야.</>
+      : "별빛이 머리 위로 내려앉는 팔자야."],
+    40: [sinsal1 ? sinsalLine(sinsal1) : "굳이 나쁘게 볼 살이 없어."],
+    42: ["이만큼 붙어 있으면", "이 정도면 귀하다는 소리\n들어도 되지?"],
+    // ⑥ 오행·용신 — 43~52
+    45: ["한쪽으로 쏠렸다고", "나쁜 게 아니야.\n한쪽이 그만큼 세다는 거지."],
+    46: ["그런데 말이야…",
+      missing.length === 0
+        ? "더 채워 주면 좋은 기운이\n있거든."
+        : missing.length === 1
+          ? "딱 비어 있는 기운이\n하나 있거든."
+          : <>딱 비어 있는 기운이{"\n"}<strong className={styles.wtKey}>{countWord(missing.length)}</strong> 있거든.</>],
+    49: [colorDir ? <>색은 <strong className={styles.wtKey}>{colorDir.color}</strong>이 좋고{"\n"}방향은 <strong className={styles.wtKey}>{colorDir.dir}</strong>이야.</> : "색이랑 방향은 아직 못 짚었어."],
+    50: [yongsinMeta
+      ? <><strong className={styles.wtKey}>{yongsinName}</strong> 기운을{"\n"}어떻게 채우는지</>
+      : "이 기운을 어떻게 채우는지"],
+    52: ["결국 네 팔자도", "누구를 만나느냐에 달렸어."],
+    // ⑦ 재능·잠재력 — 53~60
+    54: ["네 재능이 얼마나 되는지", "숫자로 뽑아 봤어.\n한번 볼래?"],
+    55: ["제일 길게 솟은 게", topPotential
+      ? <><strong className={styles.wtKey}>{topPotential.label} {topPotential.score}점</strong>이야.</>
+      : "아직 못 뽑았어."],
+    56: ["남들은 그냥 넘기는 구석인데", "너는 거기가 자꾸 궁금한 거야."],
+    59: ["좋아하는 거 붙잡으면", "시간 가는 줄도 몰라.\n너도 알잖아?"],
+    // ⑧ 총평 직전 & 마무리 — 61~64
+    62: ["여기까지가 네 사주 첫 부분이야.", "나머지는 이 자물쇠 안에 있거든."],
+    63: ["네 사주는 참 특별해서"],
+    64: ["난 뻔한 소리 하려고\n여기 앉은 사람 아니야."],
+  };
+
+  const gapText: Record<number, ReactNode[]> = {
+    3: ["가운데 이 글자 보이지?", "이게 바로 너야."],
+    4: ["이 글자를 가운데 두고", "나머지가 어떻게 받쳐 주는지 볼 거야."],
+    6: ["좋은 데는 이유가 있어.\n하나씩 다 풀어 줄게."],
+    8: [ilganText ? "이 글자가 네 기질을\n제일 잘 보여 주거든." : "네 기질을 제일 잘 보여 주는 글자야."],
+    10: ["이제 기운이 센 편인지\n약한 편인지 보자."],
+    11: ["월주랑 년주가", "널 얼마나 받쳐 주는지 볼게."],
+    14: ["받쳐 주는 게 이만큼이면 든든하지?"],
+    16: ["일주 글자 하나에", "네 하늘 결이 다 들어 있거든."],
+    17: [dayElement ? ELEMENT_LORE[dayElement].flame : "하늘에 오른 기운."],
+    19: ["그래서 한마디로 뭐냐면…"],
+    20: [hook || "네 사주를 한 줄로 말하면…"],
+    22: [<>흔한 팔자가 아니야.{"\n"}상위 <strong className={styles.wtKey}>{grade.rankPercent}%</strong> 안이거든.</>],
+    26: jaeseongCount === 0
       ? ["없다고 돈 못 버는 거 아니야.", "오히려 다른 길로 들어오는 팔자잖아."]
       : jaeseongCount != null
         ? ["돈 글자가 있어도", "가만히 있으면 안 굴러와."]
-        : ["돈 글자가 있든 없든", "그걸로 팔자가 갈리진 않아."], // 26
-    ["솔직히 말하면 너", "하고 싶은 일이 돈보다 먼저 보여."], // 27
-    ["하고 싶은 거 앞에서는", "통장이 뒤로 밀리는 거 알지?"], // 28
-    ["네가 손으로 만들면", "그대로 돈이 돼. 이게 네 돈그릇이야."], // 29
-    ["직함보다 실력부터 보고", "남이 공짜로 얹혀가는 건 못 참아."], // 30
-    ["네가 알고 나서 움직이면 실수는 없어. 진짜야."], // 31
-    ["돈은 네 손끝에서 나와.", "그게 언제 터지는지는… 아직 안 봤지."], // 32
-    // ⑤ 귀인·신살 — 33~42
-    ["다음은 뭐가 있나…", "귀인 있나 보자."], // 33
-    ["보통은 하나 있으면 다행인데", hasSinsal ? "너는 좀 다르네? 이거 봐." : "네 사주엔 아직 안 보이네."], // 34
-    ["어라?", hasSinsal ? "네 사주에 귀한 기운이 꽤 많이 붙었는데?" : "붙은 별이 하나도 없네? 깨끗하구나."], // 35
-    [hasSinsal
-      ? <><strong className={styles.wtKey}>{sinsalNames}</strong>{sinsalMany ? "가" : "이"} 다 붙어 있네?</>
-      : "붙은 살 없이 깨끗한 사주야. 이런 팔자도 드물지."], // 36
-    hasSinsal
-      ? ["하나 둘 셋…", <><strong className={styles.wtKey}>{sinsal.length}자리</strong>네?</>]
-      : ["하나도 없네. 빈 자리구나."], // 37
-    [hasSinsal
-      ? <>귀한 별이 <strong className={styles.wtKey}>{countWord(sinsal.length)}</strong> 붙었어. 사람 복이야.</>
-      : "별빛이 머리 위로 내려앉는 팔자야."], // 38
-    [hasSinsal ? "어떤 살인지 하나씩 짚어 줄게." : "딱히 조심할 살이 없는 사주야."], // 39
-    [sinsal1 ? sinsalLine(sinsal1) : "굳이 나쁘게 볼 살이 없어."], // 40
-    [sinsal2 ? sinsalLine(sinsal2) : sinsal1 ? "이 별 하나만 있어도 든든하지?" : "흔들림 없이 제 갈 길 가는 사주야."], // 41
-    ["이만큼 붙어 있으면", "이 정도면 귀하다는 소리 들어도 되지?"], // 42
-    // ⑥ 오행·용신 — 43~52
-    strongest
-      ? ["다섯 기운을 세어 보니까", <><strong className={styles.wtKey}>{strongestName}</strong>{strongestJosa} <strong className={styles.wtKey}>{strongest.count}글자</strong>로 제일 많아.</>]
-      : ["다섯 기운을 세어 보니까", "아직 기운을 다 못 읽었어."], // 43
-    missing.length
-      ? [<>근데 말이야…</>, <><strong className={styles.wtKey}>{missingText}</strong>{missingJosa} 한 글자도 없어.</>]
-      : total > 0 ? ["근데 놀라운 게", "다섯 기운이 하나도 안 빠지고 다 있어."] : ["근데 말이야…", "빈 기운은 아직 확인을 못 했어."], // 44
-    ["한쪽으로 쏠렸다고", "나쁜 게 아니야. 한쪽이 그만큼 세다는 거지."], // 45
-    ["그런데 말이야…", missing.length === 0 ? "더 채워 주면 좋은 기운이 있거든." : missing.length === 1 ? "딱 비어 있는 기운이 하나 있거든." : <>딱 비어 있는 기운이 <strong className={styles.wtKey}>{countWord(missing.length)}</strong> 있거든.</>], // 46
-    [yongsinIsExplicit ? "그게 바로 용신이야." : "그게 널 도와주는 기운이야."], // 47
-    yongsinMeta
-      ? [yongsinIsExplicit
+        : ["돈 글자가 있든 없든", "그걸로 팔자가 갈리진 않아."],
+    29: ["네가 손으로 만들면", "그대로 돈이 돼.\n이게 네 돈그릇이야."],
+    31: ["네가 알고 나서 움직이면\n실수는 없어. 진짜야."],
+    34: ["보통은 하나 있으면 다행인데", hasSinsal ? "너는 좀 다르네? 이거 봐." : "네 사주엔 아직 안 보이네."],
+    39: [hasSinsal ? "어떤 살인지 하나씩 짚어 줄게." : "딱히 조심할 살이 없는 사주야."],
+    41: [sinsal2 ? sinsalLine(sinsal2) : sinsal1 ? "이 별 하나만 있어도 든든하지?" : "흔들림 없이 제 갈 길 가는 사주야."],
+    43: strongest
+      ? ["다섯 기운을 세어 보니까", <><strong className={styles.wtKey}>{strongest.ko}</strong>{strongestJosa} <strong className={styles.wtKey}>{strongest.count}글자</strong>로 제일 많아.</>]
+      : ["다섯 기운을 세어 보니까", "아직 기운을 다 못 읽었어."],
+    44: missing.length
+      ? ["근데 말이야…", <><strong className={styles.wtKey}>{missingText}</strong>{missingJosa} 한 글자도 없어.</>]
+      : total > 0 ? ["근데 놀라운 게", "다섯 기운이 하나도 안 빠지고 다 있어."] : ["근데 말이야…", "빈 기운은 아직 확인을 못 했어."],
+    47: [yongsinIsExplicit ? "그게 바로 용신이야." : "그게 널 도와주는 기운이야."],
+    48: [yongsinMeta
+      ? (yongsinIsExplicit
           ? <>네 사주가 찾는 기운은 <strong className={styles.wtKey}>{yongsinName}</strong>.</>
-          : <>채워 두면 좋은 기운은 <strong className={styles.wtKey}>{yongsinName}</strong>.</>]
-      : ["채워야 할 기운은 아직 못 짚었어."], // 48
-    colorDir ? [`색은 ${colorDir.color}이 좋고 방향은 ${colorDir.dir}이야.`] : ["색이랑 방향은 아직 못 짚었어."], // 49
-    [yongsinMeta ? <>{yongsinMeta.ko} 기운을 어떻게 채우는지</> : "이 기운을 어떻게 채우는지", "그게 사실 제일 중요하거든."], // 50
-    ["씨를 잘 뿌려도", "물 주는 사람이 있어야 꽃이 피잖아."], // 51
-    ["결국 네 팔자도", "누구를 만나느냐에 달렸어."], // 52
-    // ⑦ 재능·잠재력 — 53~60
-    ["네 재능 말이지…", "아직 절반도 안 썼잖아."], // 53
-    ["네 재능이 얼마나 되는지", "숫자로 뽑아 봤어. 한번 볼래?"], // 54
-    topPotential
-      ? ["제일 길게 솟은 게", <><strong className={styles.wtKey}>{topPotential.label} {topPotential.score}점</strong>이야.</>]
-      : ["제일 길게 솟은 게", "아직 못 뽑았어."], // 55
-    ["남들은 그냥 넘기는 구석인데", "너는 거기가 자꾸 궁금한 거야."], // 56
-    ["작은 틈 하나가", "이상하게 너 눈에만 밟혀."], // 57
-    ["평소엔 말수도 적은데", "한번 던지면 다들 조용해지잖아."], // 58
-    ["좋아하는 거 붙잡으면", "시간 가는 줄도 몰라. 너도 알잖아?"], // 59
-    [hook || grade.typeLine || "네 사주, 한 줄로 이렇게 읽혀."], // 60
-    // ⑧ 총평 직전 & 마무리 — 61~64
-    ["그 사람이 누군지…", "그건 지금 말 안 할게."], // 61
-    ["여기까지가 네 사주 첫 부분이야.", "나머지는 이 자물쇠 안에 있거든."], // 62
-    ["여기부턴 진짜 네 얘기야."], // 63
-    ["난 뻔한 소리 하려고", "여기 앉은 사람 아니야."], // 64
-  ];
+          : <>채워 두면 좋은 기운은 <strong className={styles.wtKey}>{yongsinName}</strong>.</>)
+      : "채워야 할 기운은 아직 못 짚었어."],
+    50: ["그게 사실 제일 중요하거든."],
+    51: ["씨를 잘 뿌려도", "물 주는 사람이 있어야 꽃이 피잖아."],
+    53: ["네 재능 말이지…", "아직 절반도 안 썼잖아."],
+    57: ["작은 틈 하나가", "이상하게 너 눈에만 밟혀."],
+    58: ["평소엔 말수도 적은데", "한번 던지면 다들 조용해지잖아."],
+    60: ["남들이 지나친 자리에서\n네 재주가 빛나."],
+    61: ["그 사람이 누군지…", "그건 지금 말 안 할게."],
+    63: ["여기까지만 보고 덮기엔 아깝네."],
+  };
+
+  const u = (v: number) => `calc(var(--wt-u) * ${v})`;
+  const bubblePos = (b: WtBubbleGeom, cutH: number): CSSProperties => {
+    const style: CSSProperties = { width: u(b.w) };
+    if (b.horiz === "left") style.left = u(b.x);
+    else if (b.horiz === "right") style.right = u(390 - b.x - b.w);
+    if (b.vert === "top") style.top = u(b.y);
+    else style.bottom = u(cutH - b.y - b.h);
+    return style;
+  };
 
   const cutEl = (no: number) => {
-    const caps = (cutCaps[no - 1] ?? []).filter(Boolean);
-    const top = caps[0] ?? null;
-    const bottom = caps.length > 1 ? caps[1] : null;
+    const g = CUT_GEOM[no];
+    if (!g) return null;
     const sec = sectionOf(no);
     const src = `/products/saju-grade/webtoon/v11/${dosaPrefix}${String(no).padStart(2, "0")}.webp`;
+    const bubbles = bubbleText[no] ?? [];
+    const gaps = gapText[no] ?? [];
+    const cutH = g.aspect === "45" ? 488 : g.aspect === "32" ? 260 : 585;
+    const aspectClass = g.aspect === "45" ? styles.wtCut45 : g.aspect === "32" ? styles.wtCut32 : styles.wtCut23;
+    const isFinal = no >= 63;
     return (
-      <section key={no} className={styles.wtScene} data-wt-cut={String(no).padStart(2, "0")} data-wt-sec={sec}>
-        <div className={`${styles.wtCut} ${styles.wtCut23}`}>
-          <Image src={src} alt={`명운록 판정관 — ${SECTION_KO[sec]} ${no}컷`} fill sizes={CUT_SIZES}
-            className={`${styles.wtCutImage} ${styles.wtCutImageCover}`}
-            priority={no === 1} loading={no <= 3 ? "eager" : "lazy"} />
-          {top && <div className={`${styles.wtCutPills} ${styles.wtCutPillsTop}`}><p className={styles.wtCapsule}>{top}</p></div>}
-          {bottom && <div className={`${styles.wtCutPills} ${styles.wtCutPillsBottom}`}><p className={styles.wtCapsule}>{bottom}</p></div>}
-        </div>
-      </section>
+      <Fragment key={no}>
+        <section className={styles.wtScene} data-wt-cut={String(no).padStart(2, "0")} data-wt-sec={sec}>
+          <div className={`${styles.wtCut} ${aspectClass}`} data-wt-aspect={g.aspect}>
+            <Image src={src} alt={`명운록 판정관 — ${SECTION_KO[sec]} ${no}컷`} fill sizes={CUT_SIZES}
+              className={styles.wtCutImageCover}
+              priority={no === 1} loading={no <= 3 ? "eager" : "lazy"} />
+            {g.bubbles.map((b, i) => {
+              const content = bubbles[i];
+              if (!content) return null;
+              const tailCls = b.tailh === "cut64" ? styles.wtTailCut64 : b.tailh === "left" ? styles.wtTailLeft : b.tailh === "right" ? styles.wtTailRight : styles.wtTailCenter;
+              return (
+                <div key={i}
+                  className={`${styles.wtBubble} ${b.vert === "bottom" ? styles.wtBubbleBottom : styles.wtBubbleTop} ${tailCls} ${isFinal ? styles.wtBubbleFinal : ""}`}
+                  style={bubblePos(b, cutH)}>
+                  <p className={styles.wtBubbleText}>{content}</p>
+                  {isFinal ? <WtFinalTail cut64={no === 64} /> : <WtBubbleTail />}
+                </div>
+              );
+            })}
+            {no === 64 && (
+              <div className={styles.wtGoldCtaWrap}>
+                <div className={styles.wtGoldCtaParticles} aria-hidden="true">
+                  {GOLD_CTA_PARTICLES.map((p, i) => (
+                    p.star
+                      ? <i key={i} className={styles.wtGoldStar} style={{ left: u(p.x), top: u(p.y), width: u(p.s), height: u(p.s), background: p.c, opacity: p.o }} />
+                      : <i key={i} className={styles.wtGoldDot} style={{ left: u(p.x), top: u(p.y), width: u(p.s), height: u(p.s), background: p.c, opacity: p.o }} />
+                  ))}
+                </div>
+                <span className={styles.wtGoldCtaGlow} aria-hidden="true" />
+                <button type="button" onClick={onBuyClick} className={styles.wtGoldCta} data-webtoon-buy data-webtoon-gold-cta>
+                  <span className={styles.wtGoldCtaCore}>네 사주 전체 풀이, 열어봐.</span>
+                </button>
+              </div>
+            )}
+          </div>
+        </section>
+        {g.gap && gaps.length > 0 && (
+          <div className={styles.wtGap} style={{ minHeight: u(g.gap.h) }} data-wt-gap={String(no).padStart(2, "0")}>
+            {gaps.map((t, i) => (
+              <p key={i} className={`${styles.wtGapCapsule} ${isFinal ? styles.wtGapCapsuleFinal : ""}`}>{t}</p>
+            ))}
+          </div>
+        )}
+      </Fragment>
     );
   };
   const cutRange = (from: number, to: number) => {
@@ -366,7 +547,7 @@ export function SajuGradeWebtoon({
   };
 
   return (
-    <div className={styles.wt} data-grade-webtoon="v11" data-wt-cuts="64">
+    <div className={`${styles.wt} ${dosaPrefix === "m" ? styles.wtDosaM : styles.wtDosaF}`} data-grade-webtoon="v11.2" data-wt-cuts="64">
       {/* ① 오프닝 — 컷 1~6 (1컷은 header · sticky 기준점) */}
       <header ref={heroRef} className={styles.wtOpening}>{cutEl(1)}</header>
       {cutRange(2, 6)}
@@ -566,7 +747,7 @@ export function SajuGradeWebtoon({
       </section>
       {cutRange(56, 62)}
 
-      {/* ⑧ 총평 카드 — 천기문 v54~v55 구조: 한지 카드 · 유형/총평 · 잠재력 4지표 · 흐린 4비밀 · 남색 잠금 바 */}
+      {/* ⑧ 총평 카드 — 한지 카드 · 유형/총평 · 잠재력 4지표(2×2) · 흐린 4비밀 · 남색 잠금 바 */}
       <section className={styles.wtSection} aria-labelledby="wt-summary">
         <div className={styles.wtCaps}>
           <p className={styles.wtCapsule}>이제 네 타고난 팔자 정리해 줄게.</p>
@@ -582,9 +763,12 @@ export function SajuGradeWebtoon({
               const isTop = !!topPotential && p.key === topPotential.key;
               return (
                 <div key={p.key} className={`${styles.wtMetric} ${isTop ? styles.wtMetricTop : ""}`}>
-                  <span className={styles.wtMetricLabel}>{p.label}</span>
-                  <strong className={styles.wtMetricScore}>{p.score}</strong>
+                  <div className={styles.wtMetricHead}>
+                    <span className={styles.wtMetricLabel}>{p.label}</span>
+                    <strong className={styles.wtMetricScore}>{p.score}</strong>
+                  </div>
                   {p.percent !== null && <em className={styles.wtMetricPct}>상위 {p.percent}%</em>}
+                  <div className={styles.wtMetricBar}><div style={{ width: `${p.score}%` }} /></div>
                 </div>
               );
             })}
@@ -669,18 +853,29 @@ export function SajuGradeWebtoon({
         </div>
       </section>
 
-      {/* 마무리 구간 — 컷 63~64 (보랏빛 빛의 문 · 정면 클로즈업) + 하이라이트 pill CTA */}
+      {/* ⑧ 마무리 — 컷 63 · 여백 캡슐 · 컷 64(금빛 발광 CTA 내장) → 09_이용후기 30건 */}
       {cutEl(63)}
       {cutEl(64)}
-      <section className={styles.wtScene} aria-label="마무리 인사">
-        <div className={`${styles.wtCaps} ${styles.wtCapsClosing}`}>
-          {CLOSING_CAPSULES.map(line => (
-            <p key={line} className={styles.wtCapsule}>{line}</p>
+
+      <section className={styles.wtReviews} aria-labelledby="wt-reviews">
+        <p className={styles.wtRevEyebrow}>— 利 用 後 記 —</p>
+        <h3 id="wt-reviews" className={`font-myeongjo ${styles.wtRevTitle}`}>이용 후기</h3>
+        <p className={styles.wtRevLead}>
+          명운록 사주 등급을 먼저 본 분들의 후기입니다.<br />
+          추상적인 위로가 아니라, &apos;맞다&apos;는 반응이 다릅니다.
+        </p>
+        <ul className={styles.wtRevList}>
+          {SAJU_GRADE_WEBTOON_REVIEWS.map(r => (
+            <li key={r.no} className={styles.wtRevCard} data-wt-review={r.no}>
+              <div className={styles.wtRevTop}>
+                <span className={styles.wtRevEmail}>{r.email}</span>
+                <span className={styles.wtRevRating}>★ {r.rating}</span>
+              </div>
+              <div className={styles.wtRevMeta}><span>{r.ilju}</span><span>{r.time}</span></div>
+              <p className={styles.wtRevText}>{r.text}</p>
+            </li>
           ))}
-          <button type="button" onClick={onBuyClick} className={styles.wtClosingCta} data-webtoon-buy>
-            전체 풀이 열기 <span aria-hidden="true">→</span>
-          </button>
-        </div>
+        </ul>
       </section>
     </div>
   );

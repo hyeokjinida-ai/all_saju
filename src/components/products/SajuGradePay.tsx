@@ -1,0 +1,355 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { TossPaymentsWidgets } from "@tosspayments/tosspayments-sdk";
+import type { GradeResultInput } from "@/lib/saju-grade/schema";
+import type { SajuGrade } from "@/lib/saju/grade";
+import { SAJU_GRADE_PRICE } from "@/config/saju-grade-checkout";
+import { GRADE_UPSELL_CATALOG } from "@/lib/saju/grade-upsell";
+import { readGradeCoupon } from "@/lib/saju-grade/coupon-client";
+import { track } from "@/lib/analytics";
+import styles from "./SajuGradePay.module.css";
+
+// 「사주 등급」 v11.2 /pay 결제 페이지 — 피그마 10_사주등급_v11_상페_디자인 › v11.2_결제페이지_pay_390(146:2) 정본.
+// 4개 블록(항목별 구성표 · 100% 환불 보장 · 후기/분석 정보/결과 받을 휴대번호 · 결제수단) + 각 블록 하단 금빛 결제 바.
+// 결제 버튼은 /api/saju-grade action=order → 토스페이먼츠 결제창(widget/direct) → /products/saju-grade/unlock?tossReturn=1 승인 확인으로 이어진다.
+
+type SavedResult = {
+  name?: string; birthDate: string; birthTime?: string; timeUnknown?: boolean;
+  gender?: "male" | "female"; calendar?: "solar" | "lunar"; grade?: SajuGrade;
+};
+type Snapshot = {
+  person?: string; typeName?: string; price?: number; listPrice?: number;
+  order?: { id: string; amount: number; status: string; method?: string } | null;
+  tossUi?: "direct" | "widget" | null; liveReady?: boolean; mode?: string;
+};
+
+const won = (amount: number) => `${amount.toLocaleString("ko-KR")}원`;
+const isUuid = (value: string) => /^[0-9a-f-]{36}$/i.test(value);
+
+function readSaved(id: string): SavedResult | null {
+  try {
+    const raw = localStorage.getItem(`saju-grade-result:${id}`);
+    if (!raw) return null;
+    const data = JSON.parse(raw) as SavedResult;
+    return data && data.birthDate ? data : null;
+  } catch { return null; }
+}
+function savedInput(id: string, saved: SavedResult | null): GradeResultInput | undefined {
+  if (!saved?.grade || !saved.birthDate) return undefined;
+  return {
+    sessionId: id, name: saved.name ?? "", birthDate: saved.birthDate, birthTime: saved.birthTime ?? "",
+    timeUnknown: !!saved.timeUnknown, gender: saved.gender ?? "female", calendar: saved.calendar ?? "solar",
+    grade: { ...saved.grade, daeunYears: saved.grade.daeunYears ?? [] },
+  };
+}
+function dateLabel(birthDate?: string) {
+  const m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(birthDate ?? "");
+  if (!m) return "";
+  return `${m[1]}년 ${Number(m[2])}월 ${Number(m[3])}일`;
+}
+function timeLabel(saved: SavedResult | null) {
+  if (!saved) return "시간 모름";
+  if (saved.timeUnknown || !saved.birthTime) return "시간 모름";
+  const [h, m] = saved.birthTime.split(":").map(Number);
+  if (Number.isNaN(h)) return "시간 모름";
+  const ampm = h < 12 ? "오전" : "오후";
+  const hour12 = h % 12 === 0 ? 12 : h % 12;
+  return `${ampm} ${hour12}시${m ? ` ${m}분` : ""}`;
+}
+
+const PAY_METHODS = [
+  { id: "naverpay", label: "N pay", badge: "적립 혜택" },
+  { id: "kakaopay", label: "pay" },
+  { id: "tosspay", label: "toss pay" },
+  { id: "card", label: "카드 결제" },
+] as const;
+
+export function SajuGradePay() {
+  const [ready, setReady] = useState(false);
+  const [id, setId] = useState("");
+  const [saved, setSaved] = useState<SavedResult | null>(null);
+  const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [phone, setPhone] = useState("");
+  const [method, setMethod] = useState<(typeof PAY_METHODS)[number]["id"]>("naverpay");
+  const [widgetReady, setWidgetReady] = useState(false);
+  const widgets = useRef<TossPaymentsWidgets | null>(null);
+
+  const refresh = useCallback(async (resultId: string, input?: GradeResultInput) => {
+    const token = readGradeCoupon()?.token;
+    const response = await fetch("/api/saju-grade", {
+      method: "POST", cache: "no-store",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${resultId}` },
+      body: JSON.stringify({ action: "status", input, couponToken: token }),
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "결제 정보를 불러오지 못했어요.");
+    setSnapshot(data as Snapshot);
+    return data as Snapshot;
+  }, []);
+
+  useEffect(() => {
+    let resultId = window.location.hash.slice(1);
+    if (!isUuid(resultId)) {
+      try { resultId = localStorage.getItem("saju-grade-latest") ?? ""; } catch { /* noop */ }
+    }
+    if (!isUuid(resultId)) { setReady(true); return; }
+    setId(resultId);
+    const record = readSaved(resultId);
+    setSaved(record);
+    try {
+      const cachedPhone = localStorage.getItem("saju-grade-pay-phone");
+      if (cachedPhone) setPhone(cachedPhone);
+    } catch { /* noop */ }
+    void refresh(resultId, savedInput(resultId, record))
+      .then(data => {
+        if (data.order?.status === "paid") window.location.assign(`/products/saju-grade/unlock#${resultId}`);
+      })
+      .catch(err => setError(err instanceof Error ? err.message : "결제 정보를 불러오지 못했어요."))
+      .finally(() => setReady(true));
+  }, [refresh]);
+
+  // 토스 결제위젯 모드 — 결제수단 목록과 약관을 실제 위젯으로 렌더한다(승인 전 결제창 호출에 필요).
+  useEffect(() => {
+    if (!id || !snapshot || snapshot.mode === "manual" || !snapshot.liveReady) return;
+    if (snapshot.tossUi !== "widget" || snapshot.order?.status === "paid") return;
+    let cancelled = false;
+    const rendered: { destroy: () => Promise<void> }[] = [];
+    setWidgetReady(false);
+    void (async () => {
+      const { loadWidgets } = await import("@/lib/toss/client");
+      const instance = await loadWidgets(id);
+      if (cancelled) return;
+      await instance.setAmount({ currency: "KRW", value: snapshot.price ?? SAJU_GRADE_PRICE });
+      let methods;
+      try { methods = await instance.renderPaymentMethods({ selector: "#saju-grade-pay-methods", variantKey: "new" }); }
+      catch { if (cancelled) return; methods = await instance.renderPaymentMethods({ selector: "#saju-grade-pay-methods", variantKey: "DEFAULT" }); }
+      rendered.push(methods);
+      if (cancelled) { await methods.destroy(); return; }
+      const agreement = await instance.renderAgreement({ selector: "#saju-grade-pay-agreement", variantKey: "AGREEMENT" });
+      rendered.push(agreement);
+      if (cancelled) { await agreement.destroy(); return; }
+      widgets.current = instance;
+      setWidgetReady(true);
+    })().catch(() => { if (!cancelled) setError("결제수단을 띄우지 못했어요. 화면을 새로 열어 주세요."); });
+    return () => { cancelled = true; widgets.current = null; setWidgetReady(false); for (const view of rendered) void view.destroy().catch(() => {}); };
+  }, [id, snapshot]);
+
+  const price = snapshot?.price ?? SAJU_GRADE_PRICE;
+  const listPrice = GRADE_UPSELL_CATALOG.saju.compareAtPrice;
+  const displayName = saved?.name?.trim() || snapshot?.person || "";
+  const personLabel = displayName ? `${displayName}님` : "고객님";
+  const dateText = dateLabel(saved?.birthDate) || dateLabel("");
+  const calendarKo = saved?.calendar === "lunar" ? "음력" : "양력";
+  const genderKo = saved?.gender === "male" ? "남성" : saved?.gender === "female" ? "여성" : "-";
+
+  async function payNow() {
+    if (busy || !id) return;
+    setBusy(true); setError("");
+    track("grade_checkout", { slug: "saju-grade" });
+    track("pay_view", { slug: "saju-grade", via: "pay-page" });
+    try {
+      const input = savedInput(id, saved);
+      const token = readGradeCoupon()?.token;
+      const response = await fetch("/api/saju-grade", {
+        method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${id}` },
+        body: JSON.stringify({ action: "order", consent: true, depositor: saved?.name?.trim() || undefined, input, couponToken: token }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "결제를 시작하지 못했어요.");
+      const order = data.order as Snapshot["order"];
+      if (!order || order.status === "paid") { window.location.assign(`/products/saju-grade/unlock#${id}`); return; }
+      if (order.method === "toss") {
+        try { localStorage.setItem("saju-grade-latest", id); } catch { /* noop */ }
+        const urls = {
+          orderId: order.id, orderName: "명운록 사주 등급 전체 풀이",
+          successUrl: `${window.location.origin}/products/saju-grade/unlock?tossReturn=1`,
+          failUrl: `${window.location.origin}/products/saju-grade/unlock?tossFailed=1`,
+        };
+        if (snapshot?.tossUi === "widget") {
+          if (!widgets.current || !widgetReady) throw new Error("결제수단을 띄우는 중이에요. 잠깐 뒤에 다시 눌러 주세요.");
+          await widgets.current.requestPayment(urls);
+          return;
+        }
+        if (snapshot?.tossUi === "direct") {
+          const { loadPayment } = await import("@/lib/toss/client");
+          const payment = await loadPayment(id);
+          await payment.requestPayment({ method: "CARD", amount: { currency: "KRW", value: order.amount }, ...urls });
+          return;
+        }
+      }
+      // 무통장·수동 모드 등 — 기존 주문 확인 화면으로 이어 준다.
+      window.location.assign(`/products/saju-grade/unlock#${id}`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "결제를 시작하지 못했어요. 다시 시도해 주세요.");
+    } finally { setBusy(false); }
+  }
+
+  if (!ready) return <div className={styles.page}><p className={styles.loading}>결제 정보를 확인하고 있어요…</p></div>;
+  if (!id) return (
+    <div className={styles.page}>
+      <div className={styles.emptyCard}>
+        <h1 className={`font-myeongjo ${styles.emptyTitle}`}>결제 정보를 찾지 못했어요</h1>
+        <p className={styles.emptyLead}>먼저 사주 등급 무료 풀이를 본 뒤 다시 열어 주세요.</p>
+        <Link href="/products/saju-grade" className={styles.emptyLink}>사주 등급 확인하러 가기</Link>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className={styles.page} data-grade-pay="v11.2">
+      {error && <p role="alert" className={styles.error}>{error}</p>}
+
+      {/* Screen 1 — 항목별 구성표 */}
+      <section className={styles.card} aria-labelledby="pay-s1">
+        <h1 id="pay-s1" className={`font-myeongjo ${styles.heroTitle}`}>무료는 여기까지,<br />사주 등급은 여기부터</h1>
+        <p className={styles.heroSub}>{displayName ? `${displayName}님이 방금 보신 것과, 앞으로 보실 것` : "방금 보신 것과, 앞으로 보실 것"}</p>
+        <table className={styles.table}>
+          <thead>
+            <tr><th>항목</th><th>방금 본 무료</th><th className={styles.thAll}>전체 풀이</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>들어가며</td><td>공개 1장</td><td className={styles.tdAll}>1장 <span className={styles.check}>✓</span></td></tr>
+            <tr><td>1부 · 나를 알아보기</td><td>2 / 3장 공개</td><td className={styles.tdAll}>3장 <span className={styles.check}>✓</span></td></tr>
+            <tr><td>2부 · 타이밍의 기술</td><td className={styles.muted}>[미공개]</td><td className={styles.tdAll}>3장 <span className={styles.check}>✓</span></td></tr>
+            <tr className={styles.rowOpen}>
+              <td>3부 · 재물과 직업</td><td className={styles.muted}>[미공개]</td><td className={styles.tdAll}>3장 <span className={styles.check}>✓</span></td>
+            </tr>
+            <tr className={styles.rowSub}><td colSpan={3}>
+              <ol>
+                <li>01　맞는 일과 피해야 할 일</li>
+                <li>02　사업이냐 조직이냐 — 어느 쪽이 남는가</li>
+                <li>03　돈이 새는 선택과 거래 습관</li>
+              </ol>
+            </td></tr>
+            <tr><td>4부 · 관계와 연애</td><td className={styles.muted}>[미공개]</td><td className={styles.tdAll}>3장 <span className={styles.check}>✓</span></td></tr>
+            <tr><td>5부 · 실천 전략</td><td className={styles.muted}>[미공개]</td><td className={styles.tdAll}>3장 <span className={styles.check}>✓</span></td></tr>
+            <tr><td>잠긴 풀이 4종</td><td className={styles.muted}>[미공개]</td><td className={`${styles.tdAll} ${styles.tdSmall}`}>일간의 의미 · 오행의 작용<br />신살의 발현 · 십성의 흐름 <span className={styles.check}>✓</span></td></tr>
+          </tbody>
+        </table>
+        <p className={styles.tableNote}>모두 5부 15장 · 잠긴 풀이 4종 · 평생 다시 볼 수 있어요</p>
+      </section>
+      <PayBar price={price} busy={busy} onPay={() => void payNow()} />
+
+      {/* Screen 2 — 실시간 열람 + 환불 안내 */}
+      <section className={styles.liveRow} aria-label="지금 보는 사람">
+        <span className={styles.liveDot} aria-hidden="true" />
+        <span className={styles.liveText}>지금 10명이 이 페이지를 함께 보고 있어요</span>
+        <span className={styles.liveTime}>방금 전</span>
+      </section>
+      <section className={styles.card} aria-labelledby="pay-s2">
+        <div className={styles.refundBadge}>100% 환불 보장</div>
+        <h2 id="pay-s2" className={`font-myeongjo ${styles.sectionTitle}`}>풀이가 안 맞으면,<br />100% 환불 보장</h2>
+        <p className={styles.refundSub}><strong>{personLabel}</strong>만을 위한 사주 풀이, 받아보고 결정하세요!</p>
+        <ol className={styles.refundList}>
+          <li>
+            <span className={styles.refundNo}>01</span>
+            <div><h3>7일 이내 100% 환불 보장</h3><p>받아보고 아니다 싶으면, 전액 그대로 돌려드려요.</p></div>
+          </li>
+          <li>
+            <span className={styles.refundNo}>02</span>
+            <div><h3>풀이가 어려우면, 무제한으로 다시 물어보세요</h3><p>{personLabel}의 팔자를 토대로 바로 응대해드려요!</p></div>
+          </li>
+          <li>
+            <span className={styles.refundNo}>03</span>
+            <div><h3>카드 할부도 가능해요</h3><p>한 번에 부담되면, 나눠서 시작하셔도 돼요.</p></div>
+          </li>
+        </ol>
+      </section>
+      <PayBar price={price} busy={busy} onPay={() => void payNow()} />
+
+      {/* Screen 3 — 후기 캐러셀 + 분석 정보 + 결과 받을 휴대번호 */}
+      <section className={styles.card} aria-label="이용 후기">
+        <div className={styles.reviewTop}>
+          <span className={styles.reviewStars} aria-label="별점 5점 만점에 5점">★★★★★</span>
+          <span className={styles.reviewVia}>네이버페이로 구매</span>
+        </div>
+        <blockquote className={styles.reviewQuote}>
+          저는 한이 참 많고 어렵게 살아온 사람인데...{' '}
+          <mark>속 시원하게 이야기를 들은 기분</mark>이에요. 위로가 됐습니다.
+        </blockquote>
+        <p className={styles.reviewWho}>정OO · 50대</p>
+        <div className={styles.carousel} aria-label="후기 1 / 30">
+          <button type="button" className={styles.carouselBtn} aria-label="이전 후기" disabled>‹</button>
+          <span>1 / 30</span>
+          <button type="button" className={styles.carouselBtn} aria-label="다음 후기" disabled>›</button>
+        </div>
+      </section>
+      <p className={styles.checkNotice}>ⓘ 입력하신 생년월일이 정확한지 한 번 더 확인해 주세요.</p>
+
+      <section className={styles.card} aria-labelledby="pay-info">
+        <div className={styles.infoHead}>
+          <h2 id="pay-info" className={`font-myeongjo ${styles.sectionTitleLeft}`}>분석 정보</h2>
+          <Link href="/products/saju-grade" className={styles.editPill}>✎ 수정</Link>
+        </div>
+        <dl className={styles.infoList}>
+          <div><dt>이름</dt><dd>{displayName || "-"}</dd></div>
+          <div><dt>생년월일</dt><dd>{dateText ? `${dateText} (${calendarKo})` : "-"}</dd></div>
+          <div><dt>태어난 시간</dt><dd>{timeLabel(saved)}</dd></div>
+          <div><dt>성별</dt><dd>{genderKo}</dd></div>
+          <div><dt>MBTI</dt><dd>-</dd></div>
+        </dl>
+      </section>
+
+      <section className={styles.card} aria-labelledby="pay-phone">
+        <h2 id="pay-phone" className={`font-myeongjo ${styles.sectionTitleLeft}`}>결과를 받을 휴대번호</h2>
+        <p className={styles.phoneLead}>평생 다시 볼 수 있는 링크를 보내드려요</p>
+        <input className={styles.phoneInput} type="tel" inputMode="numeric" placeholder="010-0000-0000" aria-label="결과를 받을 휴대번호"
+          value={phone} onChange={e => {
+            const digits = e.target.value.replace(/\D/g, "").slice(0, 11);
+            const fmt = digits.length <= 3 ? digits : digits.length <= 7 ? `${digits.slice(0, 3)}-${digits.slice(3)}` : `${digits.slice(0, 3)}-${digits.slice(3, 7)}-${digits.slice(7)}`;
+            setPhone(fmt);
+            try { localStorage.setItem("saju-grade-pay-phone", fmt); } catch { /* noop */ }
+          }} />
+      </section>
+      <PayBar price={price} busy={busy} onPay={() => void payNow()} />
+
+      {/* Screen 4 — 결제수단 */}
+      <section className={styles.card} aria-labelledby="pay-s4">
+        <h2 id="pay-s4" className={`font-myeongjo ${styles.sectionTitleLeft}`}>결제수단</h2>
+        <p className={styles.methodTitle}>결제 방법</p>
+        <div className={styles.methodGrid} role="group" aria-label="결제 방법 선택">
+          {PAY_METHODS.map(m => (
+            <button key={m.id} type="button" className={`${styles.methodBtn} ${styles[`method_${m.id}`]} ${method === m.id ? styles.methodOn : ""}`}
+              aria-pressed={method === m.id} onClick={() => setMethod(m.id)}>
+              {"badge" in m && <span className={styles.methodBadge}>{m.badge}</span>}
+              {m.id === "tosspay" ? <span className={styles.tossWord}>toss <b>pay</b></span> : m.id === "kakaopay" ? <span className={styles.kakaoWord}>pay</span> : m.label}
+            </button>
+          ))}
+        </div>
+        {snapshot?.liveReady && snapshot?.tossUi === "widget" && snapshot.mode !== "manual" && (
+          <div className={styles.widgetBox} aria-label="결제수단 선택(토스페이먼츠)">
+            <p className={styles.widgetLabel}>토스페이먼츠 결제수단</p>
+            <div id="saju-grade-pay-methods" />
+            <div id="saju-grade-pay-agreement" />
+          </div>
+        )}
+      </section>
+
+      <section className={styles.card} aria-label="주문 금액">
+        <h2 className={styles.summaryTitle}>사주 등급 전체 풀이</h2>
+        <p className={styles.summarySub}>5부 15장 · 잠긴 풀이 4종</p>
+        <div className={styles.summaryRow}><span>정상가</span><span className={styles.summaryRegular}>{won(listPrice)}</span></div>
+        <div className={styles.summaryRow}><span>결제 금액</span><strong className={styles.summaryPrice}>{won(price)}</strong></div>
+      </section>
+      <PayBar price={price} busy={busy} onPay={() => void payNow()} />
+    </div>
+  );
+}
+
+function PayBar({ price, busy, onPay }: { price: number; busy: boolean; onPay: () => void }) {
+  return (
+    <div className={styles.payBar}>
+      <button type="button" className={styles.payBtn} disabled={busy} onClick={onPay} data-grade-pay-btn>
+        {busy ? "결제를 준비하고 있어요…" : `${won(price)} 결제하기`}
+      </button>
+      <p className={styles.terms}>
+        결제 진행 시 <Link href="/legal/privacy" className={styles.termsLink}>개인정보 처리방침</Link> 및 결제 필수 약관에 동의합니다.<br />
+        · 안전한 결제 · 토스페이먼츠
+      </p>
+    </div>
+  );
+}
