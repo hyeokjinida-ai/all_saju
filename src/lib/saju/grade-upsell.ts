@@ -36,7 +36,7 @@ export function assignGradeUpsell(unit: string): GradeUpsellVariant {
 }
 
 export function resolveGradeUpsell(enabled: boolean, override: string | null, unit: string): GradeUpsellVariant {
-  if (!enabled) return "control";
+  // QA 강제 파라미터는 롤아웃 플래그가 꺼져 있어도 변형을 보여 준다(일반 방문자는 항상 control).
   if (override === "variant" || override === "control") return override;
   return enabled && unit ? assignGradeUpsell(unit) : "control";
 }
