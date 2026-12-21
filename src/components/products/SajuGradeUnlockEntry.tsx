@@ -5,6 +5,7 @@ import { SajuGradeTeaser } from "./SajuGradeTeaser";
 import { SAJU_GRADE_PRICE } from "@/config/saju-grade-checkout";
 import { useGradeCoupon } from "@/lib/saju-grade/coupon-client";
 import { useGradeResultVariant } from "@/lib/saju-grade/result-variant";
+import { gradeSharedFlowEnabled } from "@/lib/saju-grade/shared-flow";
 import type { GradeResultInput } from "@/lib/saju-grade/schema";
 import { track } from "@/lib/analytics";
 
@@ -47,7 +48,9 @@ export function SajuGradeUnlockEntry(props: Props) {
         localStorage.setItem("saju-grade-latest", id.current);
       } catch { /* 저장소 차단 시에도 서버에 보관한 결과로 계속 진행 */ }
       // v11.2 웹툰형은 피그마 /pay 결제 페이지(146:2)를 거친 뒤 실결제(unlock)로 이어진다.
-      window.location.assign(`${variant === "webtoon" ? "/products/saju-grade/pay" : "/products/saju-grade/unlock"}#${data.resultId}`);
+      // 스위치(15장 공용 흐름)가 켜지면 판과 상관없이 /pay 로 보낸다 — v6판도 「15장」을 약속하므로 옛 5장 결제(unlock)로 가면 안 된다(W13c).
+      const payPath = variant === "webtoon" || gradeSharedFlowEnabled() ? "/products/saju-grade/pay" : "/products/saju-grade/unlock";
+      window.location.assign(`${payPath}#${data.resultId}`);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "저장하지 못했어요. 다시 시도해 주세요.");
       busy.current = false;

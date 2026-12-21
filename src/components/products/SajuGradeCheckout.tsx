@@ -85,6 +85,8 @@ export function SajuGradeCheckout({ remote = false }: { remote?: boolean }) {
   const [depositor, setDepositor] = useState("");
   const [consent, setConsent] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  // 스위치 켜짐 + 옛 /unlock#<id>(바로결제 아님): 서버 상태를 본 뒤 /pay 로 옮길지 정하는 동안 결제 칸을 그리지 않는다.
+  const [moving, setMoving] = useState(false);
   const depositorRef = useRef("");
   const coupon = useGradeCoupon();
 
@@ -223,9 +225,22 @@ export function SajuGradeCheckout({ remote = false }: { remote?: boolean }) {
       setConfirming(true);
     } else {
       window.history.replaceState(null, "", `${window.location.pathname}#${resultId}`);
-      void refresh(resultId, { input, couponToken: token }).then(() => {
+      // 스위치 켜짐: v6판 무료 결과의 옛 결제 주소(/unlock#<id>)로 와도 15장 공용 결제(/pay#<id>)로 보낸다(W13c).
+      // 이 결과로 옛 결제를 이미 했거나 진행 중이면(이 브라우저 영수증 · 서버 주문 paid·입금 확인 대기 · 수동 모드) 여기서 5장 흐름을 그대로 잇는다.
+      // /pay 는 서버 주문이 paid 면 다시 /unlock 으로 보내므로, 판정은 같은 서버 상태(status)로 해서 둘이 서로 돌리지 않게 한다.
+      const moveToPay = gradeSharedFlowEnabled() && !isDirect && !query.get("tossFailed") && !receipt.paymentKey;
+      if (moveToPay) setMoving(true);
+      void refresh(resultId, { input, couponToken: token }).then(snap => {
+        if (moveToPay) {
+          const status = snap.order?.status;
+          if (snap.mode === "live" && (!status || status === "awaiting")) {
+            window.location.replace(`/products/saju-grade/pay#${resultId}`);
+            return;
+          }
+          setMoving(false);
+        }
         if (query.get("tossFailed")) setError("카드결제가 취소되었거나 승인되지 않았어요. 다시 시도할 수 있습니다.");
-      }).catch(err => setError(err.message));
+      }).catch(err => { setMoving(false); setError(err.message); });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -312,10 +327,10 @@ export function SajuGradeCheckout({ remote = false }: { remote?: boolean }) {
   const navHref = direct ? "/products/saju-grade" : `/products/saju-grade/result${id ? `#${id}` : ""}`;
 
   return <div className={styles.page} data-grade-checkout={direct ? "direct" : "free"} data-grade-price={price}
-    data-grade-coupon={couponApplied ? "applied" : "none"} data-grade-phase={!snapshot ? "loading" : birthStage ? "birth" : paid ? "paid" : "pay"}>
+    data-grade-coupon={couponApplied ? "applied" : "none"} data-grade-phase={!snapshot || moving ? "loading" : birthStage ? "birth" : paid ? "paid" : "pay"}>
     <nav className={styles.nav}><Link href={navHref}>{direct ? "‹ 사주 등급" : "‹ 무료 결과"}</Link><span>명운록 · 정통 사주</span></nav>
     {error && <p role="alert" className={styles.error}>{error}</p>}
-    {!snapshot ? <div className={styles.card}>
+    {!snapshot || moving ? <div className={styles.card}>
       <h1 className={styles.title}>{error ? "결제 정보를 확인해 주세요" : "불러오고 있어요"}</h1>
       {confirming && <p className={styles.lead}>카드결제 승인을 확인하고 있어요…</p>}
       <Link href="/products/saju-grade" className={`${styles.button} mt-6`}>사주 등급으로 돌아가기</Link>
