@@ -10,6 +10,7 @@
 //  4. 저장 형식 왕복(JSON 주석 + 마크다운) · `-->` 가 글에 있어도 안 깨짐 · pending 셈
 //  5. 구매 신호 행(purchase_tracking 트리거가 만드는 행 모양) → 브라우저 영수증·서버 이벤트가 24,900/34,900 · content_ids saju-grade
 //  6. 주문 API: 스위치 꺼짐 404 · 다른 사이트 403 · 잘못된 입력 400 (DB 앞에서 끝남) · 값은 서버가 정함
+//  7. 결과 화면 정적 렌더: 15장 · 굵게(bold[] 글자 맞춤) · 별표 0 · 형광펜 한 줄 · 도사 성별 컷 · pending 칸
 import assert from "node:assert/strict";
 import fs from "node:fs";
 
@@ -232,6 +233,24 @@ async function main() {
   assert.equal((gradePriceFor(undefined) as { amount: number }).amount, 34900);
   assert.equal((gradePriceFor(issueGradeCoupon().token) as { amount: number }).amount, 24900);
   console.log("6 ✓ 주문 API — 꺼짐 404 · 403 · 400 · 위조 쿠폰 403 · 값 34,900/24,900 서버 결정");
+
+  // ── 7. 결과 화면 정적 렌더 — 생성기 저장본(별표 없음 + bold[])에서 굵게가 실제로 칠해지는지 ──
+  const React = await import("react");
+  // tsx 는 tsconfig 의 jsx: preserve 를 고전 변환(React.createElement)으로 돌린다 — 컴포넌트 파일이 React 를 import 하지 않아 전역에 둔다.
+  (globalThis as { React?: unknown }).React = React;
+  const { renderToStaticMarkup } = await import("react-dom/server");
+  const { GradePaidResult } = await import("../src/components/saju-grade/GradePaidResult");
+  const html = renderToStaticMarkup(React.createElement(GradePaidResult, { result: r }));
+  assert.equal((html.match(/data-chapter="/g) ?? []).length, 15, "15장 모두 그림");
+  assert.ok(!html.includes("**"), "별표가 화면에 새지 않는다");
+  const strongCount = (html.match(/<strong/g) ?? []).length;
+  assert.ok(strongCount >= 15, `자세히 보기 굵게 ${strongCount}곳`);
+  assert.equal((html.match(/data-one-line/g) ?? []).length, 15, "형광펜 한 줄 15");
+  assert.ok(html.includes('href="#ch-4"'), "바쁘면 여기만 → 4장 링크");
+  assert.ok(html.includes("/products/saju-grade/webtoon/v11/m"), "여자 손님 → 남자 도사 컷");
+  const htmlPending = renderToStaticMarkup(React.createElement(GradePaidResult, { result: withPending }));
+  assert.equal((htmlPending.match(/data-pending/g) ?? []).length, 1, "pending 장은 「아직 쓰는 중」 한 칸");
+  console.log(`7 ✓ 결과 화면 렌더 — 15장 · 굵게 ${strongCount}곳 · 별표 0 · pending 표시`);
 
   console.log("\nPASS test-saju-grade-15jang");
 }
