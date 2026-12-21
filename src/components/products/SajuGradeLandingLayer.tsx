@@ -5,8 +5,11 @@ import { createPortal } from "react-dom";
 import styles from "./SajuGrade.module.css";
 import { claimGradeCoupon, useGradeCoupon } from "@/lib/saju-grade/coupon-client";
 import { track } from "@/lib/analytics";
+import { gradeSharedFlowEnabled } from "@/lib/saju-grade/shared-flow";
 
-const DIRECT_CHECKOUT_URL = "/products/saju-grade/unlock?direct=1";
+// 스위치(NEXT_PUBLIC_SAJU_GRADE_15JANG=1) 켜짐: /pay?direct=1 — 생년월일 입력 → 공용 주문 → 15장 저장 결과.
+// 꺼짐: 지금 그대로(선결제 → 생년월일 → 5장 즉석 풀이).
+const DIRECT_CHECKOUT_URL = gradeSharedFlowEnabled() ? "/products/saju-grade/pay?direct=1" : "/products/saju-grade/unlock?direct=1";
 const AUTOSHOW_KEY = "saju-grade-coupon-sheet-seen";
 
 /**

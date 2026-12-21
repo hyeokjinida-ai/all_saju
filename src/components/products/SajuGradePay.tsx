@@ -18,6 +18,9 @@ import styles from "./SajuGradePay.module.css";
 // 결제 버튼은 /api/saju-grade action=order → 토스페이먼츠 결제창(widget/direct) → /products/saju-grade/unlock?tossReturn=1 승인 확인으로 이어진다.
 // 스위치(NEXT_PUBLIC_SAJU_GRADE_15JANG=1)가 켜지면: 휴대번호 칸 → 이메일 칸, 결제 버튼 → /api/saju-grade/order(공용 주문)
 //   → 토스 결제창 → /checkout/success(공용 승인·구매 신호) → /results/<id>(15장 결과지). 꺼져 있으면 위 흐름 그대로.
+// 스위치 켜짐 + ?direct=1(랜딩 하단 「바로 결제하기」): 무료 결과 없이 들어온 손님 — 「분석 정보」 칸이 생년월일 입력 칸이 되고,
+//   그 여섯 칸으로 같은 공용 주문을 만든다. 승인은 주문번호로 하니(브라우저 저장소 없이) 카드사·간편결제 앱을 거쳐
+//   다른 브라우저로 돌아와도 /checkout/success 가 승인한다.
 
 type SavedResult = {
   name?: string; birthDate: string; birthTime?: string; timeUnknown?: boolean;
@@ -47,6 +50,27 @@ function savedInput(id: string, saved: SavedResult | null): GradeResultInput | u
     timeUnknown: !!saved.timeUnknown, gender: saved.gender ?? "female", calendar: saved.calendar ?? "solar",
     grade: { ...saved.grade, daeunYears: saved.grade.daeunYears ?? [] },
   };
+}
+/** 바로결제 폼 → 공용 주문 입력(생년월일 여섯 칸). 빠진 칸이 있으면 undefined. */
+function directInput(saved: SavedResult | null) {
+  if (!saved?.birthDate || !saved.gender) return undefined;
+  const timeUnknown = !!saved.timeUnknown || !/^\d{2}:\d{2}$/.test(saved.birthTime ?? "");
+  return {
+    name: (saved.name ?? "").trim(), birthDate: saved.birthDate, birthTime: timeUnknown ? "" : saved.birthTime!,
+    timeUnknown, gender: saved.gender, calendar: saved.calendar ?? "solar",
+  };
+}
+function fmtBirth(digits: string) {
+  return [digits.slice(0, 4), digits.slice(4, 6), digits.slice(6, 8)].filter(Boolean).join(".");
+}
+/** 8자리 → YYYY-MM-DD. 달력에 없는 날·1930년 전·올해 뒤는 "". */
+function birthFromDigits(d: string) {
+  if (d.length !== 8) return "";
+  const y = +d.slice(0, 4), m = +d.slice(4, 6), day = +d.slice(6, 8);
+  if (y < 1930 || y > new Date().getFullYear()) return "";
+  const dt = new Date(y, m - 1, day);
+  if (dt.getFullYear() !== y || dt.getMonth() !== m - 1 || dt.getDate() !== day) return "";
+  return `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}`;
 }
 function dateLabel(birthDate?: string) {
   const m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(birthDate ?? "");
@@ -84,6 +108,10 @@ export function SajuGradePay() {
   const [method, setMethod] = useState<(typeof PAY_METHODS)[number]["id"]>("naverpay");
   const [widgetReady, setWidgetReady] = useState(false);
   const widgets = useRef<TossPaymentsWidgets | null>(null);
+  // 바로결제(스위치 켜짐 + ?direct=1) — 생년월일을 이 화면에서 받는다.
+  const [direct, setDirect] = useState(false);
+  const [birthRaw, setBirthRaw] = useState("");
+  const birthRef = useRef<HTMLInputElement | null>(null);
 
   const refresh = useCallback(async (resultId: string, input?: GradeResultInput) => {
     const token = readGradeCoupon()?.token;
@@ -99,6 +127,21 @@ export function SajuGradePay() {
   }, []);
 
   useEffect(() => {
+    if (gradeSharedFlowEnabled() && new URLSearchParams(window.location.search).get("direct") === "1") {
+      // 무료 결과 없이 들어온 손님. 세션 키는 토스 customerKey·쿠폰 값 확인(status)에만 쓴다 — 결과는 공용 주문에 붙는다.
+      const sessionId = crypto.randomUUID();
+      setDirect(true);
+      setId(sessionId);
+      setSaved({ birthDate: "", birthTime: "", timeUnknown: false, calendar: "solar" });
+      try {
+        const cachedEmail = localStorage.getItem("saju-grade-pay-email");
+        if (cachedEmail) setEmail(cachedEmail);
+      } catch { /* noop */ }
+      void refresh(sessionId)
+        .catch(err => setError(err instanceof Error ? err.message : "결제 정보를 불러오지 못했어요."))
+        .finally(() => setReady(true));
+      return;
+    }
     let resultId = window.location.hash.slice(1);
     if (!isUuid(resultId)) {
       try { resultId = localStorage.getItem("saju-grade-latest") ?? ""; } catch { /* noop */ }
@@ -200,8 +243,13 @@ export function SajuGradePay() {
 
   // 공용 주문 흐름(스위치 켜짐) — 주문은 서버가 쿠폰을 검증해 금액을 정하고, 승인은 /checkout/success 가 한다.
   async function paySharedOrder() {
-    const input = savedInput(id, saved);
-    if (!input) throw new Error("먼저 사주 등급 무료 풀이를 본 뒤 결제해 주세요.");
+    const input = direct ? directInput(saved) : savedInput(id, saved);
+    if (!input) {
+      if (!direct) throw new Error("먼저 사주 등급 무료 풀이를 본 뒤 결제해 주세요.");
+      birthRef.current?.focus();
+      birthRef.current?.scrollIntoView({ block: "center", behavior: "smooth" });
+      throw new Error("생년월일과 성별을 적어 주세요.");
+    }
     const mail = email.trim();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)) {
       emailRef.current?.focus();
@@ -253,7 +301,7 @@ export function SajuGradePay() {
       {/* Screen 1 — 항목별 구성표 */}
       <section className={styles.card} aria-labelledby="pay-s1">
         <h1 id="pay-s1" className={`font-myeongjo ${styles.heroTitle}`}>무료는 여기까지,<br />사주 등급은 여기부터</h1>
-        <p className={styles.heroSub}>{displayName ? `${displayName}님이 방금 보신 것과, 앞으로 보실 것` : "방금 보신 것과, 앞으로 보실 것"}</p>
+        <p className={styles.heroSub}>{direct ? "무료 풀이에서 보이는 것과, 전체 풀이에서 보실 것" : displayName ? `${displayName}님이 방금 보신 것과, 앞으로 보실 것` : "방금 보신 것과, 앞으로 보실 것"}</p>
         <table className={styles.table}>
           <thead>
             <tr><th>항목</th><th>방금 본 무료</th><th className={styles.thAll}>전체 풀이</th></tr>
@@ -327,6 +375,43 @@ export function SajuGradePay() {
       </section>
       <p className={styles.checkNotice}>ⓘ 입력하신 생년월일이 정확한지 한 번 더 확인해 주세요.</p>
 
+      {direct ? (
+      <section className={styles.card} aria-labelledby="pay-info" data-grade-direct-form>
+        <h2 id="pay-info" className={`font-myeongjo ${styles.sectionTitleLeft}`}>분석 정보</h2>
+        <p className={styles.phoneLead}>생년월일만 넣으면 바로 5부 15장 전체 풀이를 써 드려요</p>
+        <div style={{ display: "grid", gap: 10 }}>
+          <input className={styles.phoneInput} placeholder="이름 (선택)" aria-label="이름" maxLength={20} value={saved?.name ?? ""}
+            onChange={e => setSaved(cur => ({ ...(cur ?? { birthDate: "" }), name: e.target.value.slice(0, 20) }))} />
+          <div style={{ display: "flex", gap: 8 }}>
+            {(["female", "male"] as const).map(g => (
+              <button key={g} type="button" className={`${styles.methodBtn} ${saved?.gender === g ? styles.methodOn : ""}`} aria-pressed={saved?.gender === g}
+                style={{ flex: 1 }} onClick={() => setSaved(cur => ({ ...(cur ?? { birthDate: "" }), gender: g }))}>{g === "female" ? "여성" : "남성"}</button>
+            ))}
+          </div>
+          <div style={{ display: "flex", gap: 8 }}>
+            <input ref={birthRef} className={styles.phoneInput} style={{ flex: 1 }} inputMode="numeric" placeholder="생년월일 8자리 (예: 19900315)" aria-label="생년월일"
+              value={fmtBirth(birthRaw)} onChange={e => {
+                const digits = e.target.value.replace(/\D/g, "").slice(0, 8);
+                setBirthRaw(digits);
+                setSaved(cur => ({ ...(cur ?? { birthDate: "" }), birthDate: birthFromDigits(digits) }));
+              }} />
+            <select className={styles.phoneInput} style={{ width: 92 }} aria-label="양력 음력" value={saved?.calendar ?? "solar"}
+              onChange={e => setSaved(cur => ({ ...(cur ?? { birthDate: "" }), calendar: e.target.value === "lunar" ? "lunar" : "solar" }))}>
+              <option value="solar">양력</option><option value="lunar">음력</option>
+            </select>
+          </div>
+          <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+            <input className={styles.phoneInput} style={{ flex: 1 }} type="time" aria-label="태어난 시간" disabled={!!saved?.timeUnknown} value={saved?.birthTime ?? ""}
+              onChange={e => setSaved(cur => ({ ...(cur ?? { birthDate: "" }), birthTime: e.target.value.slice(0, 5) }))} />
+            <label style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 14, whiteSpace: "nowrap" }}>
+              <input type="checkbox" checked={!!saved?.timeUnknown}
+                onChange={e => setSaved(cur => ({ ...(cur ?? { birthDate: "" }), timeUnknown: e.target.checked, birthTime: e.target.checked ? "" : cur?.birthTime ?? "" }))} />
+              시간 모름
+            </label>
+          </div>
+        </div>
+      </section>
+      ) : (
       <section className={styles.card} aria-labelledby="pay-info">
         <div className={styles.infoHead}>
           <h2 id="pay-info" className={`font-myeongjo ${styles.sectionTitleLeft}`}>분석 정보</h2>
@@ -340,6 +425,7 @@ export function SajuGradePay() {
           <div><dt>MBTI</dt><dd>-</dd></div>
         </dl>
       </section>
+      )}
 
       {shared ? (
       <section className={styles.card} aria-labelledby="pay-email">

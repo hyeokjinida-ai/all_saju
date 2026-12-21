@@ -15,6 +15,7 @@ import { trackConfirmedPurchase } from "@/lib/analytics";
 import type { PurchaseReceipt } from "@/lib/purchase-event";
 import { startPurchaseReceiptPolling } from "@/lib/purchase-receipt-poller";
 import { SajuGradeDirectBirthForm } from "./SajuGradeDirectBirthForm";
+import { gradeSharedFlowEnabled } from "@/lib/saju-grade/shared-flow";
 import styles from "./SajuGradeCheckout.module.css";
 
 type Snapshot = {
@@ -145,6 +146,17 @@ export function SajuGradeCheckout({ remote = false }: { remote?: boolean }) {
     const query = new URLSearchParams(window.location.search);
     let resultId = window.location.hash.slice(1);
     const directParam = query.get("direct") === "1";
+    // 스위치 켜짐: 옛 바로결제 주소(광고·북마크)로 들어와도 15장 공용 흐름(/pay?direct=1)으로 보낸다.
+    // 단 이 브라우저에 「이미 결제했는데 생년월일을 아직 안 넣은」 옛 선결제 세션이 있으면 여기서 마저 끝낸다.
+    if (gradeSharedFlowEnabled() && directParam && !isUuid(resultId) && !query.get("tossReturn") && !query.get("tossFailed")) {
+      let paidPending = false;
+      try {
+        const latest = localStorage.getItem("saju-grade-latest") ?? "";
+        const marker = isUuid(latest) ? readMarker(latest) : null;
+        paidPending = !!marker && !marker.completedAt && !!readReceipt(latest).paymentKey;
+      } catch { /* 저장소 차단 — 새 흐름으로 */ }
+      if (!paidPending) { window.location.replace("/products/saju-grade/pay?direct=1"); return; }
+    }
     if (directParam && !isUuid(resultId)) {
       let resume = "";
       try {
