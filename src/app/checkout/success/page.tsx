@@ -1,11 +1,11 @@
 import { createServiceClient } from "@/lib/supabase/server";
 import { worldOfSlug, type World } from "@/lib/world";
-import { SuccessClient } from "./success-client";
+import { SuccessClient, type GradeWaitUpsell } from "./success-client";
 import { GRADE_PAID_SLUG } from "@/lib/saju-grade/shared-flow";
 import { dosaFor } from "@/lib/saju-grade/paid/art";
 import { isEmailConfigured } from "@/lib/email";
 
-type OrderLook = { world: World | null; slug: string | null; dosa: "m" | "f" | null; name: string | null };
+type OrderLook = { world: World | null; slug: string | null; dosa: "m" | "f" | null; name: string | null; upsell: GradeWaitUpsell | null };
 
 // 결제 후 대기 화면의 세계관을 **서버에서** 정한다 (2026-09-07).
 //
@@ -27,7 +27,7 @@ async function worldOfOrder(orderId?: string): Promise<OrderLook | null> {
     const service = createServiceClient();
     const { data: order } = await service
       .from("orders")
-      .select("id, product_id")
+      .select("id, product_id, guest_email, user_id")
       .eq("order_id", orderId)
       .maybeSingle();
     if (!order?.product_id) return null;
@@ -40,16 +40,28 @@ async function worldOfOrder(orderId?: string): Promise<OrderLook | null> {
     // 사주 등급(공용 주문 흐름)은 대기 화면이 도사 컷을 쓴다 — 도사는 손님 성별의 반대(무료 웹툰과 같은 규칙).
     let dosa: "m" | "f" | null = null;
     let name: string | null = null;
+    let upsell: GradeWaitUpsell | null = null;
     if (slug === GRADE_PAID_SLUG) {
       const { data: input } = await service
         .from("saju_inputs")
-        .select("name, gender")
+        .select("name, gender, birth_date, birth_time, time_unknown, calendar")
         .eq("order_id", order.id)
         .maybeSingle();
       dosa = dosaFor(input?.gender);
       name = input?.name ?? null;
+      // 재물운 카드는 사주 등급 주문일 때만. 회원 주문은 이메일 없이 계정으로 받는다.
+      const member = !!(order as { user_id?: string | null }).user_id;
+      const email = (order as { guest_email?: string | null }).guest_email ?? null;
+      if (input?.birth_date && (input.gender === "male" || input.gender === "female") && (member || email)) {
+        upsell = {
+          input: { name: input.name, birthDate: input.birth_date, birthTime: input.birth_time, timeUnknown: input.time_unknown,
+            gender: input.gender, calendar: input.calendar === "lunar" ? "lunar" : "solar" },
+          email: member ? null : email,
+          member,
+        };
+      }
     }
-    return { world: worldOfSlug(slug), slug, dosa, name };
+    return { world: worldOfSlug(slug), slug, dosa, name, upsell };
   } catch {
     // 키 누락·네트워크 등 — 화면은 폴백으로 서고 결제 흐름은 그대로 간다
     return null;
@@ -75,6 +87,7 @@ export default async function CheckoutSuccessPage({
       productSlug={look?.slug ?? null}
       dosa={look?.dosa ?? null}
       customerName={look?.name ?? null}
+      gradeUpsell={look?.upsell ?? null}
       // 결과 메일 약속은 실제로 보낼 수 있을 때만(/pay 와 같은 조건 — RESEND_API_KEY + EMAIL_FROM)
       emailReady={isEmailConfigured() && !!process.env.EMAIL_FROM}
       paymentKey={paymentKey}

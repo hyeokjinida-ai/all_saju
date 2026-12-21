@@ -3,6 +3,7 @@
 //   주문 생성(/api/orders/create) → 결제창 금액 → 승인(/api/orders/confirm) → saju_results 저장
 //   → /results/<id> 열람(실제 페이지 함수를 그려 본다) → 구매 신호(서버 영수증·CAPI 본문·브라우저 픽셀)
 //   + 출시 브랜치: 사주 등급 15장 결과지(/results/<id>) 편지 끝 업셀 카드 = 입력칸 없이 버튼 하나
+//   + 결제 대기 화면(/checkout/success): 사주 등급 주문만 진행 표시 아래 카드(15장 전엔 버튼 잠금)
 //
 // 네트워크: Supabase(PostgREST)·토스 승인·메타 CAPI 는 이 파일 안의 가짜가 받는다. 그 밖의 주소로 나가는
 //          요청(만세력 API·LLM·메일 등)은 전부 막고 실패로 센다. 운영 DB·실결제·AI 호출 0회.
@@ -497,7 +498,9 @@ async function main() {
   const GRADE_EMAIL = "grade-buyer@example.com";
   const gradeOrderId = randomUUID();
   const gradeResultId = randomUUID();
-  db.table("orders").push({ id: gradeOrderId, order_id: "ord_grade_w13b", product_id: randomUUID(), amount: 24900, status: "paid",
+  const GRADE_PRODUCT = randomUUID();
+  db.table("products").push({ id: GRADE_PRODUCT, slug: "saju-grade", name: "사주 등급 전체 풀이", price: 34900, is_active: false, is_addon: false, bundle_slugs: null, compare_at_price: null });
+  db.table("orders").push({ id: gradeOrderId, order_id: "ord_grade_w13b", product_id: GRADE_PRODUCT, amount: 24900, status: "paid",
     paid_at: new Date().toISOString(), guest_email: GRADE_EMAIL, user_id: null, toss_payment_key: "tpk_grade_fake" });
   db.table("saju_inputs").push({ order_id: gradeOrderId, name: BUYER.name, birth_date: BUYER.birthDate, birth_time: `${BUYER.birthTime}:00`,
     time_unknown: false, gender: BUYER.gender, calendar: BUYER.calendar });
@@ -513,6 +516,20 @@ async function main() {
   check("업셀 카드: 주문 이메일이 있으니 입력칸 0 · 버튼 1 · 14,900원", !gradeHtml.includes("data-wealth-email") &&
     (gradeHtml.match(/data-wealth-buy/g) ?? []).length === 1 && gradeHtml.replace(/<[^>]+>/g, " ").includes("14,900"));
   if (SERVE_PORT) console.log(`__W13B_GRADE__ result=${gradeResultId}`);
+
+  // 3-12. 결제 대기 화면(/checkout/success) — 사주 등급 주문이면 15장 진행 표시 아래 재물운 카드(W13c)
+  //       서버 렌더 = 대기(loading) 상태. 15장 결과 주소가 나오기 전이라 버튼은 잠겨 있어야 한다.
+  const successPage = (await import("../src/app/checkout/success/page")).default;
+  const renderSuccess = async (orderId: string, amount: string) => renderToStaticMarkup(ReactNS.createElement(AppRouterContext.Provider, { value: fakeRouter as never },
+    (await inRequest("/checkout/success", () => successPage({ searchParams: Promise.resolve({ paymentKey: "tpk_fake", orderId, amount }) }))) as ReactNS.ReactElement));
+  const waitHtml = await renderSuccess("ord_grade_w13b", "24900");
+  const waitAt = waitHtml.indexOf("data-grade-analyzing");
+  const waitCardAt = waitHtml.indexOf('data-wealth-upsell="grade-wait"');
+  check("결제 대기 화면(사주 등급): 15장 진행 표시 아래 재물운 카드 1개 · 입력칸 0 · 14,900원 · 15장 전엔 버튼 잠금", waitAt >= 0 && waitCardAt > waitAt &&
+    (waitHtml.match(/data-wealth-upsell=/g) ?? []).length === 1 && !waitHtml.includes("data-wealth-email") && (waitHtml.match(/data-wealth-buy/g) ?? []).length === 1 &&
+    waitHtml.includes('data-wealth-hold="1"') && waitHtml.replace(/<[^>]+>/g, " ").includes("14,900"), { waitAt, waitCardAt });
+  const otherWait = await renderSuccess(created.orderId, "14900");
+  check("결제 대기 화면(재물운 주문): 재물운 카드 없음 — 사주 등급 주문에만", !otherWait.includes("data-wealth-upsell") && otherWait.length > 0);
 
   // ── 결과 ──
   const failures = checks.filter((c) => !c.pass);

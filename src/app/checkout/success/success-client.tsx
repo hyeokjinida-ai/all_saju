@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { buttonVariants } from "@/components/ui/button";
@@ -13,6 +13,11 @@ import { GradeAnalyzingScreen } from "@/components/saju-grade/GradeAnalyzingScre
 import { GRADE_PAID_SLUG } from "@/lib/saju-grade/shared-flow";
 import { LAST_ORDER_SLUG_KEY } from "@/components/checkout/TossWidget";
 import { worldOfSlug, type World } from "@/lib/world";
+import { WealthUpsellCard } from "@/components/products/WealthUpsellCard";
+import type { WealthUpsellInput } from "@/lib/saju/wealth-order";
+
+/** 사주 등급 대기 화면의 재물운 카드 재료 — 같은 명식과 주문 이메일(회원이면 계정)로 버튼 하나(W13c). */
+export type GradeWaitUpsell = { input: WealthUpsellInput; email: string | null; member: boolean };
 
 // 결제 승인·자가복구·전환 전송 — 브라우저에서만 되는 일.
 // 화면 껍데기(세계관)와 토스가 준 파라미터는 **서버가 읽어 내려 준다**.
@@ -27,6 +32,7 @@ export function SuccessClient({
   productSlug = null,
   dosa = null,
   customerName = null,
+  gradeUpsell = null,
   emailReady = false,
   paymentKey,
   orderId,
@@ -38,6 +44,8 @@ export function SuccessClient({
   /** 사주 등급 대기 화면의 도사 성별(손님 성별의 반대). */
   dosa?: "m" | "f" | null;
   customerName?: string | null;
+  /** 사주 등급 주문일 때만 서버가 채운다 — 대기·완료 화면 아래 재물운 카드. */
+  gradeUpsell?: GradeWaitUpsell | null;
   emailReady?: boolean;
   paymentKey?: string;
   orderId?: string;
@@ -169,18 +177,37 @@ export function SuccessClient({
 
   // ── 대기 화면: 분석 중 — 풀스크린. 방금 산 상품의 세계관을 그대로 이어간다 ──
   const isGrade = productSlug === GRADE_PAID_SLUG;
+  // 사주 등급 화면 틀 — 위는 진행 표시(대기) 또는 결과 열기·주소 복사(완료), 그 아래 재물운 카드(W13c).
+  // 카드는 두 상태에서 같은 자리(두 번째 칸)에 있어 완료로 바뀌어도 다시 그려지지 않는다(보기 집계 1회).
+  // 15장 결과 주소가 나오기 전에는 버튼을 막는다 — 먼저 재물운 결제로 떠난 손님은 15장 주소를 받을 곳이 없다.
+  const gradeShell = (top: ReactNode) => (
+    <div style={{ minHeight: "100vh", background: "#0F0F12", color: "#F6EDD9" }} data-grade-shell>
+      {top}
+      {gradeUpsell ? (
+        <div style={{ maxWidth: 390, margin: "0 auto", padding: "4px 20px 48px" }} data-grade-wait-upsell>
+          {state === "ready" && isGuest && (
+            <p style={{ fontSize: 12, lineHeight: "18px", color: "#C9BFA9", textAlign: "center", marginBottom: 4 }} data-copy-first>
+              재물운 결제로 넘어가기 전에, 위 결과지 주소를 먼저 복사해 두세요.
+            </p>
+          )}
+          <WealthUpsellCard input={gradeUpsell.input} email={gradeUpsell.email} member={gradeUpsell.member} placement="grade-wait"
+            holdLabel={state === "ready" ? null : "15장이 완성되면 바로 이어서 볼 수 있어요"} />
+        </div>
+      ) : null}
+    </div>
+  );
   if (state === "loading") {
     // 사주 등급 — 도사가 15장 제목을 하나씩 체크하는 대기 화면(생성 실측 54~64초).
-    if (isGrade) return <GradeAnalyzingScreen dosa={dosa ?? "m"} name={customerName} />;
+    if (isGrade) return gradeShell(<GradeAnalyzingScreen dosa={dosa ?? "m"} name={customerName} />);
     return <AnalyzingScreen variant="paid" world={world} />;
   }
 
   // ── 사주 등급 생성 완료 — 결과 주소를 바로 보여 주고 복사 버튼을 준다(비회원은 이 주소가 평생 열쇠) ──
   if (state === "ready" && resultId && isGrade) {
     const resultUrl = typeof window !== "undefined" ? `${window.location.origin}/results/${resultId}` : `/results/${resultId}`;
-    return (
-      <div style={{ minHeight: "100vh", background: "#0F0F12", color: "#F6EDD9" }} data-grade-success>
-        <div style={{ maxWidth: 390, margin: "0 auto", padding: "56px 20px 40px", textAlign: "center" }}>
+    return gradeShell(
+      <div data-grade-success>
+        <div style={{ maxWidth: 390, margin: "0 auto", padding: "56px 20px 28px", textAlign: "center" }}>
           <p style={{ color: "#D4A037", fontSize: 11, letterSpacing: 2.4 }}>— 全 書 · 5 部 15 章 —</p>
           <h1 style={{ fontFamily: "var(--font-serif-kr), serif", fontSize: 24, fontWeight: 700, lineHeight: "34px", marginTop: 10 }}>
             {customerName ? `${customerName}님의 ` : ""}사주 등급 전체 풀이가<br />완성됐어요
@@ -214,9 +241,9 @@ export function SuccessClient({
             </button>
             {isGuest && emailReady && <p style={{ marginTop: 8, fontSize: 11, color: "#8A7C66" }}>결제할 때 적은 이메일로도 같은 주소를 보내 드려요.</p>}
           </div>
-          {/* W13 재물운 업셀 자리 — WealthUpsellCard(src/components/products/WealthUpsellCard.tsx)를 W13이 여기에 넣는다. */}
+          {/* W13 재물운 업셀 — 이 블록 아래, gradeShell 의 두 번째 칸(대기 화면과 같은 자리)에 붙는다. */}
         </div>
-      </div>
+      </div>,
     );
   }
 

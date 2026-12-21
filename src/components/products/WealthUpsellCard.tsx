@@ -28,14 +28,16 @@ export type WealthUpsellCardProps = {
   email?: string | null;
   /** 로그인한 회원이면 이메일 없이 계정으로 받는다. */
   member?: boolean;
-  /** 분석용 자리 이름 — "grade-paid"(결제 완료 화면) · "grade-result-end"(유료 결과지 끝) 등 */
+  /** 분석용 자리 이름 — "grade-paid"(결제 완료 화면) · "grade-result-end"(유료 결과지 끝) · "grade-wait"(결제 대기 화면) 등 */
   placement?: string;
+  /** 값이 있으면 버튼을 잠시 막고 이 글을 보인다 — 대기 화면에서 15장 결과 주소가 나오기 전(먼저 떠나면 결과를 잃는다). */
+  holdLabel?: string | null;
 };
 
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const won = (n: number) => `${n.toLocaleString("ko-KR")}원`;
 
-export function WealthUpsellCard({ input, email, member = false, placement = "grade-paid" }: WealthUpsellCardProps) {
+export function WealthUpsellCard({ input, email, member = false, placement = "grade-paid", holdLabel = null }: WealthUpsellCardProps) {
   const router = useRouter();
   const quote = gradeRequestQuote({ sku: GRADE_WEALTH_SKU });
   const price = quote && !quote.conflict ? quote.price : 14900;
@@ -56,7 +58,7 @@ export function WealthUpsellCard({ input, email, member = false, placement = "gr
   const saved = input;
 
   async function buy() {
-    if (busy) return;
+    if (busy || holdLabel) return;
     const mail = knownEmail || typedEmail.trim();
     if (needEmail && !EMAIL.test(mail)) {
       setError("결과 주소를 받을 이메일을 적어 주세요.");
@@ -142,8 +144,8 @@ export function WealthUpsellCard({ input, email, member = false, placement = "gr
             <span className={styles.hint}>결과 주소를 이 메일로 보내 드려요. 명식은 다시 안 물어요.</span>
           </label>
         )}
-        <button type="button" className={styles.cta} onClick={buy} disabled={busy} data-wealth-buy>
-          {busy ? "결제창으로 가는 중…" : `재물운도 보기 · ${won(price)} →`}
+        <button type="button" className={styles.cta} onClick={buy} disabled={busy || !!holdLabel} data-wealth-buy data-wealth-hold={holdLabel ? "1" : undefined}>
+          {busy ? "결제창으로 가는 중…" : holdLabel ? holdLabel : `재물운도 보기 · ${won(price)} →`}
         </button>
         {error && <p role="alert" className={styles.error}>{error}</p>}
       </div>
