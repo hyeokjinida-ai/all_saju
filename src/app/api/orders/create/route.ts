@@ -8,7 +8,7 @@ import { GATE_COOKIE } from "@/lib/gate-experiment";
 import { DETAIL_COOKIE } from "@/lib/detail-experiment";
 import { recordGateOrder } from "@/lib/gate-order-attribution";
 import { capturePurchaseContext } from "@/lib/purchase-tracking";
-import { gradeRequestQuote, GRADE_SINGLE_SKU } from "@/lib/saju/grade-upsell";
+import { gradeRequestQuote, GRADE_SINGLE_SKU, GRADE_WEALTH_SKU } from "@/lib/saju/grade-upsell";
 import { createPreviewOrder, previewEnabled, readPreviewChart, wealthInputSchema, PREVIEW_COOKIE } from "@/lib/saju/wealth-preview-store";
 
 const bodySchema = z.object({
@@ -44,6 +44,8 @@ export async function POST(request: NextRequest) {
   };
   const rawBody: unknown = await request.json().catch(() => null);
   const quote = gradeRequestQuote(rawBody, request.url);
+  // 재물운 단품: 상품은 slug 로 서버가 고르고, 금액은 견적(quote.price) 그대로 — 회원 할인을 얹지 않는다.
+  let fixedCharge: { productId: string; amount: number } | null = null;
   if (quote) {
     if (quote.conflict) return respond({ code: "SKU_CONFLICT", error: "상품 선택을 다시 확인해 주세요." }, 400);
     const raw = rawBody && typeof rawBody === 'object' ? rawBody as Record<string, unknown> : {};
@@ -61,10 +63,20 @@ export async function POST(request: NextRequest) {
       response.cookies.set(PREVIEW_COOKIE, order.owner, { httpOnly: true, sameSite: "lax", secure: request.nextUrl.protocol === 'https:', path: '/', maxAge: 86400 });
       return response;
     }
-    // Production fulfillment is deliberately not enabled by an unapplied migration.
-    if (quote.sku !== GRADE_SINGLE_SKU) return respond({ code: "CHECKOUT_NOT_CONFIGURED", error: "현재 결제 접수를 받지 않아요." }, 503);
+    if (quote.sku === GRADE_WEALTH_SKU) {
+      // 상품 행(0018 마이그레이션)이 켜져 있을 때만 판다. 꺼져 있거나 DB 를 못 읽으면 예전처럼 503.
+      const productId = await activeProductId(GRADE_WEALTH_SKU);
+      if (!productId) return respond({ code: "CHECKOUT_NOT_CONFIGURED", error: "현재 결제 접수를 받지 않아요." }, 503);
+      // 결제 뒤 만세력 계산이 실패하지 않게 날짜·시각을 여기서 한 번 더 엄격히 본다.
+      if (!wealthInputSchema.safeParse(raw).success) return respond({ error: "생년월일과 시각을 확인해 주세요." }, 400);
+      fixedCharge = { productId, amount: quote.price };
+    } else if (quote.sku !== GRADE_SINGLE_SKU) {
+      // Production fulfillment is deliberately not enabled by an unapplied migration.
+      return respond({ code: "CHECKOUT_NOT_CONFIGURED", error: "현재 결제 접수를 받지 않아요." }, 503);
+    }
   }
-  const parsed = bodySchema.safeParse(rawBody);
+  const parsed = bodySchema.safeParse(fixedCharge && rawBody && typeof rawBody === "object"
+    ? { ...(rawBody as Record<string, unknown>), productId: fixedCharge.productId } : rawBody);
   if (!parsed.success) {
     return respond({ error: "잘못된 요청입니다", details: parsed.error.flatten() }, 400);
   }
@@ -88,7 +100,7 @@ export async function POST(request: NextRequest) {
   }
 
   // 회원 1,900원 할인(비회원은 정가). 금액은 서버에서만 산정.
-  const amount = chargeFor(product.price, !!user);
+  const amount = fixedCharge?.amount ?? chargeFor(product.price, !!user);
   // 토스 최소 결제금액 방어 — 가격/할인 오설정으로 0원 위젯 에러 방지.
   if (amount < MIN_CHARGE) {
     return respond({ error: "결제 금액이 올바르지 않습니다" }, 400);
@@ -177,4 +189,14 @@ export async function POST(request: NextRequest) {
   }
 
   return respond({ orderId, amount });
+}
+
+/** 켜진 상품의 id. 실패(키 없음·DB 장애·행 없음·비활성)는 전부 null — 호출부가 503 으로 막는다. */
+async function activeProductId(slug: string): Promise<string | null> {
+  try {
+    const { data } = await createServiceClient().from("products").select("id, is_active").eq("slug", slug).maybeSingle();
+    return data?.is_active ? data.id : null;
+  } catch {
+    return null;
+  }
 }

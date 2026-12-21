@@ -1,6 +1,7 @@
 import { buildGuisinReading } from "./guisin";
 import { buildGuisinFactsBlock, GUISIN_BRANCH_LABELS } from "./guisin-prompt";
 import { buildResultView } from "./result-view";
+import { saveWealthResult, WEALTH_RESULT_SLUG } from "./wealth-result";
 // =====================================================
 // 결과 생성 — 멱등 공유 함수
 // =====================================================
@@ -463,6 +464,8 @@ async function buildAndSaveOne(args: {
   const { service, orderUuid, slug, productName, input, chart } = args;
   // 사주 등급(15장 웹툰형)은 결과 구조가 달라(JSON + 계산 카드) 자기 생성기를 쓴다 — 저장 키·토큰·복구 표시는 같다.
   if (slug === GRADE_PAID_SLUG) return buildAndSaveGradePaid({ service, orderUuid, input, chart, allowPartial: args.allowPartial });
+  // 재물운 사주는 규칙 기반 8부 — LLM 없이 바로 조립·저장한다(wealth-result.ts).
+  if (slug === WEALTH_RESULT_SLUG) return saveWealthResult({ service, orderUuid, input, chart });
   // 재회만 확정값이 비동기다(상대 명식 만세력 1콜). 다른 상품은 여기서 아무 일도 안 한다.
   const reunionFacts = slug === REUNION_SLUG ? await fetchReunionFacts(chart, input) : null;
   const keyFacts = keyFactsFor(slug, chart, input, reunionFacts);

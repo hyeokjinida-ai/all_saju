@@ -74,6 +74,7 @@ const LLM_FALLBACK_BY_SLUG: Record<string, number> = {
   "today-fortune": 6,
   "extra-question": 6, // 1장
   "saju-grade": 40, // 15장 v3(7~9천 자), 호출 7~8회 · 실측 ₩36~39(W10 시험 3명, gpt-5.6-luna)
+  "saju-grade-wealth": 0, // 규칙 기반 8부 — LLM 호출 0회(wealth-result.ts)
 };
 export const LLM_FALLBACK_DEFAULT = 60;
 

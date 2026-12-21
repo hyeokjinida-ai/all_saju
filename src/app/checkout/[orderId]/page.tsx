@@ -10,6 +10,7 @@ import { claimPendingOrder } from "@/lib/claim-pending-order";
 import { worldOfSlug, worldClass, worldBg } from "@/lib/world";
 import { directPayReady } from "@/lib/toss/keys";
 import { checkoutRetryPath } from "@/lib/checkout-recovery";
+import { GRADE_WEALTH_SKU } from "@/lib/saju/grade-upsell";
 
 export const metadata = { title: "결제" };
 
@@ -125,7 +126,9 @@ export default async function CheckoutPage({
   //      회원할인 전 금액 = order.amount + (회원이면 1,900)
   //      상시할인       = 정가 − 회원할인 전 금액
   //    정가(compare_at_price)는 0010 컬럼이라 따로 읽고, 없으면 할인 줄이 조용히 빠진다.
-  const memberOff = isMember ? MEMBER_DISCOUNT : 0;
+  // 재물운 단품은 견적 고정가(14,900원)라 회원 할인을 얹지 않았다 — 영수증에도 할인 줄을 세우지 않는다.
+  const fixedPrice = slug === GRADE_WEALTH_SKU;
+  const memberOff = isMember && !fixedPrice ? MEMBER_DISCOUNT : 0;
   const baseCharge = order.amount + memberOff; // 회원할인 전 = 그 시점의 판매가
   const listPrice = compareAt != null && compareAt > baseCharge ? compareAt : baseCharge;
   const saleOff = listPrice - baseCharge; // 상시할인
@@ -139,6 +142,7 @@ export default async function CheckoutPage({
     "sangun-sinjeom": "장부 열한 장 · 앞으로 12개월",
     "inyeon-saju": "열두 달 예보 · 내 고민 답변",
     "marriage-saju": "결혼하는 해와 달 · 내 고민 답변",
+    [GRADE_WEALTH_SKU]: "8부 · 돈 들어오는 달 · 크게 벌리는 해",
   };
 
   const Row = ({ k, v, sub, strong, accent }: { k: React.ReactNode; v: React.ReactNode; sub?: string; strong?: boolean; accent?: boolean }) => (
@@ -215,7 +219,7 @@ export default async function CheckoutPage({
         </div>
 
         {/* 게스트에게만 — 회원이면 이미 할인을 받았으므로 뜨지 않는다 */}
-        {!isMember && <LoginNudge orderId={order.order_id} discount={MEMBER_DISCOUNT} />}
+        {!isMember && !fixedPrice && <LoginNudge orderId={order.order_id} discount={MEMBER_DISCOUNT} />}
 
         <TrustStrip className="mt-5" />
       </div>

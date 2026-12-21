@@ -28,6 +28,8 @@ import { computePrescription } from "@/lib/saju/prescription";
 import { GradePaidResult } from "@/components/saju-grade/GradePaidResult";
 import { parseGradeResult } from "@/lib/saju-grade/paid/markdown";
 import { GRADE_PAID_SLUG } from "@/lib/saju-grade/shared-flow";
+import { WealthResultScreen } from "@/components/saju/WealthResultScreen";
+import { WEALTH_RESULT_SLUG } from "@/lib/saju/wealth-result";
 
 export const metadata = { title: "결과지" };
 
@@ -75,6 +77,12 @@ export default async function ResultPage({
         </div>
       );
     }
+  }
+  // 재물운 사주(규칙 기반 8부)는 전용 조판 — 크로스셀·추가질문 블록 없이 결과만 연다.
+  if ((result as { product_slug?: string | null }).product_slug === WEALTH_RESULT_SLUG) {
+    return <WealthResultScreen orderId={result.order_id} markdown={result.interpretation_md}
+      myeongsik={result.myeongsik as unknown as Myeongsik} recordedAt={result.created_at as string | null}
+      rawAnalysis={((result as { raw_analysis?: unknown }).raw_analysis ?? null) as SajuAnalysisResponse | null} />;
   }
   // 패키지 주문은 한 주문에 결과지가 여러 장이다 — 이 결과지가 '어느 상품의 것인지'는
   // 주문의 상품(=패키지)이 아니라 결과지 행의 product_slug 가 정답이다.

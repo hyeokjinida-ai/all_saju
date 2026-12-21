@@ -11,6 +11,21 @@ export function wealthIdentity(input: WealthInput) {
 const record = (v: unknown): Record<string, unknown> => v && typeof v === "object" && !Array.isArray(v) ? v as Record<string, unknown> : {};
 const n = (v: unknown) => typeof v === "number" && Number.isFinite(v) && v >= 0 ? Math.floor(v) : null;
 export type WealthChapter = { no: number; title: string; paragraphs: string[] };
+/** Stable per-birth seed. The result page uses the same value for the 8부 「점검하는 달」 card. */
+export function wealthSeed(input: WealthInput) {
+  let seed = 0;
+  for (const char of wealthIdentity(input)) seed = (seed * 31 + char.charCodeAt(0)) >>> 0;
+  return seed;
+}
+export const wealthFocusMonth = (input: WealthInput) => wealthSeed(input) % 12 + 1;
+/** 합·충 개수 — 본문(1부)과 결과 화면 숫자 카드가 같은 자를 쓴다. */
+export function wealthRelationCounts(analysis: SajuAnalysisResponse) {
+  const relations = Array.isArray(analysis.hapchung) ? analysis.hapchung.map(record).filter(r => r.source && r.target && r.formed !== false) : [];
+  return {
+    hap: relations.filter(r => /^(천간합|지지합|육합|삼합|방합|반합|반방합|합)(\(|$)/.test(String(r.type))).length,
+    chung: relations.filter(r => /^(천간충|지지충|충)(\(|$)/.test(String(r.type))).length,
+  };
+}
 
 /** Only called on the server after entitlement checks. No clock, name or LLM. */
 export function buildWealthReading(input: WealthInput, analysis: SajuAnalysisResponse, view: ResultView): WealthChapter[] {
@@ -22,17 +37,14 @@ export function buildWealthReading(input: WealthInput, analysis: SajuAnalysisRes
   const strength = grade.ilgan.strength || '강약 판정 미확인';
   const knownElements = grade.ohaeng.filter(o => view.ohaeng.some(v => v.key === o.key && n(v.count) !== null));
   const elements = knownElements.map(o => `${o.ko} ${o.count}자`).join(', ') || '오행 분포 미확인';
-  const relations = Array.isArray(analysis.hapchung) ? analysis.hapchung.map(record).filter(r => r.source && r.target && r.formed !== false) : [];
-  const hap = relations.filter(r => /^(천간합|지지합|육합|삼합|방합|반합|반방합|합)(\(|$)/.test(String(r.type))).length;
-  const chung = relations.filter(r => /^(천간충|지지충|충)(\(|$)/.test(String(r.type))).length;
+  const { hap, chung } = wealthRelationCounts(analysis);
   const relationNote = Array.isArray(analysis.hapchung) ? `원국 관계에는 합 ${hap}곳과 충 ${chung}곳이 식별돼요. 합은 타인과 속도를 맞추는 방식으로, 충은 익숙한 절차를 다시 살피는 계기로 읽어 보세요.` : '합충의 양끝을 확인할 자료가 없어 관계 개수는 적지 않아요.';
   const stars = grade.sinsal.length ? grade.sinsal.join('·') : '존재가 확인된 신살 없음';
   const years = grade.daeunYears?.length ? grade.daeunYears.map(y => `${y}년`).join(', ') : '대운 교체 연도는 자료에 없어 특정하지 않아요';
-  let seed = 0;
-  for (const char of wealthIdentity(input)) seed = (seed * 31 + char.charCodeAt(0)) >>> 0;
+  const seed = wealthSeed(input);
   const routines = ['입금된 날 저녁에 잔액을 적는 방식', '주말 아침에 일주일 영수증을 펼치는 방식', '달력 마지막 칸에 남은 돈을 써 두는 방식', '결제 알림 옆에 구매 이유를 덧붙이는 방식', '급여일 다음 날 저축액부터 옮기는 방식'];
   const routine = routines[seed % routines.length];
-  const focusMonth = seed % 12 + 1;
+  const focusMonth = wealthFocusMonth(input);
   const [year, month, date] = input.birthDate.split('-').map(Number);
   const [hour, minute] = (input.birthTime || '').split(':').map(Number);
   const origin = `${year}년생 ${input.gender === 'female' ? '여성' : '남성'}분이고요. 생일은 ${input.calendar === 'lunar' ? '음력' : '양력'} ${month}월 ${date}일이에요. ${input.timeUnknown || !input.birthTime ? '태어난 시각은 모르는 것으로 놓고' : `태어난 시각은 ${hour}시${minute ? ` ${minute}분` : ''}으로 놓고`} 돈 이야기를 시작해 볼게요.`;
