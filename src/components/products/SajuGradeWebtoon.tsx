@@ -11,13 +11,16 @@ import styles from "./SajuGrade.module.css";
 
 // 웹툰 말풍선형 무료 결과(v9) — 천기문 result-v9 구조를 참고해 명운록 톤으로 다시 쓴 판.
 // 기본 v6 결과지(SajuGradeTeaser)는 그대로 두고, `?v=webtoon`·쿠키 `saju_grade_rv=webtoon`일 때만 이 본문이 선다.
-// 컷 → 한지 데이터 카드 → 컷 → 카드가 번갈아 흐르고, 마지막 컷에서 잠금 벽·결제로 이어진다.
+// 배치 원칙(천기문 v9 대조 반영):
+//  · 말풍선은 꼬리 없는 가운데 정렬 캡슐(pill) — 컷 위에 얹을 때는 머리 위 여백에 1줄만, 이어지는 대사는 컷 바깥(컷과 카드 사이)에 세로로 쌓는다.
+//  · 1컷(오프닝)은 세로형 그대로, 2~4컷은 3:2 가로형으로 잘라 얼굴·손·핵심 소품(object-position)이 프레임 안에 오게 한다.
+//  · 컷 → 캡슐 → 한지 카드가 번갈아 흐르고, 마지막 캡슐에서 잠금 벽·결제로 이어진다.
 
 const WT_CUTS = {
-  open: "/products/saju-grade/webtoon/w1_open.webp",
-  point: "/products/saju-grade/webtoon/w2_point.webp",
-  explain: "/products/saju-grade/webtoon/w3_explain.webp",
-  secret: "/products/saju-grade/webtoon/w4_secret.webp",
+  open: "/products/saju-grade/webtoon/cut1_open_dosa.webp",
+  point: "/products/saju-grade/webtoon/cut2_point_dosa.webp",
+  explain: "/products/saju-grade/webtoon/cut3_explain_dosa.webp",
+  secret: "/products/saju-grade/webtoon/cut4_secret_dosa.webp",
 } as const;
 
 const PAPER_ELEMENT_TEXT: Record<ElementKey, string> = {
@@ -80,14 +83,16 @@ export function SajuGradeWebtoon({
 
   return (
     <div className={styles.wt} data-grade-webtoon="v9">
-      {/* ① 오프닝 컷 — 의뢰를 받고 두루마리를 펴는 장면 */}
+      {/* ① 오프닝 컷 — 의뢰를 받고 두루마리를 펴는 장면 (세로형 · 머리 위 여백에 1줄 캡슐) */}
       <header ref={heroRef} className={styles.wtOpening}>
-        <div className={styles.wtCut} data-wt-cut="open">
+        <div className={`${styles.wtCut} ${styles.wtCutOpen}`} data-wt-cut="open">
           <Image src={WT_CUTS.open} alt="촛불 아래에서 사주 두루마리를 펴고 손님을 바라보는 명운록 판정관"
             width={1024} height={1280} priority sizes={CUT_SIZES} className={styles.wtCutImage} />
-          <div className={`${styles.wtBubbles} ${styles.wtBubblesOpen}`}>
-            <p className={styles.wtBubble}>{name ? `${name}님, ` : ""}사주 보러 왔지?</p>
-            <p className={styles.wtBubble}>
+          <div className={`${styles.wtCutPills} ${styles.wtCutPillsTop}`}>
+            <p className={styles.wtCapsule}>{name ? `${name}님, ` : ""}사주 보러 왔지?</p>
+          </div>
+          <div className={`${styles.wtCutPills} ${styles.wtCutPillsBottom}`}>
+            <p className={styles.wtCapsule}>
               {dateLabel ? `${dateLabel} — 여덟 글자, ` : "네 여덟 글자, "}내가 손수 펴 봤어.
             </p>
           </div>
@@ -106,8 +111,10 @@ export function SajuGradeWebtoon({
 
       {/* ② 원국표 — 실제 8글자(시 모름 6글자) */}
       <section className={styles.wtSection} aria-labelledby="wt-chart">
-        <div className={styles.wtNarrRow}>
-          <p className={styles.wtBubble}>{shown.length === 4 ? "해·달·날·시, 네 기둥을 한 칸씩 펴 보자." : "태어난 해부터 한 칸씩 펴 보자."}</p>
+        <div className={styles.wtCaps}>
+          <p className={styles.wtCapsule}>
+            {shown.length === 4 ? "해·달·날·시, 네 기둥을 한 칸씩 펴 보자." : "태어난 해부터 한 칸씩 펴 보자."}
+          </p>
         </div>
         <div className={styles.wtCard} data-wt-card="chart">
           <p className={styles.wtCardEyebrow}>— 01 · 原 局 —</p>
@@ -131,8 +138,8 @@ export function SajuGradeWebtoon({
             <p className={styles.wtCardNote}>붉은 테두리의 &apos;나&apos; 칸이 일주야. 글자 위아래로 십성과 12운성이 붙어 있어.</p>
           )}
         </div>
-        <div className={`${styles.wtNarrRow} ${styles.wtNarrRowRight}`}>
-          <p className={`${styles.wtBubble} ${styles.wtBubbleRight}`}>
+        <div className={styles.wtCaps}>
+          <p className={styles.wtCapsule}>
             {ilganText
               ? <>가운데 일간 <strong className={styles.wtKey}>{ilganText}</strong> — 이 글자가 네 기질을 가장 크게 드러내는 주인공이야.</>
               : "가운데 줄, 일간이 네 기질의 기준점이야."}
@@ -140,22 +147,22 @@ export function SajuGradeWebtoon({
         </div>
       </section>
 
-      {/* ③ 짚어주기 컷 — 유형 판정 */}
+      {/* ③ 짚어주기 컷(가로형) → 바깥 캡슐 2개 */}
       <section className={styles.wtScene} aria-label="사주 유형 판정">
-        <div className={styles.wtCut} data-wt-cut="point">
-          <Image src={WT_CUTS.point} alt="손님 쪽을 손가락으로 가리키며 금빛 글자를 짚어 주는 명운록 판정관"
-            width={1024} height={1280} sizes={CUT_SIZES} className={styles.wtCutImage} loading="lazy" />
-          <div className={`${styles.wtBubbles} ${styles.wtBubblesPoint}`}>
-            <p className={styles.wtBubble}>네 사주는 <strong className={styles.wtKey}>{grade.typeName}</strong>.</p>
-            <p className={styles.wtBubble}>{grade.typeLine}</p>
-          </div>
+        <div className={`${styles.wtCut} ${styles.wtCutLand} ${styles.wtCutPoint}`} data-wt-cut="point">
+          <Image src={WT_CUTS.point} alt="손님 쪽을 손가락으로 가리키며 금빛 별을 짚어 주는 명운록 판정관"
+            fill sizes={CUT_SIZES} className={`${styles.wtCutImage} ${styles.wtCutImageCover}`} loading="lazy" />
+        </div>
+        <div className={styles.wtCaps}>
+          <p className={styles.wtCapsule}>네 사주는 <strong className={styles.wtKey}>{grade.typeName}</strong>.</p>
+          <p className={styles.wtCapsule}>{grade.typeLine}</p>
         </div>
       </section>
 
       {/* ④ 오행 분포 카드 */}
       <section className={styles.wtSection} aria-labelledby="wt-ohaeng">
-        <div className={styles.wtNarrRow}>
-          <p className={styles.wtBubble}>{ohaengBubble}</p>
+        <div className={styles.wtCaps}>
+          <p className={styles.wtCapsule}>{ohaengBubble}</p>
         </div>
         <div className={styles.wtCard} data-wt-card="ohaeng">
           <p className={styles.wtCardEyebrow}>— 02 · 五 行 —</p>
@@ -182,21 +189,21 @@ export function SajuGradeWebtoon({
         </div>
       </section>
 
-      {/* ⑤ 설명 컷 — 오행의 쏠림을 읽는 법 */}
+      {/* ⑤ 설명 컷(가로형) → 바깥 캡슐 1개 */}
       <section className={styles.wtScene} aria-label="오행 설명">
-        <div className={styles.wtCut} data-wt-cut="explain">
+        <div className={`${styles.wtCut} ${styles.wtCutLand} ${styles.wtCutExplain}`} data-wt-cut="explain">
           <Image src={WT_CUTS.explain} alt="펼친 한지 위에 다섯 빛의 오행 구슬을 띄운 채 붓을 든 명운록 판정관"
-            width={1024} height={1280} sizes={CUT_SIZES} className={styles.wtCutImage} loading="lazy" />
-          <div className={`${styles.wtBubbles} ${styles.wtBubblesExplain}`}>
-            <p className={styles.wtBubble}>기운이 쏠린 자리는 약점이 아니야. 어디서 힘을 내는지 보여 주는 지도지.</p>
-          </div>
+            fill sizes={CUT_SIZES} className={`${styles.wtCutImage} ${styles.wtCutImageCover}`} loading="lazy" />
+        </div>
+        <div className={styles.wtCaps}>
+          <p className={styles.wtCapsule}>기운이 쏠린 자리는 약점이 아니야. 어디서 힘을 내는지 보여 주는 지도지.</p>
         </div>
       </section>
 
       {/* ⑥ 귀인·신살 카드 + 유형을 가른 자리 */}
       <section className={styles.wtSection} aria-labelledby="wt-sinsal">
-        <div className={styles.wtNarrRow}>
-          <p className={styles.wtBubble}>{sinsalBubble}</p>
+        <div className={styles.wtCaps}>
+          <p className={styles.wtCapsule}>{sinsalBubble}</p>
         </div>
         <div className={styles.wtCard} data-wt-card="sinsal">
           <p className={styles.wtCardEyebrow}>— 03 · 貴 人 · 神 煞 —</p>
@@ -224,8 +231,8 @@ export function SajuGradeWebtoon({
 
       {/* ⑦ 잠재력 지표 카드 */}
       <section className={styles.wtSection} aria-labelledby="wt-potential">
-        <div className={styles.wtNarrRow}>
-          <p className={styles.wtBubble}>
+        <div className={styles.wtCaps}>
+          <p className={styles.wtCapsule}>
             {topPotential
               ? <>타고난 재능을 숫자로 뽑아 봤어. 제일 높은 건 <strong className={styles.wtKey}>{topPotential.label} {topPotential.score}점</strong>.</>
               : "타고난 재능을 숫자로 뽑아 봤어."}
@@ -262,17 +269,15 @@ export function SajuGradeWebtoon({
         </div>
       </section>
 
-      {/* ⑧ 비밀 컷 — 여기까지가 무료 */}
+      {/* ⑧ 비밀 컷(가로형) → 바깥 캡슐 2개 */}
       <section className={styles.wtScene} aria-label="잠긴 이야기 예고">
-        <div className={styles.wtCut} data-wt-cut="secret">
+        <div className={`${styles.wtCut} ${styles.wtCutLand} ${styles.wtCutSecret}`} data-wt-cut="secret">
           <Image src={WT_CUTS.secret} alt="촛불에 얼굴 반쪽만 비친 채 봉인된 두루마리와 황동 자물쇠를 든 명운록 판정관"
-            width={1024} height={1280} sizes={CUT_SIZES} className={styles.wtCutImage} loading="lazy" />
-          <div className={`${styles.wtBubbles} ${styles.wtBubblesSecret}`}>
-            <p className={styles.wtBubble}>여기까지가 무료로<br />펴 본 겉장이야.</p>
-            <p className={styles.wtBubble}>
-              돈 트이는 때,<br />맞는 일,<br />흔드는 인연,<br />피할 살 —<br />답은 전체 풀이에.
-            </p>
-          </div>
+            fill sizes={CUT_SIZES} className={`${styles.wtCutImage} ${styles.wtCutImageCover}`} loading="lazy" />
+        </div>
+        <div className={styles.wtCaps}>
+          <p className={styles.wtCapsule}>여기까지가 무료로 펴 본 겉장이야.</p>
+          <p className={styles.wtCapsule}>돈이 트이는 때, 맞는 일, 흔드는 인연, 피해야 할 살 — 결론은 전체 풀이에 있어.</p>
         </div>
       </section>
 

@@ -508,21 +508,21 @@
 .wtOpening { position: relative; background: var(--ink); }
 .wtScene { position: relative; background: var(--ink); }
 .wtCut { position: relative; isolation: isolate; overflow: hidden; background: #0b0a08; }
-.wtCut::after { position: absolute; z-index: 1; inset: 0; content: ""; pointer-events: none; background: radial-gradient(120% 42% at 0% 0%, rgba(8,7,6,.78) 0%, rgba(8,7,6,.32) 46%, rgba(8,7,6,0) 72%), linear-gradient(180deg, rgba(13,12,10,.5) 0%, rgba(13,12,10,.08) 24%, rgba(13,12,10,0) 58%, rgba(13,12,10,.78) 100%); }
+.wtCut::after { position: absolute; z-index: 1; inset: 0; content: ""; pointer-events: none; background: linear-gradient(180deg, rgba(13,12,10,.34) 0%, rgba(13,12,10,0) 22%, rgba(13,12,10,0) 70%, rgba(13,12,10,.42) 100%); }
+.wtCutLand { aspect-ratio: 3 / 2; }
 .wtCutImage { display: block; width: 100%; max-width: 100%; height: auto; }
-/* 말풍선은 컷마다 캐릭터 얼굴·눈·핵심 피사체를 비워 둔 어두운 안전 영역 안에만 앉힌다.
-   컷별 컨테이너 폭으로 줄바꿈을 고정하고(w1 open 58% · w2 point 41% · w3 explain 78% · w4 secret 44%),
-   말풍선은 그 안에서 내용 폭만큼만 커진다. 컷 왼쪽 위는 radial 그라데이션으로 한 번 더 눌러 가독성을 지킨다. */
-.wtBubbles { position: absolute; z-index: 2; top: 0; left: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 7px; padding: 11px 0 0 12px; pointer-events: none; }
-.wtBubblesOpen { width: 58%; }
-.wtBubblesPoint { width: 41%; }
-.wtBubblesExplain { width: 78%; padding-top: 10px; }
-.wtBubblesSecret { width: 46%; }
-@media (min-width: 561px) { .wtBubblesSecret br { display: none; } }
-.wtBubble { position: relative; width: fit-content; max-width: 100%; margin: 0; padding: 9px 13px 10px; border: 1px solid rgba(42,34,27,.14); border-radius: 16px; background: rgba(247,242,231,.97); color: var(--paper-ink); font-family: var(--font-myeongjo), "Gowun Batang", "Noto Serif KR", serif; font-size: clamp(13px, 3.7vw, 15px); font-weight: 600; line-height: 1.55; letter-spacing: -.01em; box-shadow: 0 6px 18px rgba(0,0,0,.42); word-break: keep-all; }
-.wtBubble::after { position: absolute; bottom: -8px; left: 18px; content: ""; width: 0; height: 0; border-top: 9px solid rgba(247,242,231,.97); border-right: 12px solid transparent; }
-.wtBubbleRight { align-self: flex-end; }
-.wtBubbleRight::after { right: 20px; left: auto; border-right: 0; border-left: 13px solid transparent; }
+.wtCutImageCover { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.wtCutPoint .wtCutImageCover { object-position: 50% 50%; }
+.wtCutExplain .wtCutImageCover { object-position: 50% 50%; }
+.wtCutSecret .wtCutImageCover { object-position: 50% 50%; }
+/* 꼬리 없는 가운데 정렬 캡슐(pill) — 천기문 v9처럼.
+   컷 안에는 머리 위 여백에 1줄 캡슐 1개만 얹고, 이어지는 대사는 컷 바깥(컷과 카드 사이)에 가운데 정렬로 세로로 쌓는다. */
+.wtCutPills { position: absolute; z-index: 2; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 0 16px; pointer-events: none; }
+.wtCutPillsTop { top: 26px; }
+.wtCutPillsBottom { bottom: 20px; }
+.wtCutPills .wtCapsule { box-shadow: 0 4px 14px rgba(0,0,0,.5); }
+.wtCaps { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 18px 8px; }
+.wtCapsule { width: fit-content; max-width: 100%; margin: 0; padding: 10px 20px 11px; border: 1.5px solid rgba(42,34,27,.34); border-radius: 26px; background: rgba(247,242,231,.97); color: var(--paper-ink); font-family: var(--font-myeongjo), "Gowun Batang", "Noto Serif KR", serif; font-size: clamp(14px, 3.7vw, 15.5px); font-weight: 700; line-height: 1.55; letter-spacing: -.01em; text-align: center; box-shadow: 0 8px 22px rgba(0,0,0,.42); word-break: keep-all; }
 .wtKey { color: var(--seal-text); font-weight: 800; }
 .wtCutTag { position: absolute; z-index: 3; right: 14px; bottom: 12px; margin: 0; padding: 5px 10px; border: 1px solid rgba(var(--gold-rgb), .4); border-radius: 4px; background: rgba(13,12,10,.72); color: var(--grade-gold); font-size: 11px; letter-spacing: .1em; line-height: 1.6; }
 .wtHead { padding: 22px 20px 24px; text-align: center; background: linear-gradient(180deg, var(--ink) 0%, var(--ink-soft) 100%); border-bottom: 1px solid rgba(var(--gold-rgb), .16); }
@@ -531,13 +531,11 @@
 .wtBadges { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 13px; }
 .wtBadge { display: inline-block; padding: 6px 13px; border: 1px solid var(--gold-line); border-radius: 999px; background: rgba(var(--gold-rgb), .08); color: var(--gold-bright); font-size: 13px; line-height: 1.5; }
 .wtBadgePrimary { border-color: rgba(var(--gold-rgb), .6); background: linear-gradient(180deg, rgba(var(--gold-rgb), .2), rgba(var(--gold-rgb), .08)); color: var(--gold-bright); font-weight: 800; }
-.wtSection { padding: 26px 16px 20px; }
-.wtScene { padding-bottom: 0; }
-.wtScene + .wtSection { padding-top: 28px; }
-.wtSection + .wtSection { padding-top: 10px; }
-.wtNarrRow { display: flex; padding: 0 2px; margin: 0 0 18px; }
-.wtNarrRow .wtBubble { max-width: 92%; }
-.wtNarrRowRight { justify-content: flex-end; }
+.wtSection { padding: 0 16px; }
+.wtSection > .wtCaps:first-child { padding-top: 24px; }
+.wtSection > .wtCaps:last-child { padding-bottom: 28px; }
+.wtSection > .wtCard:last-child { margin-bottom: 28px; }
+.wtScene > .wtCaps { padding: 20px 24px 28px; }
 .wtCard { position: relative; padding: 26px 16px 22px; border: 1px solid rgba(var(--seal-rgb), .30); border-radius: 10px; background-color: var(--hanji); background-image: radial-gradient(rgba(var(--paper-ink-rgb),.05) 1px, transparent 1.2px), radial-gradient(rgba(var(--paper-ink-rgb),.035) 1px, transparent 1.2px); background-size: 13px 13px, 21px 21px; background-position: 0 0, 7px 8px; box-shadow: 0 12px 28px rgba(0,0,0,.46), inset 0 1px 0 rgba(255,255,255,.6); color: var(--paper-ink); word-break: keep-all; }
 .wtCard { --bone: var(--paper-ink); --bone-soft: var(--paper-soft); --bone-faint: var(--paper-muted); --gold: var(--seal); --gold-bright: var(--seal-deep); --gold-soft: var(--paper-muted); --gold-pale: rgba(var(--seal-rgb),.18); --gold-line: rgba(var(--seal-rgb),.30); }
 .wtCard::before, .wtCard::after { position: absolute; width: 20px; height: 20px; content: ""; border-color: var(--seal); opacity: .5; pointer-events: none; }
@@ -603,4 +601,4 @@
 .wtLockPrice em { font-style: normal; font-size: 13px; font-weight: 700; color: var(--seal-light); }
 .wtLockOffer .cta { min-height: 58px; border-radius: 8px; }
 .wtLockOffer .note { margin-top: 10px; }
-@media (max-width: 359px) { .wtCard { padding-inline: 12px; } .wtOhaeng { gap: 3px; } .wtOhaengHanja { font-size: 24px; } .wtBubble { max-width: 86%; } }
+@media (max-width: 359px) { .wtCard { padding-inline: 12px; } .wtOhaeng { gap: 3px; } .wtOhaengHanja { font-size: 24px; } .wtCapsule { padding-inline: 16px; } }
