@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import type { Ref } from "react";
+import type { ReactNode, Ref } from "react";
 import { PillarChart } from "@/components/saju/PillarChart";
 import { ELEMENT_META, type ElementKey, type ResultView } from "@/lib/saju/result-view";
 import type { SajuGrade } from "@/lib/saju/grade";
@@ -9,33 +9,31 @@ import type { ChartRow } from "@/lib/saju/teaser";
 import { formatKRW } from "@/lib/utils";
 import styles from "./SajuGrade.module.css";
 
-// 웹툰 말풍선형 무료 결과(v9 → v10) — 천기문 result-v9 구조를 참고해 명운록 톤으로 다시 쓴 판.
+// 웹툰 말풍선형 무료 결과(v9 → v10 → v11 64컷) — 천기문 result-v9 구조를 참고해 명운록 톤으로 다시 쓴 판.
 // 기본 v6 결과지(SajuGradeTeaser)는 그대로 두고, `?v=webtoon`·쿠키 `saju_grade_rv=webtoon`일 때만 이 본문이 선다.
-// 배치 원칙(천기문 v9 전 구간 대조 반영 — board_19 설계안 A-1 + B + C):
-//  · 컷 6장: 1컷(오프닝, 4:5) + 2:3 세로 풀블리드 컷 5장(짚어주기 → 설명 → 진중한 총평 → 비밀·잠금 → 마무리 여운).
-//    2~6컷은 세로 2:3(1024×1536) 원본을 390×585 풀블리드로 써서 1컷과 묵직하게 이어진다.
-//  · 중하단은 천기문 순서 그대로: 총평 카드(캡슐 → 한지 카드: 유형·총평·잠재력 4지표·흐린 4비밀·남색 잠금 바)
-//    → 符 스타일 총점 카드(원국 지표 점수 + 메인 CTA) → 목차 "5부 · 15장" 아코디언(1부만 펼침) → 마무리 컷·캡슐·CTA.
-//  · 기존 잠금 벽·4비밀 2회 중복·34,900원 CTA 3연속은 이 판에서 걷어냈다(Teaser 쪽 proposal·offer도 숨김).
-//  · 허위 사회적 증거(후기·동시접속·리셋 카운트다운)는 넣지 않는다.
+// v11 배치 원칙(full64_storyboard.md 8구간 64컷 + 대사 v2):
+//  · 64컷 = 여자 도사 f01~f64(male 손님) / 남자 도사 m01~m64(female·미상 손님), 세로 2:3(780×1170 webp).
+//  · 컷마다 HTML 캡슐 말풍선을 이미지 위에 얹는다 — 첫 캡슐은 상단 8% 어두운 여백, 둘째 캡슐은 하단.
+//  · 8구간: ① 오프닝(1~6) ② 원국(7~14) ③ 일주·납음(15~22) ④ 돈그릇·재물(23~32)
+//          ⑤ 귀인·신살(33~42) ⑥ 오행·용신(43~52) ⑦ 재능·잠재력(53~60) ⑧ 총평 직전·마무리(61~64).
+//  · 한지 데이터 카드: 01 原局(컷 7 뒤) → 02 十神(컷 25 뒤) → 03 貴人·神煞(컷 38 뒤) → 04 五行(컷 44 뒤)
+//    → 05 用神(컷 49 뒤) → 06 才能(컷 55 뒤) → 총평 카드(컷 62 뒤) → 符 총점 → 5부·15장 목차 → 컷 63~64 + 마무리 CTA.
+//  · 자리표시자는 전부 grade.ts·chartRows 계산값에 바인딩하고, 값이 없으면 자연스러운 대체 문장으로 분기한다.
+//  · 컷 1~3만 eager(1컷은 priority), 나머지는 lazy. 허위 사회적 증거(후기·동시접속·카운트다운)는 넣지 않는다.
 
-// 천기문 v9과 같이 성별 "반대" 캐릭터를 띄운다 — 남성 손님에겐 여자 도사(확정 3안), 여성·미상 손님에겐 남자 도사(확정 1안).
-const WT_CUTS_FEMALE_DOSA = {
-  open: "/products/saju-grade/webtoon/cut1_open_dosa.webp",
-  point: "/products/saju-grade/webtoon/cut2_point_dosa.webp",
-  explain: "/products/saju-grade/webtoon/cut3_explain_dosa.webp",
-  verdict: "/products/saju-grade/webtoon/cut4_verdict_dosa.webp",
-  secret: "/products/saju-grade/webtoon/cut5_secret_dosa.webp",
-  closing: "/products/saju-grade/webtoon/cut6_closing_dosa.webp",
-} as const;
-const WT_CUTS_MALE_DOSA = {
-  open: "/products/saju-grade/webtoon/cut1_open_male.webp",
-  point: "/products/saju-grade/webtoon/cut2_point_male.webp",
-  explain: "/products/saju-grade/webtoon/cut3_explain_male.webp",
-  verdict: "/products/saju-grade/webtoon/cut4_verdict_male.webp",
-  secret: "/products/saju-grade/webtoon/cut5_secret_male.webp",
-  closing: "/products/saju-grade/webtoon/cut6_closing_male.webp",
-} as const;
+/** 구간 번호(1~8) — 64컷 흐름. */
+function sectionOf(no: number): number {
+  if (no <= 6) return 1;
+  if (no <= 14) return 2;
+  if (no <= 22) return 3;
+  if (no <= 32) return 4;
+  if (no <= 42) return 5;
+  if (no <= 52) return 6;
+  if (no <= 60) return 7;
+  return 8;
+}
+
+const SECTION_KO = ["", "오프닝", "원국", "일주·납음", "돈그릇·재물", "귀인·신살", "오행·용신", "재능·잠재력", "총평·마무리"] as const;
 
 const PAPER_ELEMENT_TEXT: Record<ElementKey, string> = {
   wood: "#2f6b4a", fire: "#9E3B2E", earth: "#85641c", metal: "#56606c", water: "#36588f",
@@ -51,15 +49,83 @@ const REPORT_TOC = [
 
 const CUT_SIZES = "(max-width: 560px) 100vw, 560px";
 
+// 일간 오행 → 납음 구간(17~18컷) 문장. 천기문 예시(불)처럼 오행마다 한 줄씩.
+const ELEMENT_LORE: Record<ElementKey, { flame: string; glow: string }> = {
+  wood: { flame: "하늘로 뻗은 나무, 목이야.", glow: "뻗어 나가는 기운." },
+  fire: { flame: "하늘에 오른 불, 화야.", glow: "두루 비추는 기운." },
+  earth: { flame: "만물을 품는 흙, 토야.", glow: "무엇이든 받아 안는 기운." },
+  metal: { flame: "단단하게 벼린 쇠, 금이야.", glow: "끝을 맺는 기운." },
+  water: { flame: "흘러 스며드는 물, 수야.", glow: "낮은 곳을 채우는 기운." },
+};
+
+// 용신 오행 → 색·방향(49컷, 用神 카드).
+const ELEMENT_COLOR_DIR: Record<ElementKey, { color: string; dir: string }> = {
+  wood: { color: "초록", dir: "동쪽" },
+  fire: { color: "붉은색", dir: "남쪽" },
+  earth: { color: "노랑", dir: "중앙" },
+  metal: { color: "흰색", dir: "서쪽" },
+  water: { color: "검정", dir: "북쪽" },
+};
+
+// 일간을 돕는 오행(생조) — grade-reading.ts 의 SUPPORT 와 같은 표. 격국 용신이 비었을 때만 보조로 쓴다.
+const SUPPORT: Record<ElementKey, ElementKey> = { wood: "water", fire: "wood", earth: "fire", metal: "earth", water: "metal" };
+
+// 십성 다섯 갈래 — chartRows 의 ganSip/jiSip 문자열을 같은 갈래로 묶는다(일간 '나 자신'은 빠진다).
+const SIPSEONG_GROUPS = [
+  { key: "bigyeop", label: "비겁", names: ["비견", "겁재"] },
+  { key: "siksang", label: "식상", names: ["식신", "상관"] },
+  { key: "jaeseong", label: "재성", names: ["정재", "편재"] },
+  { key: "gwanseong", label: "관성", names: ["정관", "편관"] },
+  { key: "inseong", label: "인성", names: ["정인", "편인"] },
+] as const;
+
+// 귀인·신살 한 줄 풀이(40~41컷 {신살1설명}/{신살2설명}). grade.ts 의 sinReading 과 같은 결.
+const SINSAL_DESC: Record<string, string> = {
+  천을귀인: "막힐 때 손을 잡아주는 귀한 인연의 별이야",
+  금여성: "생활의 안정과 주변의 도움을 받는 복의 별이야",
+  화개살: "혼자 깊이 파고드는 재능의 기운이야",
+  도화살: "사람의 시선을 모으는 매력의 기운이야",
+  홍염살: "가까운 사이에서 드러나는 매력의 기운이야",
+  역마살: "움직일수록 일이 트이는 기운이야",
+  장성살: "앞에 서는 힘이 붙는 살이라 맡은 자리에서 빛이 나",
+  반안살: "자리를 편히 잡는 살이라 기댈 곳이 생기면 안정돼",
+  겁살: "기운이 거칠어지기 쉬운 살이라 선택을 서두르지 않는 게 좋아",
+  재살: "한 번 걸리면 풀기 어려운 살이라 계약과 보증을 조심할 자리야",
+  천살: "하늘의 재채가 닿는 살이라 큰 결정일수록 근거를 챙겨야 해",
+  지살: "움직임과 이동이 잦아지는 살이라 몸을 다스릴 자리야",
+  년살: "연애와 표정에 힘이 실리는 살이라 감정의 속도를 조절할 자리야",
+  월살: "애써 쌓은 것이 흔들리기 쉬운 살이라 한 박자 쉬어 가면 돼",
+  망신살: "입이 먼저 나가기 쉬운 살이라 말을 고르는 게 좋아",
+  육해살: "인연과 건강이 엇갈리기 쉬운 살이라 무리하지 않는 게 좋아",
+};
+
 function plain(text: string) {
   return text.replace(/\*\*/g, "").replace(/███/g, "…");
+}
+
+/** 받침 유무 — 은/는, 이/가 조사를 데이터 값에 맞춘다. */
+function hasBatchim(word: string) {
+  const code = word.charCodeAt(word.length - 1);
+  if (code < 0xac00 || code > 0xd7a3) return false;
+  return (code - 0xac00) % 28 !== 0;
+}
+function josa(word: string, withBatchim: string, withoutBatchim: string) {
+  return hasBatchim(word) ? withBatchim : withoutBatchim;
+}
+/** 둘이나 / 셋이나 처럼 수를 사람 말로. */
+function countWord(n: number) {
+  if (n === 1) return "하나";
+  if (n === 2) return "둘이나";
+  if (n === 3) return "셋이나";
+  if (n === 4) return "넷이나";
+  return `${n}개나`;
 }
 
 export type SajuGradeWebtoonProps = {
   grade: SajuGrade;
   name: string;
   birthDate: string;
-  /** 사주 주인의 성별 — male 이면 여자 도사, female·미상이면 남자 도사 컷을 쓴다. */
+  /** 사주 주인의 성별 — male 이면 여자 도사(f01~f64), female·미상이면 남자 도사(m01~m64) 컷을 쓴다. */
   gender?: "male" | "female" | "" | null;
   pillars?: ResultView["pillars"] | null;
   chartRows?: ChartRow[];
@@ -76,22 +142,31 @@ export function SajuGradeWebtoon({
   grade, name, birthDate, gender, pillars, chartRows, heroRef,
   onBuyClick, offerPrice, offerRegular, offerDiscount,
 }: SajuGradeWebtoonProps) {
-  const WT_CUTS = gender === "male" ? WT_CUTS_FEMALE_DOSA : WT_CUTS_MALE_DOSA;
+  const dosaPrefix = gender === "male" ? "f" : "m";
   const allPillars = (pillars ?? []).slice().reverse();
   const shown = allPillars.filter(p => p.gan.char !== "?");
   const knownCount = shown.length * 2;
   const day = shown.find(p => p.isDay);
-  const dayElement = day?.gan?.element;
+  const dayElement = day?.gan?.element as ElementKey | undefined;
   const dayElementKo = dayElement ? ELEMENT_META[dayElement]?.ko ?? "" : "";
   const ilganHanja = grade.ilgan?.hanja || day?.gan?.char || "";
   const ilganText = `${ilganHanja}${dayElementKo}`;
   const strength = grade.ilgan?.strength || "";
   const dayPillar = grade.dayPillar || (day ? `${day.gan.read}${day.ji.read}(${day.gan.char}${day.ji.char}) 일주` : "");
+  const ilju = dayPillar.replace(/\s*일주$/, "");
   const total = grade.ohaeng.reduce((n, o) => n + o.count, 0);
   const present = grade.ohaeng.filter(o => o.count > 0);
   const strongest = present.reduce<(typeof grade.ohaeng)[number] | null>((a, b) => (!a || b.count > a.count ? b : a), null);
   const missing = total > 0 ? grade.ohaeng.filter(o => o.count === 0) : [];
+  const missingLabels = missing.map(o => `${o.ko}(${o.hanja})`);
+  const missingText = missingLabels.join("·");
+  const missingLast = missing.length ? missing[missing.length - 1].ko : "";
   const sinsal = grade.sinsal ?? [];
+  const hasSinsal = sinsal.length > 0;
+  const sinsalNames = sinsal.length > 5 ? `${sinsal.slice(0, 5).join("·")} 외 ${sinsal.length - 5}개` : sinsal.join("·");
+  const sinsal1 = sinsal[0] ?? "";
+  const sinsal2 = sinsal[1] ?? "";
+  const sinsalLine = (s: string) => (s ? `${s}은 ${SINSAL_DESC[s] ?? "네 원국에서 작동하는 살이야"}.` : "");
   const potential = grade.potential ?? [];
   const topPotential = potential.reduce<(typeof potential)[number] | null>((a, b) => (!a || b.score > a.score ? b : a), null);
   const secrets = grade.secrets?.length ? grade.secrets : ["일간의 의미", "오행의 작용", "신살의 발현", "십성의 흐름"];
@@ -103,39 +178,153 @@ export function SajuGradeWebtoon({
   }));
   const totalItems = reportParts.reduce((sum, part) => sum + part.solved.length, 0);
 
-  const ohaengBubble = [
-    strongest ? `오행을 세어 보니 ${strongest.ko}(${strongest.hanja})가 ${strongest.count}글자로 제일 세.` : "오행을 세어 봤어.",
-    missing.length ? ` ${missing.map(o => `${o.ko}(${o.hanja})`).join("·")}는 한 글자도 없어.` : total > 0 ? " 다섯 기운이 다 들어 있지." : "",
-  ].join("");
-  const sinsalBubble = sinsal.length
-    ? `네 원국에 붙은 귀인·신살은 ${sinsal.slice(0, 4).join(" · ")}${sinsal.length > 4 ? ` 외 ${sinsal.length - 4}개` : ""}.`
-    : "이 원국에서 드러난 신살은 아직 없어.";
+  // 재성 수 — grade.ts 의 십성 요약값. 없으면 chartRows 에서 같은 갈래를 세어 보조로 쓴다.
+  const sipEntries = (chartRows ?? []).flatMap(r => [r.ganSip, r.jiSip]).filter(Boolean);
+  const sipseongCounts = SIPSEONG_GROUPS.map(g => ({
+    ...g, count: sipEntries.filter(s => (g.names as readonly string[]).includes(s)).length,
+  }));
+  const sipseongTotal = sipseongCounts.reduce((n, g) => n + g.count, 0);
+  const topSip = sipseongCounts.reduce<(typeof sipseongCounts)[number] | null>((a, b) => (!a || b.count > a.count ? b : a), null);
+  const jaeseongCount = typeof grade.jaeseongCount === "number" ? grade.jaeseongCount
+    : chartRows?.length ? sipseongCounts.find(g => g.key === "jaeseong")?.count ?? null : null;
+
+  // 용신 — grade.ts 의 격국 용신(있으면). 비었으면 일간을 돕는 오행(생조)으로 보조하되 '용신'이라 단정하지 않는다.
+  const yongsinFromChart = (grade.yongsinKey as ElementKey | null | undefined) ?? null;
+  const yongsinKey: ElementKey | null = yongsinFromChart ?? (dayElement ? SUPPORT[dayElement] : null);
+  const yongsinMeta = yongsinKey ? ELEMENT_META[yongsinKey] : null;
+  const yongsinName = yongsinMeta ? `${yongsinMeta.ko}(${yongsinMeta.hanja})` : "";
+  const yongsinIsExplicit = !!yongsinFromChart;
+  const colorDir = yongsinKey ? ELEMENT_COLOR_DIR[yongsinKey] : null;
+
+  const strongestName = strongest ? `${strongest.ko}(${strongest.hanja})` : "";
+  const strongestJosa = strongest ? josa(strongest.ko, "이", "가") : "";
+  const missingJosa = missingLast ? josa(missingLast, "은", "는") : "는";
+
+  // ── 64컷 대사(대사 v2) — 동적 자리표시자는 위 계산값으로 채우고, 값이 없으면 대체 분기 ──
+  const cutCaps: ReactNode[][] = [
+    // ① 오프닝 — 01~06
+    ["너, 사주 보러 왔지?", "이건 흔한 팔자가 아니야."], // 01
+    [dateLabel ? `${dateLabel} — 네 사주, 내가 다 읽었어.` : "네 사주, 내가 다 읽었어."], // 02
+    ["가운데 이 글자.", "네 기질의 주인공이지."], // 03
+    ["이 글자 중심으로 나머지가", "어떻게 굴러가는지 볼 거야."], // 04
+    ["일단 겉만 슥 봐도,", "좋은 팔자야. 이건 틀림없어."], // 05
+    ["다 이유가 있어. 하나씩 풀어 줄게."], // 06
+    // ② 원국 — 07~14
+    [shown.length === 4 ? "해·달·날·시." : "해·달·날.", "네 기둥부터 한 칸씩 펴 보자."], // 07
+    [ilganText ? <>가운데 <strong className={styles.wtKey}>{ilganText}</strong>.</> : "가운데 이 글자.", "이 글자가 네 기질의 주인공이야."], // 08
+    ilganText && strength
+      ? [<>너는 <strong className={styles.wtKey}>{ilganText}</strong>,</>, <><strong className={styles.wtKey}>{strength}</strong> 기운으로 타고났어.</>]
+      : strength ? ["타고난 기운부터 볼게.", <><strong className={styles.wtKey}>{strength}</strong> 기운으로 타고났어.</>] : ["타고난 기운부터 볼게."], // 09
+    ["기운의 강약부터 볼게."], // 10
+    ["월주·년주가", "일간을 어떻게 받치는지 보여."], // 11
+    ["이 칸이 널 받쳐 주는 기둥이고,"], // 12
+    ["이 칸은 뿌리야.", "네가 흔들려도 중심을 잡아 주지."], // 13
+    ["네 원국, 겉만 봐도 든든하지."], // 14
+    // ③ 일주·납음 — 15~22
+    [ilju ? <>네 일주는 <strong className={styles.wtKey}>{ilju}</strong>.</> : "네 일주는 하늘의 한 글자."], // 15
+    ["일주 한 글자에", "네 하늘의 결이 들어 있어."], // 16
+    [dayElement ? ELEMENT_LORE[dayElement].flame : "하늘에 오른 기운,"], // 17
+    [dayElement ? ELEMENT_LORE[dayElement].glow : "두루 비추는 기운.", "그게 네 결이야."], // 18
+    ["그래서 네 기질, 한마디로 하면—"], // 19
+    [grade.typeLine || "네 사주를 한 줄로 말하면—"], // 20
+    ["네 사주는", <><strong className={styles.wtKey}>{grade.typeName}</strong>.</>], // 21
+    [<>상위 <strong className={styles.wtKey}>{grade.rankPercent}%</strong> 안에 드는 팔자야.</>], // 22
+    // ④ 돈그릇·재물 — 23~32
+    ["그럼, 돈은?"], // 23
+    ["네 원국에서", "재물 자리부터 세어 볼게."], // 24
+    jaeseongCount != null
+      ? [<>재성 <strong className={styles.wtKey}>{jaeseongCount}개</strong>.</>, jaeseongCount === 0 ? "돈 글자가 겉으로 안 드러나 있지." : "네 원국 안에 돈 글자가 자리하고 있지."]
+      : ["네 원국에서", "돈 글자부터 세어 볼게."], // 25
+    jaeseongCount === 0
+      ? ["재성이 없다고", "돈 없는 팔자는 아니야."]
+      : jaeseongCount != null ? ["재성이 있다고", "돈이 저절로 굴러오는 건 아니야."] : ["돈 글자가 있다 없다로", "팔자가 갈리진 않아."], // 26
+    ["하고 싶은 일이", "돈보다 먼저 보이는 팔자야."], // 27
+    ["하고 싶은 일 앞에선", "통장이 뒤로 밀리는 쪽이지."], // 28
+    ["만들면 돈이 되는 구조.", "그게 네 돈그릇이야."], // 29
+    ["직함보다 실력부터 보고,", "무임승차는 못 참지."], // 30
+    ["제대로 알고 덤비면 실수 없어."], // 31
+    ["돈은 네 손끝에서 나와.", "결론은 전체 풀이에서."], // 32
+    // ⑤ 귀인·신살 — 33~42
+    ["또 어디 보자…", "귀인?"], // 33
+    ["보통은 하나 있는 둥 마는 둥인데,", hasSinsal ? "네 사주는 달라." : "네 원국엔 아직 드러난 별이 없어."], // 34
+    ["네 원국엔", hasSinsal ? "귀인 기운이 꽤 여럿 붙었네." : "아직 드러난 신살이 없네."], // 35
+    [hasSinsal ? <><strong className={styles.wtKey}>{sinsalNames}</strong>이 붙어 있어.</> : "붙은 살 없이 깨끗한 원국이야."], // 36
+    ["하나둘 세어 보니", hasSinsal ? <><strong className={styles.wtKey}>{sinsal.length}자리</strong>야.</> : "빈 자리구나."], // 37
+    [hasSinsal ? `네 사주엔 귀한 별이 ${countWord(sinsal.length)} 붙어 있어.` : "머리 위로 별빛이 내려앉는 자리야."], // 38
+    [hasSinsal ? "살 하나하나 짚어 볼게." : "살이 하나도 안 붙은 깨끗한 원국이야."], // 39
+    [sinsal1 ? sinsalLine(sinsal1) : "굳이 짚어 나쁠 살이 없으니,"], // 40
+    [sinsal2 ? sinsalLine(sinsal2) : sinsal1 ? "그 하나가 주는 힘은, 전체 풀이에서 더 풀어 줄게." : "이만큼 흔들림 없이 제 길을 가는 팔자야."], // 41
+    ["이 정도면—", "'귀하다'는 말, 여기선 아깝지 않아."], // 42
+    // ⑥ 오행·용신 — 43~52
+    strongest
+      ? ["오행을 세어 보니", <><strong className={styles.wtKey}>{strongestName}</strong>{strongestJosa} <strong className={styles.wtKey}>{strongest.count}글자</strong>로 제일 세.</>]
+      : ["오행을 세어 보니", "아직 기운을 다 읽지 못했어."], // 43
+    missing.length
+      ? [<>근데 <strong className={styles.wtKey}>{missingText}</strong>{missingJosa} 한 글자도 없어.</>]
+      : total > 0 ? ["근데 다섯 기운이", "하나도 빠짐없이 다 있어."] : ["근데 빈 기운은", "아직 확인하지 못했어."], // 44
+    ["기운이 쏠린 자리는", "약점이 아니야. 지도라고 봐."], // 45
+    ["그런데 네 사주엔", missing.length === 0 ? "더 채워 주면 좋은 기운이 있어." : missing.length === 1 ? "딱 비어 있는 기운이 하나 있어." : `딱 비어 있는 기운이 ${countWord(missing.length)} 있어.`], // 46
+    [yongsinIsExplicit ? "그게 네 용신이야." : "그게 널 돕는 기운이야."], // 47
+    yongsinMeta
+      ? [yongsinIsExplicit
+          ? <>채워야 할 기운은 <strong className={styles.wtKey}>{yongsinName}</strong>.</>
+          : <>채워 두면 좋은 기운은 <strong className={styles.wtKey}>{yongsinName}</strong>.</>]
+      : ["채워야 할 기운은", "전체 풀이에서 짚어 줄게."], // 48
+    colorDir ? [`색은 ${colorDir.color}, 방향은 ${colorDir.dir}.`] : ["색과 방향은", "전체 풀이에 적어 뒀어."], // 49
+    [yongsinMeta ? `${yongsinMeta.ko} 기운을 들이는 법은` : "기운을 들이는 법은", "전체 풀이에 다 적어 뒀어."], // 50
+    ["누가 씨를 뿌려 줘야", "꽃이 피잖아."], // 51
+    ["그래서 네 팔자,", "누굴 만나느냐에 달려 있어."], // 52
+    // ⑦ 재능·잠재력 — 53~60
+    ["네 재능,", "아직 반도 못 쓰는 중이야."], // 53
+    ["타고난 잠재력을", "숫자로 뽑아 봤어."], // 54
+    topPotential
+      ? ["제일 높은 건", <><strong className={styles.wtKey}>{topPotential.label} {topPotential.score}점</strong>.</>]
+      : ["타고난 잠재력을", "숫자로 뽑아 봤어."], // 55
+    ["다들 그냥 넘기는 대목에서", "혼자 파고들지."], // 56
+    ["작은 틈 하나를", "너만 먼저 보지."], // 57
+    ["말수는 적어도", "한번 던지면 다들 멈춰서 들어."], // 58
+    ["좋아하는 걸 붙잡으면", "시간이 그냥 사라져."], // 59
+    [hook || grade.typeLine || "네 사주, 한 줄로 이렇게 읽혀."], // 60
+    // ⑧ 총평 직전 & 마무리 — 61~64
+    ["누군지는…", "여기서 끊을게."], // 61
+    ["여기까지가 무료로 펴 본 겉장이야.", "나머지 반쪽은 전체 풀이에 있어."], // 62
+    ["겉만 보여 주는 게 아쉽네."], // 63
+    ["나, 뻔하게 안 풀어.", "진짜 네 팔자는 전체 풀이에 있어."], // 64
+  ];
+
+  const cutEl = (no: number) => {
+    const caps = (cutCaps[no - 1] ?? []).filter(Boolean);
+    const top = caps[0] ?? null;
+    const bottom = caps.length > 1 ? caps[1] : null;
+    const sec = sectionOf(no);
+    const src = `/products/saju-grade/webtoon/v11/${dosaPrefix}${String(no).padStart(2, "0")}.webp`;
+    return (
+      <section key={no} className={styles.wtScene} data-wt-cut={String(no).padStart(2, "0")} data-wt-sec={sec}>
+        <div className={`${styles.wtCut} ${styles.wtCut23}`}>
+          <Image src={src} alt={`명운록 판정관 — ${SECTION_KO[sec]} ${no}컷`} fill sizes={CUT_SIZES}
+            className={`${styles.wtCutImage} ${styles.wtCutImageCover}`}
+            priority={no === 1} loading={no <= 3 ? "eager" : "lazy"} />
+          {top && <div className={`${styles.wtCutPills} ${styles.wtCutPillsTop}`}><p className={styles.wtCapsule}>{top}</p></div>}
+          {bottom && <div className={`${styles.wtCutPills} ${styles.wtCutPillsBottom}`}><p className={styles.wtCapsule}>{bottom}</p></div>}
+        </div>
+      </section>
+    );
+  };
+  const cutRange = (from: number, to: number) => {
+    const out: ReactNode[] = [];
+    for (let n = from; n <= to; n++) out.push(cutEl(n));
+    return out;
+  };
 
   return (
-    <div className={styles.wt} data-grade-webtoon="v10" data-wt-cuts="6">
-      {/* ① 1컷 오프닝 — 의뢰를 받고 두루마리를 펴는 장면 (세로 4:5 · 머리 위 여백에 1줄 캡슐) */}
-      <header ref={heroRef} className={styles.wtOpening}>
-        <div className={`${styles.wtCut} ${styles.wtCutOpen}`} data-wt-cut="open">
-          <Image src={WT_CUTS.open} alt="촛불 아래에서 사주 두루마리를 펴고 손님을 바라보는 명운록 판정관"
-            width={1024} height={1280} priority sizes={CUT_SIZES} className={styles.wtCutImage} />
-          <div className={`${styles.wtCutPills} ${styles.wtCutPillsTop}`}>
-            <p className={styles.wtCapsule}>{name ? `${name}님, ` : ""}사주 보러 왔지?</p>
-          </div>
-          <div className={`${styles.wtCutPills} ${styles.wtCutPillsBottom}`}>
-            <p className={styles.wtCapsule}>
-              {dateLabel ? `${dateLabel} — 네 사주, ` : "네 사주, "}내가 손수 펴 봤어.
-            </p>
-          </div>
-        </div>
-      </header>
+    <div className={styles.wt} data-grade-webtoon="v11" data-wt-cuts="64">
+      {/* ① 오프닝 — 컷 1~6 (1컷은 header · sticky 기준점) */}
+      <header ref={heroRef} className={styles.wtOpening}>{cutEl(1)}</header>
+      {cutRange(2, 6)}
 
-      {/* ② 한지 카드 01 — 원국표 (실제 8글자 · 시 모름 6글자) */}
+      {/* ② 원국 — 컷 7 → 한지 카드 01 原局 → 컷 8~14 */}
+      {cutEl(7)}
       <section className={styles.wtSection} aria-labelledby="wt-chart">
-        <div className={styles.wtCaps}>
-          <p className={styles.wtCapsule}>
-            {shown.length === 4 ? "해·달·날·시, 네 기둥을 한 칸씩 펴 보자." : "태어난 해부터 한 칸씩 펴 보자."}
-          </p>
-        </div>
         <div className={styles.wtCard} data-wt-card="chart">
           <p className={styles.wtCardEyebrow}>— 01 · 原 局 —</p>
           <h3 id="wt-chart" className={`font-myeongjo ${styles.wtCardTitle}`}>
@@ -165,73 +354,52 @@ export function SajuGradeWebtoon({
             <p className={styles.wtCardNote}>붉은 테두리의 &apos;나&apos; 칸이 일주야. 글자 위아래로 십성과 12운성이 붙어 있어.</p>
           )}
         </div>
-        <div className={styles.wtCaps}>
-          <p className={styles.wtCapsule}>
-            {ilganText
-              ? <>가운데 일간 <strong className={styles.wtKey}>{ilganText}</strong> — 이 글자가 네 기질을 가장 크게 드러내는 주인공이야.</>
-              : "가운데 줄, 일간이 네 기질의 기준점이야."}
+      </section>
+      {cutRange(8, 14)}
+
+      {/* ③ 일주·납음 — 컷 15~22 */}
+      {cutRange(15, 22)}
+
+      {/* ④ 돈그릇·재물 — 컷 23~25 → 한지 카드 02 十神 → 컷 26~32 */}
+      {cutRange(23, 25)}
+      <section className={styles.wtSection} aria-labelledby="wt-sipseong">
+        <div className={styles.wtCard} data-wt-card="sipseong">
+          <p className={styles.wtCardEyebrow}>— 02 · 十 神 —</p>
+          <h3 id="wt-sipseong" className={`font-myeongjo ${styles.wtCardTitle}`}>십성의 분포</h3>
+          <p className={styles.wtCardLead}>
+            {jaeseongCount != null ? `재성 ${jaeseongCount}개 · ` : ""}
+            {sipseongTotal > 0 && topSip && topSip.count > 0
+              ? `가장 많은 갈래는 ${topSip.label} ${topSip.count}개야.`
+              : "아직 드러난 십성이 없어."}
           </p>
-        </div>
-      </section>
-
-      {/* ③ 2컷 짚어주기 (세로 2:3 풀블리드) → 바깥 캡슐 2개 */}
-      <section className={styles.wtScene} aria-label="사주 유형 판정">
-        <div className={`${styles.wtCut} ${styles.wtCut23} ${styles.wtCutPoint}`} data-wt-cut="point">
-          <Image src={WT_CUTS.point} alt="손님 쪽을 손가락으로 가리키며 금빛 별을 짚어 주는 명운록 판정관"
-            fill sizes={CUT_SIZES} className={`${styles.wtCutImage} ${styles.wtCutImageCover}`} loading="lazy" />
-        </div>
-        <div className={styles.wtCaps}>
-          <p className={styles.wtCapsule}>네 사주는 <strong className={styles.wtKey}>{grade.typeName}</strong>.</p>
-          <p className={styles.wtCapsule}>{grade.typeLine}</p>
-        </div>
-      </section>
-
-      {/* ④ 한지 카드 02 — 오행 분포 */}
-      <section className={styles.wtSection} aria-labelledby="wt-ohaeng">
-        <div className={styles.wtCaps}>
-          <p className={styles.wtCapsule}>{ohaengBubble}</p>
-        </div>
-        <div className={styles.wtCard} data-wt-card="ohaeng">
-          <p className={styles.wtCardEyebrow}>— 02 · 五 行 —</p>
-          <h3 id="wt-ohaeng" className={`font-myeongjo ${styles.wtCardTitle}`}>다섯 기운의 세기</h3>
-          <div className={styles.wtOhaeng} aria-label="오행 분포">
-            {grade.ohaeng.map(o => {
-              const isTop = !!strongest && strongest.count > 0 && o.key === strongest.key;
-              return (
-                <div key={o.key} className={`${styles.wtOhaengCol} ${isTop ? styles.wtOhaengTop : ""}`}>
-                  <p className={`font-myeongjo ${styles.wtOhaengHanja}`} style={{ color: PAPER_ELEMENT_TEXT[o.key as ElementKey] }}>{o.hanja}</p>
-                  <p className={styles.wtOhaengKo}>{o.ko}</p>
-                  <p className={styles.wtOhaengCount}>{o.count}<span>개</span></p>
-                  <div className={styles.wtBar}>
-                    <div style={{ width: `${total ? (o.count / total) * 100 : 0}%`, background: ELEMENT_META[o.key as ElementKey]?.bar }} />
+          {sipseongTotal > 0 ? (
+            <div className={styles.wtSipseong} aria-label="십성 분포">
+              {sipseongCounts.map(g => {
+                const isTop = !!topSip && g.count > 0 && g.count === topSip.count;
+                return (
+                  <div key={g.key} className={`${styles.wtSipRow} ${isTop ? styles.wtSipRowTop : ""}`}>
+                    <span className={styles.wtSipLabel}>{g.label}</span>
+                    <div className={styles.wtBar}>
+                      <div style={{ width: `${(g.count / topSip!.count) * 100}%`, background: "var(--progress-gradient)" }} />
+                    </div>
+                    <span className={styles.wtSipCount}>{g.count}개</span>
                   </div>
-                  {isTop && <p className={styles.wtOhaengTopTag}>제일 세</p>}
-                </div>
-              );
-            })}
-          </div>
+                );
+              })}
+            </div>
+          ) : (
+            <p className={styles.wtCardNote}>십성 표를 불러오지 못했어.</p>
+          )}
           <p className={styles.wtCardNote}>
-            {total > 0 ? `확인된 ${total}글자 기준이야. ` : ""}많은 기운은 쓰는 법을, 없는 기운은 채우는 법을 전체 풀이에서 알려 줘.
+            {sipseongTotal > 0 ? `일간을 뺀 ${sipseongTotal}글자 기준. ` : ""}재성은 돈을 보는 자리, 식상은 꺼내는 재주야.
           </p>
         </div>
       </section>
+      {cutRange(26, 32)}
 
-      {/* ⑤ 3컷 설명 (세로 2:3 풀블리드) → 바깥 캡슐 1개 */}
-      <section className={styles.wtScene} aria-label="오행 설명">
-        <div className={`${styles.wtCut} ${styles.wtCut23} ${styles.wtCutExplain}`} data-wt-cut="explain">
-          <Image src={WT_CUTS.explain} alt="펼친 한지 위에 다섯 빛의 오행 구슬을 띄운 채 붓을 든 명운록 판정관"
-            fill sizes={CUT_SIZES} className={`${styles.wtCutImage} ${styles.wtCutImageCover}`} loading="lazy" />
-        </div>
-        <div className={styles.wtCaps}>
-          <p className={styles.wtCapsule}>기운이 쏠린 자리는 약점이 아니야. 어디서 힘을 내는지 보여 주는 지도지.</p>
-        </div>
-      </section>
-
-      {/* ⑥ 한지 카드 03 — 귀인·신살 + 유형을 가른 자리 */}
+      {/* ⑤ 귀인·신살 — 컷 33~38 → 한지 카드 03 貴人·神煞 → 컷 39~42 */}
+      {cutRange(33, 38)}
       <section className={styles.wtSection} aria-labelledby="wt-sinsal">
-        <div className={styles.wtCaps}>
-          <p className={styles.wtCapsule}>{sinsalBubble}</p>
-        </div>
         <div className={styles.wtCard} data-wt-card="sinsal">
           <p className={styles.wtCardEyebrow}>— 03 · 貴 人 · 神 煞 —</p>
           <h3 id="wt-sinsal" className={`font-myeongjo ${styles.wtCardTitle}`}>귀인과 신살</h3>
@@ -255,18 +423,68 @@ export function SajuGradeWebtoon({
           {grade.verdict && <p className={styles.wtVerdict}>{grade.verdict}</p>}
         </div>
       </section>
+      {cutRange(39, 42)}
 
-      {/* ⑦ 한지 카드 04 — 잠재력 지표 */}
-      <section className={styles.wtSection} aria-labelledby="wt-potential">
-        <div className={styles.wtCaps}>
-          <p className={styles.wtCapsule}>
-            {topPotential
-              ? <>타고난 재능을 숫자로 뽑아 봤어. 제일 높은 건 <strong className={styles.wtKey}>{topPotential.label} {topPotential.score}점</strong>.</>
-              : "타고난 재능을 숫자로 뽑아 봤어."}
+      {/* ⑥ 오행·용신 — 컷 43~44 → 한지 카드 04 五行 → 컷 45~49 → 한지 카드 05 用神 → 컷 50~52 */}
+      {cutRange(43, 44)}
+      <section className={styles.wtSection} aria-labelledby="wt-ohaeng">
+        <div className={styles.wtCard} data-wt-card="ohaeng">
+          <p className={styles.wtCardEyebrow}>— 04 · 五 行 —</p>
+          <h3 id="wt-ohaeng" className={`font-myeongjo ${styles.wtCardTitle}`}>다섯 기운의 세기</h3>
+          <div className={styles.wtOhaeng} aria-label="오행 분포">
+            {grade.ohaeng.map(o => {
+              const isTop = !!strongest && strongest.count > 0 && o.key === strongest.key;
+              return (
+                <div key={o.key} className={`${styles.wtOhaengCol} ${isTop ? styles.wtOhaengTop : ""}`}>
+                  <p className={`font-myeongjo ${styles.wtOhaengHanja}`} style={{ color: PAPER_ELEMENT_TEXT[o.key as ElementKey] }}>{o.hanja}</p>
+                  <p className={styles.wtOhaengKo}>{o.ko}</p>
+                  <p className={styles.wtOhaengCount}>{o.count}<span>개</span></p>
+                  <div className={styles.wtBar}>
+                    <div style={{ width: `${total ? (o.count / total) * 100 : 0}%`, background: ELEMENT_META[o.key as ElementKey]?.bar }} />
+                  </div>
+                  {isTop && <p className={styles.wtOhaengTopTag}>제일 세</p>}
+                </div>
+              );
+            })}
+          </div>
+          <p className={styles.wtCardNote}>
+            {total > 0 ? `확인된 ${total}글자 기준이야. ` : ""}많은 기운은 쓰는 법을, 없는 기운은 채우는 법을 전체 풀이에서 알려 줘.
           </p>
         </div>
+      </section>
+      {cutRange(45, 49)}
+      <section className={styles.wtSection} aria-labelledby="wt-yongsin">
+        <div className={styles.wtCard} data-wt-card="yongsin">
+          <p className={styles.wtCardEyebrow}>— 05 · 用 神 —</p>
+          <h3 id="wt-yongsin" className={`font-myeongjo ${styles.wtCardTitle}`}>
+            {yongsinIsExplicit ? "채워야 할 기운 · 용신" : "채워 두면 좋은 기운"}
+          </h3>
+          {yongsinMeta && yongsinKey && colorDir ? (
+            <>
+              <div className={styles.wtYongsin}>
+                <p className={`font-myeongjo ${styles.wtYongsinHanja}`} style={{ color: PAPER_ELEMENT_TEXT[yongsinKey] }}>{yongsinMeta.hanja}</p>
+                <p className={styles.wtYongsinKo}>{yongsinMeta.ko} 기운</p>
+              </div>
+              <div className={styles.wtMetaRow}>
+                <span className={styles.wtMetaChip}>색 · {colorDir.color}</span>
+                <span className={styles.wtMetaChip}>방향 · {colorDir.dir}</span>
+              </div>
+              <p className={styles.wtCardNote}>
+                {yongsinIsExplicit ? "격국에서 용신으로 잡힌 오행이야. " : "일간을 돕는 오행이야. "}생활에서 어떻게 채우는지는 전체 풀이에 적어 뒀어.
+              </p>
+            </>
+          ) : (
+            <p className={styles.wtCardNote}>용신 오행을 불러오지 못했어. 전체 풀이에서 짚어 줄게.</p>
+          )}
+        </div>
+      </section>
+      {cutRange(50, 52)}
+
+      {/* ⑦ 재능·잠재력 — 컷 53~55 → 한지 카드 06 才能 → 컷 56~60 */}
+      {cutRange(53, 55)}
+      <section className={styles.wtSection} aria-labelledby="wt-potential">
         <div className={styles.wtCard} data-wt-card="potential">
-          <p className={styles.wtCardEyebrow}>— 04 · 才 能 —</p>
+          <p className={styles.wtCardEyebrow}>— 06 · 才 能 —</p>
           <h3 id="wt-potential" className={`font-myeongjo ${styles.wtCardTitle}`}>타고난 잠재력</h3>
           {hook && (
             <p className={styles.wtHook}>
@@ -295,19 +513,9 @@ export function SajuGradeWebtoon({
           <p className={styles.wtCardNote}>점수와 상위 %는 원국의 기운으로 본 성향 지표야. 실제 통계나 성공 확률은 아니야.</p>
         </div>
       </section>
+      {cutRange(56, 62)}
 
-      {/* ⑧ 4컷 진중한 총평 직전 컷 (세로 2:3 풀블리드) → 캡슐 1개 */}
-      <section className={styles.wtScene} aria-label="총평 예고">
-        <div className={`${styles.wtCut} ${styles.wtCut23} ${styles.wtCutVerdict}`} data-wt-cut="verdict">
-          <Image src={WT_CUTS.verdict} alt="두루마리를 살짝 들어 올리며 손님을 깊이 응시하는 명운록 판정관"
-            fill sizes={CUT_SIZES} className={`${styles.wtCutImage} ${styles.wtCutImageCover}`} loading="lazy" />
-        </div>
-        <div className={styles.wtCaps}>
-          <p className={styles.wtCapsule}>이제 네 사주의 진짜 무게를 읽어 줄게.</p>
-        </div>
-      </section>
-
-      {/* ⑨ 총평 카드 — 천기문 v54~v55 구조: 한지 카드 · 유형/총평 · 잠재력 4지표 · 흐린 4비밀 · 남색 잠금 바 */}
+      {/* ⑧ 총평 카드 — 천기문 v54~v55 구조: 한지 카드 · 유형/총평 · 잠재력 4지표 · 흐린 4비밀 · 남색 잠금 바 */}
       <section className={styles.wtSection} aria-labelledby="wt-summary">
         <div className={styles.wtCaps}>
           <p className={styles.wtCapsule}>네 타고난 팔자는 이렇게 읽는거야.</p>
@@ -349,19 +557,7 @@ export function SajuGradeWebtoon({
         </div>
       </section>
 
-      {/* ⑩ 5컷 비밀·잠금 (세로 2:3 풀블리드) → 캡슐 2개 */}
-      <section className={styles.wtScene} aria-label="잠긴 이야기 예고">
-        <div className={`${styles.wtCut} ${styles.wtCut23} ${styles.wtCutSecret}`} data-wt-cut="secret">
-          <Image src={WT_CUTS.secret} alt="촛불에 얼굴 반쪽만 비친 채 봉인된 두루마리와 황동 자물쇠를 든 명운록 판정관"
-            fill sizes={CUT_SIZES} className={`${styles.wtCutImage} ${styles.wtCutImageCover}`} loading="lazy" />
-        </div>
-        <div className={styles.wtCaps}>
-          <p className={styles.wtCapsule}>여기까지가 무료로 펴 본 겉장이야.</p>
-          <p className={styles.wtCapsule}>돈이 트이는 때, 맞는 일, 흔드는 인연, 피해야 할 살 — 결론은 전체 풀이에 있어.</p>
-        </div>
-      </section>
-
-      {/* ⑪ 符 스타일 총점 카드 — grade.score를 "원국 지표 ○○점"으로 정직하게 표기 + 메인 CTA */}
+      {/* 符 스타일 총점 카드 — grade.score를 "원국 지표 ○○점"으로 정직하게 표기 + 메인 CTA */}
       <section className={styles.wtSection} aria-labelledby="wt-score">
         <div className={`${styles.wtCard} ${styles.wtScoreCard}`} data-wt-card="score">
           <div className={styles.wtScoreSealRow}>
@@ -383,7 +579,7 @@ export function SajuGradeWebtoon({
         </div>
       </section>
 
-      {/* ⑫ 목차 "5부 · 15장" 아코디언 — 밝은 카드 + 아바타 + "궁금한 부를 눌러 봐." + 1부만 기본 펼침 */}
+      {/* 목차 "5부 · 15장" 아코디언 — 밝은 카드 + 아바타 + "궁금한 부를 눌러 봐." + 1부만 기본 펼침 */}
       <section className={styles.wtSection} aria-labelledby="wt-toc">
         <div className={`${styles.wtCard} ${styles.wtTocCard}`} data-wt-card="toc">
           <div className={styles.wtTocHead}>
@@ -422,12 +618,10 @@ export function SajuGradeWebtoon({
         </div>
       </section>
 
-      {/* ⑬ 6컷 마무리 여운 (세로 2:3 풀블리드) + 캡슐 3줄 + 하이라이트 pill CTA */}
+      {/* 마무리 구간 — 컷 63~64 (보랏빛 빛의 문 · 정면 클로즈업) + 하이라이트 pill CTA */}
+      {cutEl(63)}
+      {cutEl(64)}
       <section className={styles.wtScene} aria-label="마무리 인사">
-        <div className={`${styles.wtCut} ${styles.wtCut23} ${styles.wtCutClosing}`} data-wt-cut="closing">
-          <Image src={WT_CUTS.closing} alt="촛불과 달빛 아래 손님 쪽으로 몸을 기울여 마지막 말을 건네는 명운록 판정관"
-            fill sizes={CUT_SIZES} className={`${styles.wtCutImage} ${styles.wtCutImageCover}`} loading="lazy" />
-        </div>
         <div className={`${styles.wtCaps} ${styles.wtCapsClosing}`}>
           <p className={styles.wtCapsule}>운은 흘러가는 길을 알아야 잡혀.</p>
           <p className={styles.wtCapsule}>언제 뚫리고 어디서 막히는지 — 전체 풀이가 그 길을 짚어 줘.</p>

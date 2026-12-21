@@ -519,9 +519,10 @@
 /* 꼬리 없는 가운데 정렬 캡슐(pill) — 천기문 v9처럼.
    컷 안에는 머리 위 여백에 1줄 캡슐 1개만 얹고, 이어지는 대사는 컷 바깥(컷과 카드 사이)에 가운데 정렬로 세로로 쌓는다. */
 .wtCutPills { position: absolute; z-index: 2; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 0 16px; pointer-events: none; }
-.wtCutPillsTop { top: 26px; }
-.wtCutPillsBottom { bottom: 20px; }
-.wtCutPills .wtCapsule { box-shadow: 0 4px 14px rgba(0,0,0,.5); }
+.wtCutPillsTop { top: 8px; }
+.wtCutPillsBottom { bottom: 14px; }
+/* v11 64컷 — 캡슐이 컷 상단 8% 어두운 여백(390폭 기준 약 47px) 안에 들어가도록 슬림하게 */
+.wtCutPills .wtCapsule { padding: 7px 16px 8px; font-size: clamp(13.5px, 3.55vw, 15px); box-shadow: 0 4px 14px rgba(0,0,0,.5); }
 .wtCaps { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 18px 8px; }
 .wtCapsule { width: fit-content; max-width: 100%; margin: 0; padding: 10px 20px 11px; border: 1.5px solid rgba(42,34,27,.34); border-radius: 26px; background: rgba(247,242,231,.97); color: var(--paper-ink); font-family: var(--font-myeongjo), "Gowun Batang", "Noto Serif KR", serif; font-size: clamp(14px, 3.7vw, 15.5px); font-weight: 700; line-height: 1.55; letter-spacing: -.01em; text-align: center; box-shadow: 0 8px 22px rgba(0,0,0,.42); word-break: keep-all; }
 .wtKey { color: var(--seal-text); font-weight: 800; }
@@ -533,6 +534,7 @@
 .wtBadgePrimary { border-color: rgba(var(--gold-rgb), .6); background: linear-gradient(180deg, rgba(var(--gold-rgb), .2), rgba(var(--gold-rgb), .08)); color: var(--gold-bright); font-weight: 800; }
 .wtSection { padding: 0 16px; }
 .wtSection > .wtCaps:first-child { padding-top: 24px; }
+.wtSection > .wtCard:first-child { margin-top: 22px; }
 .wtSection > .wtCaps:last-child { padding-bottom: 28px; }
 .wtSection > .wtCard:last-child { margin-bottom: 28px; }
 .wtScene > .wtCaps { padding: 20px 24px 28px; }
@@ -672,6 +674,17 @@
 .wtClosingCta { display: inline-flex; align-items: center; justify-content: center; gap: 8px; margin-top: 6px; min-height: 52px; padding: 13px 30px; border: 1px solid rgba(var(--gold-rgb), .85); border-radius: 999px; background: linear-gradient(110deg, #F4DD9E 0%, #E5C16C 48%, #C49B49 100%); color: #23180A; font-size: 16px; font-weight: 800; line-height: 1.4; letter-spacing: -.01em; box-shadow: 0 10px 28px rgba(var(--gold-rgb), .3), inset 0 1px 0 rgba(255,255,255,.5); cursor: pointer; }
 .wtClosingCta:hover { filter: brightness(1.07); }
 .wtClosingCta:focus-visible { outline: 2px solid var(--gold-bright); outline-offset: 3px; }
+/* v11 한지 데이터 카드 — 02 十神(십성 분포) · 05 用神 */
+.wtSipseong { display: grid; gap: 10px; margin-top: 16px; }
+.wtSipRow { display: grid; grid-template-columns: 46px minmax(0, 1fr) 42px; align-items: center; gap: 10px; }
+.wtSipRow .wtBar { height: 8px; }
+.wtSipLabel { font-size: 13.5px; font-weight: 700; line-height: 1.4; color: var(--paper-ink); }
+.wtSipCount { text-align: right; font-size: 13px; font-weight: 800; line-height: 1.4; color: var(--seal-text); white-space: nowrap; }
+.wtSipRowTop .wtSipLabel { color: var(--seal-text); }
+.wtSipRowTop .wtBar { box-shadow: 0 0 0 1px rgba(var(--seal-rgb), .45); }
+.wtYongsin { display: flex; flex-direction: column; align-items: center; margin-top: 12px; }
+.wtYongsinHanja { margin: 0; font-size: 56px; font-weight: 700; line-height: 1.1; }
+.wtYongsinKo { margin: 2px 0 0; font-size: 15px; font-weight: 800; line-height: 1.5; color: var(--paper-ink); }
 /* v10 슬림 고정바 — 첫 컷을 지나면 표시, 78px, 카운트다운 없음 */
 .wtStickyBuy { box-sizing: border-box; min-height: 78px; padding: 0 14px env(safe-area-inset-bottom, 0px); display: flex; align-items: center; }
 .wtStickyBuy .stickyRow { width: 100%; margin-top: 0; }

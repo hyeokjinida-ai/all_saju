@@ -36,6 +36,10 @@ export type SajuGrade = {
   tierNote?: string;
   daeunYears?: number[];
   secrets?: string[];
+  /** 재성 개수(십성 요약값). 확인되지 않으면 없음. 웹툰 v11 64컷 {재성수} 자리표시자용. */
+  jaeseongCount?: number;
+  /** 격국에서 잡힌 용신 오행. 없으면 null (웹툰 v11 64컷 {용신} 자리표시자용). */
+  yongsinKey?: ElementKey | null;
 };
 
 const TIERS = [
@@ -249,6 +253,8 @@ export function buildSajuGrade(args: {
     ilgan: { hanja, ko: hanja ? text(day?.gan?.read) : "", element: hanja ? element : "", strength }, ohaeng, potential,
     reasons: reasons.slice(0, 4), sinsal,
     dayPillar, knownCharacterCount, secrets, daeunYears,
+    jaeseongCount: typeof summary.jaeseong === "number" && Number.isFinite(summary.jaeseong) && summary.jaeseong >= 0 ? sp.jaeseong : undefined,
+    yongsinKey: yongsinKey ?? null,
     freeReadings: narrative?.freeReadings ?? [],
     variables: narrative?.variables ?? [],
     pivots: narrative?.pivots ?? [],

@@ -102,7 +102,7 @@ export function SajuGradeTeaser({ grade, loading, name, birthDate, gender, price
     setMounted(true);
   }, []);
   useEffect(() => {
-    // 웹툰형(v10): 첫 화면(1컷)에서는 고정바를 숨기고, 첫 컷을 지나 스크롤이 내려가면 부드럽게 띄운다(첫 캡슐 가림 0).
+    // 웹툰형(v10 → v11 64컷): 첫 화면(1컷)에서는 고정바를 숨기고, 첫 컷을 지나 스크롤이 내려가면 부드럽게 띄운다(첫 캡슐 가림 0).
     if (variant === "webtoon") {
       const opener = resultHeroRef.current;
       if (loading || !grade || !opener) { setShowBar(false); return; }
