@@ -28,6 +28,7 @@ import { computePrescription } from "@/lib/saju/prescription";
 import { GradePaidResult } from "@/components/saju-grade/GradePaidResult";
 import { parseGradeResult } from "@/lib/saju-grade/paid/markdown";
 import { GRADE_PAID_SLUG } from "@/lib/saju-grade/shared-flow";
+import { WealthUpsellCard } from "@/components/products/WealthUpsellCard";
 import { WealthResultScreen } from "@/components/saju/WealthResultScreen";
 import { WEALTH_RESULT_SLUG } from "@/lib/saju/wealth-result";
 
@@ -60,10 +61,12 @@ export default async function ResultPage({
   // 회원 결과지는 본인만 — 다른 로그인 사용자가 uuid로 남의 결과를 열람하는 것 차단.
   // (비회원 게스트 결과는 링크=capability 로 유지. user_id 있는 회원 주문만 검사.)
   const ownerId = (order as { user_id?: string | null } | null)?.user_id ?? null;
+  let memberEmail: string | null = null; // 재물운 업셀 카드에 넘길 회원 이메일(회원 주문이면)
   if (ownerId) {
     const { data: { user } } = await (await createClient()).auth.getUser();
     if (!user) redirect(`/login?redirect=${encodeURIComponent(`/results/${resultId}`)}`);
     if (user.id !== ownerId) notFound();
+    memberEmail = user.email ?? null;
   }
 
   // 사주 등급 유료 결과지(v3 웹툰형) — 전용 조판. 저장 JSON 을 못 읽으면(손상·옛 형식) 아래 공용 화면이 마크다운으로 보여 준다.
@@ -71,9 +74,24 @@ export default async function ResultPage({
   if ((result as { product_slug?: string | null }).product_slug === GRADE_PAID_SLUG) {
     const grade = parseGradeResult(result.interpretation_md);
     if (grade) {
+      // 편지 끝 「재물운은 따로 더 봐 줄게」 다음 — 같은 명식·주문 이메일을 넘겨 입력칸 없이 버튼 하나로 결제창까지(W13).
+      const { data: gradeInput } = await service
+        .from("saju_inputs")
+        .select("name, birth_date, birth_time, time_unknown, gender, calendar")
+        .eq("order_id", result.order_id)
+        .maybeSingle();
+      const upsell = gradeInput ? (
+        <WealthUpsellCard
+          input={{ name: gradeInput.name, birthDate: gradeInput.birth_date, birthTime: gradeInput.birth_time,
+            timeUnknown: gradeInput.time_unknown, gender: gradeInput.gender as "male" | "female", calendar: gradeInput.calendar as "solar" | "lunar" }}
+          email={(order as { guest_email?: string | null }).guest_email ?? memberEmail}
+          member={!!ownerId}
+          placement="grade-result-end"
+        />
+      ) : null;
       return (
         <div style={{ minHeight: "100vh", width: "100%", background: "#0F0F12" }}>
-          <GradePaidResult result={grade} />
+          <GradePaidResult result={grade} upsell={upsell} />
         </div>
       );
     }

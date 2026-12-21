@@ -299,7 +299,8 @@ function ChapterView({ ch, partTitle, guestName, dosa }: { ch: GradeChapter; par
 }
 
 // ── 전체 ────────────────────────────────────────────────────
-export function GradePaidResult({ result }: { result: Result }) {
+/** upsell: 편지 다음 자리에 넣을 카드(재물운 WealthUpsellCard). 결과 화면이 주문·명식을 알아서 만들어 넘긴다. */
+export function GradePaidResult({ result, upsell }: { result: Result; upsell?: ReactNode }) {
   const { summary, dosa } = result;
   const name = summary.person || "손님";
   const chapters = result.parts.flatMap((p) => p.chapters);
@@ -464,7 +465,8 @@ export function GradePaidResult({ result }: { result: Result }) {
         </div>
       </section>
 
-      {/* W13 재물운 업셀 자리 — 도사의 편지 다음. WealthUpsellCard(src/components/products/WealthUpsellCard.tsx)를 W13이 여기에 넣는다. */}
+      {/* W13 재물운 업셀 — 도사의 편지 끝 「재물운은 따로 더 봐 줄게」 바로 다음. 카드는 좌우 여백을 넣는 쪽이 준다. */}
+      {upsell && <div data-grade-upsell style={{ padding: "0 20px" }}>{upsell}</div>}
 
       <footer style={{ padding: "22px 20px 44px", textAlign: "center" }}>
         <div style={{ fontSize: 12, color: C.dim }}>열람 완료 · {done} / {chapters.length}장</div>
