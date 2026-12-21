@@ -29,11 +29,11 @@ export function SajuGradeLanding({ priceLabel, compareLabel, children }: {
         <div className={styles.heroSpace} aria-hidden="true" />
         <div className={styles.heroCenter}>
           <h1 className={`font-myeongjo ${styles.heroTitle}`}>하늘이 점지한<br />귀한 사주를 찾습니다</h1>
-          <p className={styles.heroSub}>내 여덟 글자는 몇 % 안에 들까요?</p>
+          <p className={styles.heroSub}>내 사주는 몇 % 안에 들까요?</p>
         </div>
         <div className={styles.heroSpace} aria-hidden="true" />
         <div className={styles.heroCtaBlock} data-grade-hero-cta>
-          <p className={styles.heroRank}>전체 여덟 글자 중 상위 <strong>4.2%</strong> 안에 드는 사주가 나옵니다</p>
+          <p className={styles.heroRank}>전체 사주 중 상위 <strong>4.2%</strong> 안에 드는 사주가 나옵니다</p>
           <StartLink>내 사주 등급 바로 확인하기</StartLink>
           <p className={styles.caption}>회원가입 없이 30초면 확인</p>
         </div>
@@ -43,7 +43,7 @@ export function SajuGradeLanding({ priceLabel, compareLabel, children }: {
         <Image src="/products/saju-grade/rarity.webp" alt="" aria-hidden="true" fill sizes="(max-width: 560px) 100vw, 560px" className={styles.rarityMedia} />
         <p className={`font-myeongjo ${styles.eyebrow}`}>— 天 命 —</p>
         <h2 id="grade-rarity" className={`font-myeongjo ${styles.heading}`}>일곱 급 중<br />내 자리를 찾습니다</h2>
-        <p className={`mt-3 ${styles.body}`}>여덟 글자의 무게는 어디쯤일까요?</p>
+        <p className={`mt-3 ${styles.body}`}>내 사주의 무게는 어디쯤일까요?</p>
         <div className={styles.gauge} aria-label="흔한 사주 0%에서 희귀 사주 100%까지, 상위 4.2% 위치 표시">
           <span className={styles.gaugeMarker}>상위 4.2%</span>
           <div className={styles.gaugeTrack} />
@@ -58,7 +58,7 @@ export function SajuGradeLanding({ priceLabel, compareLabel, children }: {
         <p className={styles.eyebrow}>七 等 級 · 일곱 개의 자리</p>
         <h2 id="grade-ladder-title" className={`font-myeongjo ${styles.heading}`}>같은 날 태어나도<br />사주 등급은 다릅니다</h2>
         <SajuGradeLadder />
-        <p className={`mt-6 ${styles.body}`}><strong className="text-gold-bright">1등급은 상위 4.2%.</strong><br />같은 생일이어도 등급이 갈리는 이유는<br />태어난 시간과 여덟 글자의 짜임입니다.</p>
+        <p className={`mt-6 ${styles.body}`}><strong className="text-gold-bright">1등급은 상위 4.2%.</strong><br />같은 생일이어도 등급이 갈리는 이유는<br />태어난 시간과 사주팔자의 짜임입니다.</p>
         <p className="font-myeongjo mb-5 mt-6 text-center text-[23px] text-bone">나는 몇 칸일까?</p>
         <StartLink />
       </section>
@@ -75,7 +75,7 @@ export function SajuGradeLanding({ priceLabel, compareLabel, children }: {
         </div>
         <div className={`${styles.comic} mt-1`} style={{ aspectRatio: "4 / 5", minHeight: 0 }}>
           <Image src="/products/saju-grade/judge.webp" alt="별빛이 피어나는 사주 두루마리에 금빛 인장을 내리는 젊은 도사" width={800} height={1000} sizes="(max-width: 448px) 100vw, 448px" className={styles.comicImage} />
-          <p className={`font-myeongjo absolute left-5 top-6 ${styles.bubble}`}>태어난 시간이 달라서요.<br />같은 날이어도,<br /><strong>여덟 글자는 다르니까요.</strong></p>
+          <p className={`font-myeongjo absolute left-5 top-6 ${styles.bubble}`}>태어난 시간이 달라서요.<br />같은 날이어도,<br /><strong>팔자가 다르니까요.</strong></p>
         </div>
         <p className={`px-6 py-4 ${styles.note}`}>등급 차이를 설명하기 위한 가상의 대화입니다. 실제 판정은 입력한 생년월일과 시각으로 확인합니다.</p>
       </section>
@@ -84,7 +84,7 @@ export function SajuGradeLanding({ priceLabel, compareLabel, children }: {
         <p className={styles.eyebrow}>등급을 읽는 순서</p>
         <h2 id="grade-how" className={`font-myeongjo ${styles.heading}`}>등급은 이렇게 매깁니다</h2>
         <ol className={styles.steps}>
-          {[["一", "만세력으로 여덟 글자", "생년월일과 태어난 시각으로 원국을 세웁니다."], ["二", "기운의 짜임을 살피고", "오행·십성·일간 강약·신살을 함께 읽습니다."], ["三", "1~7등급으로 확인", "내 기운의 강점과 채울 자리를 알려드립니다."]].map(([no, title, body]) => (
+          {[["一", "만세력으로 원국 세우기", "생년월일과 태어난 시각으로 원국을 세웁니다."], ["二", "기운의 짜임을 살피고", "오행·십성·일간 강약·신살을 함께 읽습니다."], ["三", "1~7등급으로 확인", "내 기운의 강점과 채울 자리를 알려드립니다."]].map(([no, title, body]) => (
             <li key={no}><span className={`font-brush ${styles.stepNo}`} aria-hidden="true">{no}</span><div><h3 className="text-[16px] font-bold text-bone">{title}</h3><p className="mt-2 text-[12px] leading-[1.8] text-[#bfb29b]">{body}</p></div></li>
           ))}
         </ol>
@@ -103,7 +103,7 @@ export function SajuGradeLanding({ priceLabel, compareLabel, children }: {
       <section className={styles.section} aria-labelledby="grade-example">
         <p id="grade-example" className={`mb-5 text-center ${styles.eyebrow}`}>예시 · 가상의 사주</p>
         <div className={styles.example}>
-          <p className="font-myeongjo text-[13px] text-gold-soft">당신의 사주 원본 분석</p>
+          <p className="font-myeongjo text-[13px] text-gold-soft">사주 원본 분석</p>
           <p className="font-brush mt-3 text-[65px] leading-none text-gold-bright" aria-hidden="true">虎</p>
           <p className="font-myeongjo mt-4 text-[42px] font-bold leading-none text-gold-bright">3등급 <span className="text-[22px]">호랑이</span></p>
           <p className="mt-4 text-[17px] text-gold-bright">상위 18%</p>

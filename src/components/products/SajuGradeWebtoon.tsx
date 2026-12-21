@@ -93,14 +93,13 @@ export function SajuGradeWebtoon({
           </div>
           <div className={`${styles.wtCutPills} ${styles.wtCutPillsBottom}`}>
             <p className={styles.wtCapsule}>
-              {dateLabel ? `${dateLabel} — 여덟 글자, ` : "네 여덟 글자, "}내가 손수 펴 봤어.
+              {dateLabel ? `${dateLabel} — 네 사주, ` : "네 사주, "}내가 손수 펴 봤어.
             </p>
           </div>
-          <p className={styles.wtCutTag}>명운록 판정관</p>
         </div>
         <div className={styles.wtHead}>
           <p className={styles.wtKicker}>명운록 · 사주 등급 무료 풀이</p>
-          <h2 className={`font-myeongjo ${styles.wtName}`}>{name ? `${name}님의` : "당신의"} 여덟 글자</h2>
+          <h2 className={`font-myeongjo ${styles.wtName}`}>{name ? `${name}님의` : "네"} 사주팔자</h2>
           <div className={styles.wtBadges}>
             <span className={`${styles.wtBadge} ${styles.wtBadgePrimary}`}>{grade.typeName}</span>
             <span className={styles.wtBadge}>상위 {grade.rankPercent}%</span>
@@ -121,7 +120,7 @@ export function SajuGradeWebtoon({
           <h3 id="wt-chart" className={`font-myeongjo ${styles.wtCardTitle}`}>네 사주의 원국</h3>
           <p className={styles.wtCardLead}>
             {shown.length
-              ? `${shown.length === 4 ? "여덟 글자" : `${knownCount}글자`}${shown.length === 4 ? " · 해·달·날·시" : " · 태어난 시각을 몰라 시주는 뺐어"}`
+              ? `${shown.length === 4 ? "8글자" : `${knownCount}글자`}${shown.length === 4 ? " · 해·달·날·시" : " · 태어난 시각을 몰라 시주는 뺐어"}`
               : "원국을 불러오지 못했어."}
           </p>
           {shown.length > 0 && (
@@ -208,7 +207,7 @@ export function SajuGradeWebtoon({
         <div className={styles.wtCard} data-wt-card="sinsal">
           <p className={styles.wtCardEyebrow}>— 03 · 貴 人 · 神 煞 —</p>
           <h3 id="wt-sinsal" className={`font-myeongjo ${styles.wtCardTitle}`}>귀인과 신살</h3>
-          <p className={styles.wtCardLead}>여덟 글자에 붙은 별과 기운이야.</p>
+          <p className={styles.wtCardLead}>네 원국에 붙은 별과 기운이야.</p>
           {sinsal.length > 0 ? (
             <ul className={styles.wtChips} aria-label="귀인과 신살 목록">
               {sinsal.map(s => <li key={s} className={styles.wtChip}>{s}</li>)}
@@ -243,7 +242,7 @@ export function SajuGradeWebtoon({
           <h3 id="wt-potential" className={`font-myeongjo ${styles.wtCardTitle}`}>타고난 잠재력</h3>
           {hook && (
             <p className={styles.wtHook}>
-              <span>여덟 글자를 한 문장으로 읽으면</span>
+              <span>네 사주를 한 문장으로 읽으면</span>
               {hook}
             </p>
           )}

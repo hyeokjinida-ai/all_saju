@@ -110,7 +110,7 @@ export function CrossSell({
         </h2>
         <p style={{ marginTop: 7, fontSize: 12.5, lineHeight: 1.6, color: c.sub }}>
           {tone === "sangun"
-            ? "네 여덟 글자는 이미 받아 뒀다. 다시 적을 것 없다."
+            ? "네 사주는 이미 받아 뒀다. 다시 적을 것 없다."
             : "정보를 다시 입력할 필요 없이, 한 번의 클릭으로 바로 받아보실 수 있어요."}
         </p>
       </div>

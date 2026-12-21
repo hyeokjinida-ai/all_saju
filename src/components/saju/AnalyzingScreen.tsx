@@ -10,7 +10,7 @@ import type { World } from "@/lib/world";
 
 // 진행바(pct)에 맞춰 하나씩 체크되는 실제 작업 단계. 실제로 서버가 하는 일 순서 그대로다.
 const WORKING_STEPS: { at: number; label: string }[] = [
-  { at: 0, label: "만세력에서 여덟 글자를 꺼내는 중" },
+  { at: 0, label: "만세력에서 사주를 꺼내는 중" },
   { at: 30, label: "대운·세운을 맞춰보는 중" },
   { at: 55, label: "돈과 인연이 들어오는 달을 셈하는 중" },
   { at: 78, label: "적어주신 물음에 답을 적는 중" },
@@ -167,7 +167,7 @@ export function AnalyzingScreen({
               "네 장부를 쓰는 중이다"
             ) : (
               <>
-                {who}의 여덟 글자를
+                {who}의 사주를
                 <br />
                 깊이 읽고 있어요
               </>

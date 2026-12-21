@@ -670,7 +670,7 @@ export default async function ProductDetailPage({
               <span className="mb-1 inline-flex items-center gap-1.5 rounded-full border border-gold-line bg-wine-deep px-3 py-1 font-myeongjo text-[11px] text-gold-bright">⌥ 결제 후 전체 열림</span>
             </div>
           </div>
-          <p className="mt-4 text-center font-myeongjo text-[11px] text-bone-faint">여기서부터는 당신의 사주로 채워집니다 — 결제 후 바로 선명하게</p>
+          <p className="mt-4 text-center font-myeongjo text-[11px] text-bone-faint">여기서부터는 내 사주로 채워집니다 — 결제 후 바로 선명하게</p>
         </a>
       </section>
 
@@ -678,7 +678,7 @@ export default async function ProductDetailPage({
       <section className="mb-9 text-center">
         <span className="font-brush text-gold-soft text-base tracking-[0.2em]">解</span>
         <p className="mt-2 font-myeongjo text-sm text-bone-soft leading-relaxed max-w-md mx-auto">
-          수백 년 이어온 <b className="text-gold-bright">정통 사주 계산법(만세력)</b>으로 풀어드려요. 태어난 곳의 실제 시각과 절기까지 맞춰 사주 여덟 글자를 세웁니다{pitch?.hasCharts ? <>. 타고난 기운의 균형과 10년 단위 운의 흐름은 <b className="text-gold-bright">그림</b>으로 보여드려요.</> : "."}
+          수백 년 이어온 <b className="text-gold-bright">정통 사주 계산법(만세력)</b>으로 풀어드려요. 태어난 곳의 실제 시각과 절기까지 맞춰 사주팔자를 세웁니다{pitch?.hasCharts ? <>. 타고난 기운의 균형과 10년 단위 운의 흐름은 <b className="text-gold-bright">그림</b>으로 보여드려요.</> : "."}
         </p>
       </section>
 
@@ -760,7 +760,7 @@ export default async function ProductDetailPage({
             { q: "결과는 언제 받나요?", a: "결제 직후 수 분 내로 결과지가 생성되어 바로 확인하실 수 있어요. 마이페이지에도 보관됩니다." },
             { q: "결제는 안전한가요?", a: "토스페이먼츠 안전결제로 진행됩니다. 적어주신 정보는 사주 계산과 결과지 만드는 데만 사용됩니다." },
             { q: "결과가 기대와 다르면요?", a: "결과지를 열기 전이면 구매 후 7일 안에 취소할 수 있습니다. 결과지가 제대로 만들어지지 않은 것처럼 저희 쪽 문제라면 전액 돌려드립니다. 자세한 기준은 환불 안내를 봐주세요." },
-            { q: "전부 자동으로 생성되나요?", a: "정통 사주 계산법으로 여덟 글자를 정확히 뽑은 뒤, 그 결과를 바탕으로 풀이를 정리해 드립니다. 같은 생일이라도 시각·성별·고민에 따라 결과가 달라집니다." },
+            { q: "전부 자동으로 생성되나요?", a: "정통 사주 계산법으로 사주팔자를 정확히 뽑은 뒤, 그 결과를 바탕으로 풀이를 정리해 드립니다. 같은 생일이라도 시각·성별·고민에 따라 결과가 달라집니다." },
           ].map((f, i) => (
             <li key={i} className="py-4">
               <p className="font-myeongjo text-base font-semibold text-bone mb-1.5">Q. {f.q}</p>

@@ -22,11 +22,11 @@ export function SajuGradeFunnel(props: Props) {
         <div className={styles.heroSpace} aria-hidden="true" />
         <div className={styles.heroCenter}>
           <h1 className={`font-myeongjo ${styles.heroTitle}`}>하늘이 점지한<br />귀한 사주를 찾습니다</h1>
-          <p className={styles.heroSub}>내 여덟 글자는 몇 % 안에 들까요?</p>
+          <p className={styles.heroSub}>내 사주는 몇 % 안에 들까요?</p>
         </div>
         <div className={styles.heroSpace} aria-hidden="true" />
         <div className={styles.heroCtaBlock}>
-          <p className={styles.heroRank}>전체 여덟 글자 중 상위 <strong>4.2%</strong> 안에 드는 사주가 나옵니다</p>
+          <p className={styles.heroRank}>전체 사주 중 상위 <strong>4.2%</strong> 안에 드는 사주가 나옵니다</p>
           <button type="button" className={styles.cta} data-grade-hero-cta onClick={() => setPhase("form")}>
             내 사주 등급 바로 확인하기 <span aria-hidden="true">→</span>
           </button>

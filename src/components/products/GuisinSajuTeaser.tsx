@@ -161,7 +161,7 @@ export function GuisinSajuTeaser({
   }, [mounted, showBar]);
 
   if (loading) {
-    return <p role="status" className="py-8 text-center text-bone-soft">할매가 여덟 글자를 꺼내 보고 있습니더…</p>;
+    return <p role="status" className="py-8 text-center text-bone-soft">할매가 사주를 꺼내 보고 있습니더…</p>;
   }
   if (!reading) {
     return (
@@ -190,7 +190,7 @@ export function GuisinSajuTeaser({
             <div className={styles.metaBody}>
               {shown.length > 0 && <PillarChart shown={shown} rows={chartRows} />}
               <p className={styles.metaBodyNote}>
-                정통 만세력으로 세운 여덟 글자{reading.dayPillar ? ` · ${reading.dayPillar}` : ""} · {reading.strengthLabel}
+                정통 만세력으로 세운 사주팔자{reading.dayPillar ? ` · ${reading.dayPillar}` : ""} · {reading.strengthLabel}
               </p>
             </div>
           </details>

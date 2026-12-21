@@ -524,7 +524,6 @@
 .wtCaps { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 18px 8px; }
 .wtCapsule { width: fit-content; max-width: 100%; margin: 0; padding: 10px 20px 11px; border: 1.5px solid rgba(42,34,27,.34); border-radius: 26px; background: rgba(247,242,231,.97); color: var(--paper-ink); font-family: var(--font-myeongjo), "Gowun Batang", "Noto Serif KR", serif; font-size: clamp(14px, 3.7vw, 15.5px); font-weight: 700; line-height: 1.55; letter-spacing: -.01em; text-align: center; box-shadow: 0 8px 22px rgba(0,0,0,.42); word-break: keep-all; }
 .wtKey { color: var(--seal-text); font-weight: 800; }
-.wtCutTag { position: absolute; z-index: 3; right: 14px; bottom: 12px; margin: 0; padding: 5px 10px; border: 1px solid rgba(var(--gold-rgb), .4); border-radius: 4px; background: rgba(13,12,10,.72); color: var(--grade-gold); font-size: 11px; letter-spacing: .1em; line-height: 1.6; }
 .wtHead { padding: 22px 20px 24px; text-align: center; background: linear-gradient(180deg, var(--ink) 0%, var(--ink-soft) 100%); border-bottom: 1px solid rgba(var(--gold-rgb), .16); }
 .wtKicker { margin: 0; font-size: 11px; letter-spacing: .22em; line-height: 1.6; color: var(--grade-gold); }
 .wtName { margin: 8px 0 0; font-size: 27px; font-weight: 700; line-height: 1.45; color: var(--hanji); }

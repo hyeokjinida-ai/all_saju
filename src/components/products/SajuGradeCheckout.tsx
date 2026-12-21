@@ -349,7 +349,7 @@ export function SajuGradeCheckout({ remote = false }: { remote?: boolean }) {
         </section>
       </> : directPayStage ? <>
         <h1 className={`font-myeongjo ${styles.title}`}>먼저 결제하고<br />생년월일은 나중에</h1>
-        <p className={styles.lead}>결제가 끝나면 생년월일시만 넣으면 됩니다.<br />만세력으로 여덟 글자를 계산해 유료 결과지 다섯 장을 바로 열어 드립니다.</p>
+        <p className={styles.lead}>결제가 끝나면 생년월일시만 넣으면 됩니다.<br />만세력으로 사주를 계산해 유료 결과지 다섯 장을 바로 열어 드립니다.</p>
         <section className={styles.card}><h2 className="font-myeongjo">결제하면 바로 열리는 다섯 장</h2>
           <ol className={styles.chapters}>{GRADE_CHAPTERS.map(([title, description], index) => <li key={title}><strong>0{index + 1} · {title}</strong><span>{description}</span></li>)}</ol>
           <p>다섯 장 모두 결제 뒤 입력하는 생년월일시로 계산한 원국을 바탕으로 씁니다.</p>

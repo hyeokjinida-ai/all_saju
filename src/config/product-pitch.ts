@@ -21,7 +21,7 @@ export const PRODUCT_PITCH: Record<string, ProductPitch> = {
       "지금 제일 걸리는 고민 하나, 콕 짚어줬으면 싶으세요?",
     ],
     includes: [
-      "내 사주 여덟 글자와 타고난 성향",
+      "내 사주팔자와 타고난 성향",
       "올해 나에게 흐르는 운",
       "지금 가장 큰 고민 하나에 대한 답",
       "지금 바로 해보면 좋은 것 3가지",
@@ -38,7 +38,7 @@ export const PRODUCT_PITCH: Record<string, ProductPitch> = {
       "올해 흐름이 어디로 가는지 궁금하세요?",
     ],
     includes: [
-      "내 사주 여덟 글자와 핵심 구조",
+      "내 사주팔자와 핵심 구조",
       "타고난 성향과 나만의 강점 패턴",
       "올해 전체 흐름과 가장 큰 고민 풀이",
       "지금 하면 좋은 행동 3가지",

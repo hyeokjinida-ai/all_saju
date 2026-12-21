@@ -28,7 +28,7 @@ export function SajuGradePackPicker({ selection, onChange, name, onBuy }: {
           <span className={styles.packChoiceBody}>
             <span className={styles.packChip}>{isPack ? "함께 보기 · 8부" : `${option.discountPercent}% OFF`}</span>
             <strong>{isPack ? "사주 등급 + 재물운 사주" : "사주 등급 전체 풀이"}</strong>
-            <span className={styles.packSub}>{isPack ? "전체 리포트 + 재물 흐름 심화" : "여덟 글자로 읽는 나의 전체 리포트"}</span>
+            <span className={styles.packSub}>{isPack ? "전체 리포트 + 재물 흐름 심화" : "사주팔자로 읽는 나의 전체 리포트"}</span>
             <del>정가 {formatKRW(option.regularTotal)}</del>
             <span className={styles.packOptionPrice}>{formatKRW(option.price)}</span>
             <span className={styles.packSaving}>{formatKRW(option.totalDiscount)} 할인</span>
@@ -57,7 +57,7 @@ export function SajuGradePackPicker({ selection, onChange, name, onBuy }: {
     </div>
     <p className={styles.packLead}>{pack ? "사주 등급과 돈의 흐름을 한 자리에서" : "등급 다음, 내 삶에 쓰는 법까지 읽어보세요"}</p>
     <button type="button" data-testid="grade-pack-buy" onClick={onBuy} className={styles.cta}>
-      {name || "당신"}님 {pack ? "사주 등급 + 재물운 함께 받기" : "사주 등급 전체 풀이"} <span aria-hidden="true">→</span>
+      {name ? `${name}님 ` : ""}{pack ? "사주 등급 + 재물운 함께 받기" : "사주 등급 전체 풀이"} <span aria-hidden="true">→</span>
     </button>
   </div>;
 }

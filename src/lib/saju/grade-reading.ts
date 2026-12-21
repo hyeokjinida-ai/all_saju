@@ -337,7 +337,7 @@ const EXTRA_LUCKY_LINE: Record<string, string> = {
 };
 
 function era(knownCharCount: number) {
-  return knownCharCount === 8 ? "여덟 글자" : `확인된 ${knownCharCount}글자`;
+  return knownCharCount === 8 ? "사주팔자" : `확인된 ${knownCharCount}글자`;
 }
 
 function clampTier(tier: number) {

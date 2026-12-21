@@ -208,7 +208,7 @@ export function buildGuisinReading(args: {
     const names = missing.slice(0, 2).map((k) => ELEMENT_KO[k]).join("·");
     paragraphs.push(`헌데 ${names} 기운이 딱 비어 있다. ${MISSING_EFFECT[missing[0]]}`);
   } else {
-    paragraphs.push("여덟 글자에 다섯 기운이 고루 깔려 있다. 한쪽으로 크게 기울지 않아서 웬만한 일엔 안 흔들린다.");
+    paragraphs.push("사주팔자에 다섯 기운이 고루 깔려 있다. 한쪽으로 크게 기울지 않아서 웬만한 일엔 안 흔들린다.");
   }
   paragraphs.push(REL_LINE[relKind(args.relationship)]);
   paragraphs.push("헌데 한 가지가 걸린다. 니 기운이 여기서 딱 막혀 있다. 누가 막은 것도 아닌데, 뭔가가 니 앞을 가로막고 있는 기라.");

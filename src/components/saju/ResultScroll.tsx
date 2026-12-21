@@ -240,7 +240,7 @@ export function ResultScroll({ view, embedded, extraToc = [], locked, recordedAt
 
       {/* 원국 + 오행 분포 */}
       <div id="sec-wonguk" style={{ ...card, ...anchor, padding: `18px ${PAD - 4}px` }}>
-        <div style={{ fontSize: 12.5, fontWeight: 700, color: "#cbb8f0", marginBottom: 12 }}>내 사주 네 기둥 (四柱) — 타고난 여덟 글자</div>
+        <div style={{ fontSize: 12.5, fontWeight: 700, color: "#cbb8f0", marginBottom: 12 }}>내 사주 네 기둥 (四柱) — 타고난 원국</div>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(4,1fr)", gap: 8 }}>
           {view.pillars.map((p, i) => (
             <div key={`l${i}`} style={{ textAlign: "center", fontSize: 11, color: p.isDay ? "#c9a8ff" : "#9a8cd0", fontWeight: p.isDay ? 700 : 400 }}>

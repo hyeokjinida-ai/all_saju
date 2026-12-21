@@ -228,7 +228,7 @@ export function hasPartnerChart(input: ReunionInput): boolean {
  * 상대 생년월일 → 만세력 BirthInfo. **엔진을 포크하지 않는다** — 내 명식과 같은
  * fetchSajuAnalysis 를 한 번 더 부를 뿐이다.
  * 달력은 안 묻는다(양력 고정) — 전 애인의 음/양력까지 아는 손님은 드물고, 물으면 마찰만 는다.
- * 성별을 모르면 내 성별의 반대로 둔다(호출 자체를 막지 않기 위한 폴백 — 명식 여덟 글자는
+ * 성별을 모르면 내 성별의 반대로 둔다(호출 자체를 막지 않기 위한 폴백 — 명식은
  * 성별과 무관하고, 성별은 대운 방향에만 쓰인다).
  */
 export function partnerBirthInfo(input: ReunionInput, myGender: "male" | "female"): BirthInfo | null {

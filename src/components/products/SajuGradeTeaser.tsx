@@ -52,7 +52,7 @@ function MaskedLine({ text }: { text: string }) {
   </div>;
 }
 
-function LetterTiles({ shown, focusElements, label = "여덟 글자의 지도" }: {
+function LetterTiles({ shown, focusElements, label = "사주팔자의 지도" }: {
   shown: ResultView["pillars"]; focusElements?: ElementKey[]; label?: string;
 }) {
   if (!shown.length) return null;
@@ -117,13 +117,13 @@ export function SajuGradeTeaser({ grade, loading, name, birthDate, price, compar
     return () => observer.disconnect();
   }, [mounted, showBar]);
 
-  if (loading) return <p role="status" className="py-8 text-center text-bone-soft">만세력으로 당신의 사주를 펼치고 있어요…</p>;
+  if (loading) return <p role="status" className="py-8 text-center text-bone-soft">만세력으로 사주를 펼치고 있어요…</p>;
   if (!grade) return <p role="status" className="font-myeongjo py-6 text-center text-[13px] leading-[1.9] text-bone-soft">지금은 무료 유형을 불러오지 못했어요.<br />잠시 뒤 다시 시도해 주세요.</p>;
 
   const allPillars = (pillars ?? []).slice().reverse();
   const shown = allPillars.filter(p => p.gan.char !== "?");
   const total = grade.ohaeng.reduce((n, o) => n + o.count, 0);
-  const person = name || "당신";
+  const person = name || "손님";
   const day = shown.find(p => p.isDay);
   const dayPillar = grade.dayPillar || (day ? `${day.gan.read}${day.ji.read}(${day.gan.char}${day.ji.char}) 일주` : "");
   const discount = compareAtPrice != null && compareAtPrice > price ? Math.round((1 - price / compareAtPrice) * 100) : 0;
@@ -141,8 +141,8 @@ export function SajuGradeTeaser({ grade, loading, name, birthDate, price, compar
   const totalItems = reportParts.reduce((sum, part) => sum + part.solved.length, 0);
 
   const ctaLabel = showUpsell
-    ? `${person}님 사주 등급${pack ? " + 재물운 함께 받기" : " 전체 풀이"}`
-    : `${person}님, 정통 사주 풀이 열기`;
+    ? `${name ? `${name}님 ` : ""}사주 등급${pack ? " + 재물운 함께 받기" : " 전체 풀이"}`
+    : `${name ? `${name}님, ` : ""}정통 사주 풀이 열기`;
 
   return (
     <article ref={articleRef} className={`world-sangun ${styles.page} ${styles.result}`} data-saju-grade={grade.tier} data-grade-upsell={showUpsell ? "variant" : "control"} data-grade-result-variant={variant}>
@@ -156,7 +156,7 @@ export function SajuGradeTeaser({ grade, loading, name, birthDate, price, compar
       ) : (<>
       <header ref={resultHeroRef} className={styles.resultHero}>
         <Image src="/products/saju-grade/seal-myeong.webp" alt="" aria-hidden width={384} height={384} priority className={styles.seal} />
-        <h2 className="font-myeongjo mt-5 text-[20px] font-bold text-bone">{name ? `${name}님의` : "당신의"} 사주 원본 분석</h2>
+        <h2 className="font-myeongjo mt-5 text-[20px] font-bold text-bone">{name ? `${name}님의` : "손님의"} 사주 원본 분석</h2>
         {birthDate && <p className={`mt-2 ${styles.note}`}>{birthDate.replaceAll("-", ".")}</p>}
         <p className={`font-myeongjo ${styles.tier}`}>{grade.typeName}</p>
         <h3 className="font-myeongjo mt-3 text-[18px] font-bold leading-[1.8] text-bone">{grade.typeLine || grade.headline}</h3>
@@ -186,7 +186,7 @@ export function SajuGradeTeaser({ grade, loading, name, birthDate, price, compar
 
         <section className={styles.paperSection} aria-labelledby="grade-potential">
           <p className={styles.paperEyebrow}>— 才 能 —</p>
-          <h3 id="grade-potential" className={styles.paperTitle}>타고난 잠재력 — 여덟 글자가 가진 값</h3>
+          <h3 id="grade-potential" className={styles.paperTitle}>타고난 잠재력 — 사주팔자가 가진 값</h3>
           <p className={`mt-3 ${styles.note}`}>위 유형은 사주의 희소성을 헤아린 이름입니다. 아래 여덟 지표는 타고난 재능 점수를 살펴봅니다. 잘 펼칠 재능과 더 돌볼 자리를 함께 읽어보세요.</p>
           <div className={styles.potentials}>{grade.potential.map(p => <div key={p.key}>
             <h4 className="text-[13px] text-bone">{p.label}</h4>
@@ -197,7 +197,7 @@ export function SajuGradeTeaser({ grade, loading, name, birthDate, price, compar
         </section>
 
         <section className={styles.paperSection} aria-labelledby="grade-reasons">
-          <p className={styles.paperEyebrow}>당신의 유형을 가른 자리</p>
+          <p className={styles.paperEyebrow}>이 유형을 가른 자리</p>
           <h3 id="grade-reasons" className={styles.paperTitle}>왜 이 유형인지</h3>
           <ol className="mt-4">{grade.reasons.map((reason, i) => <li key={reason} className={styles.reason}><span className="font-myeongjo shrink-0 text-gold-bright">0{i + 1}</span><p>{reason}</p></li>)}</ol>
           <p className={`mt-5 ${styles.body}`}>{grade.verdict}</p>
@@ -207,10 +207,10 @@ export function SajuGradeTeaser({ grade, loading, name, birthDate, price, compar
 
         <section className={styles.paperSection} aria-labelledby="grade-star">
           <p className={styles.paperEyebrow}>— 命局星圖 —</p>
-          <h3 id="grade-star" className={styles.paperTitle}>{person}{name ? "님" : ""}께 새겨진 여덟 글자의 지도</h3>
+          <h3 id="grade-star" className={styles.paperTitle}>{person}{name ? "님" : ""}께 새겨진 사주팔자의 지도</h3>
           <p className={styles.paperLead}>{person}{name ? "님이" : "이"} 타고난 명(命), 이제 첫 장을 엽니다.</p>
           <LetterTiles shown={shown} />
-          <p className={styles.starReadBox}><span>여덟 글자를 한 문장으로 읽으면</span><EmphasisText text={grade.freeReadings?.[0]?.hook ?? grade.typeLine} /></p>
+          <p className={styles.starReadBox}><span>사주팔자를 한 문장으로 읽으면</span><EmphasisText text={grade.freeReadings?.[0]?.hook ?? grade.typeLine} /></p>
         </section>
 
         {(grade.freeReadings ?? []).map(reading => <section key={reading.key} className={styles.paperSection} aria-labelledby={`grade-reading-${reading.key}`}>
@@ -228,7 +228,7 @@ export function SajuGradeTeaser({ grade, loading, name, birthDate, price, compar
           <div className={styles.lockedWall}>
             <Image src="/products/saju-grade/lock-wall-b.webp" alt="당신의 다음 3년은 여기서 잠겨 있습니다" width={1026} height={636} sizes="(max-width: 560px) calc(100vw - 48px), 512px" className={styles.lockedWallImage} />
           </div>
-          <p className={styles.paperBody}>여기까지 읽으신 내용은 당신의 사주 여덟 글자만으로 본 결과입니다.{shown.length < 4 && " 태어난 시각을 모르는 경우 시주는 제외합니다."} 유료 전체 풀이에서는 여기에 대운(10년 흐름), 세운(올 한 해의 흐름), 신살, 합과 충을 겹쳐 봅니다.</p>
+          <p className={styles.paperBody}>여기까지 읽으신 내용은 사주팔자만으로 본 결과입니다.{shown.length < 4 && " 태어난 시각을 모르는 경우 시주는 제외합니다."} 유료 전체 풀이에서는 여기에 대운(10년 흐름), 세운(올 한 해의 흐름), 신살, 합과 충을 겹쳐 봅니다.</p>
           <p className={styles.paperBody}>여기까지가 무료로 볼 수 있는 데까지입니다. 돈도, 직업도, 사람도, 시기도 결론은 아직 안 나왔습니다.</p>
         </section>
       </div>
@@ -286,14 +286,14 @@ export function SajuGradeTeaser({ grade, loading, name, birthDate, price, compar
       </section>
 
       <section aria-label="전체 풀이 구매" className={styles.offer} data-pay-visible={payInView}>
-        {showUpsell ? <SajuGradePackPicker selection={packSelection} onChange={onPackChange!} name={person} onBuy={onBuyClick} /> : <>
+        {showUpsell ? <SajuGradePackPicker selection={packSelection} onChange={onPackChange!} name={name} onBuy={onBuyClick} /> : <>
         <p className={styles.offerBadge}>1회 결제 · 확인 후 전체 열람</p>
         <div className="mt-6 flex flex-wrap items-center justify-center gap-2 text-[13px]">
           {discount > 0 && <><span className="text-gold-soft">정가 <del>{formatKRW(compareAtPrice!)}</del></span><span aria-hidden="true">→</span></>}
         </div>
         <p className={`mt-2 ${styles.offerPrice}`}>{formatKRW(price)}</p>
         <p className={`mt-4 ${styles.body}`}>원국에 바탕을 둔 다섯 장의 풀이와 실천 방법</p>
-        <button type="button" onClick={onBuyClick} className={`mt-6 ${styles.cta}`}>{person}님, 정통 사주 풀이 열기 <span aria-hidden="true">→</span></button>
+        <button type="button" onClick={onBuyClick} className={`mt-6 ${styles.cta}`}>{name ? `${name}님, ` : ""}정통 사주 풀이 열기 <span aria-hidden="true">→</span></button>
         <p className={`mt-5 ${styles.note}`}>무료로 본 건 유형까지 — 돈·직업·연애·흉살 대처는 전체 풀이에서 열립니다.</p>
         </>}
       </section>

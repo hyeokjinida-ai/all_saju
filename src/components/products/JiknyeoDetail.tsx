@@ -173,7 +173,7 @@ export function JiknyeoDetail({
           </p>
           <div className="mt-7 rounded-md bg-white/70 px-4 py-5" style={{ border: "1px solid rgba(36,29,16,0.14)" }}>
             <p className="font-myeongjo text-center text-[13px]" style={{ color: "#6b6350" }}>
-              생년월일에서 세운 여덟 글자
+              생년월일에서 세운 사주팔자
             </p>
             <div className="mt-3 grid grid-cols-4 gap-2 text-center">
               {[
@@ -193,7 +193,7 @@ export function JiknyeoDetail({
               ))}
             </div>
             <p className="mt-3 text-center text-[11px]" style={{ color: "#8a7f66" }}>
-              * 예시예요. 당신 여덟 글자는 생년월일로 다시 세워요.
+              * 예시예요. 사주는 생년월일로 다시 세워요.
             </p>
           </div>
         </CreamBand>

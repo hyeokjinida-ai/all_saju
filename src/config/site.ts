@@ -15,7 +15,7 @@ export const SHOW_SOCIAL_PROOF = false;
 
 export const copy = {
   tagline: PG_REVIEW_MODE ? "사주를 기록하다" : "운명을 기록하다",
-  heroSubLead: PG_REVIEW_MODE ? "타고난 여덟 글자에," : "별과 운명이 만나는 자리,",
+  heroSubLead: PG_REVIEW_MODE ? "타고난 사주팔자에," : "별과 운명이 만나는 자리,",
   landingCta: PG_REVIEW_MODE ? "내 사주 보러가기" : "내 운명 보러가기",
 };
 

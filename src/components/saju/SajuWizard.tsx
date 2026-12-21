@@ -1222,7 +1222,7 @@ export function SajuWizard({
       {resultReady ? <GuisinSajuTeaser reading={guisin} loading={false} name={form.name.trim()}
         price={price} compareAtPrice={compareAtPrice}
         onBuyClick={openPaySheet} payInView={payActionInView} pillars={pillars} />
-      : demo ? <p role="status" className={guisinStyles.demoLoading}>할매가 여덟 글자를 꺼내 보고 있습니더…</p>
+      : demo ? <p role="status" className={guisinStyles.demoLoading}>할매가 사주를 꺼내 보고 있습니더…</p>
       : <form className={guisinStyles.quickForm} aria-labelledby="guisin-form-title" aria-busy={teaserLoading}
         onSubmit={e => { e.preventDefault(); if (valid && !teaserLoading) void loadTeaser(); }}>
         <div className={guisinStyles.formHead}>
@@ -1282,7 +1282,7 @@ export function SajuWizard({
           </div>
         </fieldset>
         <button type="submit" disabled={!valid || teaserLoading} className={guisinStyles.cta}>
-          {teaserLoading ? <span role="status">할매가 여덟 글자를 꺼내 보고 있습니더…</span>
+          {teaserLoading ? <span role="status">할매가 사주를 꺼내 보고 있습니더…</span>
             : <>사주 풀이 시작 <span aria-hidden="true">→</span></>}
         </button>
         {teaserLoading && <p className={guisinStyles.formWait}>촛불 켜고 장부 펴는 중입니더…</p>}
@@ -1312,7 +1312,7 @@ export function SajuWizard({
         upsellVariant={gradeUpsellActive} packSelection={gradePackSelection}
         onPackChange={value => { setGradePackSelection(value); if (value === "wealth") setPayOpen(false); }}
         pillars={pillars} chartRows={teaser?.chartRows} />
-      : demo ? <p role="status" className={gradeStyles.demoLoading}>만세력에서 여덟 글자를 꺼내는 중이에요…</p>
+      : demo ? <p role="status" className={gradeStyles.demoLoading}>만세력에서 사주를 꺼내는 중이에요…</p>
       : <form className={gradeStyles.quickForm} aria-labelledby="grade-form-title" aria-busy={teaserLoading}
         onSubmit={e => { e.preventDefault(); if (valid && !teaserLoading) {
           track("grade_lead", { slug: productSlug });
@@ -1369,7 +1369,7 @@ export function SajuWizard({
           </div>
         </fieldset>
         <button type="submit" disabled={!valid || teaserLoading} className={gradeStyles.cta}>
-          {teaserLoading ? <span role="status">만세력으로 여덟 글자를 꺼내는 중이에요…</span>
+          {teaserLoading ? <span role="status">만세력으로 사주를 꺼내는 중이에요…</span>
             : <>무료로 내 사주 등급 보기 <span aria-hidden="true">→</span></>}
         </button>
         <p className={gradeStyles.formPrivacy}>입력하신 정보는 사주 풀이에만 사용돼요.</p>
@@ -2893,10 +2893,10 @@ function TeaserStep({
         <span className="font-brush animate-pulse block text-[44px] leading-none text-gold-bright">命</span>
         <p className="font-myeongjo mt-5 text-[13px] text-bone-soft tracking-[0.06em]">
           {imm
-            ? "만세력에서 네 여덟 글자를 꺼내는 중이다…"
+            ? "만세력에서 네 사주를 꺼내는 중이다…"
             : isReunion
-              ? "만세력에서 여덟 글자를 꺼내는 중입니다…"
-              : "만세력에서 여덟 글자를 꺼내는 중이에요…"}
+              ? "만세력에서 사주를 꺼내는 중입니다…"
+              : "만세력에서 사주를 꺼내는 중이에요…"}
         </p>
         {/* 대기를 「기다림」이 아니라 「계산이 도는 증거」로 바꾼다 — 항목은 실제로 도는 계산들이다 */}
         {isNight && <LoadingChecklist />}
@@ -3070,7 +3070,7 @@ function TeaserStep({
       {imm && (
         <>
           {/* 장부를 펴 든 손. 대사는 컷 위에 — 밝은 박스를 아래에 쌓지 않아야 신당이 어둡게 유지된다.
-              옛 판(스위치 없음): 말투는 혼잣말 → 손님으로 전환("가만있어 봐라" → "네 여덟 글자다").
+              옛 판(스위치 없음): 말투는 혼잣말 → 손님으로 전환("가만있어 봐라" → "네 팔자다").
               무당은 손님한테 설명하기 전에 자기가 보면서 먼저 반응한다(타이트 "흥미롭네"·"흠.." 자리).
               콜드오픈 판(`?cold=1`): 혼잣말은 **콜드오픈 나레이션이 가져간다** — 여기 남기면 같은
               문장이 한 페이지 안에 두 번 나온다. 손님에게 건네는 뒷줄만 남기고 글자 수도
@@ -3116,7 +3116,7 @@ function TeaserStep({
               useColdOpen ? (
                 <>네 {GLYPH_COUNT[shown.length] ?? `${shown.length * 2}`} 글자다.</>
               ) : (
-                <>가만있어 봐라. …여기 있군.<br />네 여덟 글자다.</>
+                <>가만있어 봐라. …여기 있군.<br />네 팔자다.</>
               )
             }
           />}
@@ -3297,8 +3297,8 @@ function TeaserStep({
       {/* 정면 컷: 몸을 앞으로 기울여 손님을 읽는다(발주 t2) — 티저에서 산군이 얼굴을 드는 첫 순간.
           대사는 아래 콜드리딩 띠 안에 합쳐 넣는다(따로 띠를 세우면 띠 3개가 연속으로 쌓인다).
           "너한테는 아무것도 안 물었다"는 질문 없던 A안(7월) 시절의 잔재 — 지금은 방금 8문항에
-          답하고 온 손님이라 대놓고 거짓말이었다(형님 지적). 콜드리딩이 답변을 안 쓰고 여덟
-          글자에서만 나오는 건 사실이므로, 그 사실을 그대로 말한다. "아직"은 결제 후 결과지가
+          답하고 온 손님이라 대놓고 거짓말이었다(형님 지적). 콜드리딩이 답변을 안 쓰고 사주에서만
+          나오는 건 사실이므로, 그 사실을 그대로 말한다. "아직"은 결제 후 결과지가
           그 답들을 쓴다는 약속까지 겸한다(惑 스텝 안내문 "그 물음부터 정면으로 답해준다"와 호응). */}
       {imm && teaser && (
         <TeaserCut
@@ -4398,7 +4398,7 @@ const KO_NUM: Record<number, string> = { 0: "없어요", 1: "하나", 2: "둘", 
  * 대운 시작 나이는 우리가 상용 서비스와 대조해 검증한 항목이라 티저 Q&A 의 검증 영상과 이어진다.
  */
 const LOADING_STEPS = [
-  "사주 원국 여덟 글자 세우기",
+  "사주 원국 세우기",
   "천간·지지의 충·합·형 보기",
   "대운 시작 나이 계산 (절입일 기준)",
   "앞으로 열두 달 월운 펴기",

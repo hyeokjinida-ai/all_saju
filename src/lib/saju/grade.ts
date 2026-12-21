@@ -209,7 +209,7 @@ export function buildSajuGrade(args: {
   if (bubbles.length < 2) bubbles.push({ who: "유형 판정관", text: "유형은 출발점이다. 네 길을 정하는 건 지금부터야." });
   const knownLetters = (args.view?.pillars ?? []).flatMap(p => [p.gan, p.ji]).filter(g => text(g.char) && g.char !== "?");
   const knownCharacterCount = knownLetters.length;
-  const extent = knownCharacterCount === 8 ? "여덟 글자" : `확인된 ${knownCharacterCount}글자`;
+  const extent = knownCharacterCount === 8 ? "사주팔자" : `확인된 ${knownCharacterCount}글자`;
   const keyline = `${extent}의 짜임으로 본 사주 유형, 상위 ${definition.rankPercent}% 구간입니다.`;
   const dayPillar = day && hanja && text(day.ji.char) && day.ji.char !== "?"
     ? `${text(day.gan.read)}${text(day.ji.read)}(${hanja}${day.ji.char}) 일주` : "";

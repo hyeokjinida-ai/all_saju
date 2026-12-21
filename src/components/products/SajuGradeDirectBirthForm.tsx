@@ -24,7 +24,7 @@ type Props = {
 
 /**
  * 선결제(바로 결제) 뒤에 나오는 생년월일시 입력 폼.
- * 여기서 실제 만세력(/api/saju/chart)으로 여덟 글자를 계산하고, 이미 승인된 결제 영수증과 함께
+ * 여기서 실제 만세력(/api/saju/chart)으로 사주를 계산하고, 이미 승인된 결제 영수증과 함께
  * /api/saju-grade status 로 유료 결과지 다섯 장을 받아 연다. 추가 결제는 없다.
  */
 export function SajuGradeDirectBirthForm({ sessionId, couponToken, paymentKey, orderId, depositor, onDone }: Props) {
@@ -45,7 +45,7 @@ export function SajuGradeDirectBirthForm({ sessionId, couponToken, paymentKey, o
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (!valid || busy) return;
-    setBusy(true); setError(""); setMessage("만세력으로 여덟 글자를 계산하고 있어요…");
+    setBusy(true); setError(""); setMessage("만세력으로 사주를 계산하고 있어요…");
     try {
       const chartResponse = await fetch("/api/saju/chart", {
         method: "POST", headers: { "Content-Type": "application/json" },
