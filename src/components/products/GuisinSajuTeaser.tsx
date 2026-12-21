@@ -8,10 +8,11 @@ import type { ResultView } from "@/lib/saju/result-view";
 import type { ChartRow } from "@/lib/saju/teaser";
 import type { GuisinReading } from "@/lib/saju/guisin";
 import { formatKRW } from "@/lib/utils";
+import { SHOW_SOCIAL_PROOF } from "@/config/site";
 import styles from "./GuisinSaju.module.css";
 
 // ─────────────────────────────────────────────────────────────────────────────
-// [샘플 / 플레이스홀더 데이터 — 테스트 빌드 전용 · 운영 배포 금지]
+// [샘플 / 플레이스홀더 데이터 — 운영 비노출: 아래 두 섹션은 SHOW_SOCIAL_PROOF(false)로 감싼다]
 // 아래 GUISIN_SAMPLE 의 열람 수·누적 구매·닉네임·후기는 화면 구성을 확인하기 위한 샘플입니다.
 // 실제 후기·실시간 열람·누적 구매가 아닙니다. SajuGradeTeaser 의 SAMPLE_SOCIAL_PROOF 와 같은 방침이며,
 // 운영에 올리기 전 반드시 실제 데이터로 교체하거나 제거해야 합니다(data-guisin-sample 로 표시).
@@ -298,6 +299,7 @@ export function GuisinSajuTeaser({
         </p>
       </section>
 
+      {SHOW_SOCIAL_PROOF && <>
       <section className={styles.proofSection} aria-label="샘플 사회적 증거" data-guisin-sample="proof">
         <div className={styles.liveBox} data-guisin-sample="live">
           <p className={styles.liveHead}>
@@ -348,6 +350,7 @@ export function GuisinSajuTeaser({
           </article>
         ))}
       </section>
+      </>}
 
       <section className={styles.offer} aria-label="귀신사주 풀이 구매">
         <p className={styles.offerEyebrow}>— 鬼神四柱 · 安道順 —</p>
