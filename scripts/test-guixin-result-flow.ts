@@ -86,7 +86,7 @@ async function main() {
     forbidden: (chapter.body.match(/(습니다|합니다|해요|예요|세요|하거라|이니라|느니라|당신)/g) ?? []).length }));
   check("편별 제목 일치", rows.length === 10 && rows.every((row, i) => row.title === GUISIN_CHAPTERS[i].title));
   check("편별 장수·합계 52", rows.length === 10 && rows.every((row, i) => row.pages === GUISIN_CHAPTERS[i].pages) && rows.reduce((n, row) => n + row.pages, 0) === 52);
-  check("다섯 갈래 글자·제목", ["鬼", "欲", "情", "財", "運", "액운의 정체", "기회와 허상", "니 인연", "니 돈의 크기", "인생의 황금기"].every(word => md.includes(word)));
+  check("다섯 갈래 글자·제목", ["鬼", "欲", "情", "財", "運", "니 발목 잡은 그놈", "기회인 척하는 헛것", "니 곁에 올 사람", "니가 쥘 돈의 그릇", "니 황금기가 트이는 때"].every(word => md.includes(word)));
   const dialect = (md.match(/니더|기라|카든|카데|있제|헌데|봐라|할매/g) ?? []).length;
   const forbidden = (md.match(/(습니다|합니다|해요|예요|세요|하거라|이니라|느니라|당신)/g) ?? []).length;
   check("사투리 표지 25개 이상", dialect >= 25);

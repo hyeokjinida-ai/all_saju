@@ -70,7 +70,7 @@
 
 - `src/config/products.seed.ts` — slug `guisin-saju`, name `귀신사주`, price 39900, compare_at_price 500000(대면 1회 앵커), display_order 25, is_active true.
 - 실제 상품명 표기는 '귀신사주', 결제 시트에는 '귀신사주 풀이'.
-- **운영 DB `products` 에는 아직 행이 없다** → 로컬은 시드 폴백으로 뜬다. 배포 전 `pnpm seed:products` 등으로 DB 등록 필요(그 전에는 `/api/orders/create` 가 productId UUID 조회에서 실패).
+- **운영 DB `products`에 `guisin-saju` 행이 등록되어 있다**(2026-12-22 확인, id `bbe3f7b3-fec3-46d9-a9d6-e7f24c66995c`). 시드 폴백은 DB가 비었을 때만 쓰인다.
 
 ## 6. 바꿀 수 있는 것(잠정치) · 다음 후보
 
