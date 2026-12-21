@@ -26,6 +26,8 @@ import { DetailBoundary } from "@/components/products/DetailBoundary";
 import type { SajuTeaser } from "@/lib/saju/teaser";
 import type { SajuGrade } from "@/lib/saju/grade";
 import { SajuGradeTeaser } from "@/components/products/SajuGradeTeaser";
+import { preloadGradeWebtoonFirstCut } from "@/components/products/SajuGradeWebtoon";
+import { resolveGradeResultVariant } from "@/lib/saju-grade/result-variant";
 import { useGradeUpsell } from "@/lib/use-grade-upsell";
 import { GRADE_PACK_SKU, GRADE_UPSELL_CATALOG, type GradePackSelection } from "@/lib/saju/grade-upsell";
 import { isSupabaseConfigured } from "@/lib/env";
@@ -705,6 +707,8 @@ export function SajuWizard({
     const assignment = productSlug === "sangun-sinjeom" ? assignDetail() : Promise.resolve(null);
     setTeaserLoading(true);
     if (productSlug === "saju-grade") setGrade(null);
+    // 웹툰판이면 1컷을 로딩 화면 동안 먼저 받는다 — 결과가 뜨는 순간엔 글꼴 조각이 대역을 다 차지한다(W11b).
+    if (productSlug === "saju-grade" && resolveGradeResultVariant() === "webtoon") preloadGradeWebtoonFirstCut(form.gender);
     if (productSlug === "guisin-saju") setGuisin(null);
     setPersonalData(null);
     setPersonalDetailReady(false);

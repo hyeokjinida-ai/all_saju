@@ -312,9 +312,11 @@
 .lockLine p:first-child { font-size: 12.5px; line-height: 1.8; color: var(--bone-soft); }
 .lockNote { margin-top: 4px; font-size: 10px; color: var(--bone-faint); }
 
+/* 하단 「바로 결제」 바(.directBar)는 높이 114px + 안전 영역이다. 히어로 아래 여백을 바보다 12px 크게 둬서
+   버튼·캡션이 바 밑으로 들어가지 않게 한다(예전 110px은 바보다 작아 캡션이 가렸다 — W11 점검). */
 @media (max-height: 740px) {
-  .hero { padding-top: 22px; padding-bottom: calc(110px + env(safe-area-inset-bottom, 0px)); }
-  .heroSpace { min-height: 52px; }
+  .hero { padding-top: 22px; padding-bottom: calc(126px + env(safe-area-inset-bottom, 0px)); }
+  .heroSpace { min-height: 36px; }
   .heroTitle { font-size: 30px; }
   .heroHook { font-size: 24px; }
   .heroPill { margin-top: 12px; }
@@ -327,6 +329,11 @@
   .formToggle button { min-height: 36px; padding-block: 6px; }
   .quickForm .cta { min-height: 50px; font-size: 14px; }
   .formPrivacy { margin-top: 8px; }
+}
+/* 375×560·360×600 같은 짧은 화면: 첫 화면 안에서 버튼·캡션이 바 위에 다 보이도록 빈 칸만 줄인다(글자·크기는 그대로). */
+@media (max-height: 600px) {
+  .hero { padding-top: 16px; }
+  .heroSpace { min-height: 20px; }
 }
 @media (max-width: 359px) {
   .hero, .section { padding-left: 18px; padding-right: 18px; }

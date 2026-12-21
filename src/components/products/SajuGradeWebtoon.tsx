@@ -1,7 +1,8 @@
 "use client";
 
-import Image from "next/image";
+import Image, { getImageProps } from "next/image";
 import { Fragment, type CSSProperties, type ReactNode, type Ref } from "react";
+import { preload } from "react-dom";
 import { PillarChart } from "@/components/saju/PillarChart";
 import { ELEMENT_META, type ElementKey, type ResultView } from "@/lib/saju/result-view";
 import type { SajuGrade } from "@/lib/saju/grade";
@@ -23,7 +24,7 @@ import styles from "./SajuGrade.module.css";
 //    → 05 用神(컷 49 뒤) → 06 才能(컷 55 뒤) → 총평 카드(컷 62 뒤) → 符 총점 → 5부·15장 목차 → 컷 63~64.
 //  · 컷 63 하단 말풍선 · 컷63↔64 여백 캡슐 · 컷 64 하단 금빛 발광 CTA("네 사주 전체 풀이, 열어봐.") → 09_이용후기 30건.
 //  · 자리표시자는 전부 grade.ts·chartRows 계산값에 바인딩하고, 값이 없으면 자연스러운 대체 문장으로 분기한다.
-//  · 컷 1~3만 eager(1컷은 priority), 나머지는 lazy.
+//  · 컷 1~2만 eager(1컷은 priority + 로딩 화면 동안 미리 받기), 나머지는 lazy.
 
 /** 구간 번호(1~8) — 64컷 흐름. */
 function sectionOf(no: number): number {
@@ -52,6 +53,21 @@ const REPORT_TOC = [
 ];
 
 const CUT_SIZES = "(max-width: 560px) 100vw, 560px";
+
+/** 컷 이미지 주소 — 남성 손님은 여자 도사(f), 여성·미상 손님은 남자 도사(m). */
+function cutSrc(gender: string | null | undefined, no: number): string {
+  return `/products/saju-grade/webtoon/v11/${gender === "male" ? "f" : "m"}${String(no).padStart(2, "0")}.webp`;
+}
+
+/** 1컷을 로딩 화면(최소 3.2초) 동안 미리 받아 둔다.
+ *  결과가 뜨는 순간 글꼴 조각(약 2.3MB)이 최우선으로 한꺼번에 요청돼, 그때서야 1컷을 부르면
+ *  Slow 4G에서 17초 넘게 밀렸다(W11b 실측). <Image>와 같은 srcset·sizes로 받아 두면 결과가 뜰 때 그대로 재사용한다. */
+export function preloadGradeWebtoonFirstCut(gender: string | null | undefined): void {
+  try {
+    const { props } = getImageProps({ src: cutSrc(gender, 1), alt: "", fill: true, sizes: CUT_SIZES });
+    preload(props.src, { as: "image", imageSrcSet: props.srcSet, imageSizes: props.sizes, fetchPriority: "high" });
+  } catch { /* 미리 받기는 덤 — 실패해도 결과 화면은 그대로 뜬다 */ }
+}
 
 // 일간 오행 → 납음 구간(17~18컷) 문장. 천기문 예시(불)처럼 오행마다 두 줄씩.
 const ELEMENT_LORE: Record<ElementKey, { flame: string; glow: string }> = {
@@ -488,7 +504,7 @@ export function SajuGradeWebtoon({
     const g = CUT_GEOM[no];
     if (!g) return null;
     const sec = sectionOf(no);
-    const src = `/products/saju-grade/webtoon/v11/${dosaPrefix}${String(no).padStart(2, "0")}.webp`;
+    const src = cutSrc(gender, no);
     const bubbles = bubbleText[no] ?? [];
     const gaps = gapText[no] ?? [];
     const cutH = g.aspect === "45" ? 488 : g.aspect === "32" ? 260 : 585;
@@ -500,7 +516,7 @@ export function SajuGradeWebtoon({
           <div className={`${styles.wtCut} ${aspectClass}`} data-wt-aspect={g.aspect}>
             <Image src={src} alt={`명운록 판정관 — ${SECTION_KO[sec]} ${no}컷`} fill sizes={CUT_SIZES}
               className={styles.wtCutImageCover}
-              priority={no === 1} loading={no <= 3 ? "eager" : "lazy"} />
+              priority={no === 1} loading={no <= 2 ? "eager" : "lazy"} />
             {g.bubbles.map((b, i) => {
               const content = bubbles[i];
               if (!content) return null;
