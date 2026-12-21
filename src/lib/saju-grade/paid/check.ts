@@ -8,6 +8,9 @@ import { findFamilyAssertions } from "@/lib/saju/quality-gate";
 import type { GradeFacts } from "./facts";
 import type { Bubble, GradeChapter, GradePaidResult } from "./types";
 
+/** 「아들」이 글자로 들어 있지만 가족이 아닌 동사 — 받아들이다·알아듣다·찾아들다·날아들다·몰아들다·모아들이다·잡아들이다·빨아들이다 */
+export const VERB_ADEUL = /(받|알|찾|날|몰|모|잡|빨)아들/g;
+
 export type CheckResult = { hard: string[]; warn: string[] };
 
 /** 분량 기준. 「하한·상한」은 hard(다시 쓴다), 「목표」는 warn. */
@@ -177,7 +180,10 @@ export function textIssues(texts: string[], f: GradeFacts, book: NumberBook, whe
   if (stray.length) hard.push(`${where} 사실 묶음 밖 숫자: ${stray.slice(0, 4).join(" / ")}`);
   const mism = labeledMismatches(all, f);
   if (mism.length) hard.push(`${where} 값 불일치: ${mism.slice(0, 4).join(" / ")}`);
-  const fam = findFamilyAssertions(all);
+  // 공용 가족 단정 검사(quality-gate)는 「아들」을 낱말 경계 없이 찾아서 「받아들여·알아들을」 같은 동사에도 걸린다
+  // (W10 재생성 실측: 도사의 편지가 「…새로운 흐름을 받아들여」로 pending). v3 검사에서만 그 동사를 가린 뒤 넘긴다.
+  // 「큰아들이」처럼 진짜 가족 낱말은 그대로 걸린다.
+  const fam = findFamilyAssertions(all.replace(VERB_ADEUL, "$1아드"));
   if (fam.length) hard.push(`${where} 가족 단정: ${fam[0].slice(0, 30)}`);
   if (f.person.timeUnknown && /시주|태어난 시[간각]이? ?(이|가|은|는)? ?[가-힣]*(말해|보여)/.test(all)) warn.push(`${where} 시간 모름인데 시주 언급`);
   return { hard, warn };

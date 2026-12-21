@@ -72,7 +72,7 @@ async function main() {
   const { generateGradePaidResult } = await import("../src/lib/saju-grade/paid/generate");
   const { parseGradeResult, serializeGradeResult, isGradeResultMd, renderGradeResultMarkdown } = await import("../src/lib/saju-grade/paid/markdown");
   const { mockGradeLlm } = await import("../src/lib/saju-grade/paid/mock");
-  const { BANNED, LIMITS, chapterChars, numberBook, strayNumbers } = await import("../src/lib/saju-grade/paid/check");
+  const { BANNED, LIMITS, chapterChars, numberBook, strayNumbers, textIssues } = await import("../src/lib/saju-grade/paid/check");
   const { STAR_CHAPTERS } = await import("../src/lib/saju-grade/paid/outline");
   const { GRADE_PAID_SLUG } = await import("../src/lib/saju-grade/shared-flow");
   type LlmFn = import("../src/lib/saju-grade/paid/generate").LlmFn;
@@ -191,6 +191,14 @@ async function main() {
   const withPending = { ...r, parts: r.parts.map((p) => ({ ...p, chapters: p.chapters.map((c) => (c.no === 7 ? { ...c, pending: true } : c)) })) };
   assert.equal(countPendingChapters(serializeGradeResult(withPending)), 1, "pending 장 셈(복구 크론이 다시 잡는다)");
   console.log("4 ✓ 저장 형식 왕복 · pending 셈");
+
+  // ── 4b. 가족 단정 검사가 「받아들여·알아들을」 같은 동사에 걸리지 않는다(W10 재생성: 편지가 이것으로 pending) ──
+  const famHard = (t: string) => textIssues([t], facts, book, "편지").hard.filter((h) => h.includes("가족 단정"));
+  for (const ok of ["새로운 흐름을 받아들여 보세요.", "받아들이면 길이 보여요.", "말을 알아들을 사람을 곁에 두세요.", "기회가 날아들 때 잡으세요."]) {
+    assert.equal(famHard(ok).length, 0, `동사 오탐: ${ok}`);
+  }
+  assert.ok(famHard("큰아들이 효도합니다.").length > 0, "진짜 가족 단정은 여전히 잡는다");
+  console.log("4b ✓ 가족 단정 — 동사 오탐 0 · 진짜 단정은 잡음");
 
   // ── 5. 구매 신호 행 ──
   const { receiptFor, buildMetaEvent } = await import("../src/lib/purchase-tracking");
