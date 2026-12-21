@@ -1,6 +1,6 @@
 // 사주 등급 유료 결과지(v3) 미리보기 — 개발 전용. 운영 빌드에서는 404.
 // fixtures/ = W10 시험 생성 3명분(D:\saju_w10\시험생성\*\result.json 사본, 가명 「검수」).
-//   ?p=a 여성 1993 · ?p=b 남성 1986(여자 도사, 잠긴 풀이 1칸 pending) · ?p=c 시간 모름 1978
+//   ?p=a 여성 1993 · ?p=a2 같은 사람 재생성(12/22, 건너뛰기 겹침 고침 확인) · ?p=b 남성 1986(여자 도사, 잠긴 풀이 1칸 pending) · ?p=c 시간 모름 1978
 //   ?screen=wait&dosa=m|f — 결제 직후 대기 화면(도사가 15장 제목 체크)
 import { notFound } from "next/navigation";
 import { GradeAnalyzingScreen } from "@/components/saju-grade/GradeAnalyzingScreen";
@@ -9,9 +9,10 @@ import type { GradePaidResult as Result } from "@/lib/saju-grade/paid/types";
 import a from "./fixtures/a.json";
 import b from "./fixtures/b.json";
 import c from "./fixtures/c.json";
+import a2 from "./fixtures/a2.json";
 
 export const dynamic = "force-dynamic";
-const SAMPLES: Record<string, Result> = { a: a as unknown as Result, b: b as unknown as Result, c: c as unknown as Result };
+const SAMPLES: Record<string, Result> = { a: a as unknown as Result, a2: a2 as unknown as Result, b: b as unknown as Result, c: c as unknown as Result };
 
 export default async function DevSajuGradeResult({ searchParams }: { searchParams: Promise<{ p?: string; screen?: string; dosa?: string }> }) {
   if (process.env.NODE_ENV !== "development") notFound();
