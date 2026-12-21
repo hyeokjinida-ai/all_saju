@@ -1,0 +1,85 @@
+// 사주 등급 유료 결과지 — v3 「짧은 유료 웹툰」 구조(2026-12-22 형님: 「그 정도로 길지 않아도 되겠다」).
+// 이 JSON 한 덩어리가 saju_results.interpretation_md 에 펜스(```json)로 담겨 저장된다(store.ts 참고).
+// 숫자(점수·개수·연도·달)는 전부 코드가 계산해 넣는다. AI는 말풍선·한 줄·직언·자세히 보기·예고·편지 글만 쓴다.
+
+export type Speaker = "dosa" | "guest";
+
+/** 말풍선 — slot 은 그 장 말풍선 장면의 그림 칸 번호(1~3). 하나에 40자 이내. */
+export type Bubble = { slot: 1 | 2 | 3; speaker: Speaker; text: string };
+
+/** 데이터 카드 — AI가 쓰지 않는다. 전부 사실 묶음에서 코드가 채운다. */
+export type GradeCard =
+  | { kind: "bars"; title: string; sub?: string; rows: [string, number, string][]; max?: number }
+  | { kind: "timeline"; title: string; items: { when: string; label: string; state: "past" | "now" | "next" }[]; tip?: string }
+  | { kind: "years"; title: string; items: { year: number; age: number | null; verdict: string; tone: "up" | "flat" | "down" }[]; tip?: string }
+  | { kind: "months12"; title: string; legend: [string, string][]; items: { label: string; cls: "추진" | "점검" | "피함" }[]; tip?: string }
+  | { kind: "sip5"; title: string; sub?: string; items: [string, number, string, string][]; tip?: string }
+  | { kind: "ohaeng5"; title: string; sub?: string; items: [string, string, number, string][]; tip?: string }
+  | { kind: "sinsal"; title: string; items: [string, string, string][]; tip?: string }
+  | { kind: "roadmap3"; title: string; items: [string, string, string][]; tip?: string }
+  | { kind: "ilgan"; title: string; hanja: string; ko: string; element: string; strength: string; line: string }
+  /** 이름-값 표 — 거리·스트레스·일·인연·갈등처럼 그래프로 그릴 숫자가 적은 장 */
+  | { kind: "facts"; title: string; rows: [string, string][]; tip?: string }
+  /** 신강·신약 게이지 */
+  | { kind: "gauge"; title: string; level: number | null; max: number; left: string; right: string; label: string; tip?: string }
+  /** 둘 중 어느 쪽 — 사업이냐 조직이냐 */
+  | { kind: "versus"; title: string; left: { label: string; score: number }; right: { label: string; score: number }; verdict: string; tip?: string };
+
+/** 장 하나. 생성 실패로 비어 있으면 pending=true(「도사가 아직 이 장을 쓰고 있어요」). */
+export type GradeChapter = {
+  no: number; // 1~15
+  part: number; // 1~5
+  title: string; // 무료 잠긴 목차와 한 글자도 다르지 않다(GRADE_REPORT_OUTLINE)
+  star: boolean; // 목차 「★ 꼭 읽어」 — 4·5·15장 고정
+  bubbles: Bubble[];
+  card: GradeCard | null;
+  one_line: string; // 한 줄 결론 — 형광펜
+  jikeon: string; // 도사의 직언 — 시기와 행동 한 문장
+  detail: string[]; // 「자세히 보기」 접힘 — 2문단
+  bold: string[]; // detail 안에 글자 그대로 있는 낱말 2~3개
+  next: string; // 다음 장 예고 내레이션
+  pending?: boolean;
+};
+
+export type GradePart = { no: number; hanja: string; title: string; sub: string; chapters: GradeChapter[] };
+
+export type GradeSecret = {
+  key: "ilgan" | "ohaeng" | "sinsal" | "sipseong";
+  label: string; // 결제 화면 「잠긴 풀이 4종」 이름(일간의 의미 …)
+  title: string; // 무료에서 잠겨 보이던 제목 그대로(grade.secrets)
+  dosa: string; // 도사 한마디(반말)
+  body: string; // 150~200자
+  card: GradeCard; // 작은 그림 — 계산값
+  pending?: boolean;
+};
+
+/** 「바쁘면 여기만」 — 줄마다 장 번호. label·no 는 코드 고정, text 만 AI. */
+export type GradeSkimLine = { no: number; label: string; text: string };
+
+export type GradeIntro = { bubbles: Bubble[]; howto: string[]; pending?: boolean };
+
+export type GradeLetter = { greeting: string; body: string; sign: string; pending?: boolean };
+
+export type GradePaidSummary = {
+  person: string;
+  typeName: string;
+  typeLine: string;
+  score: number;
+  rankPercent: number;
+  tierHeadline: string;
+  ilju: string;
+};
+
+export type GradePaidResult = {
+  version: "saju-grade-v3";
+  createdAt: string;
+  dosa: "m" | "f"; // 손님 성별의 반대 — 남자 손님이면 f(여자 도사)
+  summary: GradePaidSummary;
+  skim: GradeSkimLine[];
+  intro: GradeIntro;
+  secrets: GradeSecret[];
+  parts: GradePart[];
+  letter: GradeLetter;
+  /** 검사기 결과 요약(운영 로그용 — 화면에는 안 쓴다) */
+  qa?: { rewrites: number; pending: number; calls: number; chars: number; warnings: string[] };
+};

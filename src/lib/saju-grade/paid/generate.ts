@@ -1,0 +1,342 @@
+// 사주 등급 유료 결과지 v3 — 생성기.
+// 사실 묶음 → (앞부분 1콜 + 부별 5콜, 병렬) → 검사 → 걸린 장만 부별로 모아 다시 쓰기(최대 2바퀴, 호출 한도 안에서)
+// → 끝내 숫자·금지어가 걸린 장은 「도사가 아직 이 장을 쓰고 있어요」(pending) — 복구 크론이 다시 채운다.
+// DB 를 모른다. 저장은 store.ts, 주문 연결은 generate-result.ts 가 한다.
+import { generateInterpretation, type LlmRequest, type LlmResponse, type LlmUsage } from "@/lib/saju/llm";
+import { dosaFor } from "./art";
+import { cardFor, secretCard } from "./cards";
+import { checkChapter, checkFront, numberBook, repeatedPhrases, textIssues, totalChars, LIMITS, type CheckResult } from "./check";
+import { factsBlock, type GradeFacts } from "./facts";
+import { CHAPTER_PLANS, HOWTO_LINES, PART_HANJA, PART_SUB, PART_TITLES, SECRET_LABELS, SKIM_LINES, type ChapterPlan } from "./outline";
+import { frontPrompt, frontRewritePrompt, partPrompt, rewritePrompt, systemPrompt } from "./prompt";
+import type { Bubble, GradeChapter, GradeLetter, GradePaidResult, GradeSecret, GradeSkimLine } from "./types";
+
+export type LlmFn = (req: LlmRequest) => Promise<LlmResponse>;
+
+export type UnitStat = { unit: string; round: number; ms: number; ok: boolean; error?: string; usage?: LlmUsage };
+export type GenerateStats = {
+  calls: number;
+  rewrites: number; // 다시 쓰기로 보낸 장(앞부분 포함) 수의 합
+  rewrittenUnits: string[]; // 다시 쓰기를 거친 장 이름
+  pending: number;
+  usage: LlmUsage;
+  units: UnitStat[];
+  check: CheckResult;
+  chars: number;
+  ms: number;
+  model: string;
+  provider: string;
+};
+
+const now = () => Date.now();
+const str = (v: unknown, max = 600) => (typeof v === "string" ? v.replace(/==/g, "").trim().slice(0, max) : "");
+const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
+const rec = (v: unknown): Record<string, unknown> => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
+
+/** 모델 응답 → JSON. 코드펜스·앞뒤 군말이 붙어도 첫 { ~ 끝 } 를 잘라 다시 본다. */
+export function parseJson(text: string): Record<string, unknown> | null {
+  const t = text.trim().replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/, "");
+  for (const candidate of [t, t.slice(t.indexOf("{"), t.lastIndexOf("}") + 1)]) {
+    try {
+      const v = JSON.parse(candidate);
+      if (v && typeof v === "object" && !Array.isArray(v)) return v as Record<string, unknown>;
+    } catch { /* 다음 후보 */ }
+  }
+  return null;
+}
+
+function normBubbles(v: unknown): Bubble[] {
+  return arr(v).map((x, i) => {
+    const o = rec(x);
+    const sp = str(o.speaker ?? o.who);
+    const speaker: Bubble["speaker"] = sp === "guest" || sp === "손님" ? "guest" : "dosa";
+    const slotN = Number(o.slot);
+    const slot = (slotN === 1 || slotN === 2 || slotN === 3 ? slotN : Math.min(3, Math.floor(i / 2) + 1)) as Bubble["slot"];
+    return { slot, speaker, text: str(o.text, 120) };
+  }).filter((b) => b.text);
+}
+
+function normParas(v: unknown): string[] {
+  if (typeof v === "string") return v.split(/\n{2,}/).map((s) => s.trim()).filter(Boolean);
+  return arr(v).map((x) => str(x, 900)).filter(Boolean);
+}
+
+/** AI가 준 장 하나 → GradeChapter. 카드·제목·★ 는 코드 값. 굵게는 본문에 실제로 있는 것만 남긴다. */
+export function buildChapter(plan: ChapterPlan, raw: unknown, f: GradeFacts): GradeChapter {
+  const o = rec(raw);
+  // 모델이 본문에 **굵게** 를 직접 넣으면 그 구절을 굵게 목록으로 옮기고 별표는 뗀다(화면이 굵게를 따로 칠한다).
+  const marked: string[] = [];
+  const detail = normParas(o.detail).map((p) =>
+    p.replace(/\*\*([^*]{2,30})\*\*/g, (_m, w: string) => { marked.push(w.trim()); return w; }).replace(/\*\*/g, ""));
+  const joined = detail.join("\n");
+  const bold = [...new Set([...arr(o.bold).map((x) => str(x, 30)), ...marked])]
+    .filter((b) => b.length >= 2 && joined.includes(b)).slice(0, 5);
+  return {
+    no: plan.no, part: plan.part, title: plan.title, star: plan.star,
+    bubbles: normBubbles(o.bubbles), card: cardFor(plan.card, f),
+    one_line: str(o.one_line, 120), jikeon: str(o.jikeon, 160), detail, bold, next: str(o.next, 120),
+  };
+}
+
+export function pendingChapter(plan: ChapterPlan, f: GradeFacts): GradeChapter {
+  return { no: plan.no, part: plan.part, title: plan.title, star: plan.star, bubbles: [], card: cardFor(plan.card, f),
+    one_line: "", jikeon: "", detail: [], bold: [], next: "", pending: true };
+}
+
+/** 숫자·금지어·가족 단정·스키마처럼 「틀린 글」은 내보내지 않는다. 길이·말투만 남은 장은 경고를 달고 낸다. */
+const SEVERE = /(사실 묶음 밖 숫자|값 불일치|금지어|통계처럼|「당신」|가족 단정|말풍선 0개|없음$|없음·짧음|자세히 보기 0문단|도사 말풍선 없음|데이터 카드 없음|비어 있음)/;
+export const isSevere = (issue: string) => SEVERE.test(issue);
+
+// ── 앞부분 ──────────────────────────────────────────
+type Front = { skim: GradeSkimLine[]; intro: Bubble[]; secrets: GradeSecret[]; letter: GradeLetter };
+
+function codeSkim(f: GradeFacts): GradeSkimLine[] {
+  const top = f.wealth.topYears.map((y) => `${y.year}년`).join("·");
+  const leak = f.wealth.leakYears.map((y) => `${y.year}년`).join("·");
+  return [
+    { ...SKIM_LINES[0], text: top ? `${top}, 재물이 크게 올라요` : "큰 해보다 꾸준히 쌓는 사주예요" },
+    { ...SKIM_LINES[1], text: leak ? `${leak}엔 보증·충동 지출을 막아요` : "흉한 해는 없어요. 새는 습관만 막아요" },
+    { ...SKIM_LINES[2], text: f.yongsin ? `${f.person.focusYear}년엔 ${f.yongsin.ko} 기운부터 채워요` : `${f.person.focusYear}년엔 기본기부터 다져요` },
+  ];
+}
+
+function codeIntro(f: GradeFacts): Bubble[] {
+  return [
+    { slot: 1, speaker: "dosa", text: `${f.grade.typeName}, 이제 다 풀어 줄게.` },
+    { slot: 2, speaker: "guest", text: "정말 다 알려 주시는 거예요?" },
+    { slot: 2, speaker: "dosa", text: "바쁘면 위 세 줄이랑 ★ 장만 봐." },
+  ];
+}
+
+function buildFront(raw: Record<string, unknown> | null, f: GradeFacts): Front {
+  const o = raw ?? {};
+  const skimRaw = arr(o.skim);
+  const skim = SKIM_LINES.map((s, i) => {
+    const r = skimRaw[i];
+    return { ...s, text: typeof r === "string" ? str(r, 80) : str(rec(r).text, 80) };
+  });
+  const secretsRaw = arr(o.secrets).map(rec);
+  const secrets: GradeSecret[] = SECRET_LABELS.map((s, i) => {
+    const r = secretsRaw.find((x) => x.key === s.key) ?? secretsRaw[i] ?? {};
+    const body = Array.isArray(r.body) ? normParas(r.body).join(" ") : str(r.body, 600);
+    return { key: s.key, label: s.label, title: f.secrets[i] ?? s.label, dosa: str(r.dosa, 80), body, card: secretCard(s.key, f), ...(body ? {} : { pending: true }) };
+  });
+  const letterBody = Array.isArray(o.letter) ? normParas(o.letter).join(" ") : str(typeof o.letter === "string" ? o.letter : rec(o.letter).body, 700);
+  return {
+    skim, intro: normBubbles(rec(o.intro).bubbles), secrets,
+    letter: { greeting: `${f.person.name}에게`, body: letterBody, sign: "명운록 도사", ...(letterBody ? {} : { pending: true }) },
+  };
+}
+
+/** 끝내 걸린 앞부분 조각을 안전한 값으로 — 바쁘면 여기만·들어가며는 코드 문구로, 잠긴 풀이·편지는 pending 으로. */
+function settleFront(front: Front, f: GradeFacts, book: ReturnType<typeof numberBook>): { front: Front; warn: string[] } {
+  const warn: string[] = [];
+  const severe = (texts: string[], where: string) => textIssues(texts, f, book, where).hard.filter(isSevere);
+  const fallback = codeSkim(f);
+  const skim = front.skim.map((s, i) => {
+    if (!s.text || s.text.length > LIMITS.skim.max || severe([s.text], s.label).length) { warn.push(`바쁘면 여기만 「${s.label}」 코드 문구로 대체`); return fallback[i]; }
+    return s;
+  });
+  let intro = front.intro;
+  if (intro.length < 2 || intro.some((b) => b.text.length > LIMITS.bubble.max) || severe(intro.map((b) => b.text), "들어가며").length) {
+    warn.push("들어가며 말풍선 코드 문구로 대체"); intro = codeIntro(f);
+  }
+  const secrets = front.secrets.map((s) => {
+    if (s.pending) return s;
+    const bad = severe([s.dosa, s.body], s.label);
+    if (bad.length || s.body.length < 80) { warn.push(`${s.label} pending — ${bad[0] ?? "너무 짧음"}`); return { ...s, dosa: "", body: "", pending: true }; }
+    return s;
+  });
+  let letter = front.letter;
+  if (!letter.pending) {
+    const bad = severe([letter.body], "도사의 편지");
+    if (bad.length || letter.body.length < 100) { warn.push(`도사의 편지 pending — ${bad[0] ?? "너무 짧음"}`); letter = { ...letter, body: "", pending: true }; }
+  }
+  return { front: { skim, intro, secrets, letter }, warn };
+}
+
+// ── 본체 ────────────────────────────────────────────
+export async function generateGradePaidResult(opts: {
+  facts: GradeFacts;
+  llm?: LlmFn;
+  maxCalls?: number;
+  maxRounds?: number;
+  log?: (line: string) => void;
+}): Promise<{ result: GradePaidResult; stats: GenerateStats }> {
+  const f = opts.facts;
+  const llm = opts.llm ?? generateInterpretation;
+  const maxCalls = opts.maxCalls ?? 12;
+  const maxRounds = opts.maxRounds ?? 2;
+  const log = opts.log ?? (() => {});
+  const started = now();
+  const book = numberBook(factsBlock(f));
+  const system = systemPrompt(f);
+  const usage: LlmUsage = { prompt: 0, cached: 0, completion: 0 };
+  const units: UnitStat[] = [];
+  let calls = 0;
+  let provider = "";
+  let model = "";
+
+  async function ask(unit: string, round: number, user: string): Promise<Record<string, unknown> | null> {
+    if (calls >= maxCalls) { log(`[skip] ${unit} — 호출 한도 ${maxCalls}회`); return null; }
+    calls++;
+    const t0 = now();
+    try {
+      const res = await llm({ system, user });
+      provider = res.provider; model = res.model;
+      if (res.usage) { usage.prompt += res.usage.prompt; usage.cached += res.usage.cached; usage.completion += res.usage.completion; }
+      const json = parseJson(res.text);
+      units.push({ unit, round, ms: now() - t0, ok: !!json, usage: res.usage, ...(json ? {} : { error: "json_parse" }) });
+      log(`[${round ? `다시${round}` : "처음"}] ${unit} ${((now() - t0) / 1000).toFixed(1)}s ${json ? "ok" : "JSON 실패"}`);
+      return json;
+    } catch (e) {
+      const msg = e instanceof Error ? e.message.slice(0, 120) : "error";
+      units.push({ unit, round, ms: now() - t0, ok: false, error: msg });
+      log(`[${round ? `다시${round}` : "처음"}] ${unit} 실패: ${msg}`);
+      return null;
+    }
+  }
+
+  // 1. 처음 — 앞부분 + 5부, 병렬
+  const parts = [1, 2, 3, 4, 5];
+  const [frontRaw, ...partRaws] = await Promise.all([
+    ask("앞부분", 0, frontPrompt(f)),
+    ...parts.map((p) => ask(`${p}부`, 0, partPrompt(f, p))),
+  ]);
+
+  const chapters = new Map<number, { ch: GradeChapter; check: CheckResult; raw: unknown }>();
+  const take = (plan: ChapterPlan, raw: unknown) => {
+    const ch = buildChapter(plan, raw, f);
+    const check = checkChapter(ch, f, book);
+    const prev = chapters.get(plan.no);
+    // 더 나은 판만 남긴다 — 다시 쓴 판이 더 나빠지면 이전 판을 둔다.
+    if (!prev || score(check) <= score(prev.check)) chapters.set(plan.no, { ch, check, raw });
+  };
+  const score = (c: CheckResult) => c.hard.filter(isSevere).length * 100 + c.hard.length * 10 + c.warn.length;
+  const rawChaptersOf = (json: Record<string, unknown> | null) => arr(json?.chapters).map(rec);
+  parts.forEach((p, i) => {
+    const list = rawChaptersOf(partRaws[i]);
+    CHAPTER_PLANS.filter((c) => c.part === p).forEach((plan, k) => {
+      const raw = list.find((x) => Number(x.no) === plan.no) ?? list[k];
+      if (raw) take(plan, raw);
+    });
+  });
+  const checkF = (fr: Front) => checkFront({ skim: fr.skim, intro: { bubbles: fr.intro, howto: [] }, secrets: fr.secrets, letter: fr.letter }, f, book);
+  let front = buildFront(frontRaw, f);
+  let frontCheck = checkF(front);
+  let frontRawLast: unknown = frontRaw;
+
+  // 2. 다시 쓰기 — 걸린 장을 부별로 모아 한 번에. 앞부분은 따로.
+  const rewritten = new Set<string>();
+  let rewrites = 0;
+  for (let round = 1; round <= maxRounds; round++) {
+    const failing = CHAPTER_PLANS.filter((p) => {
+      const got = chapters.get(p.no);
+      return !got || got.check.hard.length > 0;
+    });
+    const frontFailing = frontCheck.hard.length > 0;
+    if (!failing.length && !frontFailing) break;
+    const byPart = new Map<number, ChapterPlan[]>();
+    for (const p of failing) byPart.set(p.part, [...(byPart.get(p.part) ?? []), p]);
+    const jobs: Promise<void>[] = [];
+    if (frontFailing) {
+      rewrites++; rewritten.add("앞부분");
+      jobs.push(ask("앞부분", round, frontRewritePrompt(f, frontCheck.hard.slice(0, 8), frontRawLast)).then((json) => {
+        if (!json) return;
+        const next = buildFront(json, f);
+        const c = checkF(next);
+        if (score(c) <= score(frontCheck)) { front = next; frontCheck = c; frontRawLast = json; }
+      }));
+    }
+    for (const [part, plans] of byPart) {
+      rewrites += plans.length;
+      plans.forEach((p) => rewritten.add(`${p.no}장`));
+      const items = plans.map((plan) => ({
+        plan,
+        problems: chapters.get(plan.no)?.check.hard.slice(0, 6) ?? ["지난 응답에 이 장이 없었다 — 스키마대로 다시"],
+        previous: chapters.get(plan.no)?.raw ?? {},
+      }));
+      jobs.push(ask(`${part}부(${plans.map((p) => p.no).join("·")}장)`, round, rewritePrompt(f, items)).then((json) => {
+        const list = rawChaptersOf(json);
+        plans.forEach((plan, k) => {
+          const raw = list.find((x) => Number(x.no) === plan.no) ?? (plans.length === list.length ? list[k] : undefined);
+          if (raw) take(plan, raw);
+        });
+      }));
+    }
+    await Promise.all(jobs);
+  }
+
+  // 3. 마감 — 틀린 글은 pending, 길이·말투만 남은 건 경고
+  const warn: string[] = [];
+  const finalChapters: GradeChapter[] = CHAPTER_PLANS.map((plan) => {
+    const got = chapters.get(plan.no);
+    if (!got) { warn.push(`${plan.no}장 pending — 응답 없음`); return pendingChapter(plan, f); }
+    const severe = got.check.hard.filter(isSevere);
+    if (severe.length) { warn.push(`${plan.no}장 pending — ${severe[0]}`); return pendingChapter(plan, f); }
+    if (got.check.hard.length) warn.push(...got.check.hard.map((h) => `(남음) ${h}`));
+    warn.push(...got.check.warn);
+    return got.ch;
+  });
+  const settled = settleFront(front, f, book);
+  warn.push(...settled.warn, ...frontCheck.warn);
+  if (frontCheck.hard.length) warn.push(...frontCheck.hard.filter((h) => !isSevere(h)).map((h) => `(남음) ${h}`));
+
+  const result: GradePaidResult = {
+    version: "saju-grade-v3",
+    createdAt: new Date().toISOString(),
+    dosa: dosaFor(f.person.gender),
+    summary: {
+      person: f.person.name, typeName: f.grade.typeName, typeLine: f.grade.typeLine, score: f.grade.score,
+      rankPercent: f.grade.rankPercent, tierHeadline: f.grade.headline, ilju: f.ilgan.ilju,
+    },
+    skim: settled.front.skim,
+    intro: { bubbles: settled.front.intro, howto: [...HOWTO_LINES] },
+    secrets: settled.front.secrets,
+    parts: PART_TITLES.map((title, i) => ({
+      no: i + 1, hanja: PART_HANJA[i], title, sub: PART_SUB[i], chapters: finalChapters.filter((c) => c.part === i + 1),
+    })),
+    letter: settled.front.letter,
+  };
+  const chars = totalChars(result);
+  if (chars < LIMITS.total[0] || chars > LIMITS.total[1]) warn.push(`전체 ${chars}자(목표 ${LIMITS.total[0]}~${LIMITS.total[1]})`);
+  const rep = repeatedPhrases(finalChapters.flatMap((c) => [...c.detail, ...c.bubbles.map((b) => b.text), c.jikeon]));
+  if (rep.length) warn.push(`말버릇 반복: ${rep.slice(0, 4).join(" ")}`);
+  const pending = finalChapters.filter((c) => c.pending).length + result.secrets.filter((s) => s.pending).length + (result.letter.pending ? 1 : 0);
+  result.qa = { rewrites, pending, calls, chars, warnings: warn.slice(0, 80) };
+
+  // 최종 판 전체를 한 번 더 검사(보고용) — pending 장은 빼고 본다.
+  const finalHard: string[] = [];
+  for (const c of finalChapters) if (!c.pending) finalHard.push(...checkChapter(c, f, book).hard);
+  finalHard.push(...checkFront(result, f, book).hard.filter((h) => !/비어 있음/.test(h)));
+  const finalWarn = warn;
+
+  return {
+    result,
+    stats: {
+      calls, rewrites, rewrittenUnits: [...rewritten], pending, usage, units,
+      check: { hard: finalHard, warn: finalWarn }, chars, ms: now() - started, model, provider,
+    },
+  };
+}
+
+/** 다시 만들 때 이번에 못 채운 장은 저장돼 있던 좋은 판을 남긴다(공용 mergeCompletedChapters 와 같은 뜻). */
+export function mergeGradeResults(prev: GradePaidResult | null, next: GradePaidResult): GradePaidResult {
+  if (!prev) return next;
+  const prevCh = new Map(prev.parts.flatMap((p) => p.chapters).map((c) => [c.title, c]));
+  const parts = next.parts.map((p) => ({
+    ...p,
+    chapters: p.chapters.map((c) => {
+      const old = prevCh.get(c.title);
+      return c.pending && old && !old.pending ? old : c;
+    }),
+  }));
+  const secrets = next.secrets.map((s) => {
+    const old = prev.secrets.find((x) => x.key === s.key);
+    return s.pending && old && !old.pending ? old : s;
+  });
+  const letter = next.letter.pending && !prev.letter.pending ? prev.letter : next.letter;
+  const merged = { ...next, parts, secrets, letter };
+  const pending = parts.flatMap((p) => p.chapters).filter((c) => c.pending).length + secrets.filter((s) => s.pending).length + (letter.pending ? 1 : 0);
+  return { ...merged, qa: next.qa ? { ...next.qa, pending } : next.qa };
+}

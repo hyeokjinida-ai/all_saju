@@ -47,6 +47,18 @@ export type SajuGradePartPreview = {
   locked: string;
 };
 
+/**
+ * 유료 결과지 「5부 15장」 목차 — 무료 결과의 잠긴 목차(reportParts)와 유료 15장 생성기가 **같은 표**를 본다.
+ * 글자 하나라도 다르면 결제 전에 본 제목과 결제 후 받은 제목이 어긋난다(W10).
+ */
+export const GRADE_REPORT_OUTLINE = [
+  { title: "나를 알아보기", solved: ["가장 큰 장점을 돈으로 바꾸는 자리", "사람에게 지치지 않는 거리 두는 법", "스트레스가 터지는 패턴과 진정법"] },
+  { title: "타이밍의 기술", solved: ["가장 크게 오르는 대운과 세운", "돈이 새는 해와 조심할 선택", "시험·이직·계약에 좋은 달과 피할 달"] },
+  { title: "재물과 직업", solved: ["맞는 일과 피해야 할 일", "사업이냐 조직이냐 — 어느 쪽이 남는가", "돈이 새는 선택과 거래 습관"] },
+  { title: "관계와 연애", solved: ["끌리는 상대의 유형과 피할 유형", "만남과 결혼에 좋은 시기", "관계에서 반복되는 갈등 패턴"] },
+  { title: "실천 전략", solved: ["지금 채워야 할 오행과 생활 습관", "흉살이 움직이는 해의 대처법", "10년 단위 로드맵과 올해의 한 가지"] },
+] as const;
+
 export type SajuGradeNarrative = {
   freeReadings: SajuGradeReading[];
   variables: SajuGradeVariable[];
@@ -641,32 +653,32 @@ export function buildGradeNarrative(input: GradeNarrativeInput): SajuGradeNarrat
 
   const reportParts: SajuGradePartPreview[] = [
     {
-      no: 0, title: "나를 알아보기", hook: shadow.hook,
-      solved: ["가장 큰 장점을 돈으로 바꾸는 자리", "사람에게 지치지 않는 거리 두는 법", "스트레스가 터지는 패턴과 진정법"],
+      no: 0, title: GRADE_REPORT_OUTLINE[0].title, hook: shadow.hook,
+      solved: [...GRADE_REPORT_OUTLINE[0].solved],
       locked: "가장 빛나는 자리와 지치는 지점은 ███입니다.",
     },
     {
-      no: 1, title: "타이밍의 기술",
+      no: 1, title: GRADE_REPORT_OUTLINE[1].title,
       hook: nextYear ? `${nextYear}년 문이 열리기 전에 — 내 돈이 열리는 해는 몇 년도인가` : "내 돈이 열리는 해는 몇 년도인가",
-      solved: ["가장 크게 오르는 대운과 세운", "돈이 새는 해와 조심할 선택", "시험·이직·계약에 좋은 달과 피할 달"],
+      solved: [...GRADE_REPORT_OUTLINE[1].solved],
       locked: "가장 크게 오르는 해와 조심할 해는 ███년입니다.",
     },
     {
-      no: 2, title: "재물과 직업", hook: wealthHook,
-      solved: ["맞는 일과 피해야 할 일", "사업이냐 조직이냐 — 어느 쪽이 남는가", "돈이 새는 선택과 거래 습관"],
+      no: 2, title: GRADE_REPORT_OUTLINE[2].title, hook: wealthHook,
+      solved: [...GRADE_REPORT_OUTLINE[2].solved],
       locked: "가장 돈이 되는 자리와 피할 자리는 ███입니다.",
     },
     {
-      no: 3, title: "관계와 연애", hook: relHook,
-      solved: ["끌리는 상대의 유형과 피할 유형", "만남과 결혼에 좋은 시기", "관계에서 반복되는 갈등 패턴"],
+      no: 3, title: GRADE_REPORT_OUTLINE[3].title, hook: relHook,
+      solved: [...GRADE_REPORT_OUTLINE[3].solved],
       locked: "나를 흔드는 인연은 ███입니다.",
     },
     {
-      no: 4, title: "실천 전략",
+      no: 4, title: GRADE_REPORT_OUTLINE[4].title,
       hook: missing.length
         ? `${missing.map(o => `${o.ko}(${o.hanja})`).join("·")}가 빈 이 사주 — 무엇을 채우면 10년이 한 칸 트이는가`
         : "오행이 고른 이 사주 — 어디에 힘을 몰아야 10년이 한 칸 트이는가",
-      solved: ["지금 채워야 할 오행과 생활 습관", "흉살이 움직이는 해의 대처법", "10년 단위 로드맵과 올해의 한 가지"],
+      solved: [...GRADE_REPORT_OUTLINE[4].solved],
       locked: "지금 채워야 할 기운은 ███입니다.",
     },
   ];

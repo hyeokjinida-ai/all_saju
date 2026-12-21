@@ -1,0 +1,119 @@
+// 사주 등급 유료 결과지 v3 — 저장 형식.
+//
+// saju_results.interpretation_md 한 칸에 두 가지를 함께 담는다.
+//  1) 맨 앞 HTML 주석 안의 JSON(GradePaidResult) — 결과 화면이 읽는 정본
+//  2) 그 아래 사람이 읽는 마크다운(### n. 제목) — 공용 복구 장치(countPendingChapters·hasRealInterpretation)가
+//     이 부분으로 「아직 준비 중인 장」을 센다. 그래서 pending 장은 공용 자리표시(PENDING_CHAPTER_NOTE)를 그대로 쓴다.
+// 새 컬럼·마이그레이션이 필요 없다.
+import { PENDING_CHAPTER_NOTE } from "@/lib/saju/chapters";
+import type { GradeCard, GradePaidResult } from "./types";
+
+const OPEN = "<!--saju-grade-v3";
+const CLOSE = "-->";
+
+/** 결과 → 저장할 interpretation_md */
+export function serializeGradeResult(result: GradePaidResult): string {
+  // JSON 안에 「-->」가 생기면 주석이 끊긴다 — 유니코드 이스케이프로 막는다(JSON.parse 는 그대로 읽는다).
+  const json = JSON.stringify(result).replace(/-->/g, "--\\u003e");
+  return `${OPEN}\n${json}\n${CLOSE}\n\n${renderGradeResultMarkdown(result)}`;
+}
+
+/** 저장된 interpretation_md → 결과(없거나 다른 상품 형식이면 null) */
+export function parseGradeResult(md: string | null | undefined): GradePaidResult | null {
+  if (!md || !md.startsWith(OPEN)) return null;
+  const end = md.indexOf(`\n${CLOSE}`);
+  if (end < 0) return null;
+  try {
+    const v = JSON.parse(md.slice(OPEN.length, end).trim()) as GradePaidResult;
+    return v && v.version === "saju-grade-v3" && Array.isArray(v.parts) ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+export const isGradeResultMd = (md: string | null | undefined) => !!md && md.startsWith(OPEN);
+
+function cardLines(card: GradeCard | null): string[] {
+  if (!card) return [];
+  const L = [`> **${card.title}**`];
+  switch (card.kind) {
+    case "bars": card.rows.forEach(([l, v, n]) => L.push(`> ${l} ${v}점${n ? ` · ${n}` : ""}`)); break;
+    case "timeline": card.items.forEach((i) => L.push(`> ${i.when} · ${i.label}${i.state === "now" ? " ← 지금" : ""}`)); break;
+    case "years": card.items.forEach((i) => L.push(`> ${i.year}년${i.age != null ? `(${i.age}세)` : ""} · ${i.verdict}`)); break;
+    case "months12": L.push(`> ${card.items.map((i) => `${i.label} ${i.cls}`).join(" / ")}`); break;
+    case "sip5": card.items.forEach(([l, n, , note]) => L.push(`> ${l} ${n}개${note ? ` · ${note}` : ""}`)); break;
+    case "ohaeng5": L.push(`> ${card.items.map(([h, ko, n]) => `${ko}(${h}) ${n}`).join(" · ")}`); break;
+    case "sinsal": card.items.forEach(([k, n, m]) => L.push(`> [${k}] ${n} — ${m}`)); break;
+    case "roadmap3": card.items.forEach(([p, s, t]) => L.push(`> ${p} · ${s} · ${t}`)); break;
+    case "ilgan": L.push(`> ${card.hanja}(${card.ko}) · ${card.element} · ${card.strength} — ${card.line}`); break;
+    case "facts": card.rows.forEach(([l, v]) => L.push(`> ${l} · ${v}`)); break;
+    case "gauge": L.push(`> ${card.left} ← ${card.label}${card.level != null ? ` (${card.level}/${card.max})` : ""} → ${card.right}`); break;
+    case "versus": L.push(`> ${card.left.label} ${card.left.score} : ${card.right.label} ${card.right.score} → ${card.verdict}`); break;
+  }
+  if ("tip" in card && card.tip) L.push(`> ${card.tip}`);
+  return L;
+}
+
+const bold = (text: string, words: string[]) => words.reduce((t, w) => (w && t.includes(w) ? t.replace(w, `**${w}**`) : t), text);
+
+/** 사람이 읽는 마크다운(검수용 result.md · 메일·관리 화면 폴백) */
+export function renderGradeResultMarkdown(r: GradePaidResult): string {
+  const L: string[] = [];
+  L.push(`## 사주 등급 전체 풀이 — ${r.summary.person}`);
+  L.push("");
+  L.push(`${r.summary.typeName} · 원국 지표 ${r.summary.score}점 · 상위 ${r.summary.rankPercent}%`);
+  L.push("");
+  L.push("**바쁘면 여기만**");
+  for (const s of r.skim) L.push(`- ${s.label} — ${s.text} (${s.no}장)`);
+  L.push("");
+  L.push("### 들어가며");
+  for (const b of r.intro.bubbles) L.push(`- ${b.speaker === "dosa" ? "도사" : "손님"}: ${b.text}`);
+  L.push("");
+  L.push("**이 풀이 읽는 법**");
+  for (const h of r.intro.howto) L.push(`- ${h}`);
+  L.push("");
+  for (const s of r.secrets) {
+    L.push(`### 잠긴 풀이 · ${s.label} — ${s.title}`);
+    if (s.pending) { L.push(PENDING_CHAPTER_NOTE); L.push(""); continue; }
+    L.push(`> 도사: ${s.dosa}`);
+    L.push("");
+    L.push(s.body);
+    L.push("");
+    L.push(...cardLines(s.card));
+    L.push("");
+  }
+  for (const p of r.parts) {
+    L.push(`## ${p.hanja} ${p.title} — ${p.sub}`);
+    L.push("");
+    for (const c of p.chapters) {
+      L.push(`### ${c.no}. ${c.title}${c.star ? " ★ 꼭 읽어" : ""}`);
+      if (c.pending) { L.push(PENDING_CHAPTER_NOTE); L.push(""); continue; }
+      for (const b of c.bubbles) L.push(`- [칸${b.slot}] ${b.speaker === "dosa" ? "도사" : "손님"}: ${b.text}`);
+      L.push("");
+      L.push(...cardLines(c.card));
+      L.push("");
+      L.push(`==${c.one_line}==`);
+      L.push("");
+      L.push(`**도사의 직언** ${c.jikeon}`);
+      L.push("");
+      L.push("<details><summary>자세히 보기</summary>");
+      L.push("");
+      for (const para of c.detail) { L.push(bold(para, c.bold)); L.push(""); }
+      L.push("</details>");
+      L.push("");
+      L.push(`_${c.next}_`);
+      L.push("");
+    }
+  }
+  L.push("### 도사의 편지");
+  if (r.letter.pending) L.push(PENDING_CHAPTER_NOTE);
+  else {
+    L.push(r.letter.greeting);
+    L.push("");
+    L.push(r.letter.body);
+    L.push("");
+    L.push(`— ${r.letter.sign}`);
+  }
+  L.push("");
+  return L.join("\n");
+}
