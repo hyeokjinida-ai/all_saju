@@ -47,3 +47,7 @@ marketing/소재/짝얼굴/_원본/
 marketing/소재/짝얼굴/_합성/
 marketing/소재/짝얼굴/_앵커/
 marketing/소재/짝얼굴/_앵커_합성/
+
+.verify-temp-*/
+.local-data/
+.tmptmp-wealth/

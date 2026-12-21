@@ -11,6 +11,7 @@ import { publicEnv } from "@/lib/env";
 import { buildSangunPersonalPreview } from "@/lib/saju/sangun-personal-preview";
 import { buildSajuGrade, type SajuGrade } from "@/lib/saju/grade";
 import { buildGuisinReading, type GuisinReading } from "@/lib/saju/guisin";
+import { savePreviewChart } from "@/lib/saju/wealth-preview-store";
 
 // 무료 분석(⑥)용 — 명식 + 오행 + 영역별 점수까지(LLM 없이). 결제 후 상세 풀이는 별도.
 // 점수는 십성에서 파생되므로 만세력 16종 전체를 한 번에 받는다(호출 수는 1콜로 동일 — 한도 보호).
@@ -186,6 +187,10 @@ export async function POST(request: NextRequest) {
       } catch {
         // 풀이 조립 실패가 기존 명식·결제 응답을 막지 않게 한다.
       }
+    }
+    if (body.slug === "saju-grade" || body.slug === "saju-grade-wealth") {
+      await savePreviewChart({ input: { birthDate: body.birthDate, birthTime: body.timeUnknown ? null : body.birthTime,
+        timeUnknown: body.timeUnknown, gender: body.gender, calendar: body.calendar }, analysis, view });
     }
     return NextResponse.json({ ok: true, view, teaser, tokens, personal,
       ...(body.slug === "saju-grade" ? { grade } : {}),

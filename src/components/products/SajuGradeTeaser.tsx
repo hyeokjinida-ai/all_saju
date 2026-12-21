@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { PillarChart } from "@/components/saju/PillarChart";
 import { ELEMENT_META, type ResultView, type ElementKey } from "@/lib/saju/result-view";
@@ -9,7 +9,7 @@ import type { SajuGrade } from "@/lib/saju/grade";
 import type { ChartRow } from "@/lib/saju/teaser";
 import { formatKRW } from "@/lib/utils";
 import { SajuGradePackPicker } from "./SajuGradePackPicker";
-import { GRADE_PACK_NOTICE, gradeUpsellQuote, type GradePackSelection } from "@/lib/saju/grade-upsell";
+import { gradeUpsellQuote, type GradePackSelection } from "@/lib/saju/grade-upsell";
 import { track } from "@/lib/analytics";
 import styles from "./SajuGrade.module.css";
 
@@ -76,7 +76,6 @@ export function SajuGradeTeaser({ grade, loading, name, birthDate, price, compar
   const [showBar, setShowBar] = useState(false);
   const articleRef = useRef<HTMLElement>(null);
   const barRef = useRef<HTMLElement>(null);
-  const packStatusId = useId();
   const resultHeroRef = useRef<HTMLElement>(null);
   const resultTracked = useRef(false);
   useEffect(() => {
@@ -262,9 +261,8 @@ export function SajuGradeTeaser({ grade, loading, name, birthDate, price, compar
           <p className={styles.body}>사주에서 큰 기회는 보통 십 년에 한 번씩 돌아옵니다. 이번 기회를 놓치면 다음은 십 년 뒤입니다.</p>
           <p className={styles.timerPill}>1회 구매 · 결제 확인 후 해금</p>
           <p className={`mt-4 ${styles.body}`}><strong className="text-[24px] text-gold-bright">{formatKRW(shownPrice)}</strong> · 부가세 포함</p>
-          <button type="button" onClick={onBuyClick} disabled={pack} className={`mt-4 ${styles.cta}`}>
+          <button type="button" onClick={onBuyClick} className={`mt-4 ${styles.cta}`}>
             {showUpsell ? `${person}님 사주 등급${pack ? " + 재물운 함께 받기" : " 전체 풀이"}` : `${person}님, 정통 사주 풀이 열기`} <span aria-hidden="true">→</span></button>
-          {pack && <p className={styles.packBlocked}>{GRADE_PACK_NOTICE}</p>}
         </div>
       </section>
 
@@ -308,7 +306,6 @@ export function SajuGradeTeaser({ grade, loading, name, birthDate, price, compar
       {mounted && showBar && createPortal(<>
         <div aria-hidden="true" data-saju-sticky-spacer style={{ height: barH }} />
         <aside ref={barRef} className={`world-sangun ${styles.stickyBuy}`} aria-label="전체 풀이 구매 고정바" data-saju-sticky={showUpsell ? packSelection : "single"}>
-          {pack && <p id={packStatusId} className={styles.packBlocked}>{GRADE_PACK_NOTICE}</p>}
           <div className={styles.stickyTimer}>1회 구매 · 결제 확인 전 잠금 유지</div>
           <div className={styles.stickyRow}>
             <div className={styles.stickyPrice}>
@@ -316,7 +313,7 @@ export function SajuGradeTeaser({ grade, loading, name, birthDate, price, compar
               <strong>{formatKRW(shownPrice)}</strong>
               {shownDiscount > 0 && <em>{shownDiscount}%↓</em>}
             </div>
-            <button type="button" onClick={onBuyClick} disabled={pack} aria-describedby={pack ? packStatusId : undefined}
+            <button type="button" onClick={onBuyClick}
               className={styles.stickyBtn}>{showUpsell ? pack ? "재물운 함께 받기" : "사주 등급 전체 풀이" : "지금 받기"} <span aria-hidden="true">→</span></button>
           </div>
         </aside>

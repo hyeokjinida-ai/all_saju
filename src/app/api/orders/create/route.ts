@@ -8,7 +8,8 @@ import { GATE_COOKIE } from "@/lib/gate-experiment";
 import { DETAIL_COOKIE } from "@/lib/detail-experiment";
 import { recordGateOrder } from "@/lib/gate-order-attribution";
 import { capturePurchaseContext } from "@/lib/purchase-tracking";
-import { GRADE_PACK_NOTICE, gradeUpsellQuote, isGradePackRequest } from "@/lib/saju/grade-upsell";
+import { gradeRequestQuote, GRADE_SINGLE_SKU } from "@/lib/saju/grade-upsell";
+import { createPreviewOrder, previewEnabled, readPreviewChart, wealthInputSchema, PREVIEW_COOKIE } from "@/lib/saju/wealth-preview-store";
 
 const bodySchema = z.object({
   productId: z.string().uuid(),
@@ -42,9 +43,26 @@ export async function POST(request: NextRequest) {
     } });
   };
   const rawBody: unknown = await request.json().catch(() => null);
-  if (isGradePackRequest(rawBody, request.url)) {
-    return respond({ code: "SAJU_GRADE_PACK_UNAVAILABLE", error: GRADE_PACK_NOTICE,
-      quote: gradeUpsellQuote("wealth") }, 409);
+  const quote = gradeRequestQuote(rawBody, request.url);
+  if (quote) {
+    if (quote.conflict) return respond({ code: "SKU_CONFLICT", error: "상품 선택을 다시 확인해 주세요." }, 400);
+    const raw = rawBody && typeof rawBody === 'object' ? rawBody as Record<string, unknown> : {};
+    if (raw.displayedAmount !== quote.price) {
+      return respond({ code: "PRICE_MISMATCH", error: "금액이 변경되었어요. 새 금액을 확인해 주세요.", quote }, 409);
+    }
+    if (previewEnabled()) {
+      const input = wealthInputSchema.safeParse(raw);
+      if (!input.success) return respond({ error: "생년월일과 시각을 확인해 주세요." }, 400);
+      const snapshot = await readPreviewChart(input.data);
+      if (!snapshot) return respond({ error: "먼저 명식을 분석해 주세요." }, 409);
+      const order = await createPreviewOrder(snapshot, quote.sku, quote.price, request.cookies.get(PREVIEW_COOKIE)?.value);
+      const response = respond({ orderId: order.id, amount: order.amount, preview: true,
+        redirect: quote.sku === "saju-grade-wealth" ? `/results/wealth/${order.id}` : '/mypage/orders?preview=1' });
+      response.cookies.set(PREVIEW_COOKIE, order.owner, { httpOnly: true, sameSite: "lax", secure: request.nextUrl.protocol === 'https:', path: '/', maxAge: 86400 });
+      return response;
+    }
+    // Production fulfillment is deliberately not enabled by an unapplied migration.
+    if (quote.sku !== GRADE_SINGLE_SKU) return respond({ code: "CHECKOUT_NOT_CONFIGURED", error: "현재 결제 접수를 받지 않아요." }, 503);
   }
   const parsed = bodySchema.safeParse(rawBody);
   if (!parsed.success) {

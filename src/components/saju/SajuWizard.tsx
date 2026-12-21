@@ -27,7 +27,9 @@ import type { SajuTeaser } from "@/lib/saju/teaser";
 import type { SajuGrade } from "@/lib/saju/grade";
 import { SajuGradeTeaser } from "@/components/products/SajuGradeTeaser";
 import { useGradeUpsell } from "@/lib/use-grade-upsell";
-import { GRADE_PACK_NOTICE, GRADE_UPSELL_CATALOG, type GradePackSelection } from "@/lib/saju/grade-upsell";
+import { GRADE_PACK_SKU, GRADE_UPSELL_CATALOG, type GradePackSelection } from "@/lib/saju/grade-upsell";
+import { isSupabaseConfigured } from "@/lib/env";
+import { WealthPreviewPay } from "@/components/products/WealthPreviewPay";
 import gradeStyles from "@/components/products/SajuGrade.module.css";
 import { GuisinSajuTeaser } from "@/components/products/GuisinSajuTeaser";
 import type { GuisinReading } from "@/lib/saju/guisin";
@@ -539,19 +541,18 @@ export function SajuWizard({
     && price === GRADE_UPSELL_CATALOG.saju.price && compareAtPrice === GRADE_UPSELL_CATALOG.saju.compareAtPrice);
   const gradeUpsellActive = productSlug === "saju-grade" && gradeUpsellVariant === "variant";
   const [gradePackSelection, setGradePackSelection] = useState<GradePackSelection>("saju");
-  const gradePackBlocked = gradeUpsellActive && gradePackSelection === "wealth";
+  const gradePreview = productSlug === "saju-grade" && !isSupabaseConfigured();
   useEffect(() => {
-    if (!payOpen) return;
+    if (!payOpen || gradePreview) return;
     void import("@/lib/toss/client").then(client => client.preloadPaymentSdk()).catch(() => {});
-  }, [payOpen]);
+  }, [payOpen, gradePreview]);
   // 인라인은 실제 결제 칸(#pay-panel), 팝업은 여기에서 별도로 센다.
   // 한쪽만 세면 팝업 전환 뒤 pay_view 가 통째로 사라져 퍼널이 끊긴다.
   const openPaySheet = useCallback(() => {
-    if (gradePackBlocked) { toast.info(GRADE_PACK_NOTICE); return; }
     setPayOpen(true);
     if (productSlug === "saju-grade") track("grade_checkout", { slug: productSlug });
     track("pay_view", { slug: productSlug, via: "sheet" });
-  }, [productSlug, gradePackBlocked]);
+  }, [productSlug]);
   // 직녀 전용 이메일 화면(확인 → 이메일 → 티저). 단계 인덱스를 늘리지 않는다 —
   // STEPS 배열을 건드리면 산군·존댓말 4종의 건너뛰기 계산이 통째로 밀린다.
   const [emailGate, setEmailGate] = useState(false);
@@ -1144,7 +1145,6 @@ export function SajuWizard({
 
   // 단일 상품 주문 생성 → 결제 (회원=계정 수령 / 비회원=이메일 수령)
   async function createOrder() {
-    if (gradePackBlocked) { toast.info(GRADE_PACK_NOTICE); return; }
     if (orderCreationLockRef.current) return;
     if (!form.birthDate) {
       toast.error("생년월일을 입력해 주세요");
@@ -1374,7 +1374,7 @@ export function SajuWizard({
         </button>
         <p className={gradeStyles.formPrivacy}>입력하신 정보는 사주 풀이에만 사용돼요.</p>
       </form>}
-      <PaySheet open={payOpen && !gradePackBlocked} onClose={() => {
+      <PaySheet open={payOpen} onClose={() => {
         try {
           track("pay_close", { slug: productSlug, email_started: guestEmail.length > 0,
             email_valid: guestEmailValid, value: effectivePrice });
@@ -1383,7 +1383,11 @@ export function SajuWizard({
       }} dark={true} sangun={false}
         totalDiscount={checkoutSummary(selected.price, selected.compareAtPrice, isLoggedIn).totalDiscount}
         busy={submitting}>
-        {renderPayPanel()}
+        {gradePreview ? <WealthPreviewPay sku={gradePackSelection === "wealth" ? GRADE_PACK_SKU : "saju-grade"}
+          input={{ birthDate: form.birthDate, birthTime: form.birthTime, timeUnknown: form.timeUnknown,
+            gender: form.gender === "male" ? "male" : "female", calendar: form.calendar === "lunar" ? "lunar" : "solar" }} />
+          : gradePackSelection === "wealth" ? <div className="p-5 text-bone space-y-4"><p>사주 등급 + 재물운 사주 · 44,800원</p><p>현재 결제 접수를 받지 않아요.</p></div>
+          : renderPayPanel()}
       </PaySheet>
     </div>;
   }
