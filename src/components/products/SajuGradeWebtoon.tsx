@@ -475,9 +475,10 @@ export function SajuGradeWebtoon({
 
   const u = (v: number) => `calc(var(--wt-u) * ${v})`;
   const bubblePos = (b: WtBubbleGeom, cutH: number): CSSProperties => {
-    const style: CSSProperties = { width: u(b.w) };
+    const style: CSSProperties = {};
     if (b.horiz === "left") style.left = u(b.x);
     else if (b.horiz === "right") style.right = u(390 - b.x - b.w);
+    else { style.left = "50%"; style.transform = "translateX(-50%)"; style.minWidth = u(b.w); }
     if (b.vert === "top") style.top = u(b.y);
     else style.bottom = u(cutH - b.y - b.h);
     return style;
