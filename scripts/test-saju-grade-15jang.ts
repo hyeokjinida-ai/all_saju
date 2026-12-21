@@ -1,0 +1,239 @@
+// 사주 등급 15장(v3) — 공용 주문 흐름 시험. 돈·DB·네트워크를 쓰지 않는다.
+// 실행: node node_modules/tsx/dist/cli.mjs scripts/test-saju-grade-15jang.ts
+//
+// 보는 것
+//  1. 가짜 AI로 「결제 → 결과 생성 → 저장」(buildAndSaveGradePaid, 가짜 DB): 들어가며 1 + 잠긴 풀이 4 + 15장
+//     · 장 제목 = 무료 잠긴 목차(GRADE_REPORT_OUTLINE) · 장마다 최소 분량 · 금지어 0 · 사실 밖 숫자 0 · pending 0
+//     · 첫 응답에 일부러 넣은 틀린 숫자가 「다시 쓰기」로 빠지는지 · 호출 12회 이하 · 토큰 기록
+//  2. 늘 망가진 AI → 호출 한도 안에서 멈추고 저장하지 않는다(결제 화면 「보류」로)
+//  3. ★ 장(4장)만 비면 저장하지 않는다
+//  4. 저장 형식 왕복(JSON 주석 + 마크다운) · `-->` 가 글에 있어도 안 깨짐 · pending 셈
+//  5. 구매 신호 행(purchase_tracking 트리거가 만드는 행 모양) → 브라우저 영수증·서버 이벤트가 24,900/34,900 · content_ids saju-grade
+//  6. 주문 API: 스위치 꺼짐 404 · 다른 사이트 403 · 잘못된 입력 400 (DB 앞에서 끝남) · 값은 서버가 정함
+import assert from "node:assert/strict";
+import fs from "node:fs";
+
+// ── DB·네트워크 차단 ──
+process.env.NEXT_PUBLIC_SUPABASE_URL = "https://YOUR_PROJECT.supabase.co";
+process.env.SUPABASE_SECRET_KEY = "placeholder";
+process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = "placeholder";
+process.env.NEXT_PUBLIC_SITE_URL = "http://localhost:3000";
+process.env.NEXT_PUBLIC_TOSS_CLIENT_KEY = "test_ck_placeholder";
+delete process.env.NEXT_PUBLIC_SAJU_GRADE_15JANG;
+globalThis.fetch = (async (input: unknown) => {
+  throw new Error(`시험 중 네트워크 호출 차단: ${String(input)}`);
+}) as typeof fetch;
+
+type Row = Record<string, unknown>;
+/** saju_results 한 표만 흉내 내는 가짜 service client — save.ts 가 부르는 모양만. */
+function fakeService() {
+  const rows: Row[] = [];
+  let seq = 0;
+  const from = (table: string) => {
+    assert.equal(table, "saju_results", `예상 밖 표: ${table}`);
+    const filters: [string, unknown][] = [];
+    let op: "select" | "upsert" | "update" = "select";
+    let payload: Row = {};
+    const match = (r: Row) => filters.every(([k, v]) => r[k] === v);
+    const api = {
+      select: () => api,
+      eq: (k: string, v: unknown) => { filters.push([k, v]); return api; },
+      maybeSingle: async () => ({ data: rows.find(match) ?? null, error: null }),
+      upsert: (obj: Row) => { op = "upsert"; payload = obj; return api; },
+      update: (obj: Row) => { op = "update"; payload = obj; return api; },
+      single: async () => {
+        assert.equal(op, "upsert");
+        const hit = rows.find((r) => r.order_id === payload.order_id && r.product_slug === payload.product_slug);
+        if (hit) { Object.assign(hit, payload); return { data: { id: hit.id }, error: null }; }
+        const row = { id: `res_${++seq}`, ...payload };
+        rows.push(row);
+        return { data: { id: row.id }, error: null };
+      },
+      then: (resolve: (v: unknown) => void) => {
+        assert.equal(op, "update");
+        rows.filter(match).forEach((r) => Object.assign(r, payload));
+        resolve({ error: null });
+      },
+    };
+    return api;
+  };
+  return { rows, client: { from } as never };
+}
+
+async function main() {
+  const { ganjiToMyeongsik } = await import("../src/lib/saju/saju-api");
+  const { buildResultView } = await import("../src/lib/saju/result-view");
+  const { buildSajuGrade } = await import("../src/lib/saju/grade");
+  const { GRADE_REPORT_OUTLINE } = await import("../src/lib/saju/grade-reading");
+  const { countPendingChapters } = await import("../src/lib/saju/chapters");
+  const { buildAndSaveGradePaid } = await import("../src/lib/saju-grade/paid/save");
+  const { buildGradeFacts, factsBlock } = await import("../src/lib/saju-grade/paid/facts");
+  const { generateGradePaidResult } = await import("../src/lib/saju-grade/paid/generate");
+  const { parseGradeResult, serializeGradeResult, isGradeResultMd, renderGradeResultMarkdown } = await import("../src/lib/saju-grade/paid/markdown");
+  const { mockGradeLlm } = await import("../src/lib/saju-grade/paid/mock");
+  const { BANNED, LIMITS, chapterChars, numberBook, strayNumbers } = await import("../src/lib/saju-grade/paid/check");
+  const { STAR_CHAPTERS } = await import("../src/lib/saju-grade/paid/outline");
+  const { GRADE_PAID_SLUG } = await import("../src/lib/saju-grade/shared-flow");
+  type LlmFn = import("../src/lib/saju-grade/paid/generate").LlmFn;
+
+  const analysis = JSON.parse(fs.readFileSync("scripts/fixtures/saju-grade-15jang-analysis.json", "utf8"));
+  const myeongsik = ganjiToMyeongsik(analysis);
+  assert.ok(myeongsik, "시험 명식");
+  const input = { name: "검수", birth_date: "1993-04-17", birth_time: "14:20", time_unknown: false, calendar: "solar" as const, gender: "female" as const, concerns: [] };
+  const NOW = new Date("2026-12-22T12:00:00+09:00");
+  const chart = { myeongsik: myeongsik!, rawAnalysis: analysis };
+
+  // save.ts 와 같은 계산으로 사실 묶음(숫자 대조 기준)을 다시 만든다
+  const view = buildResultView({ myeongsik: myeongsik!, rawAnalysis: analysis, name: input.name, birthDate: input.birth_date, birthTime: input.birth_time,
+    timeUnknown: false, gender: input.gender, calendar: input.calendar, concerns: [], showScores: true, showDaeun: false });
+  const grade = buildSajuGrade({ analysis, view, name: input.name, gender: input.gender, birthDate: input.birth_date, birthTime: input.birth_time, calendar: input.calendar });
+  const facts = buildGradeFacts({ analysis, grade, input: { name: input.name, birthDate: input.birth_date, birthTime: input.birth_time, timeUnknown: false, gender: input.gender, calendar: input.calendar }, now: NOW });
+  const book = numberBook(factsBlock(facts));
+
+  // ── 1. 가짜 AI 정상 흐름 ──
+  let calls = 0;
+  const base = mockGradeLlm();
+  const counted: LlmFn = async (req) => { calls++; return base(req); };
+  const db = fakeService();
+  const out = await buildAndSaveGradePaid({ service: db.client, orderUuid: "order-uuid-1", input, chart, llm: counted, now: NOW });
+  assert.ok(out.ok, `저장 실패: ${JSON.stringify(out)}`);
+  assert.equal(out.ok && out.pending, 0, "pending 0");
+  assert.ok(calls <= 12, `호출 ${calls}회 > 12`);
+  assert.equal(db.rows.length, 1);
+  const row = db.rows[0];
+  assert.equal(row.product_slug, GRADE_PAID_SLUG);
+  assert.equal(row.order_id, "order-uuid-1");
+  assert.ok((row.prompt_tokens as number) > 0 && (row.completion_tokens as number) > 0, "손익 표 토큰 기록");
+  const md = row.interpretation_md as string;
+  assert.ok(isGradeResultMd(md));
+  assert.equal(countPendingChapters(md), 0);
+  const r = parseGradeResult(md)!;
+  assert.ok(r, "저장본 읽기");
+  assert.equal(r.version, "saju-grade-v3");
+  assert.equal(r.dosa, "m", "여자 손님 → 남자 도사");
+
+  // 1 + 4 + 15
+  assert.ok(r.intro.bubbles.length >= 2 && !r.intro.pending, "들어가며");
+  assert.equal(r.secrets.length, 4);
+  assert.deepEqual(r.secrets.map((s) => s.key), ["ilgan", "ohaeng", "sinsal", "sipseong"]);
+  const chapters = r.parts.flatMap((p) => p.chapters);
+  assert.equal(chapters.length, 15);
+  // 장 제목 = 무료에서 잠겨 보인 목차 그대로
+  assert.deepEqual(chapters.map((c) => c.title), GRADE_REPORT_OUTLINE.flatMap((p) => [...p.solved]));
+  assert.deepEqual(r.parts.map((p) => p.title), GRADE_REPORT_OUTLINE.map((p) => p.title));
+  assert.deepEqual(chapters.filter((c) => c.star).map((c) => c.no), [...STAR_CHAPTERS]);
+  assert.deepEqual(r.skim.map((s) => s.no), [4, 5, 15]);
+  assert.ok(r.letter.body.length > 0 && !r.letter.pending);
+
+  const allText: string[] = [...r.skim.map((s) => s.text), ...r.intro.bubbles.map((b) => b.text), ...r.secrets.flatMap((s) => [s.dosa, s.body]), r.letter.body];
+  for (const c of chapters) {
+    assert.ok(!c.pending, `${c.no}장 pending`);
+    assert.ok(c.bubbles.length >= LIMITS.bubbles[0] && c.bubbles.length <= LIMITS.bubbles[1], `${c.no}장 말풍선 수`);
+    for (const b of c.bubbles) assert.ok(b.text.length <= LIMITS.bubble.max, `${c.no}장 말풍선 ${b.text.length}자`);
+    assert.ok(c.bubbles.some((b) => b.speaker === "guest"), `${c.no}장 손님 반응`);
+    assert.ok(c.one_line.length > 0 && c.jikeon.length > 0 && c.next.length > 0, `${c.no}장 빈 칸`);
+    assert.ok(c.detail.join("").split("**").join("").length >= LIMITS.detail.min, `${c.no}장 자세히 보기 최소 분량`);
+    assert.ok(chapterChars(c) >= 300, `${c.no}장 최소 분량(${chapterChars(c)}자)`);
+    for (const w of c.bold) assert.ok(c.detail.join("").includes(w), `${c.no}장 굵게 「${w}」가 본문에 그대로`);
+    assert.ok(c.card, `${c.no}장 계산 카드`);
+    allText.push(...c.bubbles.map((b) => b.text), c.one_line, c.jikeon, ...c.detail, c.next);
+  }
+  const joined = allText.join("\n");
+  const banned = BANNED.filter((w) => joined.includes(w));
+  assert.deepEqual(banned, [], "금지어 0");
+  const stray = allText.flatMap((t) => strayNumbers(t, book));
+  assert.deepEqual(stray, [], "사실 밖 숫자 0");
+  assert.ok(!joined.includes("13개월"), "일부러 넣은 틀린 숫자가 다시 쓰기로 빠졌다");
+  assert.ok((r.qa?.rewrites ?? 0) >= 1, "다시 쓰기가 돌았다");
+
+  // 같은 주문을 다시 만들어도 행은 하나(upsert)
+  const again = await buildAndSaveGradePaid({ service: db.client, orderUuid: "order-uuid-1", input, chart, llm: mockGradeLlm(), now: NOW });
+  assert.ok(again.ok);
+  assert.equal(db.rows.length, 1, "같은 주문 = 같은 결과 행");
+  console.log(`1 ✓ 가짜 AI 흐름 — 호출 ${calls}회 · 다시 쓴 장 ${r.qa?.rewrites} · ${r.qa?.chars}자 · pending 0`);
+
+  // ── 2. 늘 망가진 AI ──
+  let badCalls = 0;
+  const broken: LlmFn = async () => { badCalls++; return { text: "죄송합니다", provider: "mock", model: "mock", usage: { prompt: 10, cached: 0, completion: 2 } }; };
+  const db2 = fakeService();
+  const bad = await buildAndSaveGradePaid({ service: db2.client, orderUuid: "order-uuid-2", input, chart, llm: broken, now: NOW });
+  assert.equal(bad.ok, false);
+  assert.equal(!bad.ok && bad.reason, "llm");
+  assert.ok(badCalls <= 12, `망가진 AI 호출 ${badCalls}회 > 12`);
+  assert.equal(db2.rows.length, 0, "보류 — 저장하지 않는다");
+  const before = badCalls;
+  const gen = await generateGradePaidResult({ facts, llm: broken, maxCalls: 12 });
+  assert.ok(gen.stats.calls <= 12 && badCalls - before <= 12);
+  assert.equal(countPendingChapters(renderGradeResultMarkdown(gen.result)) >= 15, true, "빈 장은 pending 표시로 남는다");
+  console.log(`2 ✓ 망가진 AI — 호출 ${before}회에서 멈추고 보류`);
+
+  // ── 3. ★ 4장만 비면 보류 ──
+  const inner = mockGradeLlm();
+  const no4: LlmFn = async (req) => {
+    const res = await inner(req);
+    const j = JSON.parse(res.text);
+    if (Array.isArray(j.chapters)) j.chapters = j.chapters.filter((c: { no: number }) => c.no !== 4);
+    return { ...res, text: JSON.stringify(j) };
+  };
+  const db3 = fakeService();
+  const core = await buildAndSaveGradePaid({ service: db3.client, orderUuid: "order-uuid-3", input, chart, llm: no4, now: NOW });
+  assert.equal(core.ok, false);
+  assert.match(!core.ok ? core.detail ?? "" : "", /★ 4/);
+  assert.equal(db3.rows.length, 0);
+  console.log("3 ✓ ★ 장이 비면 보류");
+
+  // ── 4. 저장 형식 왕복 ──
+  const tricky = { ...r, letter: { ...r.letter, body: `${r.letter.body} 화살표 --> 도 그대로.` } };
+  const back = parseGradeResult(serializeGradeResult(tricky));
+  assert.deepEqual(back, tricky, "JSON 주석 왕복");
+  assert.equal(parseGradeResult("## 옛 결과지\n본문"), null);
+  const withPending = { ...r, parts: r.parts.map((p) => ({ ...p, chapters: p.chapters.map((c) => (c.no === 7 ? { ...c, pending: true } : c)) })) };
+  assert.equal(countPendingChapters(serializeGradeResult(withPending)), 1, "pending 장 셈(복구 크론이 다시 잡는다)");
+  console.log("4 ✓ 저장 형식 왕복 · pending 셈");
+
+  // ── 5. 구매 신호 행 ──
+  const { receiptFor, buildMetaEvent } = await import("../src/lib/purchase-tracking");
+  const paidAt = new Date(Date.now() - 20_000).toISOString();
+  for (const amount of [24900, 34900]) {
+    // purchase_tracking 트리거(0015)가 orders 승인 순간 만드는 행 모양 — amount·product_slug 는 orders·products 에서 온다
+    const trackingRow = {
+      order_id: "order-uuid-1", public_order_id: "ord_test123", event_id: "evt_test_1", amount, product_slug: GRADE_PAID_SLUG,
+      paid_at: paidAt, state: "pending", last_error: null, attempts: 0,
+      context: { environment: "production", visitor: "0b8f3c1e-2d4a-4b6c-8e0f-1a2b3c4d5e6f", fbp: "fb.1.1734800000000.123456789" },
+    } as unknown as Parameters<typeof receiptFor>[0];
+    const receipt = receiptFor(trackingRow)!;
+    assert.ok(receipt, "브라우저 영수증");
+    assert.equal(receipt.value, amount);
+    assert.equal(receipt.slug, "saju-grade");
+    assert.equal(receipt.eventId, "evt_test_1");
+    const ev = buildMetaEvent(trackingRow)!;
+    assert.equal(ev.event_name, "Purchase");
+    assert.equal(ev.event_id, receipt.eventId, "브라우저·서버 같은 이벤트 ID");
+    assert.equal(ev.custom_data.value, amount);
+    assert.deepEqual(ev.custom_data.content_ids, ["saju-grade"]);
+    assert.equal(ev.custom_data.currency, "KRW");
+  }
+  console.log("5 ✓ 구매 신호 행 — 24,900 / 34,900 · content_ids saju-grade · 같은 이벤트 ID");
+
+  // ── 6. 주문 API(DB 앞에서 끝나는 길만) ──
+  const { NextRequest } = await import("next/server");
+  const { POST } = await import("../src/app/api/saju-grade/order/route");
+  const req = (body: unknown, origin = "http://localhost:3000") => new NextRequest("http://localhost:3000/api/saju-grade/order", {
+    method: "POST", body: JSON.stringify(body), headers: { origin, host: "localhost:3000", "content-type": "application/json" },
+  });
+  const okBody = { input: { name: "검수", birthDate: "1993-04-17", birthTime: "14:20", timeUnknown: false, gender: "female", calendar: "solar" }, email: "qa@example.com" };
+  assert.equal((await POST(req(okBody))).status, 404, "스위치 꺼짐 → 404 (지금과 같음)");
+  process.env.NEXT_PUBLIC_SAJU_GRADE_15JANG = "1";
+  assert.equal((await POST(req(okBody, "https://evil.example"))).status, 403, "다른 사이트");
+  assert.equal((await POST(req({ ...okBody, email: "x" }))).status, 400, "잘못된 이메일");
+  assert.equal((await POST(req({ ...okBody, couponToken: "forged" }))).status, 403, "위조 쿠폰");
+  delete process.env.NEXT_PUBLIC_SAJU_GRADE_15JANG;
+  const { gradePriceFor, issueGradeCoupon } = await import("../src/lib/saju-grade/coupon");
+  assert.equal((gradePriceFor(undefined) as { amount: number }).amount, 34900);
+  assert.equal((gradePriceFor(issueGradeCoupon().token) as { amount: number }).amount, 24900);
+  console.log("6 ✓ 주문 API — 꺼짐 404 · 403 · 400 · 위조 쿠폰 403 · 값 34,900/24,900 서버 결정");
+
+  console.log("\nPASS test-saju-grade-15jang");
+}
+
+main().catch((e) => { console.error(e instanceof Error ? (e.stack ?? e.message) : e); process.exitCode = 1; });

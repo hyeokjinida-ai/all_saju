@@ -25,6 +25,9 @@ import {
   type SajuAnalysisResponse,
 } from "@/lib/saju/saju-api";
 import { computePrescription } from "@/lib/saju/prescription";
+import { GradePaidResult } from "@/components/saju-grade/GradePaidResult";
+import { parseGradeResult } from "@/lib/saju-grade/paid/markdown";
+import { GRADE_PAID_SLUG } from "@/lib/saju-grade/shared-flow";
 
 export const metadata = { title: "결과지" };
 
@@ -59,6 +62,19 @@ export default async function ResultPage({
     const { data: { user } } = await (await createClient()).auth.getUser();
     if (!user) redirect(`/login?redirect=${encodeURIComponent(`/results/${resultId}`)}`);
     if (user.id !== ownerId) notFound();
+  }
+
+  // 사주 등급 유료 결과지(v3 웹툰형) — 전용 조판. 저장 JSON 을 못 읽으면(손상·옛 형식) 아래 공용 화면이 마크다운으로 보여 준다.
+  // 무료에서 이어진 손님이라 다른 상품 목록·추가질문권은 붙이지 않는다 — 업셀은 편지 다음 W13 자리 하나.
+  if ((result as { product_slug?: string | null }).product_slug === GRADE_PAID_SLUG) {
+    const grade = parseGradeResult(result.interpretation_md);
+    if (grade) {
+      return (
+        <div style={{ minHeight: "100vh", width: "100%", background: "#0F0F12" }}>
+          <GradePaidResult result={grade} />
+        </div>
+      );
+    }
   }
   // 패키지 주문은 한 주문에 결과지가 여러 장이다 — 이 결과지가 '어느 상품의 것인지'는
   // 주문의 상품(=패키지)이 아니라 결과지 행의 product_slug 가 정답이다.

@@ -9,30 +9,41 @@
 // 지금은 새 컷이 없어 전부 무료 웹툰 컷을 임시로 넣었다(2026-12-22).
 
 export type ArtRef = string;
-export type ChapterArt = { cover: ArtRef; panels: [ArtRef, ArtRef, ArtRef] };
+/**
+ * 장 하나의 그림 — 화면 위에서 아래 순서(W5 v3 시안 `export_v3/1N_N장.png`).
+ *  - cover  : 장 표지 컷. 어두운 띠(第 N 章 + 제목) 아래에 깔리고, 말풍선 slot 1 이 이 위에 얹힌다.
+ *  - scenes : 말풍선 칸 slot 2 · slot 3 의 도사 컷.
+ * 소품 칸은 두지 않는다(대장 12/22 — 세로를 줄이려고). 장 틀: 표지+말풍선 → 말풍선 칸 2개 → 계산 카드 → 한 줄 → 직언 → 자세히 → 예고.
+ */
+export type ChapterArt = { cover: ArtRef; scenes: [ArtRef, ArtRef] };
 
-/** 1~15장. cover = 장 표지(어두운 띠 옆 도사 컷), panels = 말풍선 장면 칸 1·2·3(slot 번호와 같다). */
+/** 1~15장. 지금은 전부 무료 웹툰 v11 컷 재사용 — 새 컷이 오면 값만 바꾼다. */
 export const CHAPTER_ART: Record<number, ChapterArt> = {
-  1: { cover: "55", panels: ["02", "05", "08"] },
-  2: { cover: "16", panels: ["09", "10", "11"] },
-  3: { cover: "13", panels: ["12", "14", "15"] },
-  4: { cover: "45", panels: ["17", "18", "19"] },
-  5: { cover: "24", panels: ["20", "21", "22"] },
-  6: { cover: "03", panels: ["25", "26", "27"] },
-  7: { cover: "59", panels: ["28", "30", "31"] },
-  8: { cover: "04", panels: ["32", "33", "34"] },
-  9: { cover: "29", panels: ["36", "37", "38"] },
-  10: { cover: "35", panels: ["40", "41", "42"] },
-  11: { cover: "46", panels: ["43", "44", "47"] },
-  12: { cover: "54", panels: ["48", "49", "53"] },
-  13: { cover: "50", panels: ["56", "57", "58"] },
-  14: { cover: "39", panels: ["60", "07", "06"] },
-  15: { cover: "51", panels: ["23", "52", "61"] },
+  1: { cover: "55", scenes: ["02", "05"] },
+  2: { cover: "16", scenes: ["09", "10"] },
+  3: { cover: "13", scenes: ["12", "14"] },
+  4: { cover: "45", scenes: ["17", "18"] },
+  5: { cover: "24", scenes: ["20", "21"] },
+  6: { cover: "03", scenes: ["25", "26"] },
+  7: { cover: "59", scenes: ["28", "30"] },
+  8: { cover: "04", scenes: ["32", "33"] },
+  9: { cover: "29", scenes: ["36", "37"] },
+  10: { cover: "35", scenes: ["40", "41"] },
+  11: { cover: "46", scenes: ["43", "44"] },
+  12: { cover: "54", scenes: ["48", "49"] },
+  13: { cover: "50", scenes: ["56", "57"] },
+  14: { cover: "39", scenes: ["60", "07"] },
+  15: { cover: "51", scenes: ["23", "52"] },
 };
 
-export const INTRO_ART: ChapterArt = { cover: "01", panels: ["01", "02", "05"] };
+/** 맨 위 히어로(「다 열었어」) 도사 컷 */
+export const HERO_ART: ArtRef = "01";
+/** 들어가며 — 말풍선 slot 1 은 cover, slot 2 는 scenes[0] */
+export const INTRO_ART: ChapterArt = { cover: "02", scenes: ["05", "08"] };
+/** 잠긴 풀이 4종 머리 컷 */
 export const SECRETS_ART: ArtRef = "62";
-export const LETTER_ART: [ArtRef, ArtRef] = ["63", "64"];
+/** 도사의 편지 컷 */
+export const LETTER_ART: ArtRef = "63";
 
 /** 그림 경로. dosa = "m"(남자 도사) | "f"(여자 도사). */
 export function artSrc(ref: ArtRef, dosa: "m" | "f"): string {

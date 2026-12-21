@@ -1,0 +1,23 @@
+// 사주 등급 유료 결과지(v3) 미리보기 — 개발 전용. 운영 빌드에서는 404.
+// fixtures/ = W10 시험 생성 3명분(D:\saju_w10\시험생성\*\result.json 사본, 가명 「검수」).
+//   ?p=a 여성 1993 · ?p=b 남성 1986(여자 도사, 잠긴 풀이 1칸 pending) · ?p=c 시간 모름 1978
+import { notFound } from "next/navigation";
+import { GradePaidResult } from "@/components/saju-grade/GradePaidResult";
+import type { GradePaidResult as Result } from "@/lib/saju-grade/paid/types";
+import a from "./fixtures/a.json";
+import b from "./fixtures/b.json";
+import c from "./fixtures/c.json";
+
+export const dynamic = "force-dynamic";
+const SAMPLES: Record<string, Result> = { a: a as unknown as Result, b: b as unknown as Result, c: c as unknown as Result };
+
+export default async function DevSajuGradeResult({ searchParams }: { searchParams: Promise<{ p?: string }> }) {
+  if (process.env.NODE_ENV !== "development") notFound();
+  const { p } = await searchParams;
+  const result = SAMPLES[p ?? "a"] ?? SAMPLES.a;
+  return (
+    <div style={{ minHeight: "100vh", background: "#0F0F12" }}>
+      <GradePaidResult result={result} />
+    </div>
+  );
+}

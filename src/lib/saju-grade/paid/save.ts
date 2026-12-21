@@ -8,7 +8,7 @@ import type { Myeongsik } from "@/lib/saju/manseryeok";
 import { buildResultView } from "@/lib/saju/result-view";
 import type { SajuAnalysisResponse } from "@/lib/saju/saju-api";
 import { buildGradeFacts } from "./facts";
-import { generateGradePaidResult, mergeGradeResults } from "./generate";
+import { generateGradePaidResult, mergeGradeResults, type LlmFn } from "./generate";
 import { parseGradeResult, serializeGradeResult } from "./markdown";
 import { STAR_CHAPTERS } from "./outline";
 
@@ -35,6 +35,9 @@ export async function buildAndSaveGradePaid(args: {
   input: InputRow;
   chart: { myeongsik: Myeongsik; rawAnalysis: unknown };
   allowPartial?: boolean;
+  /** 시험 전용 — 가짜 AI. 운영 경로(generate-result)는 넘기지 않는다 → 실제 LLM. */
+  llm?: LlmFn;
+  now?: Date;
 }): Promise<Outcome> {
   const { service, orderUuid, input, chart } = args;
   const analysis = chart.rawAnalysis as SajuAnalysisResponse;
@@ -51,9 +54,10 @@ export async function buildAndSaveGradePaid(args: {
   const facts = buildGradeFacts({
     analysis, grade,
     input: { name: input.name, birthDate: input.birth_date, birthTime, timeUnknown: input.time_unknown, gender: input.gender, calendar: input.calendar },
+    now: args.now,
   });
 
-  const out = await generateGradePaidResult({ facts, maxCalls: 12 });
+  const out = await generateGradePaidResult({ facts, maxCalls: 12, llm: args.llm });
   const chapters = out.result.parts.flatMap((p) => p.chapters);
   const done = chapters.filter((c) => !c.pending).length;
   const minOk = Math.ceil(chapters.length * (args.allowPartial ? 0.7 : 0.8));

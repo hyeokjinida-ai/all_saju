@@ -1,5 +1,5 @@
 // 사주 등급 유료 결과지 — v3 「짧은 유료 웹툰」 구조(2026-12-22 형님: 「그 정도로 길지 않아도 되겠다」).
-// 이 JSON 한 덩어리가 saju_results.interpretation_md 에 펜스(```json)로 담겨 저장된다(store.ts 참고).
+// 이 JSON 한 덩어리가 saju_results.interpretation_md 맨 앞 HTML 주석 안에 담기고, 뒤에 같은 내용의 마크다운이 붙는다(markdown.ts).
 // 숫자(점수·개수·연도·달)는 전부 코드가 계산해 넣는다. AI는 말풍선·한 줄·직언·자세히 보기·예고·편지 글만 쓴다.
 
 export type Speaker = "dosa" | "guest";

@@ -17,8 +17,12 @@ import { GRADE_PAID_SLUG, gradeSharedFlowEnabled } from "@/lib/saju-grade/shared
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+// 주문에 필요한 건 생년월일 여섯 칸뿐이다. 무료 결과 스냅숏(grade·sessionId)은 받지 않는다 —
+// 바로결제(direct=1)는 무료 결과를 거치지 않으니 스냅숏이 없고, 결과 숫자는 어차피 서버가 명식에서 다시 계산한다.
+// /pay 가 보내는 전체 입력도 그대로 받는다(나머지 칸은 zod 가 버린다).
+const birthInput = resultInput.pick({ name: true, birthDate: true, birthTime: true, timeUnknown: true, gender: true, calendar: true });
 const body = z.object({
-  input: resultInput,
+  input: birthInput,
   email: z.string().trim().email().max(200),
   couponToken: z.string().max(600).optional(),
 });

@@ -216,8 +216,11 @@ export async function generateGradePaidResult(opts: {
   const rawChaptersOf = (json: Record<string, unknown> | null) => arr(json?.chapters).map(rec);
   parts.forEach((p, i) => {
     const list = rawChaptersOf(partRaws[i]);
-    CHAPTER_PLANS.filter((c) => c.part === p).forEach((plan, k) => {
-      const raw = list.find((x) => Number(x.no) === plan.no) ?? list[k];
+    const plans = CHAPTER_PLANS.filter((c) => c.part === p);
+    plans.forEach((plan, k) => {
+      // 번호로 찾는다. 자리로 대신하는 건 장 수가 꼭 맞을 때만(번호를 빼먹은 응답) —
+      // 한 장을 빠뜨린 응답에서 자리로 집으면 5장 글이 4장 자리에 들어간다(15장 시험에서 실측).
+      const raw = list.find((x) => Number(x.no) === plan.no) ?? (plans.length === list.length ? list[k] : undefined);
       if (raw) take(plan, raw);
     });
   });
