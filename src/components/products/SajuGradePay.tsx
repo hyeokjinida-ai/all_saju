@@ -94,7 +94,7 @@ const PAY_METHODS = [
   { id: "card", label: "카드 결제" },
 ] as const;
 
-export function SajuGradePay() {
+export function SajuGradePay({ emailReady = false }: { emailReady?: boolean } = {}) {
   const [ready, setReady] = useState(false);
   const [id, setId] = useState("");
   const [saved, setSaved] = useState<SavedResult | null>(null);
@@ -440,8 +440,14 @@ export function SajuGradePay() {
 
       {shared ? (
       <section className={styles.card} aria-labelledby="pay-email">
-        <h2 id="pay-email" className={`font-myeongjo ${styles.sectionTitleLeft}`}>결과를 받을 이메일</h2>
-        <p className={styles.phoneLead}>평생 다시 볼 수 있는 결과 링크를 보내드려요</p>
+        {/* 실제로 하는 일만 적는다: 결제 직후 화면에서 결과가 열리고 주소 복사 버튼이 있다(항상).
+            메일은 발송 설정이 있을 때만, 비회원에게, 15장이 다 채워진 뒤 간다. */}
+        <h2 id="pay-email" className={`font-myeongjo ${styles.sectionTitleLeft}`}>{emailReady ? "결과를 받을 이메일" : "결제 확인용 이메일"}</h2>
+        <p className={styles.phoneLead}>
+          {emailReady
+            ? "결제 직후 결과가 바로 열리고, 같은 결과 링크를 이 이메일로도 보내드려요"
+            : "결제 직후 결과가 바로 열려요. 결과 주소 복사 버튼으로 언제든 다시 열 수 있어요"}
+        </p>
         <input ref={emailRef} className={styles.phoneInput} type="email" inputMode="email" autoComplete="email" placeholder="you@example.com"
           aria-label="결과를 받을 이메일" value={email} onChange={e => {
             const value = e.target.value.slice(0, 200);
