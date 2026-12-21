@@ -16,11 +16,18 @@ import styles from "./SajuGrade.module.css";
 //  · 1컷(오프닝)은 세로형 그대로, 2~4컷은 3:2 가로형으로 잘라 얼굴·손·핵심 소품(object-position)이 프레임 안에 오게 한다.
 //  · 컷 → 캡슐 → 한지 카드가 번갈아 흐르고, 마지막 캡슐에서 잠금 벽·결제로 이어진다.
 
-const WT_CUTS = {
+// 천기문 v9과 같이 성별 "반대" 캐릭터를 띄운다 — 남성 손님에겐 여자 도사(확정 3안), 여성·미상 손님에겐 남자 도사(확정 1안).
+const WT_CUTS_FEMALE_DOSA = {
   open: "/products/saju-grade/webtoon/cut1_open_dosa.webp",
   point: "/products/saju-grade/webtoon/cut2_point_dosa.webp",
   explain: "/products/saju-grade/webtoon/cut3_explain_dosa.webp",
   secret: "/products/saju-grade/webtoon/cut4_secret_dosa.webp",
+} as const;
+const WT_CUTS_MALE_DOSA = {
+  open: "/products/saju-grade/webtoon/cut1_open_male.webp",
+  point: "/products/saju-grade/webtoon/cut2_point_male.webp",
+  explain: "/products/saju-grade/webtoon/cut3_explain_male.webp",
+  secret: "/products/saju-grade/webtoon/cut4_secret_male.webp",
 } as const;
 
 const PAPER_ELEMENT_TEXT: Record<ElementKey, string> = {
@@ -37,6 +44,8 @@ export type SajuGradeWebtoonProps = {
   grade: SajuGrade;
   name: string;
   birthDate: string;
+  /** 사주 주인의 성별 — male 이면 여자 도사, female·미상이면 남자 도사 컷을 쓴다. */
+  gender?: "male" | "female" | "" | null;
   pillars?: ResultView["pillars"] | null;
   chartRows?: ChartRow[];
   heroRef?: Ref<HTMLElement>;
@@ -49,9 +58,10 @@ export type SajuGradeWebtoonProps = {
 };
 
 export function SajuGradeWebtoon({
-  grade, name, birthDate, pillars, chartRows, heroRef, person,
+  grade, name, birthDate, gender, pillars, chartRows, heroRef, person,
   onBuyClick, ctaLabel, offerPrice, offerRegular, offerDiscount,
 }: SajuGradeWebtoonProps) {
+  const WT_CUTS = gender === "male" ? WT_CUTS_FEMALE_DOSA : WT_CUTS_MALE_DOSA;
   const allPillars = (pillars ?? []).slice().reverse();
   const shown = allPillars.filter(p => p.gan.char !== "?");
   const knownCount = shown.length * 2;

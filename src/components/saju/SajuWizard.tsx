@@ -2326,6 +2326,7 @@ export function SajuWizard({
             imm={imm}
             name={form.name.trim()}
             birthDate={form.birthDate}
+            gender={form.gender}
             cuts={webtoonCuts}
             tokens={tokens}
             productSlug={productSlug}
@@ -2821,6 +2822,7 @@ function TeaserStep({
   imm,
   name,
   birthDate,
+  gender,
   cuts,
   tokens,
   productSlug,
@@ -2842,6 +2844,7 @@ function TeaserStep({
   imm: boolean;
   name: string;
   birthDate: string;
+  gender?: Gender | "";
   cuts: WebtoonCutData[];
   tokens: Record<string, string>;
   productSlug: string;
@@ -2905,7 +2908,7 @@ function TeaserStep({
   }
 
   if (productSlug === "saju-grade") return <SajuGradeTeaser
-    grade={grade} loading={loading} name={name} birthDate={birthDate} price={price}
+    grade={grade} loading={loading} name={name} birthDate={birthDate} gender={gender} price={price}
     compareAtPrice={compareAtPrice} onBuyClick={onBuyClick} payInView={payInView}
     pillars={pillars} chartRows={teaser?.chartRows} />;
 

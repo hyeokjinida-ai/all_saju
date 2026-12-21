@@ -66,10 +66,13 @@ function LetterTiles({ shown, focusElements, label = "사주팔자의 지도" }:
   </div>;
 }
 
-export function SajuGradeTeaser({ grade, loading, name, birthDate, price, compareAtPrice, onBuyClick, payInView,
+export function SajuGradeTeaser({ grade, loading, name, birthDate, gender, price, compareAtPrice, onBuyClick, payInView,
   pillars, chartRows = [], upsellVariant = false, packSelection = "saju", onPackChange,
   variant = "control" }: {
-  grade: SajuGrade | null; loading: boolean; name: string; birthDate: string; price: number;
+  grade: SajuGrade | null; loading: boolean; name: string; birthDate: string;
+  /** 사주 주인의 성별 — 웹툰형(v9)에서 성별 반대 도사 컷을 고른다(male→여자 도사, female·미상→남자 도사). */
+  gender?: "male" | "female" | "" | null;
+  price: number;
   compareAtPrice?: number | null; onBuyClick?: () => void; payInView: boolean;
   pillars?: ResultView["pillars"] | null; chartRows?: ChartRow[];
   upsellVariant?: boolean; packSelection?: GradePackSelection; onPackChange?: (value: GradePackSelection) => void;
@@ -148,7 +151,7 @@ export function SajuGradeTeaser({ grade, loading, name, birthDate, price, compar
     <article ref={articleRef} className={`world-sangun ${styles.page} ${styles.result}`} data-saju-grade={grade.tier} data-grade-upsell={showUpsell ? "variant" : "control"} data-grade-result-variant={variant}>
       {variant === "webtoon" ? (
         <SajuGradeWebtoon
-          grade={grade} name={name} birthDate={birthDate} pillars={pillars} chartRows={chartRows}
+          grade={grade} name={name} birthDate={birthDate} gender={gender} pillars={pillars} chartRows={chartRows}
           heroRef={resultHeroRef} person={person} onBuyClick={() => onBuyClick?.()}
           ctaLabel={ctaLabel}
           offerPrice={shownPrice} offerRegular={shownRegular} offerDiscount={shownDiscount}

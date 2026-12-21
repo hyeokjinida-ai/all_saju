@@ -54,6 +54,6 @@ export function SajuGradeUnlockEntry(props: Props) {
   }
   return <>
     {message && <p role="status" className="fixed left-1/2 top-4 z-50 w-[calc(100%-32px)] max-w-sm -translate-x-1/2 rounded-lg border border-[#E5C16C] bg-[#0D0C0A] p-4 text-sm text-[#F7F2E7]">{message}</p>}
-    <SajuGradeTeaser {...props} variant={variant} price={price} compareAtPrice={compareAtPrice} payInView={false} onBuyClick={() => void openUnlock()} />
+    <SajuGradeTeaser {...props} variant={variant} gender={props.gender} price={price} compareAtPrice={compareAtPrice} payInView={false} onBuyClick={() => void openUnlock()} />
   </>;
 }
