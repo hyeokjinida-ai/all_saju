@@ -10,6 +10,7 @@ import { REUNION_SLUG, hasPartnerChart, parseReunionTags, partnerBirthInfo } fro
 import { publicEnv } from "@/lib/env";
 import { buildSangunPersonalPreview } from "@/lib/saju/sangun-personal-preview";
 import { buildSajuGrade, type SajuGrade } from "@/lib/saju/grade";
+import { buildGuisinReading, type GuisinReading } from "@/lib/saju/guisin";
 
 // 무료 분석(⑥)용 — 명식 + 오행 + 영역별 점수까지(LLM 없이). 결제 후 상세 풀이는 별도.
 // 점수는 십성에서 파생되므로 만세력 16종 전체를 한 번에 받는다(호출 수는 1콜로 동일 — 한도 보호).
@@ -175,8 +176,20 @@ export async function POST(request: NextRequest) {
         // 등급 계산 실패가 기존 명식·티저 응답을 막지 않게 한다.
       }
     }
+    // 귀신사주 — 무료 「魂 니란 사람」 풀이. 연애 상태는 프로필 태그([프로필] 연애 상태: …)로 받는다.
+    let guisin: GuisinReading | null = null;
+    if (body.slug === "guisin-saju") {
+      try {
+        guisin = buildGuisinReading({ analysis, view, name: body.nickname ?? null,
+          gender: body.gender, calendar: body.calendar, birthDate: body.birthDate,
+          relationship: parseProfileTags(body.concerns).relationship ?? null });
+      } catch {
+        // 풀이 조립 실패가 기존 명식·결제 응답을 막지 않게 한다.
+      }
+    }
     return NextResponse.json({ ok: true, view, teaser, tokens, personal,
-      ...(body.slug === "saju-grade" ? { grade } : {}) });
+      ...(body.slug === "saju-grade" ? { grade } : {}),
+      ...(body.slug === "guisin-saju" ? { guisin } : {}) });
   } catch (e) {
     return NextResponse.json({ ok: false, reason: "api_error", detail: e instanceof Error ? e.message : String(e) });
   }

@@ -1,3 +1,4 @@
+import { GUISIN_TITLE, GUISIN_VOICE, GUISIN_OUTLINE } from "./guisin-prompt";
 // =====================================================
 // 사주 해석 프롬프트 빌더
 // =====================================================
@@ -260,6 +261,12 @@ function resolveStyle(slug: string): SlugStyle {
 }
 
 const STYLE_BY_SLUG: Record<string, SlugStyle> = {
+  "guisin-saju": {
+    title: GUISIN_TITLE,
+    length: "약 17,000~21,000자 (한 편 5~6장 · 장당 320~420자 · 열 편 쉰 두 장)",
+    voice: GUISIN_VOICE,
+    outline: GUISIN_OUTLINE,
+  },
   // 오늘의 운세 ₩4,900 — 가볍게 매일
   "today-fortune": {
     title: "오늘의 운세 한 줄",
@@ -633,7 +640,9 @@ export function buildChapterPrompts(input: PromptInput): {
     // 밀도(내용)는 지키고 **호흡(형태)**만 바꾼다 — 같은 3박자를 여러 단락에 나눠 싣는 것.
     const density =
       "①명식 근거 → ②그 사람 생활에서 벌어지는 실제 장면 → ③해라/마라 행동, 세 박자를 갖추세요. 단, 세 박자를 한 단락에 몰아넣지 말고 두세 단락에 나눠 담으세요 — **한 단락은 세 문장을 넘기지 않습니다**(길어지면 그 자리에서 단락을 끊으세요). 단락마다 손에 잡히는 구절 하나에만 굵게(**)를 쳐서, 굵은 글씨만 훑어도 그 단락의 요지가 잡히게 하세요. 장면 없이 성격 형용사만 늘어놓는 문장, 근거 없이 좋은 말만 하는 문장은 쓰지 마세요.";
-    const lenHint = isConcern || isCore
+    const lenHint = input.productSlug === "guisin-saju"
+      ? "이 편 지시에 정해진 5~6장, 장당 320~420자·2~4문단을 모두 채우세요. 소제목 하나가 한 장입니다. 명식 근거·생활 장면·지금 할 행동을 사투리로 씁니다."
+      : isConcern || isCore
       ? `이 챕터는 결과지의 핵심입니다 — 소제목마다 깊게. ${density}`
       : /당부|행동/.test(sectionTitle)
         ? "번호 매긴 3가지, 각 1~2문장의 구체적 실천"
@@ -656,7 +665,7 @@ export function buildChapterPrompts(input: PromptInput): {
     const assigned = input.monthPlan?.[i];
     const ownsTiming = !!assigned && (assigned.allow.length > 0 || assigned.ownsYears);
     const isTiming =
-      ownsTiming ||
+      input.productSlug === "guisin-saju" || ownsTiming ||
       /걸어온 길/.test(sectionTitle) ||
       /올해|흐름|시기|조심|고민|들어오는 달|새는 달|바뀌는 해|하는 해/.test(sectionTitle);
     const isAction = /행동/.test(sectionTitle);
@@ -700,7 +709,9 @@ export function buildChapterPrompts(input: PromptInput): {
     // 당부(번호 목록)·행동 챕터는 제외 — 목록에 소제목을 얹으면 오히려 부스러진다.
     const hasBpSections = !!input.blueprint?.chapters[i]?.sections?.length;
     const sectionLine =
-      hasBpSections || /당부|행동/.test(sectionTitle)
+      input.productSlug === "guisin-saju"
+        ? "\n■ 귀신사주 전용: 이 편 지시의 장 수만큼 굵은 소제목을 정확히 세우고, 각 장을 320~420자로 채우세요. 이 편에서 푸는 갈래의 한자와 제목(鬼 액운의 정체 / 欲 기회와 허상 / 情 니 인연 / 財 니 돈의 크기 / 運 니 인생의 황금기)을 본문에 한 번 명시하세요. 금지 어미는 인용 대사에도 쓰지 마세요. 면접·직장 대사는 직접 인용하지 말고 사투리 간접화법으로 쓰세요."
+        : hasBpSections || /당부|행동/.test(sectionTitle)
         ? ""
         : `\n■ 장 안을 **소제목 ${isCore || isConcern ? "2~3" : "2"}개**로 가르세요 — 소제목은 굵은 글씨 한 줄(**이렇게**)로 세우고, 밋밋한 이름표("성격 분석")가 아니라 읽고 싶어지는 말("네가 숨겨온 얼굴", "돈이 새는 구멍")로 짓습니다. 맨 첫 줄의 장 제목("${heading}")은 그대로 두고, 소제목에만 ### 대신 굵은 글씨를 쓰세요.`;
 

@@ -1,3 +1,5 @@
+import { GuisinResult } from "@/components/saju/GuisinResult";
+import { buildGuisinReading } from "@/lib/saju/guisin";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
@@ -169,6 +171,14 @@ export default async function ResultPage({
   // 산군은 페이지 바탕까지 검정이어야 한다 — 결과지 판(#0a0908)만 검게 하고 페이지가 보라면
   // 검은 판이 보라 위에 떠 있는 이물감이 남는다. 위쪽 촛불빛만 살짝 남긴 어둠으로 깐다.
   const isSangun = slug === "sangun-sinjeom";
+  const isGuisin = slug === "guisin-saju";
+  const guisinReading = isGuisin && rawAnalysis ? buildGuisinReading({
+    analysis: rawAnalysis, view, name: savedInput?.name ?? null,
+    gender: (savedInput?.gender as "male" | "female" | null) ?? undefined,
+    calendar: (savedInput?.calendar as "solar" | "lunar" | null) ?? undefined,
+    birthDate: savedInput?.birth_date ?? null,
+    relationship: parseProfileTags(savedInput?.concerns ?? []).relationship ?? null,
+  }) : null;
   // 직녀(연애예보·결혼예보) — 산군처럼 **전용 결과지**로 간다.
   // 공용 템플릿은 보라 세계관에 재물·직업·건강까지 실어서, 밤하늘 티저에서 넘어온 손님에게
   // 다른 상품처럼 보였다(안 판 것을 보여주면 상품이 흐려진다).
@@ -184,7 +194,7 @@ export default async function ResultPage({
         display: "flex",
         flexDirection: "column",
         alignItems: "center",
-        background: isJiknyeo
+        background: isGuisin ? "radial-gradient(85% 50% at 50% 0%,#1c1308,#0d0c0a 55%,#070605)" : isJiknyeo
           ? "radial-gradient(ellipse 120% 42% at 50% 0%,rgba(36,28,70,.10) 0%,rgba(36,28,70,0) 60%)," +
             "linear-gradient(180deg,#F7F3EA 0%,#FBF8F1 40%,#F4EFE4 100%)"
           : isSangun
@@ -227,7 +237,11 @@ export default async function ResultPage({
           </nav>
         )}
 
-        {isJiknyeo ? (
+        {isGuisin ? (
+          <GuisinResult view={view} markdown={result.interpretation_md} reading={guisinReading}
+            name={savedInput?.name ?? null} chartRows={rawAnalysis ? buildChartRows(rawAnalysis) : []}
+            recordedAt={result.created_at as string | null} />
+        ) : isJiknyeo ? (
           /* 직녀 전용 조판 — 티저에서 잠근 12칸 달력을 여기서 전부 연다.
              등급은 gradeMonths 한 곳에서만 나와 티저와 절대 어긋나지 않는다. */
           <JiknyeoResult

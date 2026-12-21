@@ -1,0 +1,397 @@
+"use client";
+
+import Image from "next/image";
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { PillarChart } from "@/components/saju/PillarChart";
+import type { ResultView } from "@/lib/saju/result-view";
+import type { ChartRow } from "@/lib/saju/teaser";
+import type { GuisinReading } from "@/lib/saju/guisin";
+import { formatKRW } from "@/lib/utils";
+import styles from "./GuisinSaju.module.css";
+
+// ─────────────────────────────────────────────────────────────────────────────
+// [샘플 / 플레이스홀더 데이터 — 테스트 빌드 전용 · 운영 배포 금지]
+// 아래 GUISIN_SAMPLE 의 열람 수·누적 구매·닉네임·후기는 화면 구성을 확인하기 위한 샘플입니다.
+// 실제 후기·실시간 열람·누적 구매가 아닙니다. SajuGradeTeaser 의 SAMPLE_SOCIAL_PROOF 와 같은 방침이며,
+// 운영에 올리기 전 반드시 실제 데이터로 교체하거나 제거해야 합니다(data-guisin-sample 로 표시).
+// ─────────────────────────────────────────────────────────────────────────────
+const GUISIN_SAMPLE = {
+  liveViewers: 12,
+  todayViews: 284,
+  totalBuyers: 8216,
+  liveRows: [
+    { name: "김○선", type: "물길을 거스르는 사람", when: "방금" },
+    { name: "이○훈", type: "흙을 뚫고 올라오는 사람", when: "1분 전" },
+    { name: "박○아", type: "꺼지지 않는 등불 같은 사람", when: "2분 전" },
+  ],
+  reviews: [
+    {
+      title: "무료에서 멈출 뻔했는데 액운 파트 보고 결제함",
+      stars: 5,
+      when: "2일 전",
+      who: "이○진 · 34세 여 · 직장인",
+      pay: "카카오페이 결제 인증",
+      paragraphs: [
+        "다른 데서 사주 봤을 때는 뻔한 말만 해서 돈 아깝다고 생각했는데, 여기는 무료로 보여 주는 ‘니란 사람’부터 읽는데 자꾸 웃기고 맞는 소리라 끝까지 봤음.",
+        "액운의 정체에서 ‘남한테 기대는 걸 못 견뎌 하면서 정작 혼자 다 짊어진다’는 부분에서 멈칫했음. 완전 내 얘기라서.",
+      ],
+      tags: ["#액운파트", "#무료에서멈출뻔"],
+    },
+    {
+      title: "사투리라 웃다가 뒤통수 맞았다",
+      stars: 5,
+      when: "4일 전",
+      who: "박○호 · 41세 남 · 자영업",
+      pay: "네이버페이 결제 인증",
+      paragraphs: [
+        "할매 말투가 너무 웃겨서 ‘이거 그냥 재미로 보는 건가’ 했는데, 돈 파트 읽고 표정 굳었음.",
+        "장사 시작하고 몇 년째 돈이 새는 자리가 있었는데, 풀이에 적힌 시기랑 그때 내가 무리하게 벌인 일이 딱 겹쳤다.",
+      ],
+      tags: ["#자영업", "#돈파트"],
+    },
+    {
+      title: "나가야 할 때를 이렇게 콕 집어 줄 줄은",
+      stars: 5,
+      when: "1주일 전",
+      who: "최○민 · 29세 여 · 취업 준비",
+      pay: "토스페이 결제 인증",
+      paragraphs: [
+        "이직 고민 중이었는데 ‘버텨야 할 때와 나가야 할 때’가 나눠서 적혀 있어서 그대로 메모해 뒀음.",
+        "무료 결과지만 ‘빠진 기운’ 얘기할 때부터 이미 반쯤 믿고 있었고, 전체 풀이 열길 잘한 것 같다.",
+      ],
+      tags: ["#이직", "#타이밍"],
+    },
+    {
+      title: "연애 얘기가 제일 소름 돋았음",
+      stars: 5,
+      when: "3일 전",
+      who: "윤○정 · 31세 여 · 솔로",
+      pay: "카카오페이 결제 인증",
+      paragraphs: [
+        "솔로인 게 마음에 걸려서 그런지 ‘니 인연’ 파트를 제일 꼼꼼히 읽었음.",
+        "진짜 인연이 들어오는 때랑 조심하라고 한 사람의 유형이, 그동안 나를 힘들게 했던 사람들이랑 너무 비슷해서 소름.",
+      ],
+      tags: ["#니인연", "#귀인"],
+    },
+    {
+      title: "할매한테 혼나는 기분인데 기분은 안 나쁨",
+      stars: 4,
+      when: "5일 전",
+      who: "정○우 · 37세 남 · 직장인",
+      pay: "토스페이 결제 인증",
+      paragraphs: [
+        "무료 풀이 분량이 꽤 돼서 ‘이걸 돈 내고 봐야 하나’ 싶었는데, 잠긴 부분 미리보기 보니까 못 참겠더라.",
+        "전체는 분량이 진짜 많다. 읽다가 중간에 좀 쉬긴 했어도 황금기 파트는 두 번 읽었음.",
+      ],
+      tags: ["#황금기", "#분량많음"],
+    },
+  ],
+} as const;
+
+function MaskedText({ text }: { text: string }) {
+  return (
+    <>
+      {text.split("███").map((part, i) => (
+        <span key={i}>
+          {i > 0 && <span className={styles.mask} aria-label="잠긴 내용">███</span>}
+          {part}
+        </span>
+      ))}
+    </>
+  );
+}
+
+function EmphasisText({ text }: { text: string }) {
+  return (
+    <>
+      {text.split(/(\*\*[^*]+\*\*)/g).map((part, i) =>
+        part.startsWith("**") && part.endsWith("**")
+          ? <strong key={i} className={styles.emphasis}>{part.slice(2, -2)}</strong>
+          : part,
+      )}
+    </>
+  );
+}
+
+export function GuisinSajuTeaser({
+  reading,
+  loading,
+  name,
+  price,
+  compareAtPrice,
+  onBuyClick,
+  payInView,
+  pillars,
+  chartRows = [],
+}: {
+  reading: GuisinReading | null;
+  loading: boolean;
+  name?: string;
+  price: number;
+  compareAtPrice?: number | null;
+  onBuyClick?: () => void;
+  payInView: boolean;
+  pillars?: ResultView["pillars"] | null;
+  chartRows?: ChartRow[];
+}) {
+  const [mounted, setMounted] = useState(false);
+  const [barH, setBarH] = useState(0);
+  const [showBar, setShowBar] = useState(false);
+  const articleRef = useRef<HTMLElement>(null);
+  const barRef = useRef<HTMLElement>(null);
+
+  useEffect(() => setMounted(true), []);
+  useEffect(() => {
+    const article = articleRef.current;
+    if (!article) { setShowBar(false); return; }
+    const observer = new IntersectionObserver(([entry]) => setShowBar(entry.isIntersecting), { root: null, threshold: 0 });
+    observer.observe(article);
+    return () => observer.disconnect();
+  }, [loading, reading]);
+  useEffect(() => {
+    const bar = barRef.current;
+    if (!bar) return;
+    const measure = () => setBarH(bar.offsetHeight);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(bar);
+    return () => observer.disconnect();
+  }, [mounted, showBar]);
+
+  if (loading) {
+    return <p role="status" className="py-8 text-center text-bone-soft">할매가 여덟 글자를 꺼내 보고 있습니더…</p>;
+  }
+  if (!reading) {
+    return (
+      <p role="status" className="font-myeongjo py-6 text-center text-[13px] leading-[1.9] text-bone-soft">
+        지금은 무료 풀이를 불러오지 못했어요.<br />잠시 뒤 다시 시도해 주세요.
+      </p>
+    );
+  }
+
+  const person = (name ?? reading.name ?? "").trim();
+  const discount = compareAtPrice != null && compareAtPrice > price ? Math.round((1 - price / compareAtPrice) * 100) : 0;
+  const allPillars = (pillars ?? []).slice().reverse();
+  const shown = allPillars.filter((p) => p.gan.char !== "?");
+
+  return (
+    <article ref={articleRef} className={`world-sangun ${styles.result}`} data-guisin-reading>
+      <header className={styles.resultHero}>
+        <p className={styles.heroEyebrow}>鬼神四柱 · 安道順</p>
+        <h1 className={styles.resultTitleTop}>귀신사주</h1>
+
+        <div className={styles.metaWrap}>
+          <details className={styles.metaDetails}>
+            <summary className={styles.metaSummary}>
+              {reading.metaLine} <em>열어서 자세히 보기 ⌄</em>
+            </summary>
+            <div className={styles.metaBody}>
+              {shown.length > 0 && <PillarChart shown={shown} rows={chartRows} />}
+              <p className={styles.metaBodyNote}>
+                정통 만세력으로 세운 여덟 글자{reading.dayPillar ? ` · ${reading.dayPillar}` : ""} · {reading.strengthLabel}
+              </p>
+            </div>
+          </details>
+        </div>
+
+        <div className={styles.portraitSm}>
+          <div className={styles.portraitSmImgWrap}>
+            <Image src="/products/guisin-saju/halmae.webp" alt="안도순 할머니의 흑백 초상" fill sizes="150px" className={styles.portraitSmImg} />
+          </div>
+        </div>
+      </header>
+
+      <section className={styles.spiritSection} aria-labelledby="guisin-spirit">
+        <div className={styles.spiritHead}>
+          <span className={styles.spiritHanja} aria-hidden="true">魂</span>
+          <h2 id="guisin-spirit" className={styles.spiritTitle}>{reading.spiritTitle}</h2>
+        </div>
+        <p className={styles.spiritLead}>“{reading.lead}”</p>
+        <div className={styles.spiritText}>
+          {reading.paragraphs.map((line, i) => (
+            <p key={i}><EmphasisText text={line} /></p>
+          ))}
+        </div>
+        <p className={styles.spiritClosing}>{reading.closing}</p>
+        <p className={styles.spiritArrow} aria-hidden="true">↓</p>
+      </section>
+
+      <section className={styles.lockSection} aria-labelledby="guisin-locks">
+        <div className={styles.lockIntro}>
+          <p className={styles.eyebrow}>— 여기서부터 잠김 —</p>
+          <h2 id="guisin-locks" className={styles.lockIntroTitle}>다섯 갈래가<br />아직 막혀 있다</h2>
+          <p className={styles.lockIntroBody}>
+            니가 모르고 데리고 다니는 그게 뭔지부터 돈, 인연, 황금기까지 —<br />
+            할매가 다 적어 놨는데 아직 못 본다.
+          </p>
+        </div>
+
+        <div className={styles.lockList}>
+          {reading.locks.map((lock) => (
+            <article key={lock.hanja} className={styles.lockCard}>
+              <div className={styles.lockTop}>
+                <span className={styles.lockHanja} aria-hidden="true">{lock.hanja}</span>
+                <h3 className={styles.lockTitle}>{lock.title}</h3>
+              </div>
+              <p className={styles.lockLine}>{lock.line}</p>
+              <p className={styles.maskedLine}>
+                <span aria-hidden="true">🔒 </span><MaskedText text={lock.mask} />
+              </p>
+            </article>
+          ))}
+        </div>
+
+        <div className={styles.lockWall} aria-label="잠긴 전체 풀이">
+          <div className={styles.wallLines} aria-hidden="true">
+            액운의 정체와 떼어내는 법<br />
+            돈이 크게 들어오는 해<br />
+            진짜 인연과 귀인의 얼굴<br />
+            판이 뒤집히는 황금기
+          </div>
+          <div className={styles.wallLabel}>
+            <span aria-hidden="true">🔒</span>
+            <p>전체 풀이에서 열립니다</p>
+            <small>열 편 · 쉰 두 장</small>
+          </div>
+        </div>
+      </section>
+
+      <section className={styles.tocSection} aria-labelledby="guisin-toc">
+        <div className={styles.tocHead}>
+          <p className={styles.eyebrow}>— 鬼神四柱 · 목차 —</p>
+          <h2 id="guisin-toc" className={styles.lockIntroTitle}>귀신사주 풀이 차례</h2>
+          <p className={styles.tocBadge}>총 {reading.totalPages}장 · {reading.chapters.length}편</p>
+        </div>
+        <ol className={styles.tocList}>
+          {reading.chapters.map((ch) => (
+            <li key={ch.no} className={styles.tocItem}>
+              <span className={styles.tocNo}>{String(ch.no).padStart(2, "0")}</span>
+              <span className={styles.tocTitle}>{ch.title}</span>
+              <span className={styles.tocPages}><em>{ch.pages}</em>장</span>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <section className={styles.offer} aria-label="귀신사주 풀이 구매">
+        <p className={styles.offerEyebrow}>— 안도순 할매의 생전 사주 풀이 —</p>
+        <p className={styles.offerStory}>
+          생전 할매가 사람을 직접 마주 보고 사주를 봐 줄 때는<br />
+          한 번에 <strong>500,000원</strong>을 받았다.
+        </p>
+        <div className={styles.offerPriceRow}>
+          <span className={styles.offerOld}>대면 1회 <del>{formatKRW(compareAtPrice ?? 500000)}</del></span>
+          <span className={styles.offerPrice}>{formatKRW(price)}</span>
+          {discount > 0 && <span className={styles.offerPct}>{discount}% ↓</span>}
+        </div>
+        <p className={styles.offerMeta}>
+          귀신사주 풀이 · <strong>열 편 쉰 두 장</strong><br />
+          {person ? `${person}님, ` : ""}여기서 멈추지 말고 이어서 볼까요?
+        </p>
+        <button type="button" onClick={onBuyClick} className={styles.cta} data-guisin-buy data-pay-visible={payInView}>
+          이어서 보기 · {formatKRW(price)} <span aria-hidden="true">→</span>
+        </button>
+        <p className={styles.offerNote}>
+          결제가 끝나면 풀이 링크를 이메일로 보내 드립니다.<br />
+          한 번만 결제돼요. 매달 빠져나가지 않습니다.
+        </p>
+      </section>
+
+      <section className={styles.proofSection} aria-label="샘플 사회적 증거" data-guisin-sample="proof">
+        <div className={styles.liveBox} data-guisin-sample="live">
+          <p className={styles.liveHead}>
+            <span className={styles.liveDot} aria-hidden="true" />
+            지금 {GUISIN_SAMPLE.liveViewers}명이 함께 풀이를 보고 있습니더
+          </p>
+          <p className={styles.liveMeta}>
+            오늘 {GUISIN_SAMPLE.todayViews}명 열람 · 누적 {GUISIN_SAMPLE.totalBuyers.toLocaleString("ko-KR")}명 구매
+          </p>
+          <ul className={styles.liveRows}>
+            {GUISIN_SAMPLE.liveRows.map((row) => (
+              <li key={row.name} className={styles.liveRow}>
+                <span className={styles.liveAvatar} aria-hidden="true">{row.name[0]}</span>
+                <span className={styles.liveName}>{row.name}님 · {row.type}</span>
+                <span className={styles.liveNow}>● {row.when}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div className={styles.proofLines}>
+          <p>✓ 누적 {GUISIN_SAMPLE.totalBuyers.toLocaleString("ko-KR")}명이 할매 풀이를 받았습니더</p>
+        </div>
+        <p className={styles.sampleNote}>
+          ※ 위 열람 수·구매 수·후기는 화면 구성을 위한 샘플이며 운영 전 실제 데이터로 교체됩니다.
+        </p>
+      </section>
+
+      <section className={styles.reviewSection} aria-labelledby="guisin-reviews" data-guisin-sample="reviews">
+        <h2 id="guisin-reviews" className={styles.reviewTitle}>전체 풀이를 먼저 열어본 분들의 후기</h2>
+        <p className={styles.reviewBadge}>★★★★★ 5.0 · 샘플 후기 {GUISIN_SAMPLE.reviews.length}건</p>
+        {GUISIN_SAMPLE.reviews.map((review) => (
+          <article key={review.title} className={styles.reviewCard}>
+            <div className={styles.reviewTop}>
+              <h3 className={styles.reviewCardTitle}>{review.title}</h3>
+              <span className={styles.reviewStars} aria-label={`5점 만점에 ${review.stars}점`}>
+                {"★".repeat(review.stars)}{"☆".repeat(5 - review.stars)}
+                <span className={styles.reviewWhen}>{review.when}</span>
+              </span>
+            </div>
+            <p className={styles.reviewWho}>{review.who}</p>
+            <p className={styles.reviewPay}>✓ {review.pay}</p>
+            {review.paragraphs.map((p) => (
+              <p key={p} className={styles.reviewBody}>{p}</p>
+            ))}
+            <ul className={styles.reviewTags}>
+              {review.tags.map((t) => <li key={t} className={styles.reviewTag}>{t}</li>)}
+            </ul>
+          </article>
+        ))}
+      </section>
+
+      <section className={styles.offer} aria-label="귀신사주 풀이 구매">
+        <p className={styles.offerEyebrow}>— 鬼神四柱 · 安道順 —</p>
+        <div className={styles.offerPriceRow}>
+          <span className={styles.offerOld}>대면 1회 <del>{formatKRW(compareAtPrice ?? 500000)}</del></span>
+          <span className={styles.offerPrice}>{formatKRW(price)}</span>
+          {discount > 0 && <span className={styles.offerPct}>{discount}% ↓</span>}
+        </div>
+        <p className={styles.offerMeta}>
+          {person ? `${person}님, ` : ""}할매가 적어 둔 열 편 쉰 두 장<br />
+          <strong>이어서 보기</strong>를 누르면 결제 화면이 열립니다.
+        </p>
+        <button type="button" onClick={onBuyClick} className={styles.cta} data-guisin-buy>
+          이어서 보기 · {formatKRW(price)} <span aria-hidden="true">→</span>
+        </button>
+        <p className={styles.offerNote}>※ 무료로 보신 ‘니란 사람’까지는 여기서 끝입니다.</p>
+      </section>
+
+      <footer className={styles.foot}>
+        <a href="/legal/refund-policy">환불 안내 자세히 →</a>
+        <p className={styles.note}>
+          안도순 할머니는 명운록의 창작 캐릭터입니다. 이 풀이는 만세력 계산을 바탕으로 한 참고용
+          콘텐츠이며, 의학적·법률적·재정적 결정을 대신하지 않습니다.
+        </p>
+      </footer>
+
+      {mounted && showBar && createPortal(
+        <>
+          <div aria-hidden="true" style={{ height: barH }} />
+          <aside ref={barRef} className={`world-sangun ${styles.stickyBuy}`} aria-label="귀신사주 풀이 구매 고정바" data-guisin-sticky="sample">
+            <div className={styles.stickyRow}>
+              <div className={styles.stickyPrice}>
+                {compareAtPrice != null && compareAtPrice > price && <del>{formatKRW(compareAtPrice)}</del>}
+                <strong>{formatKRW(price)}</strong>
+                {discount > 0 && <em>{discount}%↓ · 귀신사주 풀이</em>}
+              </div>
+              <button type="button" onClick={onBuyClick} className={styles.stickyBtn}>
+                이어서 보기 <span aria-hidden="true">→</span>
+              </button>
+            </div>
+          </aside>
+        </>,
+        document.body,
+      )}
+    </article>
+  );
+}

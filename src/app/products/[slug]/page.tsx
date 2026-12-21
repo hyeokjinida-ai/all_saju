@@ -18,6 +18,7 @@ import { ProductViewBeacon } from "@/components/analytics/ProductViewBeacon";
 import { JiknyeoDetail } from "@/components/products/JiknyeoDetail";
 import { GyeonuLanding } from "@/components/products/GyeonuLanding";
 import { SajuGradeFunnel } from "@/components/products/SajuGradeFunnel";
+import { GuisinSajuFunnel } from "@/components/products/GuisinSajuFunnel";
 import { readJiknyeoAssets } from "@/lib/jiknyeo-assets";
 import { getProductReviews, type ProductReview } from "@/lib/home-data";
 import { formatKRW, formatDate } from "@/lib/utils";
@@ -56,7 +57,7 @@ export async function generateMetadata({
     const s = productsSeed.find((x) => x.slug === slug && x.is_active && !x.is_addon);
     p = s ? { name: s.name, description: s.description } : null;
   }
-  if (!p && slug === "saju-grade") {
+  if (!p && (slug === "saju-grade" || slug === "guisin-saju")) {
     p = productsSeed.find(x => x.slug === slug && x.is_active) ?? null;
   }
   if (!p) return { title: "상품" };
@@ -288,9 +289,9 @@ export default async function ProductDetailPage({
   }
 
   // DB 행이 아직 없으면 후속 UUID 조회를 끝낸 뒤 코드 상품으로 채운다.
-  if (!product && slug === "saju-grade") {
+  if (!product && (slug === "saju-grade" || slug === "guisin-saju")) {
     const seed = productsSeed.find(p => p.slug === slug && p.is_active);
-    product = seed ? { id: "saju-grade", ...seed } : null;
+    product = seed ? { id: seed.slug, ...seed } : null;
   }
   if (!product) notFound();
 
@@ -307,9 +308,11 @@ export default async function ProductDetailPage({
   // 화자를 처음 만났다(2026-09-04). 랜딩이 위저드를 소유하고 CTA 는 #start 로 내린다.
   const isReunion = product.slug === "reunion-saju";
   const isSajuGrade = product.slug === "saju-grade";
+  // 귀신사주(2026-12-20) — 봉화 안도순 할매(가상 캐릭터) 퍼널. 사주 등급과 같은 단독 결과형 랜딩.
+  const isGuisin = product.slug === "guisin-saju";
   // 풀스크린 랜딩(웹툰·몰입·클론)은 공용 컨테이너(좌우 여백 + max-w-2xl)를 쓰지 않는다 —
   // 감싸면 풀블리드 섹션이 안쪽으로 밀려 카드 여백 규격이 통째로 어긋난다(실측: 20px 설계가 44px).
-  const isWealth = !!Story || isSangunStory || isMarriage || isReunion || isSajuGrade;
+  const isWealth = !!Story || isSangunStory || isMarriage || isReunion || isSajuGrade || isGuisin;
 
   // 사실 기반 시의성(가짜 타이머 X) — 오늘(한국 시간) 기준 흐름 반영
   const today = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", year: "numeric", month: "long", day: "numeric" }).format(new Date());
@@ -424,6 +427,23 @@ export default async function ProductDetailPage({
       {/* 전용 웹툰 랜딩(페이지 전체) / 나머지: 기존 템플릿 */}
       {isSajuGrade ? (
         <SajuGradeFunnel
+          productId={product.id}
+          productSlug={product.slug}
+          productName={product.name}
+          price={product.price}
+          compareAtPrice={product.compare_at_price ?? null}
+          bundles={bundles}
+          isLoggedIn={!!user}
+          initialConcerns={concernPreset ? [concernPreset] : undefined}
+          webtoonCuts={webtoonCuts}
+          coldOpen={coldOpen}
+          demo={demo}
+          jiknyeoAssets={jiknyeoAssets}
+        />
+      ) : isGuisin ? (
+        // 귀신사주: 랜딩(첫 화면) → 안내 → 입력폼 → 무료 「魂 니란 사람」 → 잠금 5갈래 → 39,900원 결제 시트.
+        // 사주 등급(SajuGradeFunnel)과 같은 구조를 쓰되 랜딩·카피·결과는 이 상품 전용 컴포넌트가 그린다.
+        <GuisinSajuFunnel
           productId={product.id}
           productSlug={product.slug}
           productName={product.name}
