@@ -102,6 +102,19 @@ export function SajuGradeTeaser({ grade, loading, name, birthDate, gender, price
     setMounted(true);
   }, []);
   useEffect(() => {
+    // 웹툰형(v10): 첫 화면(1컷)에서는 고정바를 숨기고, 첫 컷을 지나 스크롤이 내려가면 부드럽게 띄운다(첫 캡슐 가림 0).
+    if (variant === "webtoon") {
+      const opener = resultHeroRef.current;
+      if (loading || !grade || !opener) { setShowBar(false); return; }
+      const update = () => setShowBar(opener.getBoundingClientRect().bottom <= 0);
+      update();
+      window.addEventListener("scroll", update, { passive: true });
+      window.addEventListener("resize", update);
+      return () => {
+        window.removeEventListener("scroll", update);
+        window.removeEventListener("resize", update);
+      };
+    }
     const article = articleRef.current;
     if (!article) { setShowBar(false); return; }
     const observer = new IntersectionObserver(([entry]) => setShowBar(entry.isIntersecting), {
@@ -109,7 +122,7 @@ export function SajuGradeTeaser({ grade, loading, name, birthDate, gender, price
     });
     observer.observe(article);
     return () => observer.disconnect();
-  }, [loading, grade]);
+  }, [loading, grade, variant]);
   useEffect(() => {
     const bar = barRef.current;
     if (!bar) return;
@@ -274,6 +287,7 @@ export function SajuGradeTeaser({ grade, loading, name, birthDate, gender, price
 
       </>)}
 
+      {variant !== "webtoon" && (<>
       <section className={styles.proposal} aria-labelledby="grade-secrets">
         <p className={`font-myeongjo ${styles.eyebrow}`}>— 명운록의 마지막 제안 —</p>
         <h3 id="grade-secrets" className={`font-myeongjo mt-5 ${styles.resultTitle}`}>{person}{name ? "님" : ""} 사주엔<br />4가지 비밀이 잠겨 있습니다</h3>
@@ -300,7 +314,9 @@ export function SajuGradeTeaser({ grade, loading, name, birthDate, gender, price
         <p className={`mt-5 ${styles.note}`}>무료로 본 건 유형까지 — 돈·직업·연애·흉살 대처는 전체 풀이에서 열립니다.</p>
         </>}
       </section>
+      </>)}
 
+      {variant !== "webtoon" && (
       <section className={styles.resultSection} aria-labelledby="grade-toc">
         <p className={styles.eyebrow}>심층 리포트 · 다섯 파트</p>
         <h2 id="grade-toc" className={`font-myeongjo ${styles.resultTitle}`}>{person}{name ? "님만" : "만"}을 위한 다섯 장의 리포트</h2>
@@ -324,11 +340,12 @@ export function SajuGradeTeaser({ grade, loading, name, birthDate, gender, price
           <p className={styles.tocFootText}>전체 풀이를 열면 {totalItems}개 항목 모두 열립니다</p>
         </div>
       </section>
+      )}
 
       {mounted && showBar && createPortal(<>
         <div aria-hidden="true" data-saju-sticky-spacer style={{ height: barH }} />
-        <aside ref={barRef} className={`world-sangun ${styles.stickyBuy}`} aria-label="전체 풀이 구매 고정바" data-saju-sticky={showUpsell ? packSelection : "single"}>
-          <div className={styles.stickyTimer}>1회 구매 · 결제 확인 전 잠금 유지</div>
+        <aside ref={barRef} className={`world-sangun ${styles.stickyBuy} ${variant === "webtoon" ? styles.wtStickyBuy : ""}`} aria-label="전체 풀이 구매 고정바" data-saju-sticky={showUpsell ? packSelection : "single"}>
+          {variant !== "webtoon" && <div className={styles.stickyTimer}>1회 구매 · 결제 확인 전 잠금 유지</div>}
           <div className={styles.stickyRow}>
             <div className={styles.stickyPrice}>
               {shownRegular != null && shownRegular > shownPrice && <del>{formatKRW(shownRegular)}</del>}

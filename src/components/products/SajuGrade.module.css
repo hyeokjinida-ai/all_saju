@@ -510,6 +510,7 @@
 .wtCut { position: relative; isolation: isolate; overflow: hidden; background: #0b0a08; }
 .wtCut::after { position: absolute; z-index: 1; inset: 0; content: ""; pointer-events: none; background: linear-gradient(180deg, rgba(13,12,10,.34) 0%, rgba(13,12,10,0) 22%, rgba(13,12,10,0) 70%, rgba(13,12,10,.42) 100%); }
 .wtCutLand { aspect-ratio: 3 / 2; }
+.wtCut23 { aspect-ratio: 2 / 3; }
 .wtCutImage { display: block; width: 100%; max-width: 100%; height: auto; }
 .wtCutImageCover { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .wtCutPoint .wtCutImageCover { object-position: 50% 50%; }
@@ -601,3 +602,78 @@
 .wtLockOffer .cta { min-height: 58px; border-radius: 8px; }
 .wtLockOffer .note { margin-top: 10px; }
 @media (max-width: 359px) { .wtCard { padding-inline: 12px; } .wtOhaeng { gap: 3px; } .wtOhaengHanja { font-size: 24px; } .wtCapsule { padding-inline: 16px; } }
+
+/* ── v10 웹툰형 중하단 — 천기문 v54~v59 구조: 총평 카드 · 符 총점 카드 · 목차 아코디언 · 마무리 CTA ── */
+.wtCutVerdict .wtCutImageCover, .wtCutClosing .wtCutImageCover { object-position: 50% 50%; }
+.wtSummary { padding-bottom: 18px; }
+.wtSummaryType { margin: 6px 0 0; text-align: center; font-family: var(--font-myeongjo), "Gowun Batang", serif; font-size: 30px; font-weight: 700; line-height: 1.4; letter-spacing: -.02em; color: var(--paper-ink); }
+.wtSummaryHeadline { margin: 6px 0 0; text-align: center; font-size: 15.5px; font-weight: 700; line-height: 1.75; color: var(--seal-text); }
+.wtSummaryLine { margin: 8px 0 0; text-align: center; font-size: 14px; line-height: 1.8; color: var(--paper-soft); }
+.wtSummaryVerdict { margin: 14px 0 0; padding: 13px 14px; border-left: 3px solid var(--seal); border-radius: 2px 6px 6px 2px; background: var(--hanji-deep); font-size: 14px; line-height: 1.9; color: var(--paper-soft); }
+.wtSummaryMetrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 16px; }
+.wtMetric { min-width: 0; padding: 10px 4px 9px; border: 1px solid rgba(var(--seal-rgb), .22); border-radius: 8px; background: rgba(255,255,255,.55); text-align: center; }
+.wtMetricTop { border-color: var(--seal); background: rgba(var(--seal-rgb), .08); box-shadow: inset 0 0 0 1px rgba(var(--seal-rgb), .3); }
+.wtMetricLabel { display: block; font-size: 11.5px; line-height: 1.4; color: var(--paper-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wtMetricScore { display: block; margin-top: 2px; font-size: 24px; font-weight: 800; line-height: 1.2; letter-spacing: -.02em; color: var(--seal-text); }
+.wtMetricPct { display: block; font-style: normal; font-size: 10.5px; line-height: 1.4; color: var(--paper-muted); }
+.wtSummarySecrets { display: grid; gap: 6px; margin: 16px 0 0; padding: 0; list-style: none; }
+.wtSummarySecrets li { display: flex; align-items: center; gap: 9px; padding: 9px 11px; border-radius: 7px; background: var(--hanji-deep); font-size: 13.5px; line-height: 1.5; color: var(--paper-soft); }
+.wtSecretNo { flex-shrink: 0; font-family: var(--font-myeongjo), serif; font-size: 15px; color: var(--seal-text); }
+.wtSecretBlur { flex: 1; min-width: 0; filter: blur(4px); opacity: .7; user-select: none; }
+.wtSecretState { flex-shrink: 0; padding: 2px 8px; border-radius: 999px; background: var(--seal); color: var(--hanji); font-size: 10.5px; font-weight: 700; line-height: 1.6; }
+.wtLockBar { display: flex; align-items: center; gap: 12px; width: 100%; margin-top: 14px; padding: 14px 16px; border: 1px solid rgba(var(--gold-rgb), .5); border-radius: 10px; background: linear-gradient(180deg, #222E48 0%, #1A2439 55%, #141C2E 100%); color: #F7F2E7; text-align: left; box-shadow: 0 10px 24px rgba(0,0,0,.32), inset 0 1px 0 rgba(255,255,255,.08); cursor: pointer; }
+.wtLockBar:focus-visible { outline: 2px solid var(--gold-bright); outline-offset: 3px; }
+.wtLockBarLock { flex-shrink: 0; font-size: 20px; line-height: 1; filter: drop-shadow(0 0 6px rgba(var(--gold-rgb), .45)); }
+.wtLockBarText { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.wtLockBarText strong { font-size: 14.5px; font-weight: 800; line-height: 1.4; color: #FFF3D2; }
+.wtLockBarText em { font-style: normal; font-size: 12px; line-height: 1.45; color: var(--gold-bright); }
+.wtScoreCard { padding: 24px 18px 20px; border: 1.5px solid #A9873C; background-color: #F3E2B0; background-image: radial-gradient(rgba(122,30,18,.05) 1px, transparent 1.2px), linear-gradient(165deg, #F8EBC4 0%, #EED690 55%, #E0BE6E 100%); box-shadow: 0 14px 34px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.6); text-align: center; }
+.wtScoreSealRow { display: flex; justify-content: center; margin-bottom: 4px; }
+.wtScoreSeal { display: inline-flex; width: 46px; height: 46px; align-items: center; justify-content: center; border: 1.5px solid var(--seal); border-radius: 4px; background: rgba(255,255,255,.35); color: var(--seal-deep); font-size: 30px; line-height: 1; transform: rotate(-3deg); }
+.wtScoreKicker { margin: 4px 0 0; font-size: 13px; line-height: 1.5; letter-spacing: -.01em; color: #5b4a24; }
+.wtScoreTitle { margin: 2px 0 0; font-size: 20px; font-weight: 700; line-height: 1.5; color: var(--paper-ink); }
+.wtScoreNum { display: flex; align-items: baseline; justify-content: center; gap: 3px; margin: 4px 0 0; }
+.wtScoreNum strong { font-family: var(--font-myeongjo), "Gowun Batang", serif; font-size: 64px; font-weight: 800; line-height: 1.1; letter-spacing: -.02em; color: #9E3B2E; text-shadow: 0 2px 0 rgba(255,255,255,.5); }
+.wtScoreNum span { font-family: var(--font-myeongjo), serif; font-size: 22px; font-weight: 700; color: var(--seal); }
+.wtScoreLabel { margin: 2px 0 0; font-size: 12.5px; font-weight: 700; line-height: 1.6; color: #5b4a24; }
+.wtScorePrice { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 6px; margin: 12px 0 0; font-size: 13px; color: #5b4a24; }
+.wtScorePrice del { font-size: 13px; color: #7a6a45; }
+.wtScorePrice strong { font-size: 26px; font-weight: 800; letter-spacing: -.02em; color: var(--paper-ink); }
+.wtScorePrice em { font-style: normal; font-size: 12.5px; font-weight: 800; color: var(--seal); }
+.wtScoreCta { margin-top: 12px; min-height: 58px; border-color: #8E2F22; border-radius: 8px; background: linear-gradient(110deg, #C64A3A 0%, #B84333 55%, #8E2F22 100%); color: #FFF6E8; font-size: 16.5px; box-shadow: 0 10px 24px rgba(var(--seal-rgb), .34), inset 0 1px 0 rgba(255,255,255,.2); }
+.wtScoreCta:hover { filter: brightness(1.07); }
+.wtScoreNote { margin: 10px 0 0; font-size: 11.5px; line-height: 1.6; color: #6b5a35; }
+.wtTocCard { padding: 22px 16px 20px; }
+.wtTocHead { display: flex; align-items: center; gap: 12px; }
+.wtTocAvatar { flex-shrink: 0; display: inline-flex; width: 46px; height: 46px; align-items: center; justify-content: center; border: 1.5px solid var(--seal); border-radius: 50%; background: var(--hanji-deep); color: var(--seal-deep); font-size: 24px; line-height: 1; box-shadow: inset 0 0 0 3px rgba(255,255,255,.5); }
+.wtTocHeadText { flex: 1; min-width: 0; }
+.wtTocHeadText .wtCardEyebrow { text-align: left; font-size: 11px; letter-spacing: .16em; }
+.wtTocTitle { margin: 2px 0 0; font-size: 25px; font-weight: 700; line-height: 1.4; color: var(--paper-ink); }
+.wtTocHint { margin: 10px 0 0; font-size: 13px; line-height: 1.7; color: var(--paper-soft); }
+.wtAccordion { display: grid; gap: 7px; margin-top: 12px; text-align: left; }
+.wtTocPart { border: 1px solid rgba(var(--paper-ink-rgb), .18); border-radius: 8px; background: rgba(255,255,255,.5); overflow: hidden; }
+.wtTocPart[open] { border-color: rgba(var(--seal-rgb), .55); background: rgba(255,255,255,.72); box-shadow: inset 3px 0 0 var(--seal); }
+.wtTocSummary { display: flex; align-items: center; gap: 8px; padding: 12px 12px; cursor: pointer; list-style: none; }
+.wtTocSummary::-webkit-details-marker { display: none; }
+.wtTocNo { flex-shrink: 0; font-size: 15px; font-weight: 700; color: var(--seal-text); }
+.wtTocPartTitle { flex: 1; min-width: 0; font-size: 15px; font-weight: 700; line-height: 1.5; color: var(--paper-ink); }
+.wtTocCount { flex-shrink: 0; font-size: 11.5px; color: var(--paper-muted); }
+.wtTocArrow { flex-shrink: 0; font-size: 11px; color: var(--paper-muted); transition: transform .15s; }
+.wtTocPart[open] .wtTocArrow { transform: rotate(180deg); }
+.wtTocBody { padding: 2px 12px 12px; }
+.wtTocItem { display: flex; gap: 7px; padding: 4px 0; font-size: 13px; line-height: 1.7; color: var(--paper-soft); }
+.wtTocItemOpen { font-weight: 700; color: var(--seal-deep); }
+.wtTocItemOpen::before { content: "✓"; flex-shrink: 0; color: var(--seal); }
+.wtTocItemLock { color: var(--paper-muted); }
+.wtTocItemLock::before { content: ""; flex-shrink: 0; width: 14px; height: 14px; margin-top: 3px; background: url("/products/saju-grade/lock-brass-96.webp") center / contain no-repeat; }
+.wtTocItemLock > span { filter: blur(2px); opacity: .65; user-select: none; }
+.wtTocLockedLine { margin: 8px 0 0; font-size: 12px; line-height: 1.7; color: var(--paper-muted); filter: blur(2px); user-select: none; }
+.wtCapsClosing { padding-bottom: 34px; gap: 10px; }
+.wtClosingCta { display: inline-flex; align-items: center; justify-content: center; gap: 8px; margin-top: 6px; min-height: 52px; padding: 13px 30px; border: 1px solid rgba(var(--gold-rgb), .85); border-radius: 999px; background: linear-gradient(110deg, #F4DD9E 0%, #E5C16C 48%, #C49B49 100%); color: #23180A; font-size: 16px; font-weight: 800; line-height: 1.4; letter-spacing: -.01em; box-shadow: 0 10px 28px rgba(var(--gold-rgb), .3), inset 0 1px 0 rgba(255,255,255,.5); cursor: pointer; }
+.wtClosingCta:hover { filter: brightness(1.07); }
+.wtClosingCta:focus-visible { outline: 2px solid var(--gold-bright); outline-offset: 3px; }
+/* v10 슬림 고정바 — 첫 컷을 지나면 표시, 78px, 카운트다운 없음 */
+.wtStickyBuy { box-sizing: border-box; min-height: 78px; padding: 0 14px env(safe-area-inset-bottom, 0px); display: flex; align-items: center; }
+.wtStickyBuy .stickyRow { width: 100%; margin-top: 0; }
+.wtStickyBuy .stickyBtn { min-height: 46px; }
+.wtStickyBuy .stickyPrice strong { font-size: 19px; }
