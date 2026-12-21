@@ -9,6 +9,8 @@ import type { SajuGrade } from "@/lib/saju/grade";
 import type { ChartRow } from "@/lib/saju/teaser";
 import { formatKRW } from "@/lib/utils";
 import { SajuGradePackPicker } from "./SajuGradePackPicker";
+import { SajuGradeWebtoon } from "./SajuGradeWebtoon";
+import type { GradeResultVariant } from "@/lib/saju-grade/result-variant";
 import { gradeUpsellQuote, type GradePackSelection } from "@/lib/saju/grade-upsell";
 import { track } from "@/lib/analytics";
 import styles from "./SajuGrade.module.css";
@@ -65,11 +67,14 @@ function LetterTiles({ shown, focusElements, label = "여덟 글자의 지도" }
 }
 
 export function SajuGradeTeaser({ grade, loading, name, birthDate, price, compareAtPrice, onBuyClick, payInView,
-  pillars, chartRows = [], upsellVariant = false, packSelection = "saju", onPackChange }: {
+  pillars, chartRows = [], upsellVariant = false, packSelection = "saju", onPackChange,
+  variant = "control" }: {
   grade: SajuGrade | null; loading: boolean; name: string; birthDate: string; price: number;
   compareAtPrice?: number | null; onBuyClick?: () => void; payInView: boolean;
   pillars?: ResultView["pillars"] | null; chartRows?: ChartRow[];
   upsellVariant?: boolean; packSelection?: GradePackSelection; onPackChange?: (value: GradePackSelection) => void;
+  /** 무료 결과지 판 — control=기존 v6 그래프/카드형, webtoon=웹툰 말풍선형(v9) */
+  variant?: GradeResultVariant;
 }) {
   const [mounted, setMounted] = useState(false);
   const [barH, setBarH] = useState(0);
@@ -84,12 +89,12 @@ export function SajuGradeTeaser({ grade, loading, name, birthDate, price, compar
     const observer = new IntersectionObserver(([entry]) => {
       if (!entry.isIntersecting || resultTracked.current) return;
       resultTracked.current = true;
-      track("grade_result_view", { slug: "saju-grade" });
+      track("grade_result_view", { slug: "saju-grade", variant });
       observer.disconnect();
     }, { threshold: 0.1 });
     observer.observe(header);
     return () => observer.disconnect();
-  }, [loading, grade]);
+  }, [loading, grade, variant]);
   useEffect(() => {
     setMounted(true);
   }, []);
@@ -135,8 +140,20 @@ export function SajuGradeTeaser({ grade, loading, name, birthDate, price, compar
   }));
   const totalItems = reportParts.reduce((sum, part) => sum + part.solved.length, 0);
 
+  const ctaLabel = showUpsell
+    ? `${person}님 사주 등급${pack ? " + 재물운 함께 받기" : " 전체 풀이"}`
+    : `${person}님, 정통 사주 풀이 열기`;
+
   return (
-    <article ref={articleRef} className={`world-sangun ${styles.page} ${styles.result}`} data-saju-grade={grade.tier} data-grade-upsell={showUpsell ? "variant" : "control"}>
+    <article ref={articleRef} className={`world-sangun ${styles.page} ${styles.result}`} data-saju-grade={grade.tier} data-grade-upsell={showUpsell ? "variant" : "control"} data-grade-result-variant={variant}>
+      {variant === "webtoon" ? (
+        <SajuGradeWebtoon
+          grade={grade} name={name} birthDate={birthDate} pillars={pillars} chartRows={chartRows}
+          heroRef={resultHeroRef} person={person} onBuyClick={() => onBuyClick?.()}
+          ctaLabel={ctaLabel}
+          offerPrice={shownPrice} offerRegular={shownRegular} offerDiscount={shownDiscount}
+        />
+      ) : (<>
       <header ref={resultHeroRef} className={styles.resultHero}>
         <Image src="/products/saju-grade/seal-myeong.webp" alt="" aria-hidden width={384} height={384} priority className={styles.seal} />
         <h2 className="font-myeongjo mt-5 text-[20px] font-bold text-bone">{name ? `${name}님의` : "당신의"} 사주 원본 분석</h2>
@@ -252,6 +269,8 @@ export function SajuGradeTeaser({ grade, loading, name, birthDate, price, compar
         </div>
       </section>
 
+      </>)}
+
       <section className={styles.proposal} aria-labelledby="grade-secrets">
         <p className={`font-myeongjo ${styles.eyebrow}`}>— 명운록의 마지막 제안 —</p>
         <h3 id="grade-secrets" className={`font-myeongjo mt-5 ${styles.resultTitle}`}>{person}{name ? "님" : ""} 사주엔<br />4가지 비밀이 잠겨 있습니다</h3>
@@ -262,7 +281,7 @@ export function SajuGradeTeaser({ grade, loading, name, birthDate, price, compar
           <p className={styles.timerPill}>1회 구매 · 결제 확인 후 해금</p>
           <p className={`mt-4 ${styles.body}`}><strong className="text-[24px] text-gold-bright">{formatKRW(shownPrice)}</strong> · 부가세 포함</p>
           <button type="button" onClick={onBuyClick} className={`mt-4 ${styles.cta}`}>
-            {showUpsell ? `${person}님 사주 등급${pack ? " + 재물운 함께 받기" : " 전체 풀이"}` : `${person}님, 정통 사주 풀이 열기`} <span aria-hidden="true">→</span></button>
+            {ctaLabel} <span aria-hidden="true">→</span></button>
         </div>
       </section>
 

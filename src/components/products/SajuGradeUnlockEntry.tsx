@@ -4,6 +4,7 @@ import { useRef, useState, type ComponentProps } from "react";
 import { SajuGradeTeaser } from "./SajuGradeTeaser";
 import { SAJU_GRADE_PRICE } from "@/config/saju-grade-checkout";
 import { useGradeCoupon } from "@/lib/saju-grade/coupon-client";
+import { useGradeResultVariant } from "@/lib/saju-grade/result-variant";
 import type { GradeResultInput } from "@/lib/saju-grade/schema";
 import { track } from "@/lib/analytics";
 
@@ -16,6 +17,8 @@ export function SajuGradeUnlockEntry(props: Props) {
   const [message, setMessage] = useState("");
   // 랜딩에서 받은 10,000원 쿠폰이 있으면 무료 결과지 오퍼·고정바도 24,900원으로 맞춘다.
   const coupon = useGradeCoupon();
+  // `?v=webtoon`/쿠키 saju_grade_rv=webtoon 이면 웹툰 말풍선형(v9)으로, 아니면 기존 v6 그대로.
+  const variant = useGradeResultVariant();
   const price = coupon ? coupon.amount : SAJU_GRADE_PRICE;
   const compareAtPrice = coupon ? SAJU_GRADE_PRICE : undefined;
   async function openUnlock() {
@@ -51,6 +54,6 @@ export function SajuGradeUnlockEntry(props: Props) {
   }
   return <>
     {message && <p role="status" className="fixed left-1/2 top-4 z-50 w-[calc(100%-32px)] max-w-sm -translate-x-1/2 rounded-lg border border-[#E5C16C] bg-[#0D0C0A] p-4 text-sm text-[#F7F2E7]">{message}</p>}
-    <SajuGradeTeaser {...props} price={price} compareAtPrice={compareAtPrice} payInView={false} onBuyClick={() => void openUnlock()} />
+    <SajuGradeTeaser {...props} variant={variant} price={price} compareAtPrice={compareAtPrice} payInView={false} onBuyClick={() => void openUnlock()} />
   </>;
 }

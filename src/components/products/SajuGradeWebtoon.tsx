@@ -1,0 +1,302 @@
+"use client";
+
+import Image from "next/image";
+import type { Ref } from "react";
+import { PillarChart } from "@/components/saju/PillarChart";
+import { ELEMENT_META, type ElementKey, type ResultView } from "@/lib/saju/result-view";
+import type { SajuGrade } from "@/lib/saju/grade";
+import type { ChartRow } from "@/lib/saju/teaser";
+import { formatKRW } from "@/lib/utils";
+import styles from "./SajuGrade.module.css";
+
+// 웹툰 말풍선형 무료 결과(v9) — 천기문 result-v9 구조를 참고해 명운록 톤으로 다시 쓴 판.
+// 기본 v6 결과지(SajuGradeTeaser)는 그대로 두고, `?v=webtoon`·쿠키 `saju_grade_rv=webtoon`일 때만 이 본문이 선다.
+// 컷 → 한지 데이터 카드 → 컷 → 카드가 번갈아 흐르고, 마지막 컷에서 잠금 벽·결제로 이어진다.
+
+const WT_CUTS = {
+  open: "/products/saju-grade/webtoon/w1_open.webp",
+  point: "/products/saju-grade/webtoon/w2_point.webp",
+  explain: "/products/saju-grade/webtoon/w3_explain.webp",
+  secret: "/products/saju-grade/webtoon/w4_secret.webp",
+} as const;
+
+const PAPER_ELEMENT_TEXT: Record<ElementKey, string> = {
+  wood: "#2f6b4a", fire: "#9E3B2E", earth: "#85641c", metal: "#56606c", water: "#36588f",
+};
+
+const CUT_SIZES = "(max-width: 560px) 100vw, 560px";
+
+function plain(text: string) {
+  return text.replace(/\*\*/g, "").replace(/███/g, "…");
+}
+
+export type SajuGradeWebtoonProps = {
+  grade: SajuGrade;
+  name: string;
+  birthDate: string;
+  pillars?: ResultView["pillars"] | null;
+  chartRows?: ChartRow[];
+  heroRef?: Ref<HTMLElement>;
+  person: string;
+  onBuyClick: () => void;
+  ctaLabel: string;
+  offerPrice: number;
+  offerRegular?: number | null;
+  offerDiscount: number;
+};
+
+export function SajuGradeWebtoon({
+  grade, name, birthDate, pillars, chartRows, heroRef, person,
+  onBuyClick, ctaLabel, offerPrice, offerRegular, offerDiscount,
+}: SajuGradeWebtoonProps) {
+  const allPillars = (pillars ?? []).slice().reverse();
+  const shown = allPillars.filter(p => p.gan.char !== "?");
+  const knownCount = shown.length * 2;
+  const day = shown.find(p => p.isDay);
+  const dayElement = day?.gan?.element;
+  const dayElementKo = dayElement ? ELEMENT_META[dayElement]?.ko ?? "" : "";
+  const ilganHanja = grade.ilgan?.hanja || day?.gan?.char || "";
+  const ilganText = `${ilganHanja}${dayElementKo}`;
+  const strength = grade.ilgan?.strength || "";
+  const dayPillar = grade.dayPillar || (day ? `${day.gan.read}${day.ji.read}(${day.gan.char}${day.ji.char}) 일주` : "");
+  const total = grade.ohaeng.reduce((n, o) => n + o.count, 0);
+  const present = grade.ohaeng.filter(o => o.count > 0);
+  const strongest = present.reduce<(typeof grade.ohaeng)[number] | null>((a, b) => (!a || b.count > a.count ? b : a), null);
+  const missing = total > 0 ? grade.ohaeng.filter(o => o.count === 0) : [];
+  const sinsal = grade.sinsal ?? [];
+  const potential = grade.potential ?? [];
+  const topPotential = potential.reduce<(typeof potential)[number] | null>((a, b) => (!a || b.score > a.score ? b : a), null);
+  const secrets = grade.secrets?.length ? grade.secrets : ["일간의 의미", "오행의 작용", "신살의 발현", "십성의 흐름"];
+  const hook = plain(grade.freeReadings?.[0]?.hook ?? grade.typeLine ?? "");
+  const dateLabel = birthDate ? birthDate.replaceAll("-", ".") : "";
+
+  const ohaengBubble = [
+    strongest ? `오행을 세어 보니 ${strongest.ko}(${strongest.hanja})가 ${strongest.count}글자로 제일 세.` : "오행을 세어 봤어.",
+    missing.length ? ` ${missing.map(o => `${o.ko}(${o.hanja})`).join("·")} 기운은 한 글자도 없고.` : total > 0 ? " 다섯 기운이 다 들어 있지." : "",
+  ].join("");
+  const sinsalBubble = sinsal.length
+    ? `원국에 붙은 귀인과 신살은 ${sinsal.slice(0, 4).join(" · ")}${sinsal.length > 4 ? ` 외 ${sinsal.length - 4}개` : ""}.`
+    : "이 원국에서 드러난 신살은 아직 없어.";
+
+  return (
+    <div className={styles.wt} data-grade-webtoon="v9">
+      {/* ① 오프닝 컷 — 의뢰를 받고 두루마리를 펴는 장면 */}
+      <header ref={heroRef} className={styles.wtOpening}>
+        <div className={styles.wtCut}>
+          <Image src={WT_CUTS.open} alt="촛불 아래에서 사주 두루마리를 펴고 손님을 바라보는 명운록 판정관"
+            width={1024} height={1280} priority sizes={CUT_SIZES} className={styles.wtCutImage} />
+          <div className={`${styles.wtBubbles} ${styles.wtBubblesTopLeft}`}>
+            <p className={styles.wtBubble}>{name ? `${name}님, ` : ""}사주 보러 왔지?</p>
+            <p className={styles.wtBubble}>
+              {dateLabel ? `${dateLabel} — 그날의 여덟 글자, ` : "네 여덟 글자, "}내가 손수 펴 봤어.
+            </p>
+          </div>
+          <p className={styles.wtCutTag}>명운록 판정관</p>
+        </div>
+        <div className={styles.wtHead}>
+          <p className={styles.wtKicker}>명운록 · 사주 등급 무료 풀이</p>
+          <h2 className={`font-myeongjo ${styles.wtName}`}>{name ? `${name}님의` : "당신의"} 여덟 글자</h2>
+          <div className={styles.wtBadges}>
+            <span className={`${styles.wtBadge} ${styles.wtBadgePrimary}`}>{grade.typeName}</span>
+            <span className={styles.wtBadge}>상위 {grade.rankPercent}%</span>
+            {dayPillar && <span className={styles.wtBadge}>{dayPillar}</span>}
+          </div>
+        </div>
+      </header>
+
+      {/* ② 원국표 — 실제 8글자(시 모름 6글자) */}
+      <section className={styles.wtSection} aria-labelledby="wt-chart">
+        <div className={styles.wtNarrRow}>
+          <p className={styles.wtBubble}>자, 태어난 해부터 시까지 한 칸씩 펴 보자.</p>
+        </div>
+        <div className={styles.wtCard} data-wt-card="chart">
+          <p className={styles.wtCardEyebrow}>— 命 式 · 原 局 —</p>
+          <h3 id="wt-chart" className={`font-myeongjo ${styles.wtCardTitle}`}>네 사주의 원국</h3>
+          <p className={styles.wtCardLead}>
+            {shown.length
+              ? `${shown.length === 4 ? "여덟 글자" : `${knownCount}글자`}${shown.length === 4 ? " · 해·달·날·시" : " · 태어난 시각을 몰라 시주는 빼고"}`
+              : "원국을 불러오지 못했어."}
+          </p>
+          {shown.length > 0 && (
+            <div className={styles.wtChart}>
+              <PillarChart shown={shown} rows={chartRows ?? []} />
+            </div>
+          )}
+          <div className={styles.wtMetaRow}>
+            {ilganText && <span className={styles.wtMetaChip}>일간 {ilganText}</span>}
+            {strength && <span className={styles.wtMetaChip}>기운 {strength}</span>}
+            {dayPillar && <span className={styles.wtMetaChip}>{dayPillar}</span>}
+          </div>
+          {shown.length > 0 && shown.length < 4 && (
+            <p className={styles.wtCardNote}>태어난 시각을 모르면 시주를 뺀 여섯 글자로 풀이해.</p>
+          )}
+        </div>
+        <div className={`${styles.wtNarrRow} ${styles.wtNarrRowRight}`}>
+          <p className={`${styles.wtBubble} ${styles.wtBubbleRight}`}>
+            {ilganText
+              ? <>가운데 일간 <strong className={styles.wtKey}>{ilganText}</strong> — 이 글자가 네 기질을 가장 크게 드러내는 주인공이야.</>
+              : "가운데 줄, 일간이 네 기질의 기준점이야."}
+          </p>
+        </div>
+      </section>
+
+      {/* ③ 짚어주기 컷 — 유형 판정 */}
+      <section className={styles.wtScene} aria-label="사주 유형 판정">
+        <div className={styles.wtCut}>
+          <Image src={WT_CUTS.point} alt="손님 쪽을 손가락으로 가리키며 금빛 글자를 짚어 주는 명운록 판정관"
+            width={1024} height={1280} sizes={CUT_SIZES} className={styles.wtCutImage} loading="lazy" />
+          <div className={`${styles.wtBubbles} ${styles.wtBubblesTopLeft}`}>
+            <p className={styles.wtBubble}>네 사주는 <strong className={styles.wtKey}>{grade.typeName}</strong>.</p>
+            <p className={styles.wtBubble}>{grade.typeLine}</p>
+          </div>
+        </div>
+      </section>
+
+      {/* ④ 오행 분포 카드 */}
+      <section className={styles.wtSection} aria-labelledby="wt-ohaeng">
+        <div className={styles.wtNarrRow}>
+          <p className={styles.wtBubble}>{ohaengBubble}</p>
+        </div>
+        <div className={styles.wtCard} data-wt-card="ohaeng">
+          <p className={styles.wtCardEyebrow}>— 五 行 —</p>
+          <h3 id="wt-ohaeng" className={`font-myeongjo ${styles.wtCardTitle}`}>다섯 기운의 세기</h3>
+          <div className={styles.wtOhaeng} aria-label="오행 분포">
+            {grade.ohaeng.map(o => (
+              <div key={o.key} className={styles.wtOhaengCol}>
+                <p className={`font-myeongjo ${styles.wtOhaengHanja}`} style={{ color: PAPER_ELEMENT_TEXT[o.key as ElementKey] }}>{o.hanja}</p>
+                <p className={styles.wtOhaengKo}>{o.ko}</p>
+                <p className={styles.wtOhaengCount}>{o.count}<span>개</span></p>
+                <div className={styles.wtBar}>
+                  <div style={{ width: `${total ? (o.count / total) * 100 : 0}%`, background: ELEMENT_META[o.key as ElementKey]?.bar }} />
+                </div>
+              </div>
+            ))}
+          </div>
+          <p className={styles.wtCardNote}>
+            {total > 0 ? `확인된 ${total}글자 기준. ` : ""}많은 기운은 쓰는 법을, 빈 기운은 채우는 법을 전체 풀이에서 짚어.
+          </p>
+        </div>
+      </section>
+
+      {/* ⑤ 설명 컷 — 오행의 쏠림을 읽는 법 */}
+      <section className={styles.wtScene} aria-label="오행 설명">
+        <div className={styles.wtCut}>
+          <Image src={WT_CUTS.explain} alt="펼친 한지 위에 다섯 빛의 오행 구슬을 띄운 채 붓을 든 명운록 판정관"
+            width={1024} height={1280} sizes={CUT_SIZES} className={styles.wtCutImage} loading="lazy" />
+          <div className={`${styles.wtBubbles} ${styles.wtBubblesTopLeft}`}>
+            <p className={styles.wtBubble}>기운이 쏠린 자리는 약점이 아니야. 어디서 힘을 내는지 보여 주는 지도지.</p>
+          </div>
+        </div>
+      </section>
+
+      {/* ⑥ 귀인·신살 카드 + 유형을 가른 자리 */}
+      <section className={styles.wtSection} aria-labelledby="wt-sinsal">
+        <div className={styles.wtNarrRow}>
+          <p className={styles.wtBubble}>{sinsalBubble}</p>
+        </div>
+        <div className={styles.wtCard} data-wt-card="sinsal">
+          <p className={styles.wtCardEyebrow}>— 貴 人 · 神 煞 —</p>
+          <h3 id="wt-sinsal" className={`font-myeongjo ${styles.wtCardTitle}`}>귀인과 신살</h3>
+          {sinsal.length > 0 ? (
+            <ul className={styles.wtChips} aria-label="귀인과 신살 목록">
+              {sinsal.map(s => <li key={s} className={styles.wtChip}>{s}</li>)}
+            </ul>
+          ) : (
+            <p className={styles.wtCardNote}>이 원국에서 확인된 신살이 없습니다.</p>
+          )}
+          <h4 className={`font-myeongjo ${styles.wtSubTitle}`}>네 유형을 가른 자리</h4>
+          <ol className={styles.wtReasons}>
+            {grade.reasons.map((reason, i) => (
+              <li key={reason} className={styles.wtReason}>
+                <span className={`font-myeongjo ${styles.wtReasonNo}`}>0{i + 1}</span>
+                <p>{reason}</p>
+              </li>
+            ))}
+          </ol>
+          {grade.verdict && <p className={styles.wtVerdict}>{grade.verdict}</p>}
+        </div>
+      </section>
+
+      {/* ⑦ 잠재력 지표 카드 */}
+      <section className={styles.wtSection} aria-labelledby="wt-potential">
+        <div className={styles.wtNarrRow}>
+          <p className={styles.wtBubble}>
+            {topPotential
+              ? <>타고난 재능을 숫자로 뽑아 봤어. 제일 높은 건 <strong className={styles.wtKey}>{topPotential.label} {topPotential.score}점</strong>.</>
+              : "타고난 재능을 숫자로 뽑아 봤어."}
+          </p>
+        </div>
+        <div className={styles.wtCard} data-wt-card="potential">
+          <p className={styles.wtCardEyebrow}>— 才 能 —</p>
+          <h3 id="wt-potential" className={`font-myeongjo ${styles.wtCardTitle}`}>타고난 잠재력</h3>
+          {hook && (
+            <p className={styles.wtHook}>
+              <span>여덟 글자를 한 문장으로 읽으면</span>
+              {hook}
+            </p>
+          )}
+          <div className={styles.wtPotentials}>
+            {potential.map(p => (
+              <div key={p.key} className={styles.wtPotential}>
+                <div className={styles.wtPotentialHead}>
+                  <span>{p.label}</span>
+                  <strong>{p.score}</strong>
+                  {p.percent !== null && <em>상위 {p.percent}%</em>}
+                </div>
+                <div className={styles.wtBar}>
+                  <div style={{ width: `${p.score}%`, background: "var(--progress-gradient)" }} />
+                </div>
+              </div>
+            ))}
+          </div>
+          <p className={styles.wtCardNote}>점수와 상위 %는 원국의 기운을 바탕으로 한 서비스 성향 지표입니다. 실제 인구 통계나 성공 확률을 뜻하지 않습니다.</p>
+        </div>
+      </section>
+
+      {/* ⑧ 비밀 컷 — 여기까지가 무료 */}
+      <section className={styles.wtScene} aria-label="잠긴 이야기 예고">
+        <div className={styles.wtCut}>
+          <Image src={WT_CUTS.secret} alt="촛불에 얼굴 반쪽만 비친 채 봉인된 두루마리와 황동 자물쇠를 든 명운록 판정관"
+            width={1024} height={1280} sizes={CUT_SIZES} className={styles.wtCutImage} loading="lazy" />
+          <div className={`${styles.wtBubbles} ${styles.wtBubblesTopLeft}`}>
+            <p className={styles.wtBubble}>여기까지가 무료로 펴 본 겉장이야.</p>
+            <p className={styles.wtBubble}>돈이 트이는 때, 맞는 일, 흔드는 인연, 피해야 할 살 — 결론은 전체 풀이에 있어.</p>
+          </div>
+        </div>
+      </section>
+
+      {/* ⑨ 잠금 벽 → 전체 풀이 */}
+      <section className={styles.wtLock} aria-label="전체 명식 분석 잠금">
+        <div className={styles.lockedWall}>
+          <Image src="/products/saju-grade/lock-wall-b.webp" alt="당신의 다음 3년은 여기서 잠겨 있습니다"
+            width={1026} height={636} sizes="(max-width: 560px) calc(100vw - 32px), 528px" className={styles.lockedWallImage} />
+        </div>
+        <p className={`font-myeongjo ${styles.wtLockKicker}`}>— 여기까지가 무료 풀이 —</p>
+        <h3 className={`font-myeongjo ${styles.wtLockTitle}`}>
+          여기까지가 무료야.<br />{name ? `${name}님` : "네"} 사주의 나머지 반쪽은<br />전체 풀이에 담겨 있어.
+        </h3>
+        <ul className={styles.wtLockList} aria-label="잠긴 네 가지 비밀">
+          {secrets.slice(0, 4).map((secret, i) => (
+            <li key={secret}>
+              <span className={styles.wtLockNo}>0{i + 1}</span>
+              <Image src="/products/saju-grade/lock-brass-96.webp" alt="" aria-hidden width={96} height={96} className={styles.wtLockIcon} />
+              <span className={styles.wtLockText}>{secret}</span>
+              <span className={styles.wtLockState}>잠김</span>
+            </li>
+          ))}
+        </ul>
+        <div className={styles.wtLockOffer}>
+          <p className={styles.wtLockPrice}>
+            {offerRegular != null && offerRegular > offerPrice && <del>{formatKRW(offerRegular)}</del>}
+            <strong>{formatKRW(offerPrice)}</strong>
+            {offerDiscount > 0 && <em>{offerDiscount}%↓</em>}
+          </p>
+          <button type="button" onClick={onBuyClick} className={styles.cta} data-webtoon-buy>
+            {ctaLabel} <span aria-hidden="true">→</span>
+          </button>
+          <p className={styles.note}>1회 결제 · 결제 확인 후 전체 열람</p>
+        </div>
+      </section>
+    </div>
+  );
+}

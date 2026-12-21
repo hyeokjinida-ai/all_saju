@@ -502,3 +502,91 @@
 @keyframes couponFade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes couponRise { from { transform: translateY(44px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .directBar, .couponSheet, .couponDim { animation: none; } }
+
+/* ── 웹툰 말풍선형 무료 결과 (?v=webtoon · v9) — 먹빛 컷 · 한지 데이터 카드 · 금박 말풍선 ── */
+.wt { width: 100%; background: var(--ink); }
+.wtOpening { position: relative; background: var(--ink); }
+.wtScene { position: relative; background: var(--ink); }
+.wtCut { position: relative; isolation: isolate; overflow: hidden; background: #0b0a08; }
+.wtCut::after { position: absolute; z-index: 1; inset: 0; content: ""; pointer-events: none; background: linear-gradient(180deg, rgba(13,12,10,.5) 0%, rgba(13,12,10,.08) 24%, rgba(13,12,10,0) 58%, rgba(13,12,10,.78) 100%); }
+.wtCutImage { display: block; width: 100%; max-width: 100%; height: auto; }
+.wtBubbles { position: absolute; z-index: 2; inset: 0; display: flex; flex-direction: column; gap: 9px; padding: 16px 14px; pointer-events: none; }
+.wtBubblesTopLeft { align-items: flex-start; justify-content: flex-start; }
+.wtBubblesBottomLeft { align-items: flex-start; justify-content: flex-end; }
+.wtBubble { position: relative; width: fit-content; max-width: 80%; margin: 0; padding: 11px 15px 12px; border: 1px solid rgba(42,34,27,.14); border-radius: 18px; background: rgba(247,242,231,.97); color: var(--paper-ink); font-family: var(--font-myeongjo), "Gowun Batang", "Noto Serif KR", serif; font-size: clamp(14px, 3.9vw, 16px); font-weight: 600; line-height: 1.62; letter-spacing: -.01em; box-shadow: 0 6px 18px rgba(0,0,0,.42); word-break: keep-all; }
+.wtBubble::after { position: absolute; bottom: -9px; left: 20px; content: ""; width: 0; height: 0; border-top: 10px solid rgba(247,242,231,.97); border-right: 13px solid transparent; }
+.wtBubbleRight { align-self: flex-end; }
+.wtBubbleRight::after { right: 20px; left: auto; border-right: 0; border-left: 13px solid transparent; }
+.wtKey { color: var(--seal-text); font-weight: 800; }
+.wtCutTag { position: absolute; z-index: 3; right: 14px; bottom: 12px; margin: 0; padding: 5px 10px; border: 1px solid rgba(var(--gold-rgb), .4); border-radius: 4px; background: rgba(13,12,10,.72); color: var(--grade-gold); font-size: 11px; letter-spacing: .1em; line-height: 1.6; }
+.wtHead { padding: 20px 20px 22px; text-align: center; background: linear-gradient(180deg, var(--ink) 0%, var(--ink-soft) 100%); border-bottom: 1px solid rgba(var(--gold-rgb), .16); }
+.wtKicker { margin: 0; font-size: 11px; letter-spacing: .22em; line-height: 1.6; color: var(--grade-gold); }
+.wtName { margin: 8px 0 0; font-size: 27px; font-weight: 700; line-height: 1.45; color: var(--hanji); }
+.wtBadges { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 13px; }
+.wtBadge { display: inline-block; padding: 6px 13px; border: 1px solid var(--gold-line); border-radius: 999px; background: rgba(var(--gold-rgb), .08); color: var(--gold-bright); font-size: 13px; line-height: 1.5; }
+.wtBadgePrimary { border-color: rgba(var(--gold-rgb), .6); background: linear-gradient(180deg, rgba(var(--gold-rgb), .2), rgba(var(--gold-rgb), .08)); color: var(--gold-bright); font-weight: 800; }
+.wtSection { padding: 22px 16px 6px; }
+.wtSection + .wtSection { padding-top: 10px; }
+.wtNarrRow { display: flex; padding: 0 2px; margin: 0 0 16px; }
+.wtNarrRowRight { justify-content: flex-end; }
+.wtCard { position: relative; padding: 24px 16px 20px; border: 1px solid rgba(var(--seal-rgb), .30); border-radius: 10px; background-color: var(--hanji); background-image: radial-gradient(rgba(var(--paper-ink-rgb),.05) 1px, transparent 1.2px), radial-gradient(rgba(var(--paper-ink-rgb),.035) 1px, transparent 1.2px); background-size: 13px 13px, 21px 21px; background-position: 0 0, 7px 8px; box-shadow: 0 12px 28px rgba(0,0,0,.46), inset 0 1px 0 rgba(255,255,255,.6); color: var(--paper-ink); word-break: keep-all; }
+.wtCard { --bone: var(--paper-ink); --bone-soft: var(--paper-soft); --bone-faint: var(--paper-muted); --gold: var(--seal); --gold-bright: var(--seal-deep); --gold-soft: var(--paper-muted); --gold-pale: rgba(var(--seal-rgb),.18); --gold-line: rgba(var(--seal-rgb),.30); }
+.wtCard::before, .wtCard::after { position: absolute; width: 20px; height: 20px; content: ""; border-color: var(--seal); opacity: .5; pointer-events: none; }
+.wtCard::before { top: 6px; left: 6px; border-top: 1.5px solid; border-left: 1.5px solid; border-radius: 3px 0 0 0; }
+.wtCard::after { right: 6px; bottom: 6px; border-right: 1.5px solid; border-bottom: 1.5px solid; border-radius: 0 0 3px 0; }
+.wtCardEyebrow { margin: 0; text-align: center; font-family: var(--font-myeongjo), "Gowun Batang", serif; font-size: 13px; letter-spacing: .18em; line-height: 1.7; color: var(--seal-text); }
+.wtCardTitle { margin: 4px 0 0; text-align: center; font-size: 24px; font-weight: 700; line-height: 1.6; color: var(--paper-ink); }
+.wtCardLead { margin: 8px 0 0; text-align: center; font-size: 13.5px; line-height: 1.8; color: var(--paper-muted); }
+.wtCardNote { margin: 12px 0 0; text-align: center; font-size: 12.5px; line-height: 1.75; color: var(--paper-muted); }
+.wtChart { margin-top: 14px; padding: 12px 8px; border: 1px solid rgba(var(--seal-rgb),.24); border-radius: 6px; background: rgba(255,255,255,.45); }
+.wtChart > div { margin: 0; padding: 0; border: 0; }
+.wtChart > div > div { row-gap: 9px; }
+.wtChart span { min-width: 0; line-height: 1.55; color: var(--paper-soft); }
+.wtChart :global(.font-brush) { padding: 10px 0; font-size: 34px !important; line-height: 1.15 !important; }
+.wtChart :global(.text-\[11px\]) { font-size: 15px; color: var(--seal-text) !important; }
+.wtChart :global(.text-\[11px\])[style*="--gold-bright"] { color: var(--seal-text) !important; font-weight: 700; }
+.wtChart :global(.text-\[12px\]) { font-size: 14.5px; color: var(--paper-ink) !important; }
+.wtChart :global(.text-\[13px\]) { font-size: 14.5px; color: var(--paper-soft) !important; }
+.wtMetaRow { display: flex; flex-wrap: wrap; justify-content: center; gap: 7px; margin-top: 12px; }
+.wtMetaChip { display: inline-block; padding: 5px 11px; border: 1px solid rgba(var(--seal-rgb), .34); border-radius: 999px; background: rgba(var(--seal-rgb), .07); color: var(--seal-deep); font-size: 12.5px; font-weight: 700; line-height: 1.5; }
+.wtOhaeng { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin-top: 16px; }
+.wtOhaengCol { min-width: 0; text-align: center; }
+.wtOhaengHanja { margin: 0; font-size: 28px; line-height: 1.2; }
+.wtOhaengKo { margin: 2px 0 0; font-size: 12.5px; line-height: 1.4; color: var(--paper-muted); }
+.wtOhaengCount { margin: 2px 0 6px; font-size: 15px; font-weight: 800; line-height: 1.4; color: var(--paper-ink); }
+.wtOhaengCount span { margin-left: 1px; font-size: 11px; font-weight: 500; color: var(--paper-muted); }
+.wtBar { height: 6px; overflow: hidden; border-radius: 3px; background: rgba(var(--paper-ink-rgb), .14); }
+.wtBar > div { height: 100%; border-radius: 3px; }
+.wtChips { display: flex; flex-wrap: wrap; justify-content: center; gap: 7px; margin: 14px 0 0; padding: 0; list-style: none; }
+.wtChip { padding: 6px 12px; border: 1px solid rgba(var(--seal-rgb), .36); border-radius: 999px; background: rgba(255,255,255,.5); color: var(--seal-deep); font-size: 13px; font-weight: 700; line-height: 1.5; }
+.wtSubTitle { margin: 22px 0 0; padding-top: 18px; border-top: 1px dashed rgba(var(--paper-ink-rgb), .28); text-align: center; font-size: 19px; font-weight: 700; line-height: 1.6; color: var(--paper-ink); }
+.wtReasons { margin: 10px 0 0; padding: 0; list-style: none; }
+.wtReason { display: flex; gap: 12px; padding: 12px 0; border-bottom: 1px solid rgba(var(--paper-ink-rgb), .16); font-size: 14.5px; line-height: 1.85; color: var(--paper-soft); }
+.wtReason:last-child { border-bottom: 0; }
+.wtReasonNo { flex-shrink: 0; color: var(--seal-text); font-size: 19px; line-height: 1.6; }
+.wtReason p { margin: 0; }
+.wtVerdict { margin: 8px 0 0; padding: 13px 14px; border-left: 3px solid var(--seal); border-radius: 2px 6px 6px 2px; background: var(--hanji-deep); font-size: 14px; line-height: 1.9; color: var(--paper-soft); }
+.wtHook { position: relative; margin: 14px 0 0; padding: 14px 15px; border-left: 3px solid var(--seal); border-radius: 2px 8px 8px 2px; background: linear-gradient(180deg, var(--hanji), var(--hanji-deep)); font-family: var(--font-myeongjo), "Gowun Batang", "Noto Serif KR", serif; font-size: 17px; font-weight: 700; line-height: 1.8; color: var(--seal-text); }
+.wtHook > span { display: block; margin-bottom: 4px; font-family: var(--font-myeongjo), serif; font-size: 12px; font-weight: 500; letter-spacing: .1em; color: var(--paper-muted); }
+.wtPotentials { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 14px; margin-top: 16px; }
+.wtPotential { min-width: 0; }
+.wtPotentialHead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; margin-bottom: 6px; font-size: 13px; line-height: 1.5; color: var(--paper-ink); }
+.wtPotentialHead strong { font-size: 22px; font-weight: 800; line-height: 1.2; color: var(--seal-text); }
+.wtPotentialHead em { font-style: normal; font-size: 11px; color: var(--paper-muted); }
+.wtLock { padding: 26px 16px 34px; border-top: 1px solid rgba(var(--gold-rgb), .16); background: linear-gradient(180deg, var(--ink) 0%, var(--ink-soft) 100%); text-align: center; }
+.wtLockKicker { margin: 20px 0 0; font-size: 11px; letter-spacing: .2em; line-height: 1.7; color: var(--grade-gold); }
+.wtLockTitle { margin: 10px 0 0; font-size: 23px; font-weight: 700; line-height: 1.6; color: var(--hanji); }
+.wtLockList { display: grid; gap: 8px; margin: 20px 0 0; padding: 0; list-style: none; text-align: left; }
+.wtLockList li { display: flex; align-items: center; gap: 10px; padding: 12px 13px; border: 1px solid rgba(var(--gold-rgb), .22); border-radius: 8px; background: var(--card-gradient); font-size: 14px; line-height: 1.6; color: var(--bone-soft); }
+.wtLockNo { flex-shrink: 0; font-family: var(--font-myeongjo), serif; font-size: 17px; color: var(--gold-deep); }
+.wtLockIcon { flex-shrink: 0; width: 18px; height: 18px; object-fit: contain; filter: drop-shadow(0 0 5px rgba(var(--gold-rgb), .35)); }
+.wtLockText { flex: 1; min-width: 0; }
+.wtLockState { flex-shrink: 0; padding: 2px 8px; border-radius: 999px; background: var(--seal-deep); color: var(--hanji); font-size: 11px; line-height: 1.6; }
+.wtLockOffer { margin-top: 22px; padding-top: 18px; border-top: 1px solid rgba(var(--gold-rgb), .24); }
+.wtLockPrice { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 6px; margin: 0 0 14px; color: var(--bone-faint); font-size: 13px; }
+.wtLockPrice del { font-size: 14px; color: var(--bone-faint); }
+.wtLockPrice strong { font-size: 32px; font-weight: 800; letter-spacing: -.02em; color: var(--gold-bright); }
+.wtLockPrice em { font-style: normal; font-size: 13px; font-weight: 700; color: var(--seal-light); }
+.wtLockOffer .cta { min-height: 58px; border-radius: 8px; }
+.wtLockOffer .note { margin-top: 10px; }
+@media (max-width: 359px) { .wtCard { padding-inline: 12px; } .wtOhaeng { gap: 3px; } .wtOhaengHanja { font-size: 24px; } .wtBubble { max-width: 86%; } }
