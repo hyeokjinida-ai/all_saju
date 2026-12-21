@@ -50,6 +50,7 @@ import {
 import { computePrescription, buildPrescriptionBlock } from "@/lib/saju/prescription";
 import { buildPastBlock } from "@/lib/saju/teaser";
 import { buildReunionFactsBlock, computeReunionFacts, type ReunionFacts } from "@/lib/saju/reunion";
+import { buildAndSaveGradePaid, GRADE_PAID_SLUG } from "@/lib/saju-grade/paid/save";
 import {
   REUNION_SLUG,
   hasPartnerChart,
@@ -460,6 +461,8 @@ async function buildAndSaveOne(args: {
   { ok: true; resultId: string; pending?: number } | { ok: false; reason: GenerateReason; detail?: string }
 > {
   const { service, orderUuid, slug, productName, input, chart } = args;
+  // 사주 등급(15장 웹툰형)은 결과 구조가 달라(JSON + 계산 카드) 자기 생성기를 쓴다 — 저장 키·토큰·복구 표시는 같다.
+  if (slug === GRADE_PAID_SLUG) return buildAndSaveGradePaid({ service, orderUuid, input, chart, allowPartial: args.allowPartial });
   // 재회만 확정값이 비동기다(상대 명식 만세력 1콜). 다른 상품은 여기서 아무 일도 안 한다.
   const reunionFacts = slug === REUNION_SLUG ? await fetchReunionFacts(chart, input) : null;
   const keyFacts = keyFactsFor(slug, chart, input, reunionFacts);

@@ -9,6 +9,8 @@ import { track, trackConfirmedPurchase } from "@/lib/analytics";
 import { startPurchaseReceiptPolling } from "@/lib/purchase-receipt-poller";
 import type { PurchaseReceipt } from "@/lib/purchase-event";
 import { AnalyzingScreen } from "@/components/saju/AnalyzingScreen";
+import { GradeAnalyzingScreen } from "@/components/saju-grade/GradeAnalyzingScreen";
+import { GRADE_PAID_SLUG } from "@/lib/saju-grade/shared-flow";
 import { LAST_ORDER_SLUG_KEY } from "@/components/checkout/TossWidget";
 import { worldOfSlug, type World } from "@/lib/world";
 
@@ -22,11 +24,19 @@ import { worldOfSlug, type World } from "@/lib/world";
 //   서버가 어차피 같은 파라미터를 읽으니 props 로 받는 게 짧고 안전하다.
 export function SuccessClient({
   world: serverWorld,
+  productSlug = null,
+  dosa = null,
+  customerName = null,
   paymentKey,
   orderId,
   amount,
 }: {
   world: World | null;
+  /** 서버가 주문번호로 읽은 상품 slug — 사주 등급(공용 주문 흐름)만 화면이 갈린다. 다른 상품은 쓰지 않는다. */
+  productSlug?: string | null;
+  /** 사주 등급 대기 화면의 도사 성별(손님 성별의 반대). */
+  dosa?: "m" | "f" | null;
+  customerName?: string | null;
   paymentKey?: string;
   orderId?: string;
   amount?: string;
@@ -156,8 +166,56 @@ export function SuccessClient({
   }, [paymentKey, orderId, amount, sendPurchase]);
 
   // ── 대기 화면: 분석 중 — 풀스크린. 방금 산 상품의 세계관을 그대로 이어간다 ──
+  const isGrade = productSlug === GRADE_PAID_SLUG;
   if (state === "loading") {
+    // 사주 등급 — 도사가 15장 제목을 하나씩 체크하는 대기 화면(생성 실측 54~64초).
+    if (isGrade) return <GradeAnalyzingScreen dosa={dosa ?? "m"} name={customerName} />;
     return <AnalyzingScreen variant="paid" world={world} />;
+  }
+
+  // ── 사주 등급 생성 완료 — 결과 주소를 바로 보여 주고 복사 버튼을 준다(비회원은 이 주소가 평생 열쇠) ──
+  if (state === "ready" && resultId && isGrade) {
+    const resultUrl = typeof window !== "undefined" ? `${window.location.origin}/results/${resultId}` : `/results/${resultId}`;
+    return (
+      <div style={{ minHeight: "100vh", background: "#0F0F12", color: "#F6EDD9" }} data-grade-success>
+        <div style={{ maxWidth: 390, margin: "0 auto", padding: "56px 20px 40px", textAlign: "center" }}>
+          <p style={{ color: "#D4A037", fontSize: 11, letterSpacing: 2.4 }}>— 全 書 · 5 部 15 章 —</p>
+          <h1 style={{ fontFamily: "var(--font-serif-kr), serif", fontSize: 24, fontWeight: 700, lineHeight: "34px", marginTop: 10 }}>
+            {customerName ? `${customerName}님의 ` : ""}사주 등급 전체 풀이가<br />완성됐어요
+          </h1>
+          <p style={{ fontSize: 13, color: "#C9BFA9", marginTop: 8 }}>바쁘면 맨 위 세 줄과 ★ 표시한 장만 읽어도 돼요.</p>
+          <Link
+            href={`/results/${resultId}`}
+            style={{ display: "block", marginTop: 24, padding: "16px 0", borderRadius: 12, fontWeight: 700, fontSize: 16,
+              background: "linear-gradient(180deg,#F5C76B,#D4A037)", color: "#1B1712" }}
+          >
+            결과지 바로 보기
+          </Link>
+          <div style={{ marginTop: 20, padding: 14, borderRadius: 11, background: "#F6EDD9", border: "1px solid #D5AC91", textAlign: "left" }}>
+            <p style={{ fontSize: 12, color: "#64543E", fontWeight: 700 }}>내 결과지 주소 · 저장해 두면 언제든 다시 열려요</p>
+            <p style={{ marginTop: 6, fontSize: 12, lineHeight: "18px", color: "#2A2219", wordBreak: "break-all" }} data-result-url>{resultUrl}</p>
+            <button
+              type="button"
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(resultUrl);
+                  setCopied(true);
+                  setTimeout(() => setCopied(false), 2000);
+                } catch {
+                  // 클립보드 차단 환경 — 주소가 위에 그대로 보이므로 흐름은 안 깨진다
+                }
+              }}
+              style={{ marginTop: 10, width: "100%", padding: "11px 0", borderRadius: 9, border: "1px solid #2A2219", background: "#FFFDF7",
+                color: "#2A2219", fontWeight: 700, fontSize: 14 }}
+            >
+              {copied ? "복사했어요" : "주소 복사하기"}
+            </button>
+            {isGuest && <p style={{ marginTop: 8, fontSize: 11, color: "#8A7C66" }}>결제할 때 적은 이메일로도 같은 주소를 보내 드려요.</p>}
+          </div>
+          {/* W13 재물운 업셀 자리 — WealthUpsellCard(src/components/products/WealthUpsellCard.tsx)를 W13이 여기에 넣는다. */}
+        </div>
+      </div>
+    );
   }
 
   // ── 생성 완료 ──

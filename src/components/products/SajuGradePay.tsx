@@ -9,11 +9,15 @@ import { SAJU_GRADE_PRICE } from "@/config/saju-grade-checkout";
 import { GRADE_UPSELL_CATALOG } from "@/lib/saju/grade-upsell";
 import { readGradeCoupon } from "@/lib/saju-grade/coupon-client";
 import { track } from "@/lib/analytics";
+import { gradeSharedFlowEnabled } from "@/lib/saju-grade/shared-flow";
+import { LAST_ORDER_SLUG_KEY } from "@/components/checkout/TossWidget";
 import styles from "./SajuGradePay.module.css";
 
 // 「사주 등급」 v11.2 /pay 결제 페이지 — 피그마 10_사주등급_v11_상페_디자인 › v11.2_결제페이지_pay_390(146:2) 정본.
 // 4개 블록(항목별 구성표 · 100% 환불 보장 · 후기/분석 정보/결과 받을 휴대번호 · 결제수단) + 각 블록 하단 금빛 결제 바.
 // 결제 버튼은 /api/saju-grade action=order → 토스페이먼츠 결제창(widget/direct) → /products/saju-grade/unlock?tossReturn=1 승인 확인으로 이어진다.
+// 스위치(NEXT_PUBLIC_SAJU_GRADE_15JANG=1)가 켜지면: 휴대번호 칸 → 이메일 칸, 결제 버튼 → /api/saju-grade/order(공용 주문)
+//   → 토스 결제창 → /checkout/success(공용 승인·구매 신호) → /results/<id>(15장 결과지). 꺼져 있으면 위 흐름 그대로.
 
 type SavedResult = {
   name?: string; birthDate: string; birthTime?: string; timeUnknown?: boolean;
@@ -74,6 +78,9 @@ export function SajuGradePay() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [phone, setPhone] = useState("");
+  const shared = gradeSharedFlowEnabled();
+  const [email, setEmail] = useState("");
+  const emailRef = useRef<HTMLInputElement | null>(null);
   const [method, setMethod] = useState<(typeof PAY_METHODS)[number]["id"]>("naverpay");
   const [widgetReady, setWidgetReady] = useState(false);
   const widgets = useRef<TossPaymentsWidgets | null>(null);
@@ -103,6 +110,8 @@ export function SajuGradePay() {
     try {
       const cachedPhone = localStorage.getItem("saju-grade-pay-phone");
       if (cachedPhone) setPhone(cachedPhone);
+      const cachedEmail = localStorage.getItem("saju-grade-pay-email");
+      if (cachedEmail) setEmail(cachedEmail);
     } catch { /* noop */ }
     void refresh(resultId, savedInput(resultId, record))
       .then(data => {
@@ -152,6 +161,7 @@ export function SajuGradePay() {
     track("grade_checkout", { slug: "saju-grade" });
     track("pay_view", { slug: "saju-grade", via: "pay-page" });
     try {
+      if (shared) { await paySharedOrder(); return; }
       const input = savedInput(id, saved);
       const token = readGradeCoupon()?.token;
       const response = await fetch("/api/saju-grade", {
@@ -186,6 +196,43 @@ export function SajuGradePay() {
     } catch (err) {
       setError(err instanceof Error ? err.message : "결제를 시작하지 못했어요. 다시 시도해 주세요.");
     } finally { setBusy(false); }
+  }
+
+  // 공용 주문 흐름(스위치 켜짐) — 주문은 서버가 쿠폰을 검증해 금액을 정하고, 승인은 /checkout/success 가 한다.
+  async function paySharedOrder() {
+    const input = savedInput(id, saved);
+    if (!input) throw new Error("먼저 사주 등급 무료 풀이를 본 뒤 결제해 주세요.");
+    const mail = email.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)) {
+      emailRef.current?.focus();
+      emailRef.current?.scrollIntoView({ block: "center", behavior: "smooth" });
+      throw new Error("결과 링크를 받을 이메일을 적어 주세요.");
+    }
+    if (!snapshot?.liveReady || snapshot.mode === "manual") throw new Error("카드결제 준비 중이에요. 잠시 후 다시 시도해 주세요.");
+    const response = await fetch("/api/saju-grade/order", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ input, email: mail, couponToken: readGradeCoupon()?.token }),
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "결제를 시작하지 못했어요.");
+    try {
+      localStorage.setItem("saju-grade-latest", id);
+      sessionStorage.setItem(LAST_ORDER_SLUG_KEY, "saju-grade");
+    } catch { /* noop */ }
+    const urls = {
+      orderId: data.orderId as string, orderName: "명운록 사주 등급 전체 풀이", customerEmail: mail,
+      successUrl: `${window.location.origin}/checkout/success`,
+      failUrl: `${window.location.origin}/checkout/fail`,
+    };
+    if (snapshot.tossUi === "widget") {
+      if (!widgets.current || !widgetReady) throw new Error("결제수단을 띄우는 중이에요. 잠깐 뒤에 다시 눌러 주세요.");
+      if (data.amount !== snapshot.price) await widgets.current.setAmount({ currency: "KRW", value: data.amount });
+      await widgets.current.requestPayment(urls);
+      return;
+    }
+    const { loadPayment } = await import("@/lib/toss/client");
+    const payment = await loadPayment(id);
+    await payment.requestPayment({ method: "CARD", amount: { currency: "KRW", value: data.amount }, ...urls });
   }
 
   if (!ready) return <div className={styles.page}><p className={styles.loading}>결제 정보를 확인하고 있어요…</p></div>;
@@ -294,6 +341,18 @@ export function SajuGradePay() {
         </dl>
       </section>
 
+      {shared ? (
+      <section className={styles.card} aria-labelledby="pay-email">
+        <h2 id="pay-email" className={`font-myeongjo ${styles.sectionTitleLeft}`}>결과를 받을 이메일</h2>
+        <p className={styles.phoneLead}>평생 다시 볼 수 있는 결과 링크를 보내드려요</p>
+        <input ref={emailRef} className={styles.phoneInput} type="email" inputMode="email" autoComplete="email" placeholder="you@example.com"
+          aria-label="결과를 받을 이메일" value={email} onChange={e => {
+            const value = e.target.value.slice(0, 200);
+            setEmail(value);
+            try { localStorage.setItem("saju-grade-pay-email", value); } catch { /* noop */ }
+          }} />
+      </section>
+      ) : (
       <section className={styles.card} aria-labelledby="pay-phone">
         <h2 id="pay-phone" className={`font-myeongjo ${styles.sectionTitleLeft}`}>결과를 받을 휴대번호</h2>
         <p className={styles.phoneLead}>평생 다시 볼 수 있는 링크를 보내드려요</p>
@@ -305,6 +364,7 @@ export function SajuGradePay() {
             try { localStorage.setItem("saju-grade-pay-phone", fmt); } catch { /* noop */ }
           }} />
       </section>
+      )}
       <PayBar price={price} busy={busy} onPay={() => void payNow()} />
 
       {/* Screen 4 — 결제수단 */}

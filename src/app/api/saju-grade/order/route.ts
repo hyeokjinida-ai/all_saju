@@ -1,0 +1,97 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { nanoid } from "nanoid";
+import { z } from "zod";
+import { createClient, createServiceClient } from "@/lib/supabase/server";
+import { capturePurchaseContext } from "@/lib/purchase-tracking";
+import { gradePriceFor } from "@/lib/saju-grade/coupon";
+import { resultInput } from "@/lib/saju-grade/schema";
+import { GRADE_PAID_SLUG, gradeSharedFlowEnabled } from "@/lib/saju-grade/shared-flow";
+
+// 사주 등급 — 공용 주문 만들기(스위치 SAJU_GRADE_15JANG=1 일 때만).
+//
+// 왜 /api/orders/create 를 안 쓰나: 사주 등급 값은 쿠폰 토큰(24,900)·정가(34,900)를 서버가 검증하고,
+// 회원 할인(chargeFor)을 받지 않는다. 공용 라우트의 등급 SKU 분기는 재물운 업셀 작업(W13)이 고치는 중이라
+// 같은 블록을 둘이 건드리지 않게 따로 둔다. 만든 주문은 공용 orders·saju_inputs 그대로라
+// 승인(/api/orders/confirm)·구매 신호(purchase_tracking)·결과 생성(generate-result)·손익 표가 공용 경로를 탄다.
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+const body = z.object({
+  input: resultInput,
+  email: z.string().trim().email().max(200),
+  couponToken: z.string().max(600).optional(),
+});
+
+const noStore = { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" };
+const reply = (data: unknown, status = 200) => NextResponse.json(data, { status, headers: noStore });
+
+function sameOrigin(request: NextRequest): boolean {
+  try {
+    const origin = new URL(request.headers.get("origin") ?? "");
+    const site = process.env.NEXT_PUBLIC_SITE_URL;
+    return origin.host === request.headers.get("host") || (!!site && origin.host === new URL(site).host);
+  } catch {
+    return false;
+  }
+}
+
+export async function POST(request: NextRequest) {
+  if (!gradeSharedFlowEnabled()) return reply({ error: "준비 중입니다." }, 404);
+  if (!sameOrigin(request)) return reply({ error: "허용되지 않은 요청입니다." }, 403);
+  const parsed = body.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) return reply({ error: "입력 정보를 확인해 주세요." }, 400);
+  const { input, email, couponToken } = parsed.data;
+
+  // 금액은 서버에서만 — 쿠폰 토큰이 유효하면 24,900, 아니면 34,900(기존 /api/saju-grade 와 같은 함수).
+  const price = gradePriceFor(couponToken);
+  if (!price.ok) return reply({ error: price.error, code: "COUPON_INVALID" }, 403);
+
+  const service = createServiceClient();
+  const [{ data: { user } }, { data: product }] = await Promise.all([
+    createClient().then((s) => s.auth.getUser()),
+    service.from("products").select("id, slug").eq("slug", GRADE_PAID_SLUG).maybeSingle(),
+  ]);
+  if (!product) return reply({ error: "결제 준비 중입니다. 잠시 후 다시 시도해 주세요.", code: "PRODUCT_MISSING" }, 503);
+  const guestEmail = user ? null : email;
+
+  const inputRow = {
+    name: input.name.trim() || null,
+    birth_date: input.birthDate,
+    birth_time: input.timeUnknown || !/^\d{2}:\d{2}$/.test(input.birthTime) ? null : input.birthTime,
+    time_unknown: input.timeUnknown || !/^\d{2}:\d{2}$/.test(input.birthTime),
+    gender: input.gender,
+    calendar: input.calendar,
+    concerns: [] as string[],
+  };
+
+  // 이중 결제 방지 — 같은 손님·같은 금액의 30분 안 pending 주문은 다시 쓴다(공용 create 와 같은 규칙).
+  const since = new Date(Date.now() - 30 * 60 * 1000).toISOString();
+  let pendingQuery = service.from("orders").select("id, order_id, amount")
+    .eq("product_id", product.id).eq("status", "pending").eq("amount", price.amount)
+    .eq(user ? "user_id" : "guest_email", user ? user.id : email)
+    .gte("created_at", since).order("created_at", { ascending: false }).limit(1);
+  if (!user) pendingQuery = pendingQuery.is("user_id", null);
+  const { data: existing, error: pendingError } = await pendingQuery.maybeSingle();
+  if (pendingError) return reply({ error: "기존 주문을 확인하지 못했습니다. 다시 시도해 주세요." }, 503);
+  if (existing) {
+    const { error } = await service.from("saju_inputs").update(inputRow).eq("order_id", existing.id);
+    if (error) return reply({ error: "사주 정보를 저장하지 못했습니다. 다시 시도해 주세요." }, 503);
+    await capturePurchaseContext(service, request, existing.id);
+    return reply({ orderId: existing.order_id, amount: existing.amount });
+  }
+
+  const orderId = `ord_${nanoid(20)}`;
+  const { data: order, error: orderErr } = await service.from("orders").insert({
+    order_id: orderId, user_id: user?.id ?? null, guest_email: guestEmail, product_id: product.id, amount: price.amount, status: "pending",
+  }).select("id").single();
+  if (orderErr || !order) return reply({ error: "주문을 만들지 못했습니다. 다시 시도해 주세요." }, 500);
+
+  const { error: inputErr } = await service.from("saju_inputs").insert({ order_id: order.id, ...inputRow });
+  if (inputErr) {
+    await service.from("orders").delete().eq("id", order.id);
+    return reply({ error: "사주 정보를 저장하지 못했습니다. 다시 시도해 주세요." }, 500);
+  }
+  await capturePurchaseContext(service, request, order.id, false, { id: order.id, order_id: orderId, status: "pending" });
+  return reply({ orderId, amount: price.amount });
+}

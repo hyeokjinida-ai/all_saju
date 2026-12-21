@@ -13,6 +13,7 @@ import { SajuGradeWebtoon } from "./SajuGradeWebtoon";
 import type { GradeResultVariant } from "@/lib/saju-grade/result-variant";
 import { gradeUpsellQuote, type GradePackSelection } from "@/lib/saju/grade-upsell";
 import { track } from "@/lib/analytics";
+import { gradeSharedFlowEnabled } from "@/lib/saju-grade/shared-flow";
 import styles from "./SajuGrade.module.css";
 
 const REPORT_TOC = [
@@ -301,7 +302,7 @@ export function SajuGradeTeaser({ grade, loading, name, birthDate, gender, price
           {discount > 0 && <><span className="text-gold-soft">정가 <del>{formatKRW(compareAtPrice!)}</del></span><span aria-hidden="true">→</span></>}
         </div>
         <p className={`mt-2 ${styles.offerPrice}`}>{formatKRW(price)}</p>
-        <p className={`mt-4 ${styles.body}`}>원국에 바탕을 둔 다섯 장의 풀이와 실천 방법</p>
+        <p className={`mt-4 ${styles.body}`}>{gradeSharedFlowEnabled() ? "원국에 바탕을 둔 5부 15장 풀이와 실천 방법" : "원국에 바탕을 둔 다섯 장의 풀이와 실천 방법"}</p>
         <button type="button" onClick={onBuyClick} className={`mt-6 ${styles.cta}`}>{name ? `${name}님, ` : ""}정통 사주 풀이 열기 <span aria-hidden="true">→</span></button>
         <p className={`mt-5 ${styles.note}`}>무료로 본 건 유형까지 — 돈·직업·연애·흉살 대처는 전체 풀이에서 열립니다.</p>
         </>}
@@ -311,7 +312,7 @@ export function SajuGradeTeaser({ grade, loading, name, birthDate, gender, price
       {variant !== "webtoon" && (
       <section className={styles.resultSection} aria-labelledby="grade-toc">
         <p className={styles.eyebrow}>심층 리포트 · 다섯 파트</p>
-        <h2 id="grade-toc" className={`font-myeongjo ${styles.resultTitle}`}>{person}{name ? "님만" : "만"}을 위한 다섯 장의 리포트</h2>
+        <h2 id="grade-toc" className={`font-myeongjo ${styles.resultTitle}`}>{person}{name ? "님만" : "만"}을 위한 {gradeSharedFlowEnabled() ? "15장의 리포트" : "다섯 장의 리포트"}</h2>
         <p className={`mt-3 ${styles.body}`}>이 사주 조합은 전체의 상위 {grade.rankPercent}% 구간에 해당합니다</p>
         <p className={styles.tocHeadBadge}>{totalItems}개 항목 · 5개 파트</p>
         <div className={styles.tocList}>{reportParts.map((part, i) => <div key={part.no} className={styles.tocPart}>

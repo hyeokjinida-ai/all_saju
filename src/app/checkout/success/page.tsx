@@ -1,6 +1,10 @@
 import { createServiceClient } from "@/lib/supabase/server";
 import { worldOfSlug, type World } from "@/lib/world";
 import { SuccessClient } from "./success-client";
+import { GRADE_PAID_SLUG } from "@/lib/saju-grade/shared-flow";
+import { dosaFor } from "@/lib/saju-grade/paid/art";
+
+type OrderLook = { world: World | null; slug: string | null; dosa: "m" | "f" | null; name: string | null };
 
 // 결제 후 대기 화면의 세계관을 **서버에서** 정한다 (2026-09-07).
 //
@@ -16,13 +20,13 @@ import { SuccessClient } from "./success-client";
 //
 // ⚠ 조인을 쓰지 않는 이유는 confirm 라우트와 같다: 생성 타입의 Relationships 가 비어 있어
 //    `products(slug)` 가 타입 단계에서 깨진다. id 로 한 건 더 읽는 편이 싸고 안전하다.
-async function worldOfOrder(orderId?: string): Promise<World | null> {
+async function worldOfOrder(orderId?: string): Promise<OrderLook | null> {
   if (!orderId) return null;
   try {
     const service = createServiceClient();
     const { data: order } = await service
       .from("orders")
-      .select("product_id")
+      .select("id, product_id")
       .eq("order_id", orderId)
       .maybeSingle();
     if (!order?.product_id) return null;
@@ -31,7 +35,20 @@ async function worldOfOrder(orderId?: string): Promise<World | null> {
       .select("slug")
       .eq("id", order.product_id)
       .maybeSingle();
-    return worldOfSlug(product?.slug);
+    const slug = product?.slug ?? null;
+    // 사주 등급(공용 주문 흐름)은 대기 화면이 도사 컷을 쓴다 — 도사는 손님 성별의 반대(무료 웹툰과 같은 규칙).
+    let dosa: "m" | "f" | null = null;
+    let name: string | null = null;
+    if (slug === GRADE_PAID_SLUG) {
+      const { data: input } = await service
+        .from("saju_inputs")
+        .select("name, gender")
+        .eq("order_id", order.id)
+        .maybeSingle();
+      dosa = dosaFor(input?.gender);
+      name = input?.name ?? null;
+    }
+    return { world: worldOfSlug(slug), slug, dosa, name };
   } catch {
     // 키 누락·네트워크 등 — 화면은 폴백으로 서고 결제 흐름은 그대로 간다
     return null;
@@ -50,6 +67,16 @@ export default async function CheckoutSuccessPage({
   searchParams: Promise<{ paymentKey?: string; orderId?: string; amount?: string }>;
 }) {
   const { paymentKey, orderId, amount } = await searchParams;
-  const world = await worldOfOrder(orderId);
-  return <SuccessClient world={world} paymentKey={paymentKey} orderId={orderId} amount={amount} />;
+  const look = await worldOfOrder(orderId);
+  return (
+    <SuccessClient
+      world={look?.world ?? null}
+      productSlug={look?.slug ?? null}
+      dosa={look?.dosa ?? null}
+      customerName={look?.name ?? null}
+      paymentKey={paymentKey}
+      orderId={orderId}
+      amount={amount}
+    />
+  );
 }
