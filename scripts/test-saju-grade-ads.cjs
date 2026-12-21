@@ -67,6 +67,13 @@ assert.equal(calls.length, count + 1, 'receipt retries must not enqueue duplicat
 assert.equal(calls.at(-1)[1], 'Purchase'); assert.deepEqual(calls.at(-1)[3], { eventID: purchase.eventId });
 assert.equal(calls.at(-1)[2].content_name, 'saju-grade');
 assert.equal(analytics.trackConfirmedPurchase({ ...purchase, orderId: 'old', paidAt: '2000-01-01' }), false);
+// Coupon purchase (SG- flow) must report the real charged amount, not the list price default.
+location.pathname = '/products/saju-grade/unlock';
+const coupon = { ...purchase, eventId: 'sg_coupon_event', orderId: 'sg-coupon-1', value: 24900 };
+assert.equal(analytics.trackConfirmedPurchase(coupon), true);
+assert.equal(calls.at(-1)[1], 'Purchase'); assert.equal(calls.at(-1)[2].value, 24900);
+assert.deepEqual(calls.at(-1)[2].content_ids, ['saju-grade']); assert.deepEqual(calls.at(-1)[3], { eventID: 'sg_coupon_event' });
+location.pathname = '/checkout/success';
 console.log('PASS saju ads: environment gates, queued order and no duplicates, five standard events, allowlisted payload, full UTM persistence/cookie validation, receipt-only Purchase deduplication');
 
 (async () => {

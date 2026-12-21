@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { gradeCheckoutMode, SAJU_GRADE_PRICE } from "@/config/saju-grade-checkout";
 import { resultInput } from "@/lib/saju-grade/schema";
@@ -8,6 +8,7 @@ import { manualBank } from "@/lib/saju-grade/settings";
 import { liveReady, tossPayUi } from "@/lib/toss/keys";
 import { approveGradePayment, lookupGradePayment, remoteOrder, remoteOrderDirect } from "@/lib/saju-grade/payment";
 import { gradePriceFor, issueGradeCoupon } from "@/lib/saju-grade/coupon";
+import { gradePurchaseContext, gradePurchaseReceipt, sendGradePurchase } from "@/lib/saju-grade/purchase-signal";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -106,7 +107,9 @@ export async function POST(request: NextRequest) {
           : null;
         return reply({ person: data.input?.name || depositor, typeName: data.input?.grade.typeName ?? "",
           order, bank: manualBank(), mode: gradeCheckoutMode(), liveReady: liveReady(), tossUi: tossPayUi(), remote: true,
-          ...priceFields, chapters: payment && data.input ? buildPaidGradeReport(data.input) : null });
+          ...priceFields, chapters: payment && data.input ? buildPaidGradeReport(data.input) : null,
+          // 승인 응답을 못 받고 새로고침한 손님도 같은 이벤트 ID 로 브라우저 Purchase 를 낸다(중복은 메타가 합친다).
+          purchase: payment ? gradePurchaseReceipt(payment) : null });
       }
       if (data.action === "confirm-card") {
         if (data.input && data.input.sessionId !== id.data) return reply({ error: "입력 정보를 확인해 주세요." }, 400);
@@ -120,8 +123,15 @@ export async function POST(request: NextRequest) {
         if (!payment) return reply({ error: "카드결제 승인이 완료되지 않았습니다." }, 402);
         const depositor = data.depositor || data.input?.name || "고객";
         const order = data.input ? remoteOrder(data.input, depositor, payment, price.amount) : remoteOrderDirect(id.data, depositor, payment, price.amount);
+        // 메타 구매 신호 — 서버 전송은 응답 뒤에(손님을 기다리게 하지 않는다), 브라우저는 같은 ID 로 받아 낸다.
+        const purchase = gradePurchaseReceipt(payment);
+        const signal = gradePurchaseContext(request);
+        after(async () => {
+          const sent = await sendGradePurchase(purchase, signal);
+          if (sent.state !== "sent" && sent.state !== "disabled") console.info("[purchase] saju-grade capi", sent.state, sent.status ?? "");
+        });
         return reply({ paid: true, person: data.input?.name || depositor, typeName: data.input?.grade.typeName ?? "",
-          order, ...priceFields, chapters: data.input ? buildPaidGradeReport(data.input) : null });
+          order, ...priceFields, chapters: data.input ? buildPaidGradeReport(data.input) : null, purchase });
       }
       // action === "order"
       if (data.input && data.input.sessionId !== id.data) return reply({ error: "입력 정보를 확인해 주세요." }, 400);

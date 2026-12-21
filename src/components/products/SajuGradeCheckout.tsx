@@ -11,6 +11,9 @@ import {
 } from "@/config/saju-grade-checkout";
 import { readGradeCoupon, useGradeCoupon } from "@/lib/saju-grade/coupon-client";
 import type { GradeOrder } from "@/lib/saju-grade/store";
+import { trackConfirmedPurchase } from "@/lib/analytics";
+import type { PurchaseReceipt } from "@/lib/purchase-event";
+import { startPurchaseReceiptPolling } from "@/lib/purchase-receipt-poller";
 import { SajuGradeDirectBirthForm } from "./SajuGradeDirectBirthForm";
 import styles from "./SajuGradeCheckout.module.css";
 
@@ -21,6 +24,8 @@ type Snapshot = {
   bank: { bank: string; account: string; holder: string; ready: boolean };
   chapters: { title: string; paragraphs: string[] }[] | null;
   price: number; listPrice: number; discount: number; couponApplied: boolean;
+  /** 서버가 토스 승인을 확인한 결제의 영수증 — 브라우저 Purchase 를 서버 전송과 같은 이벤트 ID 로 낸다 */
+  purchase?: PurchaseReceipt | null;
 };
 type SavedResult = {
   name?: string; birthDate: string; birthTime?: string; timeUnknown?: boolean;
@@ -52,6 +57,19 @@ function writeMarker(resultId: string, patch: Partial<DirectMarker>) {
 }
 function readReceipt(resultId: string): Receipt {
   return parseJson<Receipt>(localStorage.getItem(`saju-grade-payment:${resultId}`), {});
+}
+
+// 메타 구매 신호(브라우저 쪽). 픽셀이 아직 안 떴으면 잠깐 다시 시도한다.
+// 같은 주문은 trackConfirmedPurchase 가 저장소 표시로 한 번만 낸다(새로고침·재방문 중복 방지).
+let purchasePoller: ReturnType<typeof startPurchaseReceiptPolling> | null = null;
+let latestPurchase: PurchaseReceipt | null = null;
+function deliverPurchase(receipt?: PurchaseReceipt | null) {
+  if (!receipt) return;
+  latestPurchase = receipt;
+  purchasePoller ??= startPurchaseReceiptPolling({
+    read: async () => latestPurchase, send: trackConfirmedPurchase, intervalMs: 1500, maxMs: 60_000,
+  });
+  purchasePoller.accept(receipt);
 }
 
 export function SajuGradeCheckout({ remote = false }: { remote?: boolean }) {
@@ -92,6 +110,7 @@ export function SajuGradeCheckout({ remote = false }: { remote?: boolean }) {
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || "상태를 확인하지 못했어요.");
     setSnapshot(data as Snapshot);
+    deliverPurchase((data as Snapshot).purchase);
     // 선결제 세션의 기본 표시 이름("고객")은 주문자명 입력칸에 채우지 않는다.
     const personName = data.person && data.person !== "고객" ? data.person : "";
     if (personName) {
@@ -178,6 +197,7 @@ export function SajuGradeCheckout({ remote = false }: { remote?: boolean }) {
       }).then(async response => {
         const data = await response.json();
         if (!response.ok) throw new Error(data.error);
+        deliverPurchase(data.purchase as PurchaseReceipt | null | undefined);
         try {
           localStorage.setItem(`saju-grade-payment:${resultId}`, JSON.stringify({
             paymentKey: query.get("paymentKey"), orderId: query.get("orderId"), couponToken: token ?? null,
