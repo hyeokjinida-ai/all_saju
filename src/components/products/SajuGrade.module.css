@@ -508,28 +508,37 @@
 .wtOpening { position: relative; background: var(--ink); }
 .wtScene { position: relative; background: var(--ink); }
 .wtCut { position: relative; isolation: isolate; overflow: hidden; background: #0b0a08; }
-.wtCut::after { position: absolute; z-index: 1; inset: 0; content: ""; pointer-events: none; background: linear-gradient(180deg, rgba(13,12,10,.5) 0%, rgba(13,12,10,.08) 24%, rgba(13,12,10,0) 58%, rgba(13,12,10,.78) 100%); }
+.wtCut::after { position: absolute; z-index: 1; inset: 0; content: ""; pointer-events: none; background: radial-gradient(120% 42% at 0% 0%, rgba(8,7,6,.78) 0%, rgba(8,7,6,.32) 46%, rgba(8,7,6,0) 72%), linear-gradient(180deg, rgba(13,12,10,.5) 0%, rgba(13,12,10,.08) 24%, rgba(13,12,10,0) 58%, rgba(13,12,10,.78) 100%); }
 .wtCutImage { display: block; width: 100%; max-width: 100%; height: auto; }
-.wtBubbles { position: absolute; z-index: 2; inset: 0; display: flex; flex-direction: column; gap: 9px; padding: 16px 14px; pointer-events: none; }
-.wtBubblesTopLeft { align-items: flex-start; justify-content: flex-start; }
-.wtBubblesBottomLeft { align-items: flex-start; justify-content: flex-end; }
-.wtBubble { position: relative; width: fit-content; max-width: 80%; margin: 0; padding: 11px 15px 12px; border: 1px solid rgba(42,34,27,.14); border-radius: 18px; background: rgba(247,242,231,.97); color: var(--paper-ink); font-family: var(--font-myeongjo), "Gowun Batang", "Noto Serif KR", serif; font-size: clamp(14px, 3.9vw, 16px); font-weight: 600; line-height: 1.62; letter-spacing: -.01em; box-shadow: 0 6px 18px rgba(0,0,0,.42); word-break: keep-all; }
-.wtBubble::after { position: absolute; bottom: -9px; left: 20px; content: ""; width: 0; height: 0; border-top: 10px solid rgba(247,242,231,.97); border-right: 13px solid transparent; }
+/* 말풍선은 컷마다 캐릭터 얼굴·눈·핵심 피사체를 비워 둔 어두운 안전 영역 안에만 앉힌다.
+   컷별 컨테이너 폭으로 줄바꿈을 고정하고(w1 open 58% · w2 point 41% · w3 explain 78% · w4 secret 44%),
+   말풍선은 그 안에서 내용 폭만큼만 커진다. 컷 왼쪽 위는 radial 그라데이션으로 한 번 더 눌러 가독성을 지킨다. */
+.wtBubbles { position: absolute; z-index: 2; top: 0; left: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 7px; padding: 11px 0 0 12px; pointer-events: none; }
+.wtBubblesOpen { width: 58%; }
+.wtBubblesPoint { width: 41%; }
+.wtBubblesExplain { width: 78%; padding-top: 10px; }
+.wtBubblesSecret { width: 46%; }
+@media (min-width: 561px) { .wtBubblesSecret br { display: none; } }
+.wtBubble { position: relative; width: fit-content; max-width: 100%; margin: 0; padding: 9px 13px 10px; border: 1px solid rgba(42,34,27,.14); border-radius: 16px; background: rgba(247,242,231,.97); color: var(--paper-ink); font-family: var(--font-myeongjo), "Gowun Batang", "Noto Serif KR", serif; font-size: clamp(13px, 3.7vw, 15px); font-weight: 600; line-height: 1.55; letter-spacing: -.01em; box-shadow: 0 6px 18px rgba(0,0,0,.42); word-break: keep-all; }
+.wtBubble::after { position: absolute; bottom: -8px; left: 18px; content: ""; width: 0; height: 0; border-top: 9px solid rgba(247,242,231,.97); border-right: 12px solid transparent; }
 .wtBubbleRight { align-self: flex-end; }
 .wtBubbleRight::after { right: 20px; left: auto; border-right: 0; border-left: 13px solid transparent; }
 .wtKey { color: var(--seal-text); font-weight: 800; }
 .wtCutTag { position: absolute; z-index: 3; right: 14px; bottom: 12px; margin: 0; padding: 5px 10px; border: 1px solid rgba(var(--gold-rgb), .4); border-radius: 4px; background: rgba(13,12,10,.72); color: var(--grade-gold); font-size: 11px; letter-spacing: .1em; line-height: 1.6; }
-.wtHead { padding: 20px 20px 22px; text-align: center; background: linear-gradient(180deg, var(--ink) 0%, var(--ink-soft) 100%); border-bottom: 1px solid rgba(var(--gold-rgb), .16); }
+.wtHead { padding: 22px 20px 24px; text-align: center; background: linear-gradient(180deg, var(--ink) 0%, var(--ink-soft) 100%); border-bottom: 1px solid rgba(var(--gold-rgb), .16); }
 .wtKicker { margin: 0; font-size: 11px; letter-spacing: .22em; line-height: 1.6; color: var(--grade-gold); }
 .wtName { margin: 8px 0 0; font-size: 27px; font-weight: 700; line-height: 1.45; color: var(--hanji); }
 .wtBadges { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 13px; }
 .wtBadge { display: inline-block; padding: 6px 13px; border: 1px solid var(--gold-line); border-radius: 999px; background: rgba(var(--gold-rgb), .08); color: var(--gold-bright); font-size: 13px; line-height: 1.5; }
 .wtBadgePrimary { border-color: rgba(var(--gold-rgb), .6); background: linear-gradient(180deg, rgba(var(--gold-rgb), .2), rgba(var(--gold-rgb), .08)); color: var(--gold-bright); font-weight: 800; }
-.wtSection { padding: 22px 16px 6px; }
+.wtSection { padding: 26px 16px 20px; }
+.wtScene { padding-bottom: 0; }
+.wtScene + .wtSection { padding-top: 28px; }
 .wtSection + .wtSection { padding-top: 10px; }
-.wtNarrRow { display: flex; padding: 0 2px; margin: 0 0 16px; }
+.wtNarrRow { display: flex; padding: 0 2px; margin: 0 0 18px; }
+.wtNarrRow .wtBubble { max-width: 92%; }
 .wtNarrRowRight { justify-content: flex-end; }
-.wtCard { position: relative; padding: 24px 16px 20px; border: 1px solid rgba(var(--seal-rgb), .30); border-radius: 10px; background-color: var(--hanji); background-image: radial-gradient(rgba(var(--paper-ink-rgb),.05) 1px, transparent 1.2px), radial-gradient(rgba(var(--paper-ink-rgb),.035) 1px, transparent 1.2px); background-size: 13px 13px, 21px 21px; background-position: 0 0, 7px 8px; box-shadow: 0 12px 28px rgba(0,0,0,.46), inset 0 1px 0 rgba(255,255,255,.6); color: var(--paper-ink); word-break: keep-all; }
+.wtCard { position: relative; padding: 26px 16px 22px; border: 1px solid rgba(var(--seal-rgb), .30); border-radius: 10px; background-color: var(--hanji); background-image: radial-gradient(rgba(var(--paper-ink-rgb),.05) 1px, transparent 1.2px), radial-gradient(rgba(var(--paper-ink-rgb),.035) 1px, transparent 1.2px); background-size: 13px 13px, 21px 21px; background-position: 0 0, 7px 8px; box-shadow: 0 12px 28px rgba(0,0,0,.46), inset 0 1px 0 rgba(255,255,255,.6); color: var(--paper-ink); word-break: keep-all; }
 .wtCard { --bone: var(--paper-ink); --bone-soft: var(--paper-soft); --bone-faint: var(--paper-muted); --gold: var(--seal); --gold-bright: var(--seal-deep); --gold-soft: var(--paper-muted); --gold-pale: rgba(var(--seal-rgb),.18); --gold-line: rgba(var(--seal-rgb),.30); }
 .wtCard::before, .wtCard::after { position: absolute; width: 20px; height: 20px; content: ""; border-color: var(--seal); opacity: .5; pointer-events: none; }
 .wtCard::before { top: 6px; left: 6px; border-top: 1.5px solid; border-left: 1.5px solid; border-radius: 3px 0 0 0; }
@@ -555,6 +564,9 @@
 .wtOhaengKo { margin: 2px 0 0; font-size: 12.5px; line-height: 1.4; color: var(--paper-muted); }
 .wtOhaengCount { margin: 2px 0 6px; font-size: 15px; font-weight: 800; line-height: 1.4; color: var(--paper-ink); }
 .wtOhaengCount span { margin-left: 1px; font-size: 11px; font-weight: 500; color: var(--paper-muted); }
+.wtOhaengTop .wtOhaengCount { color: var(--seal-text); }
+.wtOhaengTop .wtBar { box-shadow: 0 0 0 1px rgba(var(--seal-rgb), .45); }
+.wtOhaengTopTag { margin: 5px 0 0; font-size: 10.5px; font-weight: 800; line-height: 1.4; letter-spacing: -.02em; color: var(--seal-text); white-space: nowrap; }
 .wtBar { height: 6px; overflow: hidden; border-radius: 3px; background: rgba(var(--paper-ink-rgb), .14); }
 .wtBar > div { height: 100%; border-radius: 3px; }
 .wtChips { display: flex; flex-wrap: wrap; justify-content: center; gap: 7px; margin: 14px 0 0; padding: 0; list-style: none; }
@@ -573,10 +585,12 @@
 .wtPotentialHead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; margin-bottom: 6px; font-size: 13px; line-height: 1.5; color: var(--paper-ink); }
 .wtPotentialHead strong { font-size: 22px; font-weight: 800; line-height: 1.2; color: var(--seal-text); }
 .wtPotentialHead em { font-style: normal; font-size: 11px; color: var(--paper-muted); }
-.wtLock { padding: 26px 16px 34px; border-top: 1px solid rgba(var(--gold-rgb), .16); background: linear-gradient(180deg, var(--ink) 0%, var(--ink-soft) 100%); text-align: center; }
+.wtPotentialTop { margin: -10px -8px 0; padding: 10px 8px 9px; border-radius: 8px; background: rgba(var(--seal-rgb), .075); box-shadow: inset 0 0 0 1px rgba(var(--seal-rgb), .34); }
+.wtPotentialHead .wtTopTag { padding: 1px 6px; border-radius: 999px; background: var(--seal); color: var(--hanji); font-size: 10px; font-weight: 800; line-height: 1.6; }
+.wtLock { padding: 30px 16px 36px; border-top: 1px solid rgba(var(--gold-rgb), .16); background: linear-gradient(180deg, var(--ink) 0%, var(--ink-soft) 100%); text-align: center; }
 .wtLockKicker { margin: 20px 0 0; font-size: 11px; letter-spacing: .2em; line-height: 1.7; color: var(--grade-gold); }
 .wtLockTitle { margin: 10px 0 0; font-size: 23px; font-weight: 700; line-height: 1.6; color: var(--hanji); }
-.wtLockList { display: grid; gap: 8px; margin: 20px 0 0; padding: 0; list-style: none; text-align: left; }
+.wtLockList { display: grid; gap: 8px; margin: 22px 0 0; padding: 0; list-style: none; text-align: left; }
 .wtLockList li { display: flex; align-items: center; gap: 10px; padding: 12px 13px; border: 1px solid rgba(var(--gold-rgb), .22); border-radius: 8px; background: var(--card-gradient); font-size: 14px; line-height: 1.6; color: var(--bone-soft); }
 .wtLockNo { flex-shrink: 0; font-family: var(--font-myeongjo), serif; font-size: 17px; color: var(--gold-deep); }
 .wtLockIcon { flex-shrink: 0; width: 18px; height: 18px; object-fit: contain; filter: drop-shadow(0 0 5px rgba(var(--gold-rgb), .35)); }
