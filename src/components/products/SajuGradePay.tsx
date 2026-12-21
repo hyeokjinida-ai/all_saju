@@ -6,7 +6,7 @@ import type { TossPaymentsWidgets } from "@tosspayments/tosspayments-sdk";
 import type { GradeResultInput } from "@/lib/saju-grade/schema";
 import type { SajuGrade } from "@/lib/saju/grade";
 import { SAJU_GRADE_PRICE } from "@/config/saju-grade-checkout";
-import { GRADE_UPSELL_CATALOG } from "@/lib/saju/grade-upsell";
+import { SAJU_GRADE_WEBTOON_REVIEWS } from "./SajuGradeWebtoonReviews";
 import { readGradeCoupon } from "@/lib/saju-grade/coupon-client";
 import { track } from "@/lib/analytics";
 import { gradeSharedFlowEnabled } from "@/lib/saju-grade/shared-flow";
@@ -106,6 +106,7 @@ export function SajuGradePay() {
   const [email, setEmail] = useState("");
   const emailRef = useRef<HTMLInputElement | null>(null);
   const [method, setMethod] = useState<(typeof PAY_METHODS)[number]["id"]>("naverpay");
+  const [reviewAt, setReviewAt] = useState(0);
   const [widgetReady, setWidgetReady] = useState(false);
   const widgets = useRef<TossPaymentsWidgets | null>(null);
   // 바로결제(스위치 켜짐 + ?direct=1) — 생년월일을 이 화면에서 받는다.
@@ -191,7 +192,8 @@ export function SajuGradePay() {
   }, [id, snapshot]);
 
   const price = snapshot?.price ?? SAJU_GRADE_PRICE;
-  const listPrice = GRADE_UPSELL_CATALOG.saju.compareAtPrice;
+  // 정상가 = 34,900(다른 화면과 같은 34,900 → 24,900). grade-upsell 의 compareAtPrice(54,600)는 업셀 카드용이라 여기서 쓰지 않는다.
+  const listPrice = SAJU_GRADE_PRICE;
   const displayName = saved?.name?.trim() || snapshot?.person || "";
   const personLabel = displayName ? `${displayName}님` : "고객님";
   const dateText = dateLabel(saved?.birthDate) || dateLabel("");
@@ -358,19 +360,28 @@ export function SajuGradePay() {
 
       {/* Screen 3 — 후기 캐러셀 + 분석 정보 + 결과 받을 휴대번호 */}
       <section className={styles.card} aria-label="이용 후기">
-        <div className={styles.reviewTop}>
-          <span className={styles.reviewStars} aria-label="별점 5점 만점에 5점">★★★★★</span>
-          <span className={styles.reviewVia}>네이버페이로 구매</span>
-        </div>
-        <blockquote className={styles.reviewQuote}>
-          저는 한이 참 많고 어렵게 살아온 사람인데...{' '}
-          <mark>속 시원하게 이야기를 들은 기분</mark>이에요. 위로가 됐습니다.
-        </blockquote>
-        <p className={styles.reviewWho}>정OO · 50대</p>
-        <div className={styles.carousel} aria-label="후기 1 / 30">
-          <button type="button" className={styles.carouselBtn} aria-label="이전 후기" disabled>‹</button>
-          <span>1 / 30</span>
-          <button type="button" className={styles.carouselBtn} aria-label="다음 후기" disabled>›</button>
+        {reviewAt === 0 ? (
+          <>
+            <div className={styles.reviewTop}>
+              <span className={styles.reviewStars} aria-label="별점 5점 만점에 5점">★★★★★</span>
+              <span className={styles.reviewVia}>네이버페이로 구매</span>
+            </div>
+            <blockquote className={styles.reviewQuote}>
+              저는 한이 참 많고 어렵게 살아온 사람인데...{' '}
+              <mark>속 시원하게 이야기를 들은 기분</mark>이에요. 위로가 됐습니다.
+            </blockquote>
+            <p className={styles.reviewWho}>정OO · 50대</p>
+          </>
+        ) : (
+          // 2~30번째 = 무료 웹툰 이용 후기(피그마 09_이용후기 정본) 1~29번 그대로
+          <ReviewSlide review={SAJU_GRADE_WEBTOON_REVIEWS[reviewAt - 1]} />
+        )}
+        <div className={styles.carousel} aria-label={`후기 ${reviewAt + 1} / ${REVIEW_COUNT}`}>
+          <button type="button" className={styles.carouselBtn} aria-label="이전 후기"
+            onClick={() => setReviewAt(i => (i + REVIEW_COUNT - 1) % REVIEW_COUNT)}>‹</button>
+          <span>{reviewAt + 1} / {REVIEW_COUNT}</span>
+          <button type="button" className={styles.carouselBtn} aria-label="다음 후기"
+            onClick={() => setReviewAt(i => (i + 1) % REVIEW_COUNT)}>›</button>
         </div>
       </section>
       <p className={styles.checkNotice}>ⓘ 입력하신 생년월일이 정확한지 한 번 더 확인해 주세요.</p>
@@ -483,6 +494,23 @@ export function SajuGradePay() {
       </section>
       <PayBar price={price} busy={busy} onPay={() => void payNow()} />
     </div>
+  );
+}
+
+// 첫 장(고정 문구) + 웹툰 후기 29건 = 30 — 「1 / 30」 표기 그대로.
+const REVIEW_COUNT = Math.min(30, SAJU_GRADE_WEBTOON_REVIEWS.length + 1);
+
+function ReviewSlide({ review }: { review: (typeof SAJU_GRADE_WEBTOON_REVIEWS)[number] }) {
+  const stars = `${"★".repeat(Math.round(Number(review.rating) || 5))} ${review.rating}`;
+  return (
+    <>
+      <div className={styles.reviewTop}>
+        <span className={styles.reviewStars} aria-label={`별점 5점 만점에 ${review.rating}점`}>{stars}</span>
+        <span className={styles.reviewVia}>{review.ilju} · {review.time}</span>
+      </div>
+      <blockquote className={styles.reviewQuote}>{review.text}</blockquote>
+      <p className={styles.reviewWho}>{review.email}</p>
+    </>
   );
 }
 

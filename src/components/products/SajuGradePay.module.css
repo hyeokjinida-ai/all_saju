@@ -13,7 +13,7 @@
 .heroSub { margin: 8px 0 0; font-size: 12.5px; line-height: 1.5; color: #6B6152; }
 
 /* Screen 1 — 항목별 구성표 */
-.table { width: 100%; margin-top: 16px; border-collapse: collapse; font-size: 13px; }
+.table { width: 100%; margin-top: 16px; border-collapse: collapse; font-size: 13px; word-break: keep-all; overflow-wrap: break-word; }
 .table th { padding: 9px 4px; background: #F3EAD7; color: #6B6152; font-size: 12px; font-weight: 700; text-align: left; }
 .table th:first-child { padding-left: 12px; border-radius: 8px 0 0 8px; }
 .table th:last-child { border-radius: 0 8px 8px 0; }
