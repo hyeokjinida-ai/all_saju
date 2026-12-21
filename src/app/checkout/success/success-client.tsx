@@ -27,6 +27,7 @@ export function SuccessClient({
   productSlug = null,
   dosa = null,
   customerName = null,
+  emailReady = false,
   paymentKey,
   orderId,
   amount,
@@ -37,6 +38,7 @@ export function SuccessClient({
   /** 사주 등급 대기 화면의 도사 성별(손님 성별의 반대). */
   dosa?: "m" | "f" | null;
   customerName?: string | null;
+  emailReady?: boolean;
   paymentKey?: string;
   orderId?: string;
   amount?: string;
@@ -210,7 +212,7 @@ export function SuccessClient({
             >
               {copied ? "복사했어요" : "주소 복사하기"}
             </button>
-            {isGuest && <p style={{ marginTop: 8, fontSize: 11, color: "#8A7C66" }}>결제할 때 적은 이메일로도 같은 주소를 보내 드려요.</p>}
+            {isGuest && emailReady && <p style={{ marginTop: 8, fontSize: 11, color: "#8A7C66" }}>결제할 때 적은 이메일로도 같은 주소를 보내 드려요.</p>}
           </div>
           {/* W13 재물운 업셀 자리 — WealthUpsellCard(src/components/products/WealthUpsellCard.tsx)를 W13이 여기에 넣는다. */}
         </div>

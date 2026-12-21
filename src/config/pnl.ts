@@ -73,6 +73,7 @@ const LLM_FALLBACK_BY_SLUG: Record<string, number> = {
   "monthly-luck": 45,
   "today-fortune": 6,
   "extra-question": 6, // 1장
+  "saju-grade": 40, // 15장 v3(7~9천 자), 호출 7~8회 · 실측 ₩36~39(W10 시험 3명, gpt-5.6-luna)
 };
 export const LLM_FALLBACK_DEFAULT = 60;
 

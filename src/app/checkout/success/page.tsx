@@ -3,6 +3,7 @@ import { worldOfSlug, type World } from "@/lib/world";
 import { SuccessClient } from "./success-client";
 import { GRADE_PAID_SLUG } from "@/lib/saju-grade/shared-flow";
 import { dosaFor } from "@/lib/saju-grade/paid/art";
+import { isEmailConfigured } from "@/lib/email";
 
 type OrderLook = { world: World | null; slug: string | null; dosa: "m" | "f" | null; name: string | null };
 
@@ -74,6 +75,8 @@ export default async function CheckoutSuccessPage({
       productSlug={look?.slug ?? null}
       dosa={look?.dosa ?? null}
       customerName={look?.name ?? null}
+      // 결과 메일 약속은 실제로 보낼 수 있을 때만(/pay 와 같은 조건 — RESEND_API_KEY + EMAIL_FROM)
+      emailReady={isEmailConfigured() && !!process.env.EMAIL_FROM}
       paymentKey={paymentKey}
       orderId={orderId}
       amount={amount}
