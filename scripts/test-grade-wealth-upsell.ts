@@ -2,6 +2,7 @@
 //
 //   주문 생성(/api/orders/create) → 결제창 금액 → 승인(/api/orders/confirm) → saju_results 저장
 //   → /results/<id> 열람(실제 페이지 함수를 그려 본다) → 구매 신호(서버 영수증·CAPI 본문·브라우저 픽셀)
+//   + 출시 브랜치: 사주 등급 15장 결과지(/results/<id>) 편지 끝 업셀 카드 = 입력칸 없이 버튼 하나
 //
 // 네트워크: Supabase(PostgREST)·토스 승인·메타 CAPI 는 이 파일 안의 가짜가 받는다. 그 밖의 주소로 나가는
 //          요청(만세력 API·LLM·메일 등)은 전부 막고 실패로 센다. 운영 DB·실결제·AI 호출 0회.
@@ -488,6 +489,30 @@ async function main() {
     delete g.window;
     (process.env as Record<string, string | undefined>).NODE_ENV = saved_env;
   }
+
+  // 3-11. 출시 브랜치(W10 15장 + W13) — 사주 등급 결과지 /results/<id> 끝에 업셀 카드가 버튼 하나로 붙는지
+  const { serializeGradeResult } = await import("../src/lib/saju-grade/paid/markdown");
+  const { AppRouterContext } = await import("next/dist/shared/lib/app-router-context.shared-runtime");
+  const gradeFixture = JSON.parse(await readFile("src/app/dev/saju-grade-result/fixtures/a.json", "utf8"));
+  const GRADE_EMAIL = "grade-buyer@example.com";
+  const gradeOrderId = randomUUID();
+  const gradeResultId = randomUUID();
+  db.table("orders").push({ id: gradeOrderId, order_id: "ord_grade_w13b", product_id: randomUUID(), amount: 24900, status: "paid",
+    paid_at: new Date().toISOString(), guest_email: GRADE_EMAIL, user_id: null, toss_payment_key: "tpk_grade_fake" });
+  db.table("saju_inputs").push({ order_id: gradeOrderId, name: BUYER.name, birth_date: BUYER.birthDate, birth_time: `${BUYER.birthTime}:00`,
+    time_unknown: false, gender: BUYER.gender, calendar: BUYER.calendar });
+  db.table("saju_results").push({ id: gradeResultId, order_id: gradeOrderId, product_slug: "saju-grade", interpretation_md: serializeGradeResult(gradeFixture),
+    myeongsik: row.myeongsik, raw_analysis: null, llm_provider: "anthropic", llm_model: "fixture", created_at: new Date().toISOString() });
+  const gradeEl = (await inRequest("/results/[resultId]", () => resultPage({ params: Promise.resolve({ resultId: gradeResultId }) }))) as ReactNS.ReactElement;
+  const fakeRouter = { push: () => {}, replace: () => {}, prefetch: () => {}, back: () => {}, forward: () => {}, refresh: () => {} };
+  const gradeHtml = renderToStaticMarkup(ReactNS.createElement(AppRouterContext.Provider, { value: fakeRouter as never }, gradeEl));
+  const letterEnd = gradeHtml.indexOf("재물운은 따로 더 봐 줄게");
+  const cardAt = gradeHtml.indexOf('data-wealth-upsell="grade-result-end"');
+  check("사주 등급 결과지: 15장 + 편지 「재물운은 따로 더 봐 줄게」 바로 다음에 업셀 카드", (gradeHtml.match(/data-chapter="/g) ?? []).length === 15 &&
+    letterEnd > 0 && cardAt > letterEnd && gradeHtml.indexOf("<footer", letterEnd) > cardAt, { letterEnd, cardAt });
+  check("업셀 카드: 주문 이메일이 있으니 입력칸 0 · 버튼 1 · 14,900원", !gradeHtml.includes("data-wealth-email") &&
+    (gradeHtml.match(/data-wealth-buy/g) ?? []).length === 1 && gradeHtml.replace(/<[^>]+>/g, " ").includes("14,900"));
+  if (SERVE_PORT) console.log(`__W13B_GRADE__ result=${gradeResultId}`);
 
   // ── 결과 ──
   const failures = checks.filter((c) => !c.pass);
