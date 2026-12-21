@@ -49,9 +49,11 @@ export function resolveGradeResultVariant(): GradeResultVariant {
   }
 }
 
-/** SSR·첫 페인트는 control(기존 v6)로 두고, 마운트 직후 URL·쿠키를 읽어 판을 가른다. */
+/** 브라우저에서는 첫 렌더부터 URL·쿠키로 판을 가른다. 예전엔 첫 렌더를 control로 그렸다가 바꿔서,
+ *  웹툰 손님에게도 v6 그림·글꼴이 한 번 요청돼 1컷과 대역을 다퉜다(W11b). 서버 렌더에서는 control.
+ *  이 훅을 쓰는 SajuGradeUnlockEntry는 결과가 준비된 뒤 브라우저에서만 그려지므로 수화 불일치가 없다. */
 export function useGradeResultVariant(): GradeResultVariant {
-  const [variant, setVariant] = useState<GradeResultVariant>("control");
+  const [variant, setVariant] = useState<GradeResultVariant>(() => resolveGradeResultVariant());
   useEffect(() => {
     setVariant(resolveGradeResultVariant());
   }, []);

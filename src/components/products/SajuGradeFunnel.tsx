@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ComponentProps } from "react";
+import { useEffect, useRef, useState, type ComponentProps } from "react";
 import { SajuWizard } from "@/components/saju/SajuWizard";
 import { useCampaignAttribution } from "@/hooks/useCampaignAttribution";
 import { SajuGradeLandingLayer } from "./SajuGradeLandingLayer";
@@ -9,6 +9,29 @@ import styles from "./SajuGrade.module.css";
 type Phase = "intro" | "form" | "result";
 type Props = Omit<ComponentProps<typeof SajuWizard>, "onGradePhase" | "onGradeBack">;
 
+// 히어로 영상: 원본 hero_v9_loop_v2.mp4(1080p·10.67MB)를 720p·H.264·1.69MB로 다시 뽑은 판(소리 없음).
+// 포스터는 그 첫 프레임(21KB)이라 느린 망에서도 첫 화면이 바로 차고, 재생이 시작돼도 그림이 튀지 않는다.
+const HERO_VIDEO = "/products/saju-grade/hero_v9_loop_v2_720.mp4";
+const HERO_POSTER = "/products/saju-grade/hero_v9_loop_v2_720.webp";
+
+/** autoPlay 는 preload 를 무시하고 곧바로 영상을 받는다. 그래서 영상 주소는 페이지 로드(=버튼이 눌리는 시점) 뒤에 단다.
+ *  그 전까지는 포스터만 보인다 — 느린 망에서 영상이 첫 화면 JS 와 대역을 다투지 않게(W11b). */
+function HeroVideo() {
+  const ref = useRef<HTMLVideoElement>(null);
+  const [src, setSrc] = useState<string | undefined>(undefined);
+  useEffect(() => {
+    if (document.readyState === "complete") { setSrc(HERO_VIDEO); return; }
+    const on = () => setSrc(HERO_VIDEO);
+    window.addEventListener("load", on, { once: true });
+    return () => window.removeEventListener("load", on);
+  }, []);
+  useEffect(() => {
+    if (src) void ref.current?.play().catch(() => { /* 저전력 모드 등 자동재생이 막히면 포스터로 둔다 */ });
+  }, [src]);
+  return <video ref={ref} src={src} poster={HERO_POSTER}
+    autoPlay muted loop playsInline preload="metadata" aria-hidden="true" className={styles.heroMedia} />;
+}
+
 export function SajuGradeFunnel(props: Props) {
   useCampaignAttribution();
   const [phase, setPhase] = useState<Phase>(props.demo ? "result" : "intro");
@@ -16,8 +39,7 @@ export function SajuGradeFunnel(props: Props) {
   return <div className={`world-sangun mx-auto w-full max-w-[560px] ${styles.page}`} data-grade-phase={phase}>
     {phase === "intro" ? (
       <header id="grade-hero" className={styles.hero}>
-        <video src="/products/saju-grade/hero_v9_loop_v2.mp4" poster="/products/saju-grade/hero_v9_loop_v2.webp"
-          autoPlay muted loop playsInline preload="auto" aria-hidden="true" className={styles.heroMedia} />
+        <HeroVideo />
         <p className={`font-myeongjo ${styles.heroBrand}`}>명운록</p>
         <div className={styles.heroSpace} aria-hidden="true" />
         <div className={styles.heroCenter}>
