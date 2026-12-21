@@ -28,7 +28,7 @@ export function GuisinResult({ view, markdown, reading, name, chartRows = [], re
 }) {
   const { chapters } = splitChapters(markdown);
   const title = markdown.match(/^##[ \t]+(.+)$/m)?.[1]?.trim() || "귀신사주 풀이";
-  const locks = reading?.locks.length === 5 ? reading.locks : [{ hanja: "鬼", title: "액운의 정체" }, { hanja: "欲", title: "기회와 허상" }, { hanja: "情", title: "니 인연" }, { hanja: "財", title: "니 돈의 크기" }, { hanja: "運", title: "니 인생의 황금기" }];
+  const locks = reading?.locks.length === 5 ? reading.locks : [{ hanja: "鬼", title: "니 발목 잡은 그놈" }, { hanja: "欲", title: "기회인 척하는 헛것" }, { hanja: "情", title: "니 곁에 올 사람" }, { hanja: "財", title: "니가 쥘 돈의 그릇" }, { hanja: "運", title: "니 황금기가 트이는 때" }];
   return <article style={{ color: "#F7F2E7", width: "100%" }}>
     <header style={{ textAlign: "center", padding: "30px 12px", color: "#E5C16C" }}>
       <Image src="/products/guisin-saju/halmae.webp" alt="명운록 창작 캐릭터 안도순 할매" width={84} height={84} style={{ borderRadius: "50%", margin: "0 auto 18px", objectFit: "cover" }} />

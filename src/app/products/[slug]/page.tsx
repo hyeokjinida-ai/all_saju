@@ -441,7 +441,7 @@ export default async function ProductDetailPage({
           jiknyeoAssets={jiknyeoAssets}
         />
       ) : isGuisin ? (
-        // 귀신사주: 랜딩(첫 화면) → 안내 → 입력폼 → 무료 「魂 니란 사람」 → 잠금 5갈래 → 39,900원 결제 시트.
+        // 귀신사주: 랜딩(첫 화면) → 안내 → 입력폼 → 무료 「魂 니 넋에 박힌 결」 → 잠금 5갈래 → 39,900원 결제 시트.
         // 사주 등급(SajuGradeFunnel)과 같은 구조를 쓰되 랜딩·카피·결과는 이 상품 전용 컴포넌트가 그린다.
         <GuisinSajuFunnel
           productId={product.id}

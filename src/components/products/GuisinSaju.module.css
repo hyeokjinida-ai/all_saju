@@ -437,6 +437,14 @@
 .spiritArrow { margin-top: 10px; text-align: center; font-size: 18px; color: var(--gold-soft); animation: breathe 1.8s ease-in-out infinite; }
 @keyframes breathe { 0%, 100% { transform: translateY(0); opacity: .55; } 50% { transform: translateY(4px); opacity: 1; } }
 
+.revealSection { padding: 34px 20px 30px; border-top: 1px solid rgba(var(--gold-rgb), .16); text-align: center; }
+.revealEyebrow { font-family: var(--font-myeongjo), serif; font-size: 11px; letter-spacing: .24em; color: var(--bone-faint); }
+.revealTitle { margin-top: 8px; font-family: var(--font-myeongjo), serif; font-size: 23px; font-weight: 700; line-height: 1.5; letter-spacing: -.01em; color: var(--hanji); }
+.revealFigure { margin: 18px auto 0; max-width: 312px; }
+.revealFrame { position: relative; aspect-ratio: 4 / 5; overflow: hidden; border: 1px solid rgba(var(--gold-rgb), .4); border-radius: 3px; background: #14100b; box-shadow: 0 0 0 5px rgba(var(--gold-rgb), .05), 0 16px 38px rgba(0, 0, 0, .5); }
+.revealImg { display: block; width: 100%; height: 100%; object-fit: cover; }
+.revealCaption { margin-top: 14px; font-size: 12.5px; line-height: 1.85; color: var(--bone-soft); word-break: keep-all; }
+
 .lockSection { padding: 32px 20px 36px; border-top: 1px solid rgba(var(--gold-rgb), .16); }
 .lockIntro { text-align: center; }
 .lockIntroTitle { margin-top: 8px; font-family: var(--font-myeongjo), serif; font-size: 24px; font-weight: 700; line-height: 1.5; color: var(--hanji); }
@@ -469,6 +477,8 @@
 .lockTitle { font-family: var(--font-myeongjo), serif; font-size: 17px; font-weight: 700; color: var(--bone); letter-spacing: -.01em; }
 .lockLine { margin-top: 10px; font-size: 12.5px; line-height: 1.75; color: var(--bone-soft); }
 .maskedLine { margin-top: 10px; padding: 10px 11px; border-left: 2px solid rgba(var(--gold-rgb), .35); background: rgba(var(--gold-rgb), .04); font-size: 12px; line-height: 1.85; color: var(--bone-faint); }
+.inlineLock { display: inline-block; width: 17px; height: 17px; margin-right: 5px; vertical-align: -3px; object-fit: contain; filter: drop-shadow(0 0 4px rgba(var(--gold-rgb), .35)); }
+.wallLockIcon { width: 30px; height: 30px; object-fit: contain; filter: drop-shadow(0 0 8px rgba(var(--gold-rgb), .45)); }
 .mask { display: inline-block; margin: 0 3px; border-radius: 2px; background: rgba(var(--gold-rgb), .32); color: transparent; user-select: none; }
 .lockWall {
   position: relative;
@@ -501,11 +511,14 @@
 .tocHead { text-align: center; }
 .tocBadge { display: inline-block; margin-top: 12px; padding: 5px 12px; border: 1px solid rgba(var(--gold-rgb), .3); border-radius: 999px; font-size: 11px; letter-spacing: .08em; color: var(--gold-bright); }
 .tocList { margin-top: 20px; border-top: 1px solid rgba(var(--gold-rgb), .18); }
-.tocItem { display: flex; align-items: baseline; gap: 12px; padding: 13px 2px; border-bottom: 1px solid rgba(var(--gold-rgb), .13); }
-.tocNo { flex-shrink: 0; width: 22px; font-family: var(--font-myeongjo), serif; font-size: 16px; font-weight: 700; color: var(--seal-light); }
-.tocTitle { flex: 1; font-size: 14px; line-height: 1.6; color: var(--bone); }
+.tocItem { display: flex; align-items: flex-start; gap: 12px; padding: 14px 2px; border-bottom: 1px solid rgba(var(--gold-rgb), .13); }
+.tocNo { flex-shrink: 0; width: 22px; padding-top: 1px; font-family: var(--font-myeongjo), serif; font-size: 16px; font-weight: 700; color: var(--seal-light); }
+.tocBody { flex: 1; min-width: 0; }
+.tocTop { display: flex; align-items: baseline; gap: 10px; }
+.tocTitle { flex: 1; font-size: 14px; line-height: 1.6; letter-spacing: -.01em; color: var(--bone); }
 .tocPages { flex-shrink: 0; font-size: 11px; color: var(--bone-faint); }
 .tocPages em { font-style: normal; color: var(--gold); }
+.tocDesc { margin-top: 5px; font-size: 12px; line-height: 1.78; color: var(--bone-soft); word-break: keep-all; }
 
 .offer {
   padding: 36px 20px;

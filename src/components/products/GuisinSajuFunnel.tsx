@@ -9,11 +9,11 @@ type Props = Omit<ComponentProps<typeof SajuWizard>, "onGradePhase" | "onGradeBa
 
 // 할매가 풀어 주는 다섯 갈래 — 무료 결과의 잠금 카드와 같은 다섯이다(lib/saju/guisin.ts 의 GUISIN_LOCKS).
 const GUISIN_FIVE = [
-  { hanja: "鬼", title: "액운의 정체", line: "뭐가 니 발목을 잡고 있는지, 어디서 따라왔는지, 어떻게 떼어내는지" },
-  { hanja: "欲", title: "기회와 허상", line: "눈앞에 번쩍이는 게 진짜 길인지, 꿈인지 가려내는 법" },
-  { hanja: "情", title: "니 인연", line: "누가 귀인이고 누가 액운인지, 진짜 인연이 오는 때" },
-  { hanja: "財", title: "니 돈의 크기", line: "니 그릇에 담길 돈의 규모, 새는 구멍, 크게 들어오는 때" },
-  { hanja: "運", title: "니 인생의 황금기", line: "판이 크게 벌어지는 시절, 그 전에 해 둬야 할 한 가지" },
+  { hanja: "鬼", title: "니 발목 잡은 그놈", line: "무엇이 니 길을 막고 있는지, 언제부터 따라왔는지, 어떻게 다룰 수 있는지" },
+  { hanja: "欲", title: "기회인 척하는 헛것", line: "눈앞에 번쩍이는 게 진짜 길인지, 꿈인지 가려내는 법" },
+  { hanja: "情", title: "니 곁에 올 사람", line: "누가 귀인이고 누가 액운인지, 인연이 오는 때" },
+  { hanja: "財", title: "니가 쥘 돈의 그릇", line: "얼마나 담을 수 있는지, 어디로 새는지, 크게 불어나는 때" },
+  { hanja: "運", title: "니 황금기가 트이는 때", line: "판이 크게 벌어지는 시절, 그 전에 해 둬야 할 한 가지" },
 ];
 
 const GUISIN_FAQ: [string, string][] = [
@@ -135,19 +135,19 @@ export function GuisinSajuFunnel(props: Props) {
           <section className={styles.section} aria-labelledby="guisin-open">
             <div className={styles.sectionHead}>
               <p className={styles.eyebrow}>먼저 무료로, 그리고 열면</p>
-              <h2 id="guisin-open" className={styles.heading}>무료로 ‘니란 사람’부터.<br />나머지는 열어야 보인다.</h2>
+              <h2 id="guisin-open" className={styles.heading}>무료로 ‘니 넋에 박힌 결’부터.<br />나머지는 열어야 보인다.</h2>
             </div>
             <div className="mt-7 grid grid-cols-2 divide-x divide-gold-line">
               <div className="pr-4">
                 <h3 className="font-myeongjo text-[17px] text-bone">무료로 보는 것</h3>
                 <ul className="mt-4 space-y-3 text-[12px] leading-relaxed text-[#bfb29b]">
-                  {["니란 사람 — 타고난 결", "사주 여덟 글자", "빠진 기운과 센 기운", "액운의 윤곽"].map((t) => <li key={t}>✓ {t}</li>)}
+                  {["니 넋에 박힌 결 — 타고난 기질", "사주 여덟 글자", "빠진 기운과 센 기운", "액운의 윤곽"].map((t) => <li key={t}>✓ {t}</li>)}
                 </ul>
               </div>
               <div className="pl-4">
                 <h3 className="font-myeongjo text-[17px] text-gold-bright">열면 보이는 것</h3>
                 <ul className="mt-4 space-y-3 text-[12px] leading-relaxed text-[#d7c8a9]">
-                  {["액운의 정체와 다스리는 법", "돈의 크기 · 들어오는 때", "진짜 인연과 귀인", "인생의 황금기"].map((t) => <li key={t}>↗ {t}</li>)}
+                  {["그놈 다루는 법과 달래는 수", "돈그릇 · 불어나는 때", "니 곁에 올 사람과 귀인", "판이 벌어지는 그해"].map((t) => <li key={t}>↗ {t}</li>)}
                 </ul>
               </div>
             </div>

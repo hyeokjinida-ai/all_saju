@@ -48,7 +48,7 @@ export const productsSeed: ProductSeed[] = [
   {
     slug: "guisin-saju",
     name: "귀신사주",
-    description: "봉화 산골 안도순 할매의 생전 사주 풀이 — 니 앞을 막은 액운의 정체부터 돈, 인연, 인생의 황금기까지 열 편 쉰 두 장",
+    description: "봉화 산골 안도순 할매의 생전 사주 풀이 — 니 발목 잡은 그놈부터 니 돈그릇, 니 곁에 오는 사람, 판이 벌어지는 그해까지 열 편 쉰 두 장",
     price: 39900,
     compare_at_price: 500000,
     display_order: 25,

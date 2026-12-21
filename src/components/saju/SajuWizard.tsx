@@ -518,7 +518,7 @@ export function SajuWizard({
   const [partnerBirthRaw, setPartnerBirthRaw] = useState("");
   const [teaser, setTeaser] = useState<SajuTeaser | null>(null);
   const [grade, setGrade] = useState<SajuGrade | null>(null);
-  // 귀신사주 — 무료 「魂 니란 사람」 풀이(/api/saju/chart 가 manseyeok 으로 조립해 내려준다)
+  // 귀신사주 — 무료 「魂 니 넋에 박힌 결」 풀이(/api/saju/chart 가 manseyeok 으로 조립해 내려준다)
   const [guisin, setGuisin] = useState<GuisinReading | null>(null);
   const [pillars, setPillars] = useState<Pillar[] | null>(null);
   const [tokens, setTokens] = useState<Record<string, string>>({}); // 웹툰 말풍선에 꽂을 손님 값
@@ -1212,7 +1212,7 @@ export function SajuWizard({
 
   // ── 귀신사주(鬼神四柱) — 봉화 안도순 할매(가상 캐릭터) 퍼널 ───────────────────
   // 사주 등급의 한 화면 입력→결과 구조를 그대로 쓰되, 폼 항목이 다르고(연애 상태 포함),
-  // 결과는 GuisinSajuTeaser 가 魂 니란 사람 → 잠금 5갈래 → 목차 → 오퍼를 그린다.
+  // 결과는 GuisinSajuTeaser 가 魂 니 넋에 박힌 결 → 잠금 5갈래 → 목차 → 오퍼를 그린다.
   // 결제 시트·토스 연동은 사주 등급과 같은 PaySheet + renderPayPanel() 을 그대로 쓴다.
   if (productSlug === "guisin-saju") {
     const resultReady = step === teaserStep && !teaserLoading;

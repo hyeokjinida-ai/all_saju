@@ -5,6 +5,7 @@
 
 | 파일 | 용도 | 규격 | 비고 |
 |---|---|---|---|
+| `guisin_reveal.webp` | 무료 결과지 5갈래 잠금 위 몰입형 삽화(`GuisinSajuTeaser.tsx` 「할매가 본 그놈」 섹션) | 1122×1402 (약 4:5) webp q82 | Codex `image_gen` 1컷(2026-12-21) — 한지·먹·주사·금빛 민화풍 액귀. 원본 `D:\옛노트북\guisin_assets\guisin_reveal_raw\guisin_reveal_A.png` |
 | `halmae.webp` | 무료 결과 상단 원형 인물컷(`GuisinSajuTeaser.tsx`) | 900×1125 (4:5) webp q80 | soul_01.png를 4:5로 잘라 변환. 이전 얼굴(`halmae.png` 기준)에서 교체 |
 | `halmae_hero.mp4` | 랜딩 첫 화면 배경 루프(`GuisinSajuFunnel.tsx`) | 720×1280 · 24fps · 10.04초 · 무음 · H.264 CRF22 · faststart | Higgsfield `kling3_0` 9:16 10초(15크레딧) image-to-video → 후처리(2% 사인 푸시인 + 촛불 밝기 플리커 + 안개 드리프트 + 필름 그레인) |
 | `halmae_hero.webp` | 위 영상 포스터 | 720×1280 webp q82 | 영상 첫 프레임 |

@@ -177,7 +177,7 @@ export async function POST(request: NextRequest) {
         // 등급 계산 실패가 기존 명식·티저 응답을 막지 않게 한다.
       }
     }
-    // 귀신사주 — 무료 「魂 니란 사람」 풀이. 연애 상태는 프로필 태그([프로필] 연애 상태: …)로 받는다.
+    // 귀신사주 — 무료 「魂 니 넋에 박힌 결」 풀이. 연애 상태는 프로필 태그([프로필] 연애 상태: …)로 받는다.
     let guisin: GuisinReading | null = null;
     if (body.slug === "guisin-saju") {
       try {

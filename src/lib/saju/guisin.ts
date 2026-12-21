@@ -1,7 +1,7 @@
 // =====================================================
 // 귀신사주(鬼神四柱) — 명운록 고유 창작 캐릭터 「봉화 안도순 할머니」의 무료 풀이 조립
 // =====================================================
-// · 토속사주(/guija, 故 김귀자 할머니)의 **구조**(랜딩 → 폼 → 무료 「魂 니란 사람」 → 잠금 5갈래
+// · 토속사주(/guija, 故 김귀자 할머니)의 **구조**(랜딩 → 폼 → 무료 「魂 니 넋에 박힌 결」 → 잠금 5갈래
 //   → 10편 52장 목차 → 가격 앵커 → 후기 → 39,900원 결제)만 따라가고,
 //   인물·지역·생몰년·문구·말투는 전부 명운록이 새로 만든 가상 캐릭터의 것이다.
 // · 실존 인물(김귀자·김귀순 등)의 이름·사진·문구를 쓰지 않는다. 「안도순」은 가상 인물이다.
@@ -33,7 +33,7 @@ export const GUISIN_CHARACTER = {
 } as const;
 
 export type GuisinLock = { hanja: string; title: string; line: string; mask: string };
-export type GuisinChapter = { no: number; title: string; pages: number };
+export type GuisinChapter = { no: number; title: string; pages: number; desc?: string };
 
 export type GuisinReading = {
   name: string | null;
@@ -137,25 +137,25 @@ function relKind(relationship?: string | null): RelKind {
 
 /** 무료 풀이에 쓰는 5갈래 잠금 — 제목·설명 문장은 전부 명운록이 새로 쓴 것. */
 const GUISIN_LOCKS: { hanja: string; title: string; line: string }[] = [
-  { hanja: "鬼", title: "액운의 정체", line: "뭐가 니 발목을 잡고 있는지, 어디서 따라왔는지, 어떻게 떼어내는지" },
-  { hanja: "欲", title: "기회와 허상", line: "눈앞에 번쩍이는 게 진짜 길인지, 꿈인지 가려내는 법" },
-  { hanja: "情", title: "니 인연", line: "누가 귀인이고 누가 액운인지, 진짜 인연이 오는 때" },
-  { hanja: "財", title: "니 돈의 크기", line: "니 그릇에 담길 돈의 규모, 새는 구멍, 크게 들어오는 때" },
-  { hanja: "運", title: "니 인생의 황금기", line: "판이 크게 벌어지는 시절, 그 전에 해 둬야 할 한 가지" },
+  { hanja: "鬼", title: "니 발목 잡은 그놈", line: "무엇이 니 길을 막고 있는지, 언제부터 따라왔는지, 어떻게 다룰 수 있는지" },
+  { hanja: "欲", title: "기회인 척하는 헛것", line: "눈앞에 번쩍이는 게 진짜 길인지, 꿈인지 가려내는 법" },
+  { hanja: "情", title: "니 곁에 올 사람", line: "누가 귀인이고 누가 액운인지, 인연이 오는 때" },
+  { hanja: "財", title: "니가 쥘 돈의 그릇", line: "얼마나 담을 수 있는지, 어디로 새는지, 크게 불어나는 때" },
+  { hanja: "運", title: "니 황금기가 트이는 때", line: "판이 크게 벌어지는 시절, 그 전에 해 둬야 할 한 가지" },
 ];
 
 /** 10편 52장 — 목차 제목과 장수(합 52). 유료 풀이의 차례를 미리 공개한다. */
 export const GUISIN_CHAPTERS: GuisinChapter[] = [
-  { no: 1, title: "니 앞을 가로막은 액운의 정체", pages: 6 },
-  { no: 2, title: "데리고 다니는 그걸 다스리고 오히려 쓰는 법", pages: 5 },
-  { no: 3, title: "니가 벌게 될 돈의 크기", pages: 5 },
-  { no: 4, title: "사업·이직, 나가야 할 때와 버텨야 할 때", pages: 5 },
-  { no: 5, title: "진짜 인연이 들어오는 때", pages: 5 },
-  { no: 6, title: "기회라는 탈을 쓴 허상 가려내기", pages: 5 },
-  { no: 7, title: "욕심 때문에 놓친 인연", pages: 5 },
-  { no: 8, title: "니 곁에 오는 귀인, 세 번의 얼굴", pages: 5 },
-  { no: 9, title: "몸이 먼저 보내는 경고와 대비법", pages: 5 },
-  { no: 10, title: "인생의 황금기, 판이 뒤집히는 해", pages: 6 },
+  { no: 1, title: "되는 일마다 막히는 까닭", pages: 6, desc: "한 번씩 잘 풀리다가도 꼭 걸려 넘어지는 자리가 있제. 그놈이 어디서 따라왔는지, 언제부터 니 앞을 막았는지 할매가 짚어 준다." },
+  { no: 2, title: "그놈을 쫓지 않고 부리는 법", pages: 5, desc: "없애려 들수록 더 달라붙는 게 그놈이제. 어떻게 달래고 써먹어야 니 일에 힘이 되는지, 할매가 한 수 알려 준다." },
+  { no: 3, title: "니 손에 쥘 돈, 얼마까지 불어나나", pages: 5, desc: "사람마다 돈을 담는 그릇이 따로 있제. 니 그릇이 큰지 작은지, 어디로 새는지, 언제 불어나는지 할매가 짚어 준다." },
+  { no: 4, title: "나갈 때와 버틸 때, 니 자리는 어디인가", pages: 5, desc: "지금 당장 사표를 던질 때인지, 한 해 더 버텨야 하는지 — 니 명식에 대 보면 어느 쪽인지 금방 갈리니, 할매가 분명하게 말해 준다." },
+  { no: 5, title: "인연이 들어오는 때, 누가 오래 남나", pages: 5, desc: "곁에 있는 사람이 니 사람인지, 아직 문밖에 선 사람이 따로 있는지 — 인연이 들어오는 때와 조심할 얼굴을 할매가 가려 준다." },
+  { no: 6, title: "번쩍이는 것이 진짜일까, 헛것일까", pages: 5, desc: "눈앞에 번쩍이는 게 다 니 길은 아니더라. 잡았다가 빈손 되는 게 헛것이고, 할매가 짚어 주는 세 가지로 대 보면 진짜는 금방 드러난다." },
+  { no: 7, title: "사람을 놓치는 니 버릇, 이번엔 끊어라", pages: 5, desc: "재고 또 재다가 사람이 먼저 지나가 버린 적 있제. 그 버릇이 어디서 왔는지, 다음에는 어떻게 붙잡아야 하는지 할매가 알려 준다." },
+  { no: 8, title: "니를 일으켜 줄 세 사람", pages: 5, desc: "할매가 니 명식에 대 보고 귀인의 얼굴을 세 번 짚어 봤다. 어느 때 누가 어떤 모습으로 오는지 — 알아보는 법까지 적어 뒀다." },
+  { no: 9, title: "몸이 먼저 울리는 해, 미리 대비하는 법", pages: 5, desc: "병 이름까지 단정할 순 없어도, 니가 어느 대에 목·허리·잠 중 어디서 먼저 무너지는지는 알 수 있다. 지금부터 바꿔야 할 습관 셋을 할매가 알려 준다." },
+  { no: 10, title: "니 판이 크게 벌어지는 해", pages: 6, desc: "고생 끝에 숨통이 트이고 판이 벌어지는 때가 꼭 온다. 그해가 언제인지, 그 전에 뭘 해 둬야 하는지 할매가 콕 집어 준다." },
 ];
 
 export function buildGuisinReading(args: {
@@ -218,9 +218,9 @@ export function buildGuisinReading(args: {
   const masks = [
     `니가 데리고 다니는 그건 ${missingLead} 기운을 타고 온 ███이다. ███ 무렵부터 니 기운을 갉아 먹기 시작했다.`,
     "지금 눈앞에 번쩍이는 기회는 ███가 섞인 허상이다. 진짜 기회는 ███이 지난 뒤에 온다.",
-    "니 곁에 오는 사람 중 ███은 귀인이 아니라 ███이다. 진짜 인연은 ███에 들어온다.",
-    "니 돈의 그릇은 ███ 규모다. 새는 구멍은 ███이고, 크게 들어오는 때는 ███이다.",
-    "인생의 황금기는 ██세 ███부터다. 그 전에 ███만 해 둬도 판이 뒤집힌다.",
+    "니 곁에 올 사람 중 ███은 귀인이 아니라 ███이다. 제대로 된 인연은 ███에 들어온다.",
+    "니가 쥘 돈의 그릇은 ███ 규모다. 새는 구멍은 ███이고, 크게 불어나는 때는 ███이다.",
+    "니 판이 크게 벌어지는 때는 ██세 ███부터다. 그 전에 ███만 해 둬도 숨통이 트인다.",
   ];
   const locks: GuisinLock[] = GUISIN_LOCKS.map((l, i) => ({ ...l, mask: masks[i] }));
 
@@ -249,7 +249,7 @@ export function buildGuisinReading(args: {
     elementKey: safeElement,
     elementKo: ELEMENT_KO[safeElement],
     elementHanja: ELEMENT_HANJA[safeElement],
-    spiritTitle: "니란 사람",
+    spiritTitle: "니 넋에 박힌 결",
     lead: ELEMENT_LEAD[safeElement],
     paragraphs,
     closing: "그 놈한테, 할매가 한마디 해 줄께—",

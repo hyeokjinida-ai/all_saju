@@ -34,8 +34,8 @@ const GUISIN_SAMPLE = {
       who: "이○진 · 34세 여 · 직장인",
       pay: "카카오페이 결제 인증",
       paragraphs: [
-        "다른 데서 사주 봤을 때는 뻔한 말만 해서 돈 아깝다고 생각했는데, 여기는 무료로 보여 주는 ‘니란 사람’부터 읽는데 자꾸 웃기고 맞는 소리라 끝까지 봤음.",
-        "액운의 정체에서 ‘남한테 기대는 걸 못 견뎌 하면서 정작 혼자 다 짊어진다’는 부분에서 멈칫했음. 완전 내 얘기라서.",
+        "다른 데서 사주 봤을 때는 뻔한 말만 해서 돈 아깝다고 생각했는데, 여기는 무료로 보여 주는 ‘니 넋에 박힌 결’부터 읽는데 자꾸 웃기고 맞는 소리라 끝까지 봤음.",
+        "니 발목 잡은 그놈 파트에서 ‘남한테 기대는 걸 못 견뎌 하면서 정작 혼자 다 짊어진다’는 부분에서 멈칫했음. 완전 내 얘기라서.",
       ],
       tags: ["#액운파트", "#무료에서멈출뻔"],
     },
@@ -70,10 +70,10 @@ const GUISIN_SAMPLE = {
       who: "윤○정 · 31세 여 · 솔로",
       pay: "카카오페이 결제 인증",
       paragraphs: [
-        "솔로인 게 마음에 걸려서 그런지 ‘니 인연’ 파트를 제일 꼼꼼히 읽었음.",
-        "진짜 인연이 들어오는 때랑 조심하라고 한 사람의 유형이, 그동안 나를 힘들게 했던 사람들이랑 너무 비슷해서 소름.",
+        "솔로인 게 마음에 걸려서 그런지 ‘니 곁에 올 사람’ 파트를 제일 꼼꼼히 읽었음.",
+        "인연이 들어오는 때랑 조심하라고 한 사람의 유형이, 그동안 나를 힘들게 했던 사람들이랑 너무 비슷해서 소름.",
       ],
-      tags: ["#니인연", "#귀인"],
+      tags: ["#니사람", "#귀인"],
     },
     {
       title: "할매한테 혼나는 기분인데 기분은 안 나쁨",
@@ -218,13 +218,33 @@ export function GuisinSajuTeaser({
         <p className={styles.spiritArrow} aria-hidden="true">↓</p>
       </section>
 
+      <section className={styles.revealSection} aria-labelledby="guisin-reveal">
+        <p className={styles.revealEyebrow}>— 할매가 본 그놈 —</p>
+        <h2 id="guisin-reveal" className={styles.revealTitle}>니 어깨 뒤에<br />붙어 있는 것</h2>
+        <figure className={styles.revealFigure}>
+          <div className={styles.revealFrame}>
+            <Image
+              src="/products/guisin-saju/guisin_reveal.webp"
+              alt="오래된 한지에 먹과 주사로 그린 민화풍 그림 — 한 사람의 어깨 뒤에 웅크린 검은 기운의 형상"
+              width={1122}
+              height={1402}
+              sizes="(max-width: 560px) 78vw, 440px"
+              className={styles.revealImg}
+            />
+          </div>
+          <figcaption className={styles.revealCaption}>
+            니 기운을 막고 선 그놈이다. 이름을 알면 쫓을 것도, 무서울 것도 없제.
+          </figcaption>
+        </figure>
+      </section>
+
       <section className={styles.lockSection} aria-labelledby="guisin-locks">
         <div className={styles.lockIntro}>
           <p className={styles.eyebrow}>— 여기서부터 잠김 —</p>
           <h2 id="guisin-locks" className={styles.lockIntroTitle}>다섯 갈래가<br />아직 막혀 있다</h2>
           <p className={styles.lockIntroBody}>
-            니가 모르고 데리고 다니는 그게 뭔지부터 돈, 인연, 황금기까지 —<br />
-            할매가 다 적어 놨는데 아직 못 본다.
+            그놈부터 니 돈, 니 사람, 니가 크게 트이는 때까지 —<br />
+            할매가 장부에 다 적어 놨는데 아직 못 본다.
           </p>
         </div>
 
@@ -237,7 +257,8 @@ export function GuisinSajuTeaser({
               </div>
               <p className={styles.lockLine}>{lock.line}</p>
               <p className={styles.maskedLine}>
-                <span aria-hidden="true">🔒 </span><MaskedText text={lock.mask} />
+                <Image src="/products/saju-grade/lock-brass-96.webp" alt="" aria-hidden width={96} height={96} className={styles.inlineLock} />
+                <MaskedText text={lock.mask} />
               </p>
             </article>
           ))}
@@ -245,13 +266,13 @@ export function GuisinSajuTeaser({
 
         <div className={styles.lockWall} aria-label="잠긴 전체 풀이">
           <div className={styles.wallLines} aria-hidden="true">
-            액운의 정체와 떼어내는 법<br />
-            돈이 크게 들어오는 해<br />
-            진짜 인연과 귀인의 얼굴<br />
-            판이 뒤집히는 황금기
+            그놈 다루는 법과 달래는 수<br />
+            돈이 크게 불어나는 해<br />
+            니 곁에 올 귀인의 얼굴<br />
+            판이 벌어지는 그해
           </div>
           <div className={styles.wallLabel}>
-            <span aria-hidden="true">🔒</span>
+            <Image src="/products/saju-grade/lock-brass-96.webp" alt="" aria-hidden width={96} height={96} className={styles.wallLockIcon} />
             <p>전체 풀이에서 열립니다</p>
             <small>열 편 · 쉰 두 장</small>
           </div>
@@ -268,8 +289,13 @@ export function GuisinSajuTeaser({
           {reading.chapters.map((ch) => (
             <li key={ch.no} className={styles.tocItem}>
               <span className={styles.tocNo}>{String(ch.no).padStart(2, "0")}</span>
-              <span className={styles.tocTitle}>{ch.title}</span>
-              <span className={styles.tocPages}><em>{ch.pages}</em>장</span>
+              <div className={styles.tocBody}>
+                <div className={styles.tocTop}>
+                  <span className={styles.tocTitle}>{ch.title}</span>
+                  <span className={styles.tocPages}><em>{ch.pages}</em>장</span>
+                </div>
+                {ch.desc && <p className={styles.tocDesc}>{ch.desc}</p>}
+              </div>
             </li>
           ))}
         </ol>
@@ -366,7 +392,7 @@ export function GuisinSajuTeaser({
         <button type="button" onClick={onBuyClick} className={styles.cta} data-guisin-buy>
           이어서 보기 · {formatKRW(price)} <span aria-hidden="true">→</span>
         </button>
-        <p className={styles.offerNote}>※ 무료로 보신 ‘니란 사람’까지는 여기서 끝입니다.</p>
+        <p className={styles.offerNote}>※ 무료로 보신 ‘니 넋에 박힌 결’까지는 여기서 끝입니다.</p>
       </section>
 
       <footer className={styles.foot}>
