@@ -352,6 +352,16 @@ export async function generateGradePaidResult(opts: {
   if (rep.length) warn.push(`말버릇 반복: ${rep.slice(0, 4).join(" ")}`);
   const reasks = finalChapters.flatMap((c) => c.bubbles).filter((b) => b.speaker === "guest" && isReask(b.text)).length;
   if (reasks > 3) warn.push(`손님 되묻기 ${reasks}번(3번까지)`);
+  // 부를 따로 쓰니 다른 장끼리 같은 말풍선·같은 말버릇이 생긴다(12/22 A 실측 2장·9장) — 경고로 남긴다
+  const seenBubble = new Map<string, number>();
+  for (const c of finalChapters) for (const b of c.bubbles) {
+    const k = b.text.replace(/\s+/g, "");
+    const at = seenBubble.get(k);
+    if (at != null && at !== c.no) warn.push(`같은 말풍선이 ${at}장·${c.no}장에: ${b.text.slice(0, 16)}`);
+    else seenBubble.set(k, c.no);
+  }
+  const must = finalChapters.flatMap((c) => c.detail).join(" ").match(/야 합니다/g)?.length ?? 0;
+  if (must > 8) warn.push(`「~해야 합니다」 ${must}번`);
   const pending = finalChapters.filter((c) => c.pending).length + result.secrets.filter((s) => s.pending).length + (result.letter.pending ? 1 : 0);
   result.qa = { rewrites, pending, calls, chars, warnings: warn.slice(0, 80) };
 

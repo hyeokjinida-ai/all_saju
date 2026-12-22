@@ -38,7 +38,9 @@ export function systemPrompt(f: GradeFacts): string {
 [말투 — 가장 먼저 지킨다]
 - 사주 용어를 글에 쓰지 않는다: ${JARGON_WORDS.join("·")}, 그리고 「토 5개」「재성 1개」처럼 「이름 + 개수」. 계산 카드가 용어와 숫자를 따로 보여 준다. 글에는 사실 묶음 끝 [손님 말 표]의 말을 골라 쓴다.
 - 쓰지 않는 말: ${STIFF_WORDS.join(", ")}. 「~해 보세요」로 끝나는 문장은 한 문단에 하나까지.
+- [손님 말 표]의 말은 뜻만 가져와 그 장 상황에 맞게 바꿔 말한다. 표 문장을 글자 그대로 옮기지 않는다(말풍선 포함 — 다른 장과 같은 말풍선이 나오면 안 된다).
 - 생활 낱말로 쓴다: [손님 말 표]의 「생활 낱말」에서 고른다. 이 손님 나이에 안 맞는 말은 쓰지 않는다.
+- 「~해야 합니다」는 한 장에 한 번까지. 나머지는 「~해요」「~하세요」로 쓴다.
 - 문장마다 누가·언제·무엇을이 들어 있다. 「2027년 4월에 이직 제안이 오면 연봉보다 계약서부터 봐요」처럼. 한 문장은 40자 안팎.
 
 [칸마다 목소리 — 섞지 않는다]
@@ -103,9 +105,19 @@ function chapterSchema(c: ChapterPlan, f: GradeFacts): string {
   return `{"no":${c.no},"bubbles":[{"slot":1,"speaker":"dosa","text":"…"},{"slot":1,"speaker":"guest","text":"…"},{"slot":2,"speaker":"dosa","text":"…"}],"one_line":"…","jikeon":"…"${todo}${extraSpec(c, f).schema},"detail":["문단1","문단2"${isDeep(c.no) ? `,"문단3"` : ""}],"bold":["…","…"],"next":"…"}`;
 }
 
+/** 부마다 직언·세 줄에 먼저 쓸 추진 달을 돌려 준다 — 부 단위로 따로 쓰니 모두 「제일 좋은 달」 하나로 몰린다(12/22 A 실측 「2027년 1월」×12). */
+function monthHint(f: GradeFacts, part: number): string {
+  const push = f.months.filter((m) => m.cls === "추진");
+  if (!push.length) return "";
+  const a = push[(part - 1) % push.length];
+  const b = push[part % push.length];
+  return `[달 나눠 쓰기] 이 부의 직언·세 줄에는 ${a.label}${b !== a ? `·${b.label}` : ""}을 먼저 쓴다(다른 부가 다른 달을 맡는다). 피할 달은 멈출 일에만 쓴다.\n`;
+}
+
 /** 아무 장 묶음이나 한 번에 — 부 단위(처음) · 장 단위(시험·복구) 모두 이것으로 쓴다. */
 export function chaptersPrompt(f: GradeFacts, plans: ChapterPlan[], head: string): string {
   const last = plans.some((c) => c.no === 15);
+  const hint = monthHint(f, plans[0]?.part ?? 1);
   return `${factsBlock(f)}
 
 [전체 목차 — 1~15장. ★는 꼭 읽을 장. 다른 장의 범위는 침범하지 않는다]
@@ -113,7 +125,7 @@ ${toc()}
 
 [이번에 쓸 것 — ${head}]
 ${plans.map((c) => chapterSpec(c, f)).join("\n")}
-${last ? "15장의 next 는 「마지막으로 도사가 편지를 남겼어요.」 결로 쓴다.\n" : ""}
+${last ? "15장의 next 는 「마지막으로 도사가 편지를 남겼어요.」 결로 쓴다.\n" : ""}${hint}
 [출력 스키마]
 {"chapters":[${plans.map((c) => chapterSchema(c, f)).join(", ")}]}
 chapters 에는 위 ${plans.length}개 장을 순서대로 모두 넣는다.`;
