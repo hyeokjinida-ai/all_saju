@@ -300,6 +300,21 @@ async function main() {
     assert.ok(!yearPlanMoneyOnly({ tone: "up", tag: "돈이 크게 붙는 해" }) && !yearPlanMoneyOnly({ tone: "down", tag: "지키는 해" }));
     console.log("7b ✓ 새 컷 D01~D33(남녀 판) · 무료 컷은 표지만 · 길흉과 돈 표시가 거꾸로인 해는 돈 표시만");
   }
+  {
+    // W17 본문 해요체 하나 — 습니다체는 hard, 말풍선·직언·편지(반말)는 그대로
+    const { formalSentences, bodyTone } = await import("../src/lib/saju-grade/paid/check");
+    assert.deepEqual(formalSentences(["돈이 붙어요. 지키는 해예요.", "친하니까 빌려 달라는 말."]), []);
+    assert.equal(formalSentences(["돈이 붙습니다. 지키는 해입니다. 그래서 좋아요."]).length, 2);
+    assert.ok(bodyTone(["2030년에는 돈이 크게 붙습니다."], "x").hard.some((h) => /습니다체/.test(h)), "본문 습니다체 hard");
+    for (const fx of ["a4", "b4"]) {
+      const r4 = JSON.parse(fs.readFileSync(`src/app/dev/saju-grade-result/fixtures/${fx}.json`, "utf8"));
+      const body = [...r4.secrets.map((s: { body: string }) => s.body), ...r4.parts.flatMap((p: { chapters: { detail: string[]; one_line: string; next: string }[] }) => p.chapters.flatMap((c) => [...c.detail, c.one_line, c.next])), ...r4.skim.map((s: { text: string }) => s.text)];
+      assert.deepEqual(formalSentences(body), [], `${fx} 본문 습니다체 0`);
+      const h4 = renderToStaticMarkup(React.createElement(GradePaidResult, { result: r4 }));
+      assert.ok(!/[가-힣](습|합|입|됩)니다/.test(h4.replace(/<[^>]+>/g, " ")), `${fx} 화면에 습니다체 없음`);
+    }
+    console.log("7c ✓ 본문 해요체 — 습니다체 hard · a4·b4 본문·화면 습니다체 0");
+  }
 
   // ── 8. W15 검사기 — 사주 용어·굳은 말·해 숫자·12달 밖 달 ──
   assert.deepEqual(jargonIn("재성 1개라, 먼저 쓰고 나중에 맞추는 선택을 줄여"), ["재성", "재성1개"]);

@@ -236,7 +236,14 @@ export function bubbleTone(bubbles: Bubble[], where: string): CheckResult {
   return { hard, warn };
 }
 
-/** 존댓말 본문(자세히 보기·잠긴 풀이 본문) — 반말 2인칭이 두 문단 이상이면 hard */
+/** 습니다체 끝맺음(12/22 형님: 유료 본문은 해요체 하나) — 「~습니다·~합니다·~입니다·~됩니까」 */
+const FORMAL_END = /(니다|니까)[.?!…]*["”')]?$/;
+export function formalSentences(texts: string[]): string[] {
+  return texts.flatMap((t) => (t ?? "").split(/(?<=[.?!])\s+/)).map((s) => s.trim())
+    .filter((s) => FORMAL_END.test(s) && !/하니까[.?!…]*["”')]?$|으니까[.?!…]*["”')]?$/.test(s));
+}
+
+/** 존댓말 본문(자세히 보기·잠긴 풀이 본문) — 반말 2인칭이 두 문단 이상이면 hard · 습니다체 한 문장이라도 hard */
 export function bodyTone(paras: string[], where: string): CheckResult {
   const hard: string[] = [];
   const warn: string[] = [];
@@ -249,6 +256,8 @@ export function bodyTone(paras: string[], where: string): CheckResult {
     if (/(^|\s)(네|너|넌|너는|너한테|니가)\s/.test(b)) banmal++;
   });
   if (banmal) (banmal >= 2 ? hard : warn).push(`${where} 본문에 반말 2인칭(네·너) ${banmal}문단`);
+  const formal = formalSentences(paras);
+  if (formal.length) hard.push(`${where} 습니다체 ${formal.length}문장 — 해요체로: …${formal[0].slice(-14)}`);
   return { hard, warn };
 }
 
@@ -329,6 +338,8 @@ export function checkChapter(c: GradeChapter, f: GradeFacts, book: NumberBook): 
   const t = textIssues([...c.bubbles.map((b) => b.text), c.one_line, c.jikeon, ...c.detail, c.next, ...ex], f, book, where);
   const bt = bubbleTone(c.bubbles, where);
   const dt = bodyTone(c.detail, where);
+  const formalRest = formalSentences([c.one_line, c.next, ...(c.todo ? [...c.todo.do, c.todo.dont] : []), ...ex]);
+  if (formalRest.length) dt.hard.push(`${where} 한 줄·세 줄·예고 습니다체 ${formalRest.length}문장 — 해요체로: …${formalRest[0].slice(-14)}`);
   // 말투 — 칸마다(말풍선 · 한 줄 · 직언 · 자세히 보기 · 세 줄과 덧칸)
   const voice = [
     voiceIssues(c.bubbles.map((b) => b.text), `${where} 말풍선`),
@@ -371,6 +382,8 @@ export function checkFront(
     hard.push(...bt.hard); warn.push(...bt.warn);
   }
   if (r.secrets.length !== 4) hard.push(`잠긴 풀이 ${r.secrets.length}종(4)`);
+  const skimFormal = formalSentences(r.skim.map((s) => s.text));
+  if (skimFormal.length) hard.push(`바쁘면 여기만 습니다체 ${skimFormal.length}문장 — 해요체로`);
   const L = r.letter.body.length;
   if (L < LIMITS.letter.min) hard.push(`도사의 편지 ${L}자 < 하한 ${LIMITS.letter.min}`);
   else if (L > LIMITS.letter.max) hard.push(`도사의 편지 ${L}자 > 상한 ${LIMITS.letter.max}`);

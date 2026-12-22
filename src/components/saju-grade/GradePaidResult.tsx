@@ -518,7 +518,7 @@ export function GradePaidResult({ result, upsell }: { result: Result; upsell?: R
         <Panel src={artSrc(SECRETS_ART, dosa)} ratio={artRatio(SECRETS_ART)} guestName={name} bubbles={[{ slot: 1, speaker: "dosa", text: "무료에선 잠가 뒀던 네 가지야. 지금 다 풀어 줄게." }]} />
         <div style={{ background: C.hanji, padding: "24px 20px 8px", color: C.text }}>
           <p style={{ margin: 0, textAlign: "center", fontSize: 11, letterSpacing: 2, color: C.gold, fontFamily: SERIF }}>— 四 秘 · 잠긴 풀이 —</p>
-          <h2 style={{ margin: "6px 0 0", textAlign: "center", fontFamily: SERIF, fontSize: 21 }}>잠겨 있던 네 가지를 풉니다</h2>
+          <h2 style={{ margin: "6px 0 0", textAlign: "center", fontFamily: SERIF, fontSize: 21 }}>잠겨 있던 네 가지를 풀어요</h2>
           <p style={{ margin: "4px 0 18px", textAlign: "center", fontSize: 12, color: C.desc }}>무료 결과에서 자물쇠로 닫혀 있던 칸이에요.</p>
           {result.secrets.map((s, i) => (
             <div key={s.key} data-secret={s.key} style={{ background: C.card, border: `1px solid ${C.stroke}`, borderRadius: 11, padding: 16, marginBottom: 16 }}>
