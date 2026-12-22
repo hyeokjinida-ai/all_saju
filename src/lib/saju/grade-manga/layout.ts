@@ -55,7 +55,7 @@ export function pyRound(v: number): number {
   return f % 2 === 0 ? f : f + 1;
 }
 
-type CutOpts = { x?: number; w?: number; sl?: readonly [number, number];
+export type CutOpts = { x?: number; w?: number; sl?: readonly [number, number];
   crop?: readonly [number, number, number, number]; sat?: number };
 type BubOpts = { l?: number; r?: number; tail?: "b" | "t" | null; th?: "l" | "r" };
 

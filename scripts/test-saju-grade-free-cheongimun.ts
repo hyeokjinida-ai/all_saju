@@ -160,7 +160,7 @@ async function main() {
   const lines = new Set<string>();
   const tiers = new Set<number>();
   const mangaPeople: string[] = [];
-  const { mangaGroundLine, mangaMemberCounts, pickGradeManga, allMangaEpisodes, GRADE_MANGA_GROUPS, MANGA_SCRIPTS } = await import("../src/lib/saju/grade-manga");
+  const { mangaGroundLine, mangaMemberCounts, pickGradeManga, allMangaEpisodes, GRADE_MANGA_GROUPS, MANGA_SCRIPTS, MANGA_MEMBERS } = await import("../src/lib/saju/grade-manga");
   const { MANGA_SFX, sfxKey } = await import("../src/lib/saju/grade-manga/sfx-manifest");
   let realKnotPeople = 0;
   for (const p of people) {
@@ -182,7 +182,8 @@ async function main() {
     assert.ok(!/어릴 때|아이가 있다면/.test(htmlText(between)), `${p.label} 어릴 때·아이 한마디가 남음`);
     const PRAISE_END = html.indexOf("</section>", praise);
     if (mangaAt > 0) {
-      mangaPeople.push(p.label);
+      const epKey = /data-grade-manga="(\w+)"/.exec(html)?.[1] ?? "";
+      mangaPeople.push(`${p.label}=${epKey}`);
       assert.equal(p.gender, "female", `${p.label} 남자 손님에게 만화`);
       assert.ok(turn < 0, `${p.label} 만화 손님에게 돌아서는 말 캡슐이 또 나옴`);
       assert.ok(praise < faceAt && faceAt < mangaAt && mangaAt < knotAt, `${p.label} 칭찬 → 겉·속 카드 → 만화 → 符: ${[praise, faceAt, mangaAt, knotAt].join(",")}`);
@@ -200,7 +201,7 @@ async function main() {
       // 여백 글 첫 줄 = 원국 표에서 센 식신·상관 개수
       const ground = /data-manga-caps="[^"]*">(네 사주엔[^<]*)<\/p>/.exec(mangaHtml)?.[1] ?? "";
       const cells = (p.chartRows ?? []).flatMap(r => [r.ganSip, r.jiSip]);
-      const want = mangaGroundLine((["식신", "상관"] as const).map(n => [n, cells.filter(c => c === n).length] as [string, number]));
+      const want = mangaGroundLine((MANGA_MEMBERS[epKey as keyof typeof MANGA_MEMBERS] ?? ["식신", "상관"]).map(n => [n, cells.filter(c => c === n).length] as [string, number]));
       assert.ok(ground && (!p.chartRows?.length || ground === want), `${p.label} 만화 근거 줄 「${ground}」 ≠ 원국 「${want}」`);
       assert.ok(!/기운/.test(mangaText), `${p.label} 만화에 「기운」`);
       // 만화 바로 뒤가 符 매듭 카드(끝 표시 같은 다른 글 없음)
@@ -302,7 +303,7 @@ async function main() {
   assert.ok(pickGradeManga({ gender: "female", group: "siksang", groundMember: "식신", chartRows: sikRows }), "여자 · 식상 → 만화");
   assert.equal(pickGradeManga({ gender: "male", group: "siksang", groundMember: "식신", chartRows: sikRows }), null, "남자 손님(여자 도사) → 만화 없음");
   assert.equal(pickGradeManga({ gender: "", group: "siksang", groundMember: "식신", chartRows: sikRows }), null, "성별 모름 → 만화 없음");
-  assert.deepEqual(GRADE_MANGA_GROUPS, ["siksang"], "지금 켜진 편은 식상 하나(네 편은 그림이 오면 켠다)");
+  assert.deepEqual(GRADE_MANGA_GROUPS, ["siksang", "jaeseong"], "지금 켜진 편은 식상·재성(나머지 세 편은 그림이 오면 켠다)");
   for (const [group, member] of [["bigyeop", "비견"], ["jaeseong", "정재"], ["gwanseong", "정관"], ["inseong", "편인"]] as const)
     assert.equal(!!pickGradeManga({ gender: "female", group, groundMember: member, chartRows: rows([member, member, "비견", "식신"]) }),
       GRADE_MANGA_GROUPS.includes(group), `${group} 여자 손님 — 그림이 다 온 편만 만화(아니면 지금 화면)`);
@@ -362,7 +363,7 @@ async function main() {
     assert.equal(new Set(crowdRows.map(r => r?.talk)).size, 5, "뭉친 십성 매듭 다섯 갈래 풀이");
     console.log(`3c ✓ 符 줄·풀이 ${pairs}짝 되풀이 0 · 뭉친 십성 매듭 비겁·식상·재성·관성·인성 다섯 갈래 모두 다름`);
   }
-  console.log(`3b ✓ 마음 구간 ${people.length}명 — 글 캡슐 0 · 만화 ${mangaPeople.length}명(${mangaPeople.join(", ")}: 칭찬 → 겉·속 카드 → 만화(형님 말 세 줄로 끝) → 符, 근거 줄 = 원국 식신·상관 개수) · 나머지 ${people.length - mangaPeople.length}명 칭찬 → 돌아서는 말(형님 문장) → 符 · 符 一~三 실제(원국 있는 ${realKnotPeople}명) · 근거 줄 식신만·상관만·둘 다 · 남자·성별 모름·다른 갈래 만화 없음`);
+  console.log(`3b ✓ 마음 구간 ${people.length}명 — 글 캡슐 0 · 만화 ${mangaPeople.length}명(${mangaPeople.join(", ")}: 칭찬 → 겉·속 카드 → 만화(형님 말 세 줄로 끝) → 符, 근거 줄 = 원국 그 갈래 두 십성 개수) · 나머지 ${people.length - mangaPeople.length}명 칭찬 → 돌아서는 말(형님 문장) → 符 · 符 一~三 실제(원국 있는 ${realKnotPeople}명) · 근거 줄 식신만·상관만·둘 다 · 남자·성별 모름·다른 갈래 만화 없음`);
   console.log(`1 ✓ 무료 화면 ${people.length}명(등급 ${[...tiers].sort().join("·")}) — 등급·상위 % 금지어 0 · 칭찬 → (겉·속 카드 → 만화 | 돌아서는 말) → 符 → 채울 기운 → 「언제 풀리는지」 잠금 · 천 명 중 N명 2~7 · 총 잠재력 90~98 · 符 여섯 줄(셋 흐림)`);
 
   // 캡처 텍스트(인자로 준 파일)도 같은 금지어 검사
