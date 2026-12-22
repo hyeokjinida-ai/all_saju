@@ -9,7 +9,7 @@
 // 서버 컴포넌트다. 접힘은 <details>, 형광펜은 InkMark(클라이언트 조각), 주소 복사만 GradeSaveLink(클라이언트).
 import type { CSSProperties, ReactNode } from "react";
 import { InkMark } from "@/components/saju/InkMark";
-import { artSrc, CHAPTER_ART, HERO_ART, INTRO_ART, LETTER_ART, SECRETS_ART } from "@/lib/saju-grade/paid/art";
+import { artRatio, artSrc, CHAPTER_ART, HERO_ART, INTRO_ART, LETTER_ART, SECRETS_ART } from "@/lib/saju-grade/paid/art";
 import { HOWTO_LINES, isDeep } from "@/lib/saju-grade/paid/outline";
 import type { Bubble, GradeCard, GradeChapter, GradeExtra, GradePaidResult as Result, GradeTodo } from "@/lib/saju-grade/paid/types";
 import { GradeSaveLink } from "./GradeSaveLink";
@@ -55,10 +55,10 @@ function BubbleBox({ b, guestName }: { b: Bubble; guestName: string }) {
 }
 
 /** 컷 한 장 위에 그 칸 말풍선을 대화 순서대로 아래쪽에 쌓는다(도사 왼쪽 · 손님 오른쪽). */
-function Panel({ src, bubbles, guestName, top }: { src: string; bubbles: Bubble[]; guestName: string; top?: ReactNode }) {
+function Panel({ src, ratio, bubbles, guestName, top }: { src: string; ratio?: string; bubbles: Bubble[]; guestName: string; top?: ReactNode }) {
   return (
     <div style={{ position: "relative", background: C.ink }}>
-      <Img src={src} />
+      <Img src={src} ratio={ratio} />
       <div style={{ position: "absolute", inset: 0, background: "linear-gradient(180deg, rgba(15,15,18,.0) 55%, rgba(15,15,18,.55) 100%)" }} />
       {top}
       {bubbles.length > 0 && (
@@ -227,6 +227,13 @@ function DataCard({ card }: { card: GradeCard }) {
 }
 
 // ── W15 덧칸 · 그래서 이렇게 ─────────────────────────────────
+const MONEY_UP_TAG = "돈이 크게 붙는 해";
+const MONEY_LEAK_TAG = "돈이 새기 쉬운 해";
+/** 4장 덧칸 — 그해 전체 운(▲▼ 길흉)과 돈 표시가 거꾸로 가는 해는 길흉을 빼고 돈 표시만 남긴다(12/22 형님: A 2030년 「▼ 소흉 · 돈이 크게 붙는 해」). */
+export function yearPlanMoneyOnly(y: { tone: string; tag: string }): boolean {
+  return (y.tag === MONEY_UP_TAG && y.tone === "down") || (y.tag === MONEY_LEAK_TAG && y.tone === "up");
+}
+
 /** ★장 덧칸 — 4장 해마다 할 일 · 5장 멈출 제안 · 15장 달별 순서. 해·나이·길흉은 저장된 계산값. */
 function ExtraBox({ x }: { x: GradeExtra }) {
   const box: CSSProperties = { marginTop: 12, background: C.card, border: `1px solid ${C.stroke}`, borderRadius: 11, padding: 14, color: C.text }; // 장 바탕이 어두워 글자색이 밝게 물려 옴 — 칸 안은 짙게 고정(12/22 4장 연도 안 보임)
@@ -236,17 +243,21 @@ function ExtraBox({ x }: { x: GradeExtra }) {
       <div data-extra="yearPlan" style={box}>
         <div style={{ background: C.inset, borderRadius: 9, padding: "12px 14px" }}>
           {head}
-          {x.items.map((y, i) => (
+          {x.items.map((y, i) => {
+            const moneyOnly = yearPlanMoneyOnly(y);
+            return (
             <div key={y.year} style={{ padding: "8px 0", borderBottom: i < x.items.length - 1 ? "1px solid #E4D9C3" : "none" }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8 }}>
                 <span style={{ fontFamily: SERIF, fontWeight: 700, fontSize: 15, color: C.text }}>{y.year}년{y.age != null ? <span style={{ fontSize: 11, color: C.dim, fontFamily: "inherit" }}> · {y.age}세</span> : null}</span>
-                <span style={{ fontSize: 12, fontWeight: 700, color: y.tone === "up" ? "#2f6b4a" : y.tone === "down" ? C.seal : C.desc }}>
-                  {y.tone === "up" ? "▲ " : y.tone === "down" ? "▼ " : "― "}{y.verdict} · {y.tag}
+                <span data-year-tag={moneyOnly ? "money-only" : undefined} style={{ fontSize: 12, fontWeight: 700,
+                  color: moneyOnly ? (y.tag === MONEY_UP_TAG ? "#2f6b4a" : C.seal) : y.tone === "up" ? "#2f6b4a" : y.tone === "down" ? C.seal : C.desc }}>
+                  {moneyOnly ? y.tag : <>{y.tone === "up" ? "▲ " : y.tone === "down" ? "▼ " : "― "}{y.verdict} · {y.tag}</>}
                 </span>
               </div>
               {y.act && <div style={{ fontSize: 14, lineHeight: "21px", color: C.text, marginTop: 3, wordBreak: "keep-all" }}>{y.act}</div>}
             </div>
-          ))}
+            );
+          })}
         </div>
       </div>
     );
@@ -355,8 +366,8 @@ function ChapterView({ ch, partTitle, guestName, dosa }: { ch: GradeChapter; par
         <div style={{ background: C.hanji, padding: "28px 20px", textAlign: "center", color: C.desc, fontSize: 14 }} data-pending>{PENDING_LINE}</div>
       ) : (
         <>
-          {by(2).length > 0 && <Panel src={artSrc(art.scenes[0], dosa)} bubbles={by(2)} guestName={guestName} />}
-          {by(3).length > 0 && <Panel src={artSrc(art.scenes[1], dosa)} bubbles={by(3)} guestName={guestName} />}
+          {by(2).length > 0 && <Panel src={artSrc(art.scenes[0], dosa)} ratio={artRatio(art.scenes[0])} bubbles={by(2)} guestName={guestName} />}
+          {by(3).length > 0 && <Panel src={artSrc(art.scenes[1], dosa)} ratio={artRatio(art.scenes[1])} bubbles={by(3)} guestName={guestName} />}
           <div style={{ background: C.hanji, padding: "22px 20px 30px" }}>
             {ch.card && <DataCard card={ch.card} />}
             {ch.card2 && <div style={{ marginTop: 12 }}><DataCard card={ch.card2} /></div>}
@@ -482,8 +493,14 @@ export function GradePaidResult({ result, upsell }: { result: Result; upsell?: R
 
       {/* ── 들어가며 ── */}
       <section id="intro" data-intro>
-        <Panel src={artSrc(INTRO_ART.cover, dosa)} bubbles={introSlot(1)} guestName={name} />
-        {introSlot(2).length > 0 && <Panel src={artSrc(INTRO_ART.scenes[0], dosa)} bubbles={introSlot(2)} guestName={name} />}
+        {INTRO_ART.scenes[0] === INTRO_ART.cover ? (
+          <Panel src={artSrc(INTRO_ART.cover, dosa)} ratio={artRatio(INTRO_ART.cover)} bubbles={[...introSlot(1), ...introSlot(2)]} guestName={name} />
+        ) : (
+          <>
+            <Panel src={artSrc(INTRO_ART.cover, dosa)} ratio={artRatio(INTRO_ART.cover)} bubbles={introSlot(1)} guestName={name} />
+            {introSlot(2).length > 0 && <Panel src={artSrc(INTRO_ART.scenes[0], dosa)} ratio={artRatio(INTRO_ART.scenes[0])} bubbles={introSlot(2)} guestName={name} />}
+          </>
+        )}
         <div style={{ background: C.hanji, padding: "22px 20px", color: C.text }}>
           <div style={{ fontSize: 12, fontWeight: 700, color: C.seal }}>이 풀이 읽는 법</div>
           <ol style={{ margin: "8px 0 0", padding: 0, listStyle: "none", fontSize: 14, lineHeight: "24px" }}>
@@ -498,7 +515,7 @@ export function GradePaidResult({ result, upsell }: { result: Result; upsell?: R
 
       {/* ── 잠긴 풀이 4종 ── */}
       <section id="secrets" data-secrets>
-        <Panel src={artSrc(SECRETS_ART, dosa)} guestName={name} bubbles={[{ slot: 1, speaker: "dosa", text: "무료에선 잠가 뒀던 네 가지야. 지금 다 풀어 줄게." }]} />
+        <Panel src={artSrc(SECRETS_ART, dosa)} ratio={artRatio(SECRETS_ART)} guestName={name} bubbles={[{ slot: 1, speaker: "dosa", text: "무료에선 잠가 뒀던 네 가지야. 지금 다 풀어 줄게." }]} />
         <div style={{ background: C.hanji, padding: "24px 20px 8px", color: C.text }}>
           <p style={{ margin: 0, textAlign: "center", fontSize: 11, letterSpacing: 2, color: C.gold, fontFamily: SERIF }}>— 四 秘 · 잠긴 풀이 —</p>
           <h2 style={{ margin: "6px 0 0", textAlign: "center", fontFamily: SERIF, fontSize: 21 }}>잠겨 있던 네 가지를 풉니다</h2>
@@ -555,7 +572,7 @@ export function GradePaidResult({ result, upsell }: { result: Result; upsell?: R
       <section id="letter" data-letter style={{ paddingTop: 30 }}>
         <p style={{ margin: 0, textAlign: "center", fontSize: 11, letterSpacing: 2, color: C.gold, fontFamily: SERIF }}>— 書 · 도사의 편지 —</p>
         <h2 style={{ margin: "6px 0 18px", textAlign: "center", fontFamily: SERIF, fontSize: 22 }}>마지막 장</h2>
-        <Panel src={artSrc(LETTER_ART, dosa)} guestName={name} bubbles={[{ slot: 1, speaker: "dosa", text: "마지막으로 한 장 적어 뒀어. 이건 너한테만 쓰는 거야." }]} />
+        <Panel src={artSrc(LETTER_ART, dosa)} ratio={artRatio(LETTER_ART)} guestName={name} bubbles={[{ slot: 1, speaker: "dosa", text: "마지막으로 한 장 적어 뒀어. 이건 너한테만 쓰는 거야." }]} />
         <div style={{ margin: "18px 20px 0", background: C.card, padding: 8, borderRadius: 4 }}>
           <div style={{ border: `1px solid ${C.gold}`, padding: "22px 20px", color: C.text }}>
             {result.letter.pending ? (

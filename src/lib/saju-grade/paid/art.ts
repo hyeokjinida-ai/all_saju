@@ -6,7 +6,8 @@
 //  - "55"            → 무료 웹툰 컷 번호. 도사 성별 접두사가 붙는다: /products/saju-grade/webtoon/v11/{m|f}55.webp
 //  - "prop:coins"    → 사람 없는 소품 컷(남녀 공용): /products/saju-grade/paid/props/coins.webp
 //  - "new:ch04-2"    → 새 도사 컷(남녀 판): /products/saju-grade/paid/cuts/{m|f}/ch04-2.webp
-// 지금은 새 컷이 없어 전부 무료 웹툰 컷을 임시로 넣었다(2026-12-22).
+// 12/22 W17: 말풍선 칸·들어가며·잠긴 풀이·편지는 새 컷 D01~D33(W14 `새컷_목록_v3.md` 장 짝 그대로, 남녀 판),
+// 장 표지만 무료 웹툰 컷을 다시 쓴다(목록 규칙). 얼굴 아이콘 A01 은 지금 화면에 자리가 없어 안 쓴다.
 
 export type ArtRef = string;
 /**
@@ -17,33 +18,40 @@ export type ArtRef = string;
  */
 export type ChapterArt = { cover: ArtRef; scenes: [ArtRef, ArtRef] };
 
-/** 1~15장. 지금은 전부 무료 웹툰 v11 컷 재사용 — 새 컷이 오면 값만 바꾼다. */
+/** 1~15장. 표지 = 무료 웹툰 v11 컷, 말풍선 칸 2·3 = 새 컷 D(2N+1)·D(2N+2) — 목록의 장면 설명과 장 짝 그대로. */
 export const CHAPTER_ART: Record<number, ChapterArt> = {
-  1: { cover: "55", scenes: ["02", "05"] },
-  2: { cover: "16", scenes: ["09", "10"] },
-  3: { cover: "13", scenes: ["12", "14"] },
-  4: { cover: "45", scenes: ["17", "18"] },
-  5: { cover: "24", scenes: ["20", "21"] },
-  6: { cover: "03", scenes: ["25", "26"] },
-  7: { cover: "59", scenes: ["28", "30"] },
-  8: { cover: "04", scenes: ["32", "33"] },
-  9: { cover: "29", scenes: ["36", "37"] },
-  10: { cover: "35", scenes: ["40", "41"] },
-  11: { cover: "46", scenes: ["43", "44"] },
-  12: { cover: "54", scenes: ["48", "49"] },
-  13: { cover: "50", scenes: ["56", "57"] },
-  14: { cover: "39", scenes: ["60", "07"] },
-  15: { cover: "51", scenes: ["23", "52"] },
+  1: { cover: "55", scenes: ["new:D03", "new:D04"] },
+  2: { cover: "16", scenes: ["new:D05", "new:D06"] },
+  3: { cover: "13", scenes: ["new:D07", "new:D08"] },
+  4: { cover: "45", scenes: ["new:D09", "new:D10"] },
+  5: { cover: "24", scenes: ["new:D11", "new:D12"] },
+  6: { cover: "03", scenes: ["new:D13", "new:D14"] },
+  7: { cover: "59", scenes: ["new:D15", "new:D16"] },
+  8: { cover: "04", scenes: ["new:D17", "new:D18"] },
+  9: { cover: "29", scenes: ["new:D19", "new:D20"] },
+  10: { cover: "35", scenes: ["new:D21", "new:D22"] },
+  11: { cover: "46", scenes: ["new:D23", "new:D24"] },
+  12: { cover: "54", scenes: ["new:D25", "new:D26"] },
+  13: { cover: "50", scenes: ["new:D27", "new:D28"] },
+  14: { cover: "39", scenes: ["new:D29", "new:D30"] },
+  15: { cover: "51", scenes: ["new:D31", "new:D32"] },
 };
 
 /** 맨 위 히어로(「다 열었어」) 도사 컷 */
 export const HERO_ART: ArtRef = "01";
-/** 들어가며 — 말풍선 slot 1 은 cover, slot 2 는 scenes[0] */
-export const INTRO_ART: ChapterArt = { cover: "02", scenes: ["05", "08"] };
+/** 들어가며 — 말풍선 slot 1 은 cover, slot 2 는 scenes[0]. 둘이 같은 컷이면 한 칸에 말풍선을 모은다(새 컷 D01 한 장, 말풍선 3개 자리). */
+export const INTRO_ART: ChapterArt = { cover: "new:D01", scenes: ["new:D01", "new:D01"] };
 /** 잠긴 풀이 4종 머리 컷 */
-export const SECRETS_ART: ArtRef = "62";
+export const SECRETS_ART: ArtRef = "new:D02";
 /** 도사의 편지 컷 */
-export const LETTER_ART: ArtRef = "63";
+export const LETTER_ART: ArtRef = "new:D33";
+
+/** 그림 비율(가로 / 세로) — 무료 웹툰 컷은 2:3, 새 컷은 W14 크기 그대로(말풍선 칸 780×800 · D01 780×1040 · D02 780×520 · D33 780×960). */
+export function artRatio(ref: ArtRef): string {
+  if (!ref.startsWith("new:")) return "2 / 3";
+  const id = ref.slice(4);
+  return id === "D01" ? "3 / 4" : id === "D02" ? "3 / 2" : id === "D33" ? "13 / 16" : "39 / 40";
+}
 
 /** 그림 경로. dosa = "m"(남자 도사) | "f"(여자 도사). */
 export function artSrc(ref: ArtRef, dosa: "m" | "f"): string {

@@ -280,6 +280,26 @@ async function main() {
   assert.equal((html.match(/data-detail="open"/g) ?? []).length, DEEP_CHAPTERS.length, "★·9장은 펼친 채");
   assert.equal((html.match(/<details/g) ?? []).length, 15 - DEEP_CHAPTERS.length, "나머지는 접힘");
   console.log(`7 ✓ 결과 화면 렌더 — 15장 · 굵게 ${strongCount}곳 · 별표 0 · pending 표시 · 세 줄 ${TODO_CHAPTERS.length} · 덧칸 3 · 펼침 ${DEEP_CHAPTERS.length}`);
+  {
+    // W17 새 컷 — 말풍선 칸·들어가며·잠긴 풀이·편지는 새 컷 D01~D33, 무료 컷은 장 표지(+히어로)만. 2030 길흉·돈 표시 충돌 규칙.
+    const { yearPlanMoneyOnly } = await import("../src/components/saju-grade/GradePaidResult");
+    const { CHAPTER_ART, INTRO_ART, SECRETS_ART, LETTER_ART } = await import("../src/lib/saju-grade/paid/art");
+    const scenes = Object.values(CHAPTER_ART).flatMap((a) => a.scenes);
+    assert.ok([...scenes, INTRO_ART.cover, SECRETS_ART, LETTER_ART].every((r) => r.startsWith("new:D")), "말풍선 칸은 전부 새 컷");
+    assert.equal(new Set(scenes).size, 30, "장 말풍선 칸 새 컷 30장 겹침 없음");
+    for (const ref of [...scenes, INTRO_ART.cover, SECRETS_ART, LETTER_ART]) for (const d of ["m", "f"]) {
+      assert.ok(fs.existsSync(`public/products/saju-grade/paid/cuts/${d}/${ref.slice(4)}.webp`), `그림 파일 ${d}/${ref}`);
+    }
+    const a4 = JSON.parse(fs.readFileSync("src/app/dev/saju-grade-result/fixtures/a4.json", "utf8"));
+    const a4html = renderToStaticMarkup(React.createElement(GradePaidResult, { result: a4 }));
+    assert.ok(a4html.includes("/products/saju-grade/paid/cuts/m/D09.webp"), "A(여) 4장 → 남자 도사 D09");
+    assert.ok(!a4html.includes("/products/saju-grade/paid/cuts/f/"), "A 는 여자 도사 판을 안 쓴다");
+    assert.ok(!/▼\s*소흉\s*·\s*돈이 크게 붙는 해/.test(a4html.replace(/<!-- -->/g, "")), "A 2030 「▼ 소흉 · 돈이 크게 붙는 해」 없음");
+    assert.equal((a4html.match(/data-year-tag="money-only"/g) ?? []).length, 1, "A 4장 돈 표시만 남긴 해 1곳(2030)");
+    assert.ok(yearPlanMoneyOnly({ tone: "down", tag: "돈이 크게 붙는 해" }) && yearPlanMoneyOnly({ tone: "up", tag: "돈이 새기 쉬운 해" }));
+    assert.ok(!yearPlanMoneyOnly({ tone: "up", tag: "돈이 크게 붙는 해" }) && !yearPlanMoneyOnly({ tone: "down", tag: "지키는 해" }));
+    console.log("7b ✓ 새 컷 D01~D33(남녀 판) · 무료 컷은 표지만 · 길흉과 돈 표시가 거꾸로인 해는 돈 표시만");
+  }
 
   // ── 8. W15 검사기 — 사주 용어·굳은 말·해 숫자·12달 밖 달 ──
   assert.deepEqual(jargonIn("재성 1개라, 먼저 쓰고 나중에 맞추는 선택을 줄여"), ["재성", "재성1개"]);
