@@ -283,3 +283,85 @@ test('contact-hook exceptions and telemetry exceptions do not permanently block 
   assert.equal(sample.requests.length, 1);
   assert.equal(sample.requests[0].card.easyPay, 'NAVERPAY');
 });
+
+// W37 — 귀신사주·재물운은 자체창일 때 큰 버튼 묶음(카카오페이 한 줄 + 네이버페이·토스페이·카드 셋)
+test('guisin and grade-wealth render the big easy-pay stack with Kakao Pay first and full width', async () => {
+  for (const [slug, tone] of [['guisin-saju', 'ledger'], ['saju-grade-wealth', 'gradeDark']]) {
+    const sample = fixture({ productSlug: slug, amount: 34900, beforeButton: undefined });
+    await sample.mount();
+    const flattened = nodes(sample.tree());
+    const buttons = sample.buttons();
+    assert.deepEqual(buttons.map(button => button.props['data-payment-method']), ['kakaopay', 'naverpay', 'tosspay', 'card']);
+    assert.equal(flattened.filter(node => node.type === 'input' && node.props.type === 'radio').length, 0);
+    assert.equal(flattened.some(node => node.type === 'legend'), false);
+    assert.ok(flattened.some(node => node.type === 'div' && node.props['data-easypay-buttons'] === tone));
+    const [kakao, ...rest] = buttons;
+    assert.equal(kakao.props.style.background, '#FEE500');
+    assert.ok(kakao.props.className.includes('h-[56px]') && kakao.props.className.includes('w-full'));
+    assert.ok(JSON.stringify(kakao.props.children).includes('34,900원') && JSON.stringify(kakao.props.children).includes(' 결제'));
+    const row = flattened.find(node => node.type === 'div' && node.props.className === 'grid grid-cols-3 gap-2');
+    assert.ok(row);
+    assert.deepEqual(nodes(row).filter(node => node.type === 'test-button'), rest);
+    assert.ok(rest.every(button => button.props.className.includes('h-12') && button.props.className.includes('w-full')));
+    const serialized = JSON.stringify(flattened.filter(node => node.type === 'test-image').map(node => node.props.src));
+    for (const logo of ['/pay/kakaopay.png', '/pay/naverpay.svg', '/pay/tosspay.png']) assert.ok(serialized.includes(logo), logo);
+    assert.ok(buttons.every(button => button.props['aria-label'].includes('34,900원')));
+    assert.ok(JSON.stringify(sample.tree()).includes('개인정보처리방침'));
+    assert.equal(JSON.stringify(sample.tree()).includes('원래 결제 버튼'), false);
+    assert.equal(sample.requests.length, 0);
+  }
+});
+
+test('each big easy-pay button opens its own window with the server amount and order, and records the method', async () => {
+  for (const slug of ['guisin-saju', 'saju-grade-wealth']) {
+    for (const [method, easyPay] of [['kakaopay', 'KAKAOPAY'], ['naverpay', 'NAVERPAY'], ['tosspay', 'TOSSPAY'], ['card', undefined]]) {
+      const sample = fixture({ productSlug: slug, amount: 39900 });
+      await sample.mount();
+      await sample.click(method);
+      assert.equal(sample.beforeCalls(), 1);
+      assert.equal(sample.requests.length, 1);
+      const request = sample.requests[0];
+      assert.equal(request.method, 'CARD');
+      assert.equal(request.amount.value, 39900);
+      assert.equal(request.orderId, orderId);
+      assert.equal(request.card.easyPay, easyPay);
+      assert.equal(request.card.flowMode, easyPay ? 'DIRECT' : 'DEFAULT');
+      assert.equal(request.successUrl, 'https://checkout.example.invalid/checkout/success');
+      assert.equal(sample.events.find(event => event.event === 'checkout_method_select').params.method, method);
+      assert.equal(sample.events.find(event => event.event === 'checkout_pay_click').params.method, method);
+    }
+  }
+});
+
+test('big easy-pay buttons keep the one-tap lock, validation stop and retry after cancel', async () => {
+  const sample = fixture({ productSlug: 'guisin-saju' });
+  await sample.mount();
+  sample.state.validation = false;
+  await sample.click('kakaopay');
+  assert.equal(sample.requests.length, 0);
+  sample.render();
+  assert.ok(sample.buttons().every(button => !button.props.disabled));
+  sample.state.validation = true;
+  let resolveBefore;
+  sample.state.beforePending = new Promise(resolve => { resolveBefore = resolve; });
+  const first = sample.click('naverpay');
+  const second = sample.click('kakaopay');
+  resolveBefore(true);
+  await Promise.all([first, second]);
+  assert.equal(sample.requests.length, 1);
+  assert.equal(sample.requests[0].card.easyPay, 'NAVERPAY');
+  sample.render();
+  assert.ok(sample.buttons().every(button => button.props.disabled), 'a successful request leaves for the payment window');
+
+  const canceled = fixture({ productSlug: 'guisin-saju' });
+  await canceled.mount();
+  canceled.state.paymentError = { code: 'USER_CANCEL' };
+  await canceled.click('kakaopay');
+  canceled.render();
+  assert.ok(canceled.buttons().every(button => !button.props.disabled));
+  assert.equal(canceled.notifications.length, 0);
+  canceled.state.paymentError = null;
+  await canceled.click('tosspay');
+  assert.equal(canceled.requests.length, 2);
+  assert.equal(canceled.requests.at(-1).card.easyPay, 'TOSSPAY');
+});

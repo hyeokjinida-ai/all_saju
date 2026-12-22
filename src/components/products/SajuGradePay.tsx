@@ -13,6 +13,7 @@ import { track } from "@/lib/analytics";
 import { gradeSharedFlowEnabled } from "@/lib/saju-grade/shared-flow";
 import { LAST_ORDER_SLUG_KEY } from "@/components/checkout/TossWidget";
 import { EasyPayLine } from "@/components/checkout/EasyPayLine";
+import { EasyPayButtons, easyPayCard, type PayMethodId } from "@/components/checkout/PayMethods";
 import { PayExitPill, PayExitSheet, SajuGradeRevisitGift, usePayExitCoupon } from "./SajuGradeHiddenCoupons";
 import styles from "./SajuGradePay.module.css";
 
@@ -104,6 +105,9 @@ export function SajuGradePay({ emailReady = false }: { emailReady?: boolean } = 
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  // W37 — 자체창 큰 버튼: 지금 여는 수단(「여는 중」 표시) + 두 번 누름 잠금(상태 갱신 전 연타도 막는다)
+  const [payMethod, setPayMethod] = useState<PayMethodId | null>(null);
+  const payLock = useRef(false);
   const [phone, setPhone] = useState("");
   const shared = gradeSharedFlowEnabled();
   const [email, setEmail] = useState("");
@@ -237,14 +241,17 @@ export function SajuGradePay({ emailReady = false }: { emailReady?: boolean } = 
   const tocHeadline = gradeTocHeadline(15);
   const part2Asks = gradePart2Asks();
 
-  async function payNow() {
-    if (busy || !id) return;
+  /** methodId = 자체창 큰 버튼에서 누른 수단(W37). 위젯·무통장은 버튼 하나라 없다. */
+  async function payNow(methodId?: PayMethodId) {
+    if (busy || !id || payLock.current) return;
+    payLock.current = true;
     markAction("pay_button");
-    setBusy(true); setError(""); setFieldErr({});
-    track("grade_checkout", { slug: "saju-grade" });
-    track("pay_view", { slug: "saju-grade", via: "pay-page" });
+    setBusy(true); setError(""); setFieldErr({}); setPayMethod(methodId ?? null);
+    // 기존 기록 그대로 + 누른 수단(method)만 더한다. 메타로는 slug·금액만 나간다(analytics sendMeta).
+    track("grade_checkout", { slug: "saju-grade", ...(methodId ? { method: methodId } : {}) });
+    track("pay_view", { slug: "saju-grade", via: "pay-page", ...(methodId ? { method: methodId } : {}) });
     try {
-      if (shared) { await paySharedOrder(); return; }
+      if (shared) { await paySharedOrder(methodId); return; }
       const input = savedInput(id, saved);
       const token = readGradeCoupon()?.token;
       const response = await fetch("/api/saju-grade", {
@@ -270,7 +277,7 @@ export function SajuGradePay({ emailReady = false }: { emailReady?: boolean } = 
         if (snapshot?.tossUi === "direct") {
           const { loadPayment } = await import("@/lib/toss/client");
           const payment = await loadPayment(id);
-          await payment.requestPayment({ method: "CARD", amount: { currency: "KRW", value: order.amount }, ...urls });
+          await payment.requestPayment({ method: "CARD", amount: { currency: "KRW", value: order.amount }, ...urls, card: easyPayCard(methodId ?? "card") });
           return;
         }
       }
@@ -278,11 +285,11 @@ export function SajuGradePay({ emailReady = false }: { emailReady?: boolean } = 
       window.location.assign(`/products/saju-grade/unlock#${id}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "결제를 시작하지 못했어요. 다시 시도해 주세요.");
-    } finally { setBusy(false); }
+    } finally { payLock.current = false; setBusy(false); setPayMethod(null); }
   }
 
   // 공용 주문 흐름(스위치 켜짐) — 주문은 서버가 쿠폰을 검증해 금액을 정하고, 승인은 /checkout/success 가 한다.
-  async function paySharedOrder() {
+  async function paySharedOrder(methodId?: PayMethodId) {
     const input = direct ? directInput(saved) : savedInput(id, saved);
     if (!input) {
       if (!direct) throw new Error("먼저 사주 등급 무료 풀이를 본 뒤 결제해 주세요.");
@@ -320,7 +327,7 @@ export function SajuGradePay({ emailReady = false }: { emailReady?: boolean } = 
     }
     const { loadPayment } = await import("@/lib/toss/client");
     const payment = await loadPayment(id);
-    await payment.requestPayment({ method: "CARD", amount: { currency: "KRW", value: data.amount }, ...urls });
+    await payment.requestPayment({ method: "CARD", amount: { currency: "KRW", value: data.amount }, ...urls, card: easyPayCard(methodId ?? "card") });
   }
 
   if (!ready) return <div className={styles.page}><p className={styles.loading}>결제 정보를 확인하고 있어요…</p></div>;
@@ -550,8 +557,10 @@ export function SajuGradePay({ emailReady = false }: { emailReady?: boolean } = 
       )}
 
       {/* 천기문 v9 결제 단계 그대로: 결제 버튼은 화면 맨 아래에 붙은 하나뿐(본문 안 버튼·요약 칸 없음). 쿠폰을 쓴 손님만 버튼 위에 할인 줄. */}
+      {/* W37 — 자체창이면 결제 바 약관을 한 줄로 줄이고, 둘째 줄(안전한 결제 · 토스페이먼츠)은 본문 끝으로 내린다(바 높이). */}
+      {tossPay && !widgetPay && <p className={styles.safeNote} data-grade-pay-safe>· 안전한 결제 · 토스페이먼츠</p>}
       <PayBar price={price} listPrice={listPrice} couponKind={couponKind} busy={busy} error={error} onPay={() => void payNow()}
-        easyLine={widgetPay ? "widget" : tossPay ? "direct" : false}
+        easyLine={widgetPay ? "widget" : false} easyPay={tossPay && !widgetPay} payMethod={payMethod} onPayMethod={m => void payNow(m)}
         pill={exit.phase === "mini" && exit.coupon ? <PayExitPill coupon={exit.coupon} onOpen={exit.open} /> : null} />
       {exit.phase === "sheet" && exit.coupon && (
         <PayExitSheet coupon={exit.coupon} applying={exit.applying} onClose={exit.close}
@@ -578,14 +587,29 @@ function ReviewSlide({ review }: { review: (typeof SAJU_GRADE_WEBTOON_REVIEWS)[n
   );
 }
 
-function PayBar({ price, listPrice, couponKind, busy, error, onPay, pill, easyLine = false }: {
+function PayBar({ price, listPrice, couponKind, busy, error, onPay, pill, easyLine = false, easyPay = false, payMethod = null, onPayMethod }: {
   price: number; listPrice: number; couponKind: GradeCouponKind | null; busy: boolean; error: string; onPay: () => void; pill?: ReactNode;
-  /** W30 — 결제위젯이면 버튼 바로 위에 「카카오페이·네이버페이·토스페이로 3초 결제」(운영 위젯에 켜진 수단만).
-   *  W34 — 자체창이면 「카카오페이·카드로 바로 결제」(운영 자체창 수단 확인 전이라 둘만, lib/toss/easy-pay.ts). */
-  easyLine?: "widget" | "direct" | false;
+  /** W30 — 결제위젯이면 버튼 바로 위에 「카카오페이·네이버페이·토스페이로 3초 결제」(운영 위젯에 켜진 수단만). */
+  easyLine?: "widget" | false;
+  /** W37 — 자체창이면 파란 버튼 하나 대신 큰 버튼 묶음(카카오페이 한 줄 + 네이버페이·토스페이·카드). 누른 수단 창이 바로 열린다. */
+  easyPay?: boolean; payMethod?: PayMethodId | null; onPayMethod?: (methodId: PayMethodId) => void;
 }) {
+  const bar = useRef<HTMLDivElement | null>(null);
+  // 키보드가 올라와 화면이 낮아져도(360×508 등) 바닥에 붙은 결제 바가 입력칸을 가리지 않게,
+  // 바 높이만큼 문서 scroll-padding-bottom 을 준다 — 브라우저가 입력칸을 화면 안으로 굴릴 때 바 위로 올린다.
+  // (자체창 큰 버튼 바만 — 위젯·무통장 바는 지금 그대로 둔다)
+  useEffect(() => {
+    const el = bar.current;
+    if (!easyPay || !el || typeof ResizeObserver === "undefined") return;
+    const root = document.documentElement;
+    const apply = () => { root.style.scrollPaddingBottom = `${Math.ceil(el.getBoundingClientRect().height) + 8}px`; };
+    apply();
+    const observer = new ResizeObserver(apply);
+    observer.observe(el);
+    return () => { observer.disconnect(); root.style.scrollPaddingBottom = ""; };
+  }, [easyPay]);
   return (
-    <div className={styles.payBar} data-grade-paybar>
+    <div ref={bar} className={`${styles.payBar} ${easyPay ? styles.payBarEasy : ""}`} data-grade-paybar data-grade-paybar-easy={easyPay ? "" : undefined}>
       {pill}
       {listPrice > price && couponKind !== "revisit" && (
         <div role="status" className={styles.couponRow} data-grade-coupon-row>
@@ -594,14 +618,24 @@ function PayBar({ price, listPrice, couponKind, busy, error, onPay, pill, easyLi
         </div>
       )}
       {error && <p role="alert" className={styles.payErr}>{error}</p>}
-      {easyLine && <EasyPayLine tone="grade" mode={easyLine} />}
-      <button type="button" className={styles.payBtn} disabled={busy} onClick={onPay} data-grade-pay-btn>
-        {busy ? "처리 중..." : `${won(price)} 결제하기`}
-      </button>
-      <p className={styles.terms}>
-        결제 진행 시 <Link href="/legal/privacy" className={styles.termsLink}>개인정보 처리방침</Link> 및 결제 필수 약관에 동의합니다.<br />
-        · 안전한 결제 · 토스페이먼츠
-      </p>
+      {easyLine && <EasyPayLine tone="grade" />}
+      {easyPay && onPayMethod ? (
+        <EasyPayButtons tone="grade" amount={price} paying={busy} method={payMethod} onPay={onPayMethod} />
+      ) : (
+        <button type="button" className={styles.payBtn} disabled={busy} onClick={onPay} data-grade-pay-btn>
+          {busy ? "처리 중..." : `${won(price)} 결제하기`}
+        </button>
+      )}
+      {easyPay ? (
+        <p className={`${styles.terms} ${styles.termsOne}`}>
+          결제 진행 시 <Link href="/legal/privacy" className={styles.termsLink}>개인정보 처리방침</Link> 및 결제 필수 약관에 동의합니다.
+        </p>
+      ) : (
+        <p className={styles.terms}>
+          결제 진행 시 <Link href="/legal/privacy" className={styles.termsLink}>개인정보 처리방침</Link> 및 결제 필수 약관에 동의합니다.<br />
+          · 안전한 결제 · 토스페이먼츠
+        </p>
+      )}
     </div>
   );
 }
