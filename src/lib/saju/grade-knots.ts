@@ -16,47 +16,59 @@ function knotKind(day: ElementKey, other: ElementKey): KnotKind {
   if (ELEMENT_BEATS[other] === day) return "gwan";
   return "in";
 }
-const KNOT_MEANING: Record<KnotKind, { line: string; talk: string }> = {
+/** 같은 갈래가 빈 사람끼리 풀이가 똑같지 않게 — 빈 오행이 화·금이면 talk2, 목·토·수면 talk(대장 W36 「모든 줄 확인」) */
+const TALK2_ELEMENTS: ElementKey[] = ["fire", "metal"];
+const KNOT_MEANING: Record<KnotKind, { line: string; talk: string; talk2: string }> = {
   // W36 C — 천기문 매듭 줄과 뜻·말이 겹치던 줄(「기댈 언덕 없이 혼자 버틴다」 등)을 다른 장면으로 새로 썼다.
-  jae: { line: "통장에 들어온 돈이 한 달을 못 버틴다", talk: "통장에 돈 들어온 날은 든든한데, 한 달 지나면 남은 게 없지?" },
-  gwan: { line: "정해 줄 사람이 없으면 결정이 자꾸 밀린다", talk: "누가 이거 하라고 딱 정해 주면 차라리 편하겠다 싶은 날 있지?" },
-  sik: { line: "하고 싶은 말이 목까지 와서 멈춘다", talk: "할 말 다 생각해 놓고, 집에 와서야 ‘그 말 할걸’ 하지?" },
-  in: { line: "도와 달라는 말이 제일 늦게 나온다", talk: "힘든 날 휴대폰 연락처를 내리다가 그냥 닫은 적 있지?" },
-  bi: { line: "내 편이 돼 줄 사람이 늘 모자라다", talk: "다 같이 하자던 일, 끝에 남아서 치우는 건 늘 너였지?" },
+  jae: { line: "통장에 들어온 돈이 한 달을 못 버틴다", talk: "적금 하나 들어 놓고도, 급한 일 생길 때마다 제일 먼저 깨는 게 그 적금이야.", talk2: "돈 나갈 데는 꼭 월급 받은 그 주에 한꺼번에 몰려와." },
+  gwan: { line: "정해 줄 사람이 없으면 결정이 자꾸 밀린다", talk: "‘이번 주엔 정해야지’ 해 놓고, 달력 넘기는 날 같은 메모를 또 옮겨 적어.", talk2: "미용실 가서 ‘알아서 해 주세요’ 하고, 나와서 거울 보며 후회한 적 있지?" },
+  sik: { line: "할 말이 목까지 차올랐다가 멈춘다", talk: "단톡방에 길게 써 놓은 말, 결국 다 지우고 이모티콘 하나 보낸 적 있지?", talk2: "서운한 말 들은 날, 씻으면서 혼자 받아칠 말을 다 해 봐." },
+  in: { line: "도와 달라는 말이 제일 늦게 나온다", talk: "힘든 날 휴대폰 연락처를 내리다가 그냥 닫은 적 있지?", talk2: "무거운 짐도 ‘괜찮아요’ 하고, 끝까지 혼자 들고 올라가." },
+  bi: { line: "내 편이 돼 줄 사람이 늘 모자라다", talk: "다 같이 하자던 일, 끝에 남아서 치우는 건 늘 너였지?", talk2: "편 들어 줄 줄 알았던 사람이, 막상 그 자리에선 조용했던 적 있지?" },
 };
 // W36 A2 — 무료 一~三 은 누구에게나 실제 내용이어야 하므로 줄마다 장면 한 마디(talk)를 붙인다. 무료 캡슐이 一~三 을 이 말로 푼다.
 const SINSAL_KNOT: Record<string, { line: string; talk: string }> = {
   역마살: { line: "짐을 풀 만하면 또 싸게 된다", talk: "이사 박스를 안 버리고 접어서 넣어 두는 사람, 그게 너야." },
-  망신살: { line: "잘해 놓고도 마지막 한마디로 점수를 깎인다", talk: "다 잘해 놓고 끝에 한마디 보태서 분위기가 식은 날, 한 번은 있었을 거야." },
-  도화살: { line: "원치 않는 눈길까지 같이 끌려온다", talk: "길 묻는 사람도 꼭 너한테 와. 반갑지 않은 눈길까지 같이 와서 탈이지." },
+  망신살: { line: "잘해 놓고도 마지막 한마디로 점수를 깎인다", talk: "모임 끝나고 오는 길에 ‘아까 그 말은 빼도 됐는데’ 싶은 날이 꽤 있어." },
+  도화살: { line: "원치 않는 눈길까지 같이 끌려온다", talk: "길 묻는 사람도 꼭 너한테 와. 웃어 준 것뿐인데 괜히 말이 돈 적도 있지." },
   홍염살: { line: "가까운 사이일수록 마음 소모가 크다", talk: "남의 일에 같이 울어 주고 나면, 며칠은 네가 멍하게 지내." },
-  화개살: { line: "혼자 파고들다 사람과 멀어진다", talk: "혼자 뭔가에 빠져 있다 고개 들면, 연락 끊긴 사람이 몇 있어." },
-  겁살: { line: "급하게 움직이다 손해를 본다", talk: "급해서 덜컥 정한 일이 나중에 보면 꼭 손해 쪽이었어." },
+  화개살: { line: "혼자 파고들다 사람과 멀어진다", talk: "한동안 뭐에 빠져 지내다 보면, 단톡방 알림이 몇백 개씩 쌓여 있어." },
+  겁살: { line: "급하게 움직이다 손해를 본다", talk: "‘오늘까지만 이 값’ 소리에 덜컥 결제하고, 다음 주에 더 싸진 걸 본 적 있지?" },
   재살: { line: "도장 찍는 자리에서 발목이 잡힌다", talk: "서류 내러 가는 날마다 뭐가 하나씩 빠져서 두 번 걸음 해." },
-  천살: { line: "뜻밖의 일에 계획이 엎어진다", talk: "날 잡아 둔 일이 생각도 못 한 데서 자꾸 밀려." },
-  지살: { line: "주소를 고쳐 적는 일이 남보다 잦다", talk: "전입 신고 하러 주민센터 간 횟수, 남보다 많을 거야." },
-  년살: { line: "마음이 먼저 앞서 일을 그르친다", talk: "마음이 먼저 달려가서 일 순서가 거꾸로 될 때가 있어." },
-  연살: { line: "마음이 먼저 앞서 일을 그르친다", talk: "마음이 먼저 달려가서 일 순서가 거꾸로 될 때가 있어." },
-  월살: { line: "될 듯하다가 막판에 막힌다", talk: "다 됐다 싶던 일이 마지막 한 칸에서 멈춘 적, 한두 번이 아니야." },
-  육해살: { line: "몸도 사람도 쉽게 지친다", talk: "사람 만나고 온 날은 몸이 먼저 지쳐서 일찍 누워." },
-  장성살: { line: "앞장선 만큼 견제가 붙는다", talk: "앞에 나서면 꼭 등 뒤에서 말 보태는 사람이 하나 붙어." },
-  반안살: { line: "자리 욕심이 시비를 부른다", talk: "자리 하나 두고 신경전이 붙으면, 이상하게 네가 한가운데 있어." },
+  천살: { line: "뜻밖의 일에 계획이 엎어진다", talk: "큰맘 먹고 예약해 둔 주에 꼭 일이 하나 터져서, 취소 수수료를 물어." },
+  지살: { line: "주소를 고쳐 적는 일이 남보다 잦다", talk: "동네에 단골집 하나 생길 만하면, 또 떠날 날이 와." },
+  년살: { line: "마음이 먼저 앞서 일을 그르친다", talk: "좋아하는 게 하나 생기면, 하루 종일 그 생각만 하다 할 일을 놓쳐." },
+  연살: { line: "마음이 먼저 앞서 일을 그르친다", talk: "좋아하는 게 하나 생기면, 하루 종일 그 생각만 하다 할 일을 놓쳐." },
+  월살: { line: "될 듯하다가 막판에 막힌다", talk: "면접 분위기는 좋았는데, 연락은 끝내 안 온 적 있지?" },
+  육해살: { line: "몸도 사람도 쉽게 지친다", talk: "약속 잡아 놓고, 그날 아침에 ‘취소됐으면’ 하고 바란 적 솔직히 있지?" },
+  장성살: { line: "앞장선 만큼 견제가 붙는다", talk: "동네 일 앞장서서 다 해 놨더니, 고맙단 말보다 ‘왜 그렇게 했어’가 먼저 와." },
+  반안살: { line: "자리 욕심이 시비를 부른다", talk: "누가 어느 자리 맡느냐 얘기만 나오면, 가만있던 네 이름이 꼭 같이 오르내려." },
 };
-const SINSAL_KNOT_DEFAULT = { line: "늘 비슷한 데서 비슷한 일로 걸린다", talk: "비슷한 일로 비슷한 데서 걸리는 게, 우연만은 아니야." };
+const SINSAL_KNOT_DEFAULT = { line: "늘 비슷한 데서 비슷한 일로 걸린다", talk: "작년 이맘때 속 끓이던 일이, 올해 또 이름만 바꿔 와 있어." };
 /** 일간 신강약 — 강·중화·약 셋 다 매듭이 된다(실제 값). */
 const STRENGTH_KNOT = {
-  strong: { line: "혼자 다 짊어지느라 남한테 맡길 줄을 모른다", talk: "남한테 맡긴 일도 결국 네 손으로 다시 하고 있어." },
-  balanced: { line: "어느 쪽으로도 안 쏠려 한 방이 늦게 터진다", talk: "다 고르게 잘하는데, 딱 이거다 싶은 한 방이 늘 한발 늦어." },
-  weak: { line: "버텨 줄 글자가 적어 남의 말 한마디에 흔들린다", talk: "다 정해 놓은 일도 누가 한마디 보태면 처음부터 다시 고민해." },
+  strong: { line: "혼자 다 짊어지느라 남한테 맡길 줄을 모른다", talk: "집에선 네가 없으면 뭐가 어디 있는지 아무도 몰라." },
+  balanced: { line: "어느 쪽으로도 안 쏠려 한 방이 늦게 터진다", talk: "‘넌 뭘 제일 잘해?’ 물으면, 이상하게 한 번에 대답이 안 나와." },
+  weak: { line: "버텨 줄 글자가 적어 남의 말 한마디에 흔들린다", talk: "옷 하나 사도 누가 ‘그거 별로다’ 하면, 그 옷은 옷장에서 안 나와." },
 } as const;
 /** 일주 12운성 — 원국 표(chartRows)의 일주 칸 값 */
 const FORTUNE_KNOT: { names: string[]; line: string; talk: string }[] = [
-  { names: ["장생", "관대", "건록", "제왕"], line: "힘이 넘쳐 쉴 때를 놓친다", talk: "쉬는 날에도 뭐라도 손에 쥐고 있어야 마음이 놓여." },
-  { names: ["목욕"], line: "마음이 쉽게 달아올랐다 식는다", talk: "새로 시작한 일 중에 석 달 넘긴 게 몇 개 안 돼." },
-  { names: ["쇠", "병"], line: "남 챙기느라 제 몫은 뒤로 밀린다", talk: "식구들 다 챙기고 앉으면, 네 밥은 늘 식어 있어." },
-  { names: ["사", "묘", "절"], line: "한번 꺾이면 다시 일어나기까지 오래 걸린다", talk: "일이 한번 틀어지면 다시 손대기까지 한참 걸려." },
-  { names: ["태", "양"], line: "남이 짜 준 판 안에서 더 편하다", talk: "처음 가는 길은 누가 먼저 가 봐야 그제야 따라가." },
+  { names: ["장생", "관대", "건록", "제왕"], line: "힘이 넘쳐 쉴 때를 놓친다", talk: "휴가 가서도 일 생각에 휴대폰을 못 내려놔." },
+  { names: ["목욕"], line: "마음이 쉽게 달아올랐다 식는다", talk: "운동 1년 치 끊어 놓고 석 달 다닌 적, 한 번은 있지?" },
+  { names: ["쇠", "병"], line: "남 챙기느라 제 몫은 뒤로 밀린다", talk: "남 일 봐주다 보면, 네 일은 꼭 밤 열한 시에 시작해." },
+  { names: ["사", "묘", "절"], line: "한번 꺾이면 다시 일어나기까지 오래 걸린다", talk: "한번 서운했던 가게는, 몇 년이 지나도 그 앞을 돌아서 가." },
+  { names: ["태", "양"], line: "남이 짜 준 판 안에서 더 편하다", talk: "여행도 누가 일정 짜 주면, 군말 없이 제일 잘 따라다녀." },
 ];
+/** W36 — 한쪽에 뭉친 십성 매듭은 뭉친 갈래마다 다르게(대장 「三이 세 사람 모두 똑같다」). talk 는 줄을 되풀이하지 않고 생활 장면으로 한 걸음 더. */
+const CROWD_KNOT: Record<(typeof SIPSEONG_GROUPS)[number]["key"], { line: string; talk: string }> = {
+  bigyeop: { line: "나랑 닮은 사람과 자꾸 한자리를 다툰다", talk: "같은 걸 노리는 사람이 꼭 네 가까이에 하나 있어. 친한 사이라 더 말을 못 하고." },
+  siksang: { line: "벌여 놓은 일은 많은데 끝맺은 일이 적다", talk: "휴대폰 메모장에 ‘해 볼 것’ 목록만 몇 년째 길어지고 있지?" },
+  jaeseong: { line: "셈할 게 많아 마음 놓고 쉬는 날이 없다", talk: "누워서도 이번 달 나갈 돈을 손가락으로 세고 있어." },
+  gwanseong: { line: "지켜야 할 게 많아 내 뜻은 늘 뒤로 미룬다", talk: "하고 싶은 걸 말하면 ‘그 나이에?’ 소리부터 들을까 봐, 먼저 입을 닫아." },
+  inseong: { line: "생각이 많아 시작이 늘 한 박자 늦는다", talk: "알아보기만 몇 달 하다가, 남이 먼저 해 버린 걸 본 적 있지?" },
+};
+const CROWD_KNOT_DEFAULT = { line: "한쪽 글자만 쓰다 보니 다른 칸이 빈다", talk: "늘 하던 방식대로만 하다가, 새로 해 볼 일은 해마다 내년으로 넘어가." };
+
 export const KNOT_NO = ["一", "二", "三", "四", "五", "六"] as const;
 /** 계산할 재료가 모자라 채운 줄 — 무료에선 늘 흐린 자리(四~六)에만 들어간다. */
 export const KNOT_FILLER = { title: "이 줄은 전체 풀이에서 연다.", line: "흐려 둔 한 줄이 아직 남았다" } as const;
@@ -135,7 +147,7 @@ export function buildGradeKnots(args: {
         title: empty
           ? `${ilganText} 일간인데 ${target.ko}(${target.hanja}) 기운이 한 글자도 없다.`
           : `${ilganText} 일간인데 ${target.ko}(${target.hanja}) 기운이 딱 한 글자뿐이다.`,
-        line: meaning.line, talk: meaning.talk,
+        line: meaning.line, talk: TALK2_ELEMENTS.includes(target.key as ElementKey) ? meaning.talk2 : meaning.talk,
       });
     }
   }
@@ -153,16 +165,19 @@ export function buildGradeKnots(args: {
   const chung = grade.chungPairs?.[0];
   if (chung) rows.push({
     title: `${chung.a}·${chung.b}${josa(chung.b.replace(/\(.*$/, ""), "이", "가")} 맞부딪치는 충이 있다.`,
-    line: "내가 가겠다는 쪽마다 꼭 반대가 붙는다", talk: "뭘 해 보겠다고 꺼내면, 꼭 가까운 누가 “그걸 왜 해” 하고 나서.",
+    line: "내가 가겠다는 쪽마다 꼭 반대가 붙는다", talk: "큰맘 먹고 뭘 시작하려는 주엔, 꼭 집안에 일이 하나 생겨서 발이 묶여.",
   });
   const rarity = grade.rarity ?? null;
   const topSip = (args.sipseongCounts ?? []).reduce<{ label: string; count: number } | null>((a, b) => (!a || b.count > a.count ? b : a), null);
   const crowd = rarity && rarity.sipseongCount >= 3 ? { label: rarity.sipseong, count: rarity.sipseongCount }
     : topSip && topSip.count >= 3 ? { label: topSip.label, count: topSip.count } : null;
-  if (crowd) rows.push({
-    title: `${crowd.label} ${countKo(crowd.count)} 글자가 한쪽에 뭉쳐 있다.`,
-    line: "잘하는 하나에 기대느라 다른 칸이 빈다", talk: "잘하는 거 하나로 버티는 사이에, 미뤄 둔 일이 쌓여 가.",
-  });
+  if (crowd) {
+    const group = SIPSEONG_GROUPS.find(g => g.label === crowd.label || (g.names as readonly string[]).includes(crowd.label));
+    rows.push({
+      title: `${crowd.label} ${countKo(crowd.count)} 글자가 한쪽에 뭉쳐 있다.`,
+      ...(group ? CROWD_KNOT[group.key] : CROWD_KNOT_DEFAULT),
+    });
+  }
   const birthYear = Number(/^(\d{4})/.exec(args.birthDate ?? "")?.[1] ?? 0);
   const nowYear = args.nowYear ?? new Date().getFullYear();
   const daeun = (grade.daeunAll?.length ? grade.daeunAll : grade.daeunYears ?? []).slice().sort((a, b) => a - b);
@@ -179,7 +194,7 @@ export function buildGradeKnots(args: {
   const strongest = total > 0 ? grade.ohaeng.reduce<(typeof grade.ohaeng)[number] | null>((a, b) => (!a || b.count > a.count ? b : a), null) : null;
   if (!crowd && strongest && strongest.count >= 3) rows.push({
     title: `${strongest.ko}(${strongest.hanja})${josa(strongest.ko, "이", "가")} ${strongest.count}글자로 한쪽에 몰렸다.`,
-    line: "센 쪽만 쓰다 보니 다른 칸이 굳는다", talk: "잘 되는 쪽으로만 손이 가서, 안 해 본 일은 계속 안 하게 돼.",
+    line: "센 쪽만 쓰다 보니 다른 칸이 굳는다", talk: "늘 가던 식당, 늘 시키던 메뉴. 새 데 가자 하면 괜히 피곤해.",
   });
   const strength = grade.ilgan?.strength ?? "";
   const kind = strengthKind(strength);
@@ -193,7 +208,8 @@ export function buildGradeKnots(args: {
   const otherEmpty = dayElement ? pick(missing.filter(o => o.key !== elementTarget)) : undefined;
   if (dayElement && otherEmpty) {
     const meaning = KNOT_MEANING[knotKind(dayElement, otherEmpty.key as ElementKey)];
-    rows.push({ title: `${otherEmpty.ko}(${otherEmpty.hanja})도 한 글자가 없다.`, line: meaning.line, talk: meaning.talk });
+    rows.push({ title: `${otherEmpty.ko}(${otherEmpty.hanja})도 한 글자가 없다.`, line: meaning.line,
+      talk: TALK2_ELEMENTS.includes(otherEmpty.key as ElementKey) ? meaning.talk2 : meaning.talk });
   }
   while (rows.length < KNOT_NO.length) rows.push({ ...KNOT_FILLER, filler: true });
   return rows.slice(0, KNOT_NO.length);

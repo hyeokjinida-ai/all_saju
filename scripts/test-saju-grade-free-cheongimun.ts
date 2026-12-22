@@ -216,6 +216,27 @@ async function main() {
     person: "검수", onBuyClick: () => {}, ctaLabel: "",
   }));
   assert.equal(htmlText(/<section[^>]*data-wt-mind[\s\S]*?<\/section>/.exec(mindAgain)?.[0] ?? "").trim(), mindTexts[0].text, "같은 원국이면 같은 마음 구간");
+  // W36 대장 2·3 — 符 풀이(talk)는 줄(line)을 되풀이하지 않는다(한글 4글자 조각 공유 0), 뭉친 십성 매듭은 갈래마다 다르다
+  {
+    const { buildGradeKnots, SIPSEONG_GROUPS } = await import("../src/lib/saju/grade-knots");
+    const knotSrc = fs.readFileSync(path.join(process.cwd(), "src/lib/saju/grade-knots.ts"), "utf8");
+    const hg = (s: string) => s.replace(/[^가-힣]/g, "");
+    let pairs = 0;
+    for (const m of knotSrc.matchAll(/line: "([^"]+)",\s*talk: "([^"]+)"(?:,\s*talk2: "([^"]+)")?/g)) {
+      for (const talk of [m[2], m[3]].filter(Boolean)) {
+        pairs++;
+        const a = hg(m[1]), b = hg(talk);
+        const shared = Array.from({ length: Math.max(0, b.length - 3) }, (_, i) => b.slice(i, i + 4)).filter(g => a.includes(g));
+        assert.deepEqual(shared, [], `符 풀이가 줄을 되풀이: 「${m[1]}」 → 「${talk}」`);
+      }
+    }
+    assert.ok(pairs >= 30, `符 줄·풀이 짝 ${pairs}`);
+    const crowdRows = SIPSEONG_GROUPS.map(g => buildGradeKnots({ grade: { ohaeng: [], twelveSinsal: [], chungPairs: [], rarity: undefined, daeunYears: [] }, ilganText: "戊토",
+      sipseongCounts: [{ label: g.label, count: 3 }] }).find(r => r.title.includes("뭉쳐")));
+    assert.equal(new Set(crowdRows.map(r => r?.line)).size, 5, `뭉친 십성 매듭 다섯 갈래 줄: ${crowdRows.map(r => r?.line).join(" / ")}`);
+    assert.equal(new Set(crowdRows.map(r => r?.talk)).size, 5, "뭉친 십성 매듭 다섯 갈래 풀이");
+    console.log(`3c ✓ 符 줄·풀이 ${pairs}짝 되풀이 0 · 뭉친 십성 매듭 비겁·식상·재성·관성·인성 다섯 갈래 모두 다름`);
+  }
   console.log(`3b ✓ 마음 구간 ${mindTexts.length}명 — 칭찬 → 마음 → 돌아서는 말(형님 문장) → 符 一~三 실제(원국 있는 ${realKnotPeople}명) · 캡슐 8~11 · 질문 ≤2 · 서로 다른 글 ${byText.size}가지, 똑같은 쌍 ${samePairs}쌍${groups.length ? ` (${groups.join(", ")})` : ""}`);
   console.log(`1 ✓ 무료 화면 ${people.length}명(등급 ${[...tiers].sort().join("·")}) — 등급·상위 % 금지어 0 · 칭찬 → 마음 → 돌아서는 말 → 符 → 채울 기운 → 「언제 풀리는지」 잠금 · 천 명 중 N명 2~7 · 총 잠재력 90~98 · 符 여섯 줄(셋 흐림)`);
 
