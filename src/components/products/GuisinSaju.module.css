@@ -93,7 +93,8 @@
 }
 .heroFaceSpace {
   flex: 1 1 auto;
-  min-height: 310px;
+  /* W34 — 310 → 250: 할매 한마디 + 무료 버튼이 인앱(인스타·카톡) 첫 화면 안에 들게 */
+  min-height: 250px;
 }
 .brand { font-family: var(--font-myeongjo), serif; font-size: 13px; letter-spacing: .45em; color: var(--gold-soft); }
 .brandRule { width: 26px; height: 1px; margin: 12px auto 0; background: linear-gradient(90deg, transparent, var(--gold), transparent); }
@@ -160,6 +161,8 @@
 }
 .heroStory { font-size: 13px; line-height: 2.0; color: #E4DCCB; text-shadow: 0 2px 14px rgba(0, 0, 0, .95), 0 0 3px rgba(0, 0, 0, .75); }
 .heroStory p + p { margin-top: 12px; }
+/* W34 — 버튼 뒤로 내린 옛이야기(봉화 산골·안도순) */
+.heroStoryAfter { margin-top: 30px; }
 .heroStory strong { color: var(--gold-bright); font-weight: 700; }
 .heroHook {
   margin-top: 16px;
@@ -626,3 +629,9 @@
   .formToggle4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .heroTitle { letter-spacing: .08em; text-indent: .08em; }
 }
+
+/* W34 — 무료 결과 맨 위 한 줄(할매) · 결제 유도 첫 줄 */
+.resultTopLine { display: grid; gap: 4px; max-width: 340px; margin: 18px auto 0; text-align: center; word-break: keep-all; }
+.resultTopLine strong { font-family: var(--font-myeongjo), serif; font-size: 18px; font-weight: 700; line-height: 1.55; color: var(--gold-bright); }
+.resultTopLine span { font-size: 14px; line-height: 1.7; color: var(--bone-soft); }
+.offerLead { margin: 0 0 18px; font-family: var(--font-myeongjo), serif; font-size: 17px; font-weight: 700; line-height: 1.7; letter-spacing: -.02em; color: var(--gold-bright); text-align: center; word-break: keep-all; }

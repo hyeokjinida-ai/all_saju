@@ -212,8 +212,9 @@ export default async function CheckoutPage({
             defaultPhone={memberPhone}
             savedContact={savedContact}
             directPay={directPay}
-            // W30 — 귀신사주만, 결제위젯일 때(자체창은 수단 버튼을 직접 그린다) 버튼 바로 위 한 줄.
-            beforeButton={slug === "guisin-saju" && !directPay ? <EasyPayLine tone="ledger" gap={0} /> : undefined}
+            // W30 — 귀신사주만, 버튼 바로 위 한 줄. 결제위젯이면 켜진 간편결제 셋,
+            // W34 — 자체창(운영)이면 「카카오페이·카드로 바로 결제」(자체창 수단은 운영 키로 확인 전이라 둘만).
+            beforeButton={slug === "guisin-saju" ? <EasyPayLine tone="ledger" gap={0} mode={directPay ? "direct" : "widget"} /> : undefined}
             ctaLabel={
               world === "sangun"
                 ? `${formatKRW(order.amount)} 내고 내 장부 전체 열기`

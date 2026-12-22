@@ -44,7 +44,11 @@ export const KNOT_NO = ["一", "二", "三", "四", "五", "六"] as const;
 /** 계산할 재료가 모자라 채운 줄 — 무료에선 늘 흐린 자리(四~六)에만 들어간다. */
 export const KNOT_FILLER = { title: "이 줄은 전체 풀이에서 이어서 푼다.", line: "아직 안 드러난 기운이 한 겹 더 있다" } as const;
 
-export type GradeKnot = { title: string; line: string; talk?: string; filler?: true };
+export type GradeKnot = {
+  title: string; line: string; talk?: string; filler?: true;
+  /** W34 — 무료 결과 맨 위 「애매한 이유는 ○○」의 ○○(「목(木)이 한 글자도 없어서」). 같은 원국 값만 쓴다. 채움 줄엔 없다. */
+  why?: string;
+};
 
 /** 원국 표(buildChartRows)의 십성 갈래 개수 — 무료 웹툰이 「뭉친 십성」 매듭을 셀 때 쓰는 값과 같다. */
 export const SIPSEONG_GROUPS = [
@@ -98,6 +102,7 @@ export function buildGradeKnots(args: {
           ? `${ilganText} 일간인데 ${target.ko}(${target.hanja}) 기운이 한 글자도 없다.`
           : `${ilganText} 일간인데 ${target.ko}(${target.hanja}) 기운이 딱 한 글자뿐이다.`,
         line: meaning.line, talk: meaning.talk,
+        why: `${target.ko}(${target.hanja})${josa(target.ko, "이", "가")} ${empty ? "한 글자도 없어서" : "딱 한 글자뿐이라서"}`,
       });
     }
   }
@@ -109,19 +114,25 @@ export function buildGradeKnots(args: {
         ? `${last}${josa(last, "이", "가")} 원국에 들어앉아 있다.`
         : `${knotSinsal.join(" · ")}${josa(last, "이", "가")} 한 사주에 같이 들었다.`,
       line: SINSAL_KNOT[knotSinsal[0]] ?? "기운이 한쪽으로 거칠게 몰린다",
+      why: knotSinsal.length === 1
+        ? `${last}${josa(last, "이", "가")} 들어앉아 있어서`
+        : `${knotSinsal.join("·")}${josa(last, "이", "가")} 같이 들어서`,
     });
   }
   const chung = grade.chungPairs?.[0];
-  if (chung) rows.push({ title: `${chung.a}·${chung.b}${josa(chung.b.replace(/\(.*$/, ""), "이", "가")} 맞부딪치는 충이 있다.`, line: "내가 고른 길이 주변 사정과 자꾸 어긋난다" });
+  if (chung) rows.push({ title: `${chung.a}·${chung.b}${josa(chung.b.replace(/\(.*$/, ""), "이", "가")} 맞부딪치는 충이 있다.`, line: "내가 고른 길이 주변 사정과 자꾸 어긋난다",
+    why: `${chung.a}·${chung.b}${josa(chung.b.replace(/\(.*$/, ""), "이", "가")} 맞부딪쳐서` });
   const rarity = grade.rarity ?? null;
   const topSip = (args.sipseongCounts ?? []).reduce<{ label: string; count: number } | null>((a, b) => (!a || b.count > a.count ? b : a), null);
   const crowd = rarity && rarity.sipseongCount >= 3 ? { label: rarity.sipseong, count: rarity.sipseongCount }
     : topSip && topSip.count >= 3 ? { label: topSip.label, count: topSip.count } : null;
-  if (crowd) rows.push({ title: `${crowd.label} ${countKo(crowd.count)} 글자가 한쪽에 뭉쳐 있다.`, line: "쏠린 기운이 나머지 자리를 짓누른다" });
+  if (crowd) rows.push({ title: `${crowd.label} ${countKo(crowd.count)} 글자가 한쪽에 뭉쳐 있다.`, line: "쏠린 기운이 나머지 자리를 짓누른다",
+    why: `${crowd.label} ${countKo(crowd.count)} 글자가 한쪽에 뭉쳐서` });
   const birthYear = Number(/^(\d{4})/.exec(args.birthDate ?? "")?.[1] ?? 0);
   const nowYear = args.nowYear ?? new Date().getFullYear();
   const recentDaeun = birthYear ? (grade.daeunYears ?? []).filter(y => y <= nowYear && y >= nowYear - 4).pop() : undefined;
-  if (recentDaeun) rows.push({ title: `${recentDaeun - birthYear + 1}세 무렵 대운 판이 새로 깔렸다.`, line: "판이 바뀐 직후 두세 해가 제일 출렁인다" });
+  if (recentDaeun) rows.push({ title: `${recentDaeun - birthYear + 1}세 무렵 대운 판이 새로 깔렸다.`, line: "판이 바뀐 직후 두세 해가 제일 출렁인다",
+    why: `${recentDaeun - birthYear + 1}세 무렵 대운 판이 새로 깔려서` });
   while (rows.length < KNOT_NO.length) rows.push({ ...KNOT_FILLER, filler: true });
   return rows.slice(0, KNOT_NO.length);
 }

@@ -1058,6 +1058,10 @@ export function SajuWizard({
             <label htmlFor="guest-email" className={`block text-[13px] ${productSlug === "sangun-sinjeom" ? "text-left font-medium text-white" : "text-center text-bone-soft"}`}>
               결과 받을 이메일
             </label>
+            {/* W34(12/22 대장) — 귀신사주 손님이 「메일로 와야 보나」 하고 멈추지 않게 이메일 칸 바로 위에 한 줄. */}
+            {productSlug === "guisin-saju" && <p className="-mt-1 text-center text-[12px] text-bone-faint" data-guisin-sheet-open-note>
+              결제하면 이 화면에서 바로 열려요(메일은 보관용)
+            </p>}
             {productSlug === "sangun-sinjeom" && <p id="guest-email-help" className="text-left text-[12px] text-[#929297]">
               {guestEmailValid ? "앞에서 입력한 주소예요. 다른 주소로 받을 경우 수정해 주세요." : "로그인 없이 이메일만 입력하면 결제할 수 있어요."}
             </p>}

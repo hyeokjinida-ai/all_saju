@@ -91,6 +91,9 @@ const GUISIN_SAMPLE = {
   ],
 } as const;
 
+/** 후기 칸 요약 별점 — 위 표의 후기 별점 평균(소수 한 자리). */
+export const GUISIN_REVIEW_AVG = (GUISIN_SAMPLE.reviews.reduce((n, r) => n + r.stars, 0) / GUISIN_SAMPLE.reviews.length).toFixed(1);
+
 function MaskedText({ text }: { text: string }) {
   return (
     <>
@@ -258,6 +261,12 @@ export function GuisinSajuTeaser({
             <Image src="/products/guisin-saju/halmae.webp" alt="안도순 할머니의 흑백 초상" fill sizes="150px" className={styles.portraitSmImg} />
           </div>
         </div>
+
+        {/* W34 맨 위 한 줄 — 랜딩 「니 탓 아이다. 붙은 놈이 있데이」를 받는다. 그놈 이름·그림은 아래 칸(A판)에서도 가린 그대로. */}
+        <p className={styles.resultTopLine} data-guisin-top-line>
+          <strong>살 만은 한데, 와 맨날 제자리고?</strong>
+          <span>니 탓 아이다. 니 뒤에 붙은 놈이 있데이. 밑에서 그놈부터 보자.</span>
+        </p>
       </header>
 
       <section className={styles.spiritSection} aria-labelledby="guisin-spirit">
@@ -344,6 +353,8 @@ export function GuisinSajuTeaser({
       </section>
 
       <section className={styles.offer} aria-label="귀신사주 풀이 구매">
+        {/* W34 결제 유도 첫 줄 — 맨 위 「니 탓 아이다」를 다시 받는다(할매 입말). */}
+        <p className={styles.offerLead} data-guisin-offer-lead>“제자리 맴돈 거 니 탓 아이라 캤제.<br />그놈 다루는 법은 이 장부에 다 적어 놨데이.”</p>
         <p className={styles.offerEyebrow}>— 안도순 할매의 생전 사주 풀이 —</p>
         <p className={styles.offerStory}>
           생전 할매가 사람을 직접 마주 보고 사주를 봐 줄 때는<br />
@@ -393,7 +404,8 @@ export function GuisinSajuTeaser({
 
       <section className={styles.reviewSection} aria-labelledby="guisin-reviews" data-guisin-sample="reviews">
         <h2 id="guisin-reviews" className={styles.reviewTitle}>전체 풀이를 먼저 열어본 분들의 후기</h2>
-        <p className={styles.reviewBadge}>★★★★★ 5.0 · 후기 {GUISIN_SAMPLE.reviews.length}건</p>
+        {/* W34 — 요약 별점은 아래 후기 별점 평균 그대로(5·5·5·5·4 → 4.8). 전엔 5.0 고정이라 한 화면에서 숫자가 갈렸다. */}
+        <p className={styles.reviewBadge}>★★★★★ {GUISIN_REVIEW_AVG} · 후기 {GUISIN_SAMPLE.reviews.length}건</p>
         {GUISIN_SAMPLE.reviews.map((review) => (
           <article key={review.title} className={styles.reviewCard}>
             <div className={styles.reviewTop}>

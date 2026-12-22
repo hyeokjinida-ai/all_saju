@@ -81,7 +81,18 @@ export function GuisinSajuFunnel(props: Props) {
 
             <div className={styles.heroFaceSpace} aria-hidden="true" />
 
-            <div className={styles.heroStory}>
+            {/* W34(12/22 형님 「내 인생이 왜 이렇게 애매하지?」) — 「애매한 건 니 탓이 아이다, 붙은 놈 때문이다」 결을 첫 화면에.
+                점검: 첫 버튼이 922px 이라 844 첫 화면에 안 보였다 → 할매 한마디 + 무료 버튼을 얼굴 바로 밑으로 올리고, 옛이야기는 버튼 뒤로. */}
+            <p className={styles.heroHook} data-guisin-hero-hook>“돈은 버는데 안 남고,<br />사람은 있는데 내 편은 없제?<br />그거 니 탓 아이다. 붙은 놈이 있데이.”</p>
+
+            <div className={styles.heroCtaWrap}>
+              <button type="button" className={styles.cta} onClick={start} data-guisin-hero-cta>
+                누가 붙었는지 무료로 보기 <span aria-hidden="true">→</span>
+              </button>
+              <p className={styles.caption}>생년월일만 있으면 30초 · 무료로 먼저 봅니다</p>
+            </div>
+
+            <div className={`${styles.heroStory} ${styles.heroStoryAfter}`}>
               <p>
                 1970년대, 경상북도 봉화 산골.<br />
                 새벽마다 촛불 한 자루 켜 놓고<br />
@@ -100,14 +111,6 @@ export function GuisinSajuFunnel(props: Props) {
               </p>
             </div>
 
-            <p className={styles.heroHook}>“니가 모르고 데리고 다니는 게 있당께.<br />그게 뭔지, 할매가 한번 봐 줄께.”</p>
-
-            <div className={styles.heroCtaWrap}>
-              <button type="button" className={styles.cta} onClick={start} data-guisin-hero-cta>
-                사주 풀이 보기 <span aria-hidden="true">→</span>
-              </button>
-              <p className={styles.caption}>생년월일만 있으면 30초 · 무료로 먼저 봅니다</p>
-            </div>
             <p className={styles.heroFine}>
               ※ 안도순 할머니는 명운록이 만든 가상의 인물이며, 이 풀이는 정통 명리에
               토속적 해석을 더한 창작 콘텐츠입니다.

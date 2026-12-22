@@ -5,7 +5,7 @@ import { type ReactNode, useCallback, useEffect, useRef, useState } from "react"
 import type { TossPaymentsWidgets } from "@tosspayments/tosspayments-sdk";
 import type { GradeResultInput } from "@/lib/saju-grade/schema";
 import type { SajuGrade } from "@/lib/saju/grade";
-import { gradeFillTarget, gradeLockedHeads, gradeTocAsk, gradeTocHeadline } from "@/lib/saju/grade-paywall";
+import { gradeFillTarget, gradeLockedHeads, gradePart2Asks, gradeTocAsk, gradeTocHeadline } from "@/lib/saju/grade-paywall";
 import { SAJU_GRADE_HIDDEN_COUPONS, SAJU_GRADE_PRICE, type GradeCouponKind } from "@/config/saju-grade-checkout";
 import { SAJU_GRADE_WEBTOON_REVIEWS } from "./SajuGradeWebtoonReviews";
 import { readGradeCoupon } from "@/lib/saju-grade/coupon-client";
@@ -235,6 +235,7 @@ export function SajuGradePay({ emailReady = false }: { emailReady?: boolean } = 
   const tossPay = !!snapshot?.liveReady && snapshot?.mode !== "manual" && (snapshot?.tossUi === "widget" || snapshot?.tossUi === "direct");
   const widgetPay = tossPay && snapshot?.tossUi === "widget";
   const tocHeadline = gradeTocHeadline(15);
+  const part2Asks = gradePart2Asks();
 
   async function payNow() {
     if (busy || !id) return;
@@ -339,8 +340,11 @@ export function SajuGradePay({ emailReady = false }: { emailReady?: boolean } = 
       <SajuGradeRevisitGift surface="pay" />
       {/* Screen 1 — 항목별 구성표 */}
       <section className={styles.card} aria-labelledby="pay-s1">
-        <h1 id="pay-s1" className={`font-myeongjo ${styles.heroTitle}`}>무료는 여기까지,<br />사주 등급은 여기부터</h1>
-        <p className={styles.heroSub}>{direct ? "무료 풀이에서 보이는 것과, 전체 풀이에서 보실 것" : displayName ? `${displayName}님이 지금까지 보신 것과, 이어서 열릴 것` : "지금까지 보신 것과, 이어서 열릴 것"}</p>
+        {/* W34(12/22 대장·페르소나 검토) — 「무료는 여기까지, 사주 등급은 여기부터」는 등급이 유료처럼 읽혔다(무료 결과 맨 위에 등급이 있다).
+            제목은 잠긴 2부 질문(유료 2부 장 제목 그대로 — grade-paywall.ts gradePart2Asks)을 앞세운다. */}
+        <h1 id="pay-s1" className={`font-myeongjo ${styles.heroTitle}`} data-pay-title>{part2Asks[0]}</h1>
+        <p className={`font-myeongjo ${styles.heroAsk}`}>{part2Asks[2]}</p>
+        <p className={styles.heroSub}>{direct ? "전체 풀이 2부에서 내 사주로 답해 드려요. 아래는 무료 풀이에서 보이는 것과 전체 풀이에서 보실 것이에요." : `전체 풀이 2부에서 ${displayName ? `${displayName}님` : "내"} 사주로 답해 드려요. 아래는 지금까지 보신 것과 이어서 열릴 것이에요.`}</p>
         <table className={styles.table}>
           <thead>
             <tr><th>항목</th><th>방금 본 무료</th><th className={styles.thAll}>전체 풀이</th></tr>
@@ -546,7 +550,7 @@ export function SajuGradePay({ emailReady = false }: { emailReady?: boolean } = 
 
       {/* 천기문 v9 결제 단계 그대로: 결제 버튼은 화면 맨 아래에 붙은 하나뿐(본문 안 버튼·요약 칸 없음). 쿠폰을 쓴 손님만 버튼 위에 할인 줄. */}
       <PayBar price={price} listPrice={listPrice} couponKind={couponKind} busy={busy} error={error} onPay={() => void payNow()}
-        easyLine={widgetPay}
+        easyLine={widgetPay ? "widget" : tossPay ? "direct" : false}
         pill={exit.phase === "mini" && exit.coupon ? <PayExitPill coupon={exit.coupon} onOpen={exit.open} /> : null} />
       {exit.phase === "sheet" && exit.coupon && (
         <PayExitSheet coupon={exit.coupon} applying={exit.applying} onClose={exit.close}
@@ -575,8 +579,9 @@ function ReviewSlide({ review }: { review: (typeof SAJU_GRADE_WEBTOON_REVIEWS)[n
 
 function PayBar({ price, listPrice, couponKind, busy, error, onPay, pill, easyLine = false }: {
   price: number; listPrice: number; couponKind: GradeCouponKind | null; busy: boolean; error: string; onPay: () => void; pill?: ReactNode;
-  /** W30 — 결제위젯 모드일 때만 버튼 바로 위에 「카카오페이·네이버페이·토스페이로 3초 결제」(운영 위젯에 켜진 수단만) */
-  easyLine?: boolean;
+  /** W30 — 결제위젯이면 버튼 바로 위에 「카카오페이·네이버페이·토스페이로 3초 결제」(운영 위젯에 켜진 수단만).
+   *  W34 — 자체창이면 「카카오페이·카드로 바로 결제」(운영 자체창 수단 확인 전이라 둘만, lib/toss/easy-pay.ts). */
+  easyLine?: "widget" | "direct" | false;
 }) {
   return (
     <div className={styles.payBar} data-grade-paybar>
@@ -588,7 +593,7 @@ function PayBar({ price, listPrice, couponKind, busy, error, onPay, pill, easyLi
         </div>
       )}
       {error && <p role="alert" className={styles.payErr}>{error}</p>}
-      {easyLine && <EasyPayLine tone="grade" />}
+      {easyLine && <EasyPayLine tone="grade" mode={easyLine} />}
       <button type="button" className={styles.payBtn} disabled={busy} onClick={onPay} data-grade-pay-btn>
         {busy ? "처리 중..." : `${won(price)} 결제하기`}
       </button>

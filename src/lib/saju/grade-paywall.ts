@@ -3,6 +3,7 @@
 // 약속은 전부 유료 15장(src/lib/saju-grade/paid/outline.ts)에 실제로 있는 장만 한다. 유료 생성 프롬프트·유료 장 제목은 이 파일과 무관하다.
 import { ELEMENT_META, type ElementKey } from "./result-view";
 import type { SajuGrade } from "./grade";
+import { GRADE_REPORT_OUTLINE } from "./grade-reading";
 
 /** 유료 결과지의 기준 해와 같은 규칙(src/lib/saju-grade/paid/facts.ts focusYear) — 한국 시각 11월부터는 다음 해. */
 export function gradeFocusYear(now = new Date()): number {
@@ -72,4 +73,18 @@ export function gradeLockedHeads(fillTarget: string): [string, string, string, s
     "남은 매듭 세 줄, 푸는 순서",
     fillTarget ? `${fillTarget} 기운을 어떻게 채우는지` : "부족한 기운을 어떻게 채우는지",
   ];
+}
+
+/** W34 — 2부(타이밍의 기술) 잠긴 질문 세 줄. 유료 2부 세 장 제목(GRADE_REPORT_OUTLINE) 그대로를 손님 질문 꼴로.
+ *  무료 결과 「타고난 잠재력」 점수판 바로 밑과 /pay 제목이 같은 말을 쓴다(목차는 4만 px 아래라 못 본다 — 12/22 페르소나 검토). */
+export function gradePart2Asks(focusYear = gradeFocusYear()): string[] {
+  return GRADE_REPORT_OUTLINE[1].solved.map((t) => gradeTocAsk(t, focusYear));
+}
+
+/** W34(12/22 형님 「내 인생이 왜 이렇게 애매하지?」) — 무료 결과 맨 위 한 줄 요약·잠금 칸 제목의 칸 말.
+ *  광고 「대부분 3~5등급」 = 나쁘진 않은데 안 풀리는 칸. 1~2등급은 「덜 풀린」, 6~7등급은 「막힌」으로 같은 틀을 쓴다. */
+export function gradeBand(tier: number): { band: "top" | "middle" | "low"; line: string; whyLabel: string; lock: string } {
+  if (tier <= 2) return { band: "top", line: "잘 받은 사주야. 근데 아직 덜 풀렸어.", whyLabel: "덜 풀린 이유는", lock: "왜 아직 덜 풀렸는지" };
+  if (tier <= 5) return { band: "middle", line: "나쁘진 않은데 안 풀리는 칸이야. 대부분 여기 있어.", whyLabel: "애매한 이유는", lock: `왜 ${tier}등급에 멈췄는지` };
+  return { band: "low", line: "지금은 아래 칸이야. 막힌 데만 풀면 올라가.", whyLabel: "막힌 이유는", lock: `왜 ${tier}등급에 멈췄는지` };
 }

@@ -58,20 +58,27 @@ function HeroSeal() {
   </span>;
 }
 
-/** 첫 화면 — 천기문 랜딩 첫 화면 순서(한자 로고 → 한 줄 → 희소성 질문 → 상위 % → 버튼). 4.2%는 그대로,
- *  제목은 「하늘이 선택한 / 사주를 찾습니다」(12/22 형님 — 「귀한」 빼고 「점지한」→「선택한」). */
+/** 첫 화면 — 천기문 랜딩 첫 화면 순서(한자 로고 → 한 줄 → 작은 줄 → 상위 % → 버튼)는 그대로, 말만 바꿨다.
+ *  W34(12/22 형님 「내 인생이 왜 이렇게 애매하지? 라는 사람들을 잡아야 돼」): 망한 것도 잘된 것도 아닌 「제자리」 장면 →
+ *  「거의 3~5등급에 몰려 있다」로 잇는다(광고 N2와 같은 숫자, 천기문 광고 「대부분 3~5등급」과 6글자 겹침은 피함). 4.2%는 그대로.
+ *  이전 제목은 「하늘이 선택한 / 사주를 찾습니다」(12/22 형님). */
+export const GRADE_HERO_COPY = {
+  title: ["망한 것도 아닌데", "왜 제자리일까"],
+  sub: "승진도 퇴사도 아니고, 돈은 버는데 안 남고.",
+} as const;
+
 export function SajuGradeHero({ onStart }: { onStart: () => void }) {
   return <header id="grade-hero" className={styles.hero}>
     <HeroVideo />
     <HeroSeal />
     <div className={styles.heroSpace} aria-hidden="true" />
     <div className={styles.heroCenter}>
-      <h1 className={`font-myeongjo ${styles.heroTitle}`}>하늘이 선택한<br />사주를 찾습니다</h1>
-      <p className={styles.heroSub}>내 사주는 몇 % 안에 들까요?</p>
+      <h1 className={`font-myeongjo ${styles.heroTitle}`}>{GRADE_HERO_COPY.title[0]}<br />{GRADE_HERO_COPY.title[1]}</h1>
+      <p className={styles.heroSub}>{GRADE_HERO_COPY.sub}</p>
     </div>
     <div className={styles.heroSpace} aria-hidden="true" />
     <div className={styles.heroCtaBlock}>
-      <p className={styles.heroRank}>전체 사주 중 상위 <strong>4.2%</strong> 안에 드는 사주가 나옵니다</p>
+      <p className={styles.heroRank}>이런 사주는 거의 <strong>3~5등급</strong>에 몰려 있어요<br />1등급은 상위 4.2%뿐</p>
       <button type="button" className={styles.cta} data-grade-hero-cta onClick={onStart}>
         내 사주 등급 바로 확인하기 <span aria-hidden="true">→</span>
       </button>
