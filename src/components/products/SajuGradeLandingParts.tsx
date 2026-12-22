@@ -28,17 +28,45 @@ function HeroVideo() {
     autoPlay muted loop playsInline preload="metadata" aria-hidden="true" className={styles.heroMedia} />;
 }
 
+/** 첫 화면 왼쪽 위 낙관(12/22 형님) — 천기문 도장(세로 네모 테두리)과 닮지 않게 붉은 인주 정사각 면에
+ *  흰 글씨를 파낸 전각(白文印)으로 찍는다. 2x2 배치로 오른줄 命·運, 왼줄 錄·印(넷째 칸은 인장에 흔히 넣는 「印」).
+ *  錄 한 글자를 세로로 늘인 3자 배치는 작게 보면 두 글자처럼 갈라져 보여서 뺐다.
+ *  가장자리·면이 살짝 닳은 느낌은 SVG 필터(잡음으로 가장자리 흔들기 + 군데군데 인주 빠짐)로 낸다 — 그림 파일 없음. */
+function HeroSeal() {
+  return <span className={styles.heroSeal} role="img" aria-label="명운록">
+    <svg viewBox="0 0 100 100" aria-hidden="true">
+      <defs>
+        <filter id="mr-hero-seal-worn" x="-6%" y="-6%" width="112%" height="112%">
+          <feTurbulence type="fractalNoise" baseFrequency="0.55" numOctaves="2" seed="11" result="edge" />
+          <feDisplacementMap in="SourceGraphic" in2="edge" scale="2.2" xChannelSelector="R" yChannelSelector="G" result="rough" />
+          <feTurbulence type="fractalNoise" baseFrequency="0.18" numOctaves="3" seed="4" result="spots" />
+          <feColorMatrix in="spots" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -16 12.3" result="wear" />
+          <feComposite in="rough" in2="wear" operator="in" />
+        </filter>
+      </defs>
+      <g filter="url(#mr-hero-seal-worn)">
+        <rect x="5" y="5" width="90" height="90" rx="3" fill="#B3261E" />
+        <g fill="#F7F2E7" textAnchor="middle" dominantBaseline="central"
+          style={{ fontFamily: "var(--font-serif-kr), 'Noto Serif KR', var(--font-myeongjo), serif", fontWeight: 700 }}>
+          <text x="70" y="30" fontSize="35">命</text>
+          <text x="70" y="70" fontSize="35">運</text>
+          <text x="30" y="30" fontSize="35">錄</text>
+          <text x="30" y="70" fontSize="35">印</text>
+        </g>
+      </g>
+    </svg>
+  </span>;
+}
+
 /** 첫 화면 — 천기문 랜딩 첫 화면 순서(한자 로고 → 한 줄 → 희소성 질문 → 상위 % → 버튼). 4.2%는 그대로,
- *  제목은 「귀한」을 뺐다(12/22 형님 「귀한 팔자」 말 틀기). */
+ *  제목은 「하늘이 선택한 / 사주를 찾습니다」(12/22 형님 — 「귀한」 빼고 「점지한」→「선택한」). */
 export function SajuGradeHero({ onStart }: { onStart: () => void }) {
   return <header id="grade-hero" className={styles.hero}>
     <HeroVideo />
-    <p className={`font-myeongjo ${styles.heroSeal}`} aria-label="명운록">
-      <span aria-hidden="true">命</span><span aria-hidden="true">運</span><span aria-hidden="true">錄</span>
-    </p>
+    <HeroSeal />
     <div className={styles.heroSpace} aria-hidden="true" />
     <div className={styles.heroCenter}>
-      <h1 className={`font-myeongjo ${styles.heroTitle}`}>하늘이 점지한<br />사주를 찾습니다</h1>
+      <h1 className={`font-myeongjo ${styles.heroTitle}`}>하늘이 선택한<br />사주를 찾습니다</h1>
       <p className={styles.heroSub}>내 사주는 몇 % 안에 들까요?</p>
     </div>
     <div className={styles.heroSpace} aria-hidden="true" />

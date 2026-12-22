@@ -84,8 +84,9 @@
 .heroMedia { position: absolute; z-index: -3; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 28%; }
 .hero::after { position: absolute; z-index: -1; inset: 0; content: ""; background: linear-gradient(180deg, rgba(var(--ink-rgb), .78), rgba(var(--ink-rgb), .64) 24%, rgba(var(--ink-rgb), .22) 40%, rgba(var(--ink-rgb), .48) 52%, rgba(var(--ink-rgb), .82) 65%, rgba(var(--ink-rgb), .94) 81%, var(--ink)); }
 .heroBrand { margin: 0; font-size: 15px; line-height: 1.6; letter-spacing: .35em; color: var(--hanji); opacity: .94; text-shadow: 0 2px 12px #000; }
-/* 첫 화면 한자 로고 — 천기문 랜딩의 도장 자리(2026-12-22). 글은 우리 이름(命運錄). */
-.heroSeal { position: absolute; top: 16px; left: 16px; display: flex; flex-direction: column; align-items: center; margin: 0; padding: 8px 9px 7px; border: 1.5px solid rgba(var(--hanji-rgb), .9); border-radius: 7px; background: rgba(var(--ink-rgb), .34); color: var(--hanji); font-size: 19px; font-weight: 700; line-height: 1.12; transform: rotate(-7deg); box-shadow: 0 4px 16px rgba(0,0,0,.45); text-shadow: 0 1px 6px #000; }
+/* 첫 화면 왼쪽 위 낙관 — 붉은 정사각 백문인(SajuGradeLandingParts HeroSeal). 천기문의 세로 테두리 도장과 다른 모양(12/22 형님). */
+.heroSeal { position: absolute; top: 16px; left: 16px; display: block; width: 58px; height: 58px; transform: rotate(-6deg); filter: drop-shadow(0 3px 10px rgba(0,0,0,.5)); }
+.heroSeal svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .heroCenter { text-align: center; }
 .heroTitle { margin-top: 0; font-size: clamp(31px, 9.2vw, 40px); font-weight: 700; line-height: 1.42; letter-spacing: -.02em; text-shadow: 0 3px 24px #000, 0 1px 2px #000; }
 .heroSub { margin-top: 16px; font-size: 15px; line-height: 1.7; letter-spacing: -.01em; color: #efe5d2; text-shadow: 0 2px 12px #000; }
