@@ -31,7 +31,8 @@ import { checkoutFailureCode, checkoutFailureMessage, checkoutFailUrl, isCheckou
 import { formatKRW } from "@/lib/utils";
 import { worldOfSlug } from "@/lib/world";
 
-type MethodId = "kakaopay" | "naverpay" | "tosspay" | "card";
+export type PayMethodId = "kakaopay" | "naverpay" | "tosspay" | "card";
+type MethodId = PayMethodId;
 
 const METHODS: {
   id: MethodId;
@@ -45,6 +46,21 @@ const METHODS: {
   { id: "tosspay", label: "토스페이", easyPay: "TOSSPAY", logo: { src: "/pay/tosspay.png", w: 78, h: 17 } },
   { id: "card", label: "카드 · 일반결제", easyPay: null, logo: null },
 ];
+
+/** 누른 수단 → 토스 자체창 `card` 옵션. 간편결제 셋은 그 회사 창을 바로(DIRECT), 카드는 통합결제창(DEFAULT). */
+export function easyPayCard(methodId: PayMethodId): { flowMode: "DIRECT"; easyPay: "KAKAOPAY" | "NAVERPAY" | "TOSSPAY" } | { flowMode: "DEFAULT" } {
+  const easyPay = METHODS.find((candidate) => candidate.id === methodId)?.easyPay;
+  return easyPay ? { flowMode: "DIRECT", easyPay } : { flowMode: "DEFAULT" };
+}
+
+/**
+ * W37(12/22 형님 「간편결제를 좀 더 크게」) — 자체창 큰 버튼 묶음을 쓰는 상품과 그 화면 결.
+ * 산군은 SangunPaymentActions(노랑·초록 두 칸) 그대로, 나머지 상품은 지금 동그라미 4줄 그대로.
+ */
+const EASYPAY_TONE_BY_SLUG: Record<string, EasyPayTone> = {
+  "guisin-saju": "ledger",
+  "saju-grade-wealth": "gradeDark",
+};
 
 type Props = {
   orderId: string;
@@ -77,6 +93,7 @@ export function PayMethods({
   const sdkRef = useRef<Promise<TossPaymentsPayment> | null>(null);
   const paymentLockRef = useRef(false);
   const referenceLayout = worldOfSlug(productSlug) === "sangun";
+  const bigTone = !referenceLayout && productSlug ? EASYPAY_TONE_BY_SLUG[productSlug] : undefined;
 
   // 대기 화면 테마용 slug — TossWidget 과 같은 약속(success 화면이 읽는다)
   useEffect(() => {
@@ -114,7 +131,7 @@ export function PayMethods({
     paymentLockRef.current = true;
     const paymentMethod = METHODS.find((candidate) => candidate.id === methodId) ?? METHODS[0];
     setMethod(paymentMethod.id);
-    if (referenceLayout) {
+    if (referenceLayout || bigTone) {
       safeCheckoutTrack(track, "checkout_method_select", { orderId, method: paymentMethod.id, checkout_mode: "direct" });
     }
     // 누른 사실 + 무엇으로 누르려 했는지 — 수단별로 어디서 돌아서는지 가르는 자
@@ -141,7 +158,7 @@ export function PayMethods({
         failUrl: checkoutFailUrl(origin, orderId, "direct"),
         customerEmail: customerEmail ?? undefined,
         customerMobilePhone: customerMobilePhone || undefined,
-        card: paymentMethod.easyPay ? { flowMode: "DIRECT", easyPay: paymentMethod.easyPay } : { flowMode: "DEFAULT" },
+        card: easyPayCard(paymentMethod.id),
       });
       // 모바일은 여기서 페이지가 넘어간다. PC 는 창이 닫히면 성공 URL 로 넘어간다.
     } catch (err) {
@@ -161,7 +178,7 @@ export function PayMethods({
 
   return (
     <div className="space-y-4">
-      {!referenceLayout && <fieldset>
+      {!referenceLayout && !bigTone && <fieldset>
         <legend className="mb-1 text-[15px] font-bold text-bone">결제수단</legend>
         <div className="divide-y divide-hairline">
           {METHODS.map((m) => (
@@ -194,6 +211,8 @@ export function PayMethods({
       <div>
         {referenceLayout ? (
           <SangunPaymentActions amount={amount} paying={paying} method={method} onPay={handlePay} />
+        ) : bigTone ? (
+          <EasyPayButtons tone={bigTone} amount={amount} paying={paying} method={method} onPay={handlePay} />
         ) : (
           <Button onClick={() => handlePay(method)} disabled={paying} size="lg" className="w-full">
             {paying ? "결제창 여는 중..." : (ctaLabel ?? "결제하기")}
@@ -274,8 +293,99 @@ export function SangunPaymentActions({ amount, paying, method, onPay }: {
   );
 }
 
-/** 일반 카드 아이콘 — 브랜드 로고가 아니다(레퍼런스와 같은 사각형 + 선 하나) */
-function CardIcon() {
+export type EasyPayTone = "grade" | "gradeDark" | "ledger";
+
+// 화면 결만 바꾼다. 카카오페이 노란 칸(#FEE500)은 어느 화면에서나 그대로 — 손님 대부분이 카카오톡 인앱에서 카카오페이로 낸다.
+const EASYPAY_TONES: Record<EasyPayTone, { font: string; radius: string; sub: string; ring: string; tossText: boolean }> = {
+  // 사주 등급 /pay — 밝은 한지(#F4EEE0). 아래 셋은 흰 칸 + 그 화면 카드 테(#D4C4AE).
+  // 토스페이 공식 로고(TossPay_Logo_Primary_White)는 흰 글자판이라 밝은 칸에서 안 보인다 → 글자 「토스페이」.
+  grade: { font: "font-sans-kr", radius: "rounded-xl", sub: "border-[#D4C4AE] bg-white text-[#1D1812] hover:border-[#D4C4AE] hover:bg-[#FBF8F1]", ring: "focus-visible:ring-[#1B64DA] focus-visible:ring-offset-[#F4EEE0]", tossText: true },
+  // 사주 등급 유료 결제 /unlock · 재물운 /checkout — 어두운 바탕 + 금 테(그 화면 하단 바 테 #66542E).
+  gradeDark: { font: "font-sans-kr", radius: "rounded-xl", sub: "border-[#66542E] bg-[#17130E] text-[#F7F2E7] hover:border-[#66542E] hover:bg-[#211B13]", ring: "focus-visible:ring-[#E5C16C] focus-visible:ring-offset-[#0D0B09]", tossText: false },
+  // 귀신사주 /checkout — 검정 장부: 먹 칸 + 주묵 테(귀신사주 --seal-deep #8E2F22), 글자 주묵 연한 빛(--seal-light #E7A394), 명조, 덜 둥글게.
+  ledger: { font: "font-myeongjo", radius: "rounded-md", sub: "border-[#8E2F22] bg-[#120D0B] text-[#E7A394] hover:border-[#B84333] hover:bg-[#1C1310]", ring: "focus-visible:ring-[#E7A394] focus-visible:ring-offset-black", tossText: false },
+};
+
+/**
+ * W37 — 자체창 큰 버튼 묶음. 맨 위 카카오페이 한 줄 꽉 차게(「34,900원 결제」), 그 아래 네이버페이·토스페이·카드 같은 폭 셋.
+ * 누르면 각자 그 회사 창을 바로 연다(easyPayCard). 검사·잠금·기록은 부르는 쪽(onPay)이 지금 하던 대로 한다.
+ * 산군 판(SangunPaymentActions)의 수단 목록·공식 로고·카드 아이콘·버튼을 그대로 쓴다 — 배치와 화면 결만 다르다.
+ */
+export function EasyPayButtons({ tone, amount, paying, method, onPay, disabled = false }: {
+  tone: EasyPayTone;
+  amount: number;
+  paying: boolean;
+  /** 지금 열고 있는 수단 — 그 버튼에만 「여는 중」을 쓴다 */
+  method: MethodId | null;
+  onPay: (methodId: MethodId) => void | Promise<void>;
+  /** 결제 전 확인(동의 등)이 덜 됐을 때 — 지금 버튼이 잠기던 조건 그대로 */
+  disabled?: boolean;
+}) {
+  const t = EASYPAY_TONES[tone];
+  const [kakao, ...rest] = METHODS;
+  const off = paying || disabled;
+  return (
+    <div className={`space-y-1.5 ${t.font}`} data-easypay-buttons={tone}>
+      <Button
+        type="button"
+        onClick={() => onPay(kakao.id)}
+        disabled={off}
+        data-payment-method={kakao.id}
+        aria-label={`${kakao.label}로 ${formatKRW(amount)} 결제하기`}
+        variant="outline"
+        className={`h-[56px] w-full justify-center gap-2.5 border-0 px-4 py-0 shadow-none transition-[filter] hover:border-0 hover:brightness-95 disabled:opacity-60 ${t.radius} ${t.font} ${t.ring}`}
+        style={{ background: "#FEE500", color: "#191919" }}
+      >
+        {paying && method === kakao.id ? (
+          <span className="text-[15px] font-bold">결제창 여는 중...</span>
+        ) : (
+          <>
+            {kakao.logo && <Image src={kakao.logo.src} alt="" width={kakao.logo.w} height={kakao.logo.h} className="shrink-0" />}
+            <span className="text-[17px] font-bold tabular-nums">{formatKRW(amount)} 결제</span>
+          </>
+        )}
+      </Button>
+      <div className="grid grid-cols-3 gap-2">
+        {rest.map((paymentMethod) => (
+          <Button
+            key={paymentMethod.id}
+            type="button"
+            onClick={() => onPay(paymentMethod.id)}
+            disabled={off}
+            data-payment-method={paymentMethod.id}
+            aria-label={`${paymentMethod.label}로 ${formatKRW(amount)} 결제하기`}
+            variant="outline"
+            className={`h-12 w-full min-w-0 justify-center gap-1.5 border px-2 py-0 shadow-none disabled:opacity-60 ${t.radius} ${t.font} ${t.sub} ${t.ring}`}
+          >
+            {paying && method === paymentMethod.id ? (
+              <span className="text-[12px] font-semibold">여는 중...</span>
+            ) : paymentMethod.id === "tosspay" && t.tossText ? (
+              <span className="text-[15px] font-bold" style={{ color: "#0064FF" }}>토스페이</span>
+            ) : paymentMethod.id === "tosspay" ? (
+              <Image src="/pay/tosspay.png" alt="" width={74} height={16} className="shrink-0" />
+            ) : paymentMethod.logo ? (
+              <Image src={paymentMethod.logo.src} alt="" width={60} height={20} className="shrink-0" />
+            ) : (
+              <><CardIcon plain /><span className="text-[14px] font-bold">카드</span></>
+            )}
+          </Button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** 일반 카드 아이콘 — 브랜드 로고가 아니다(레퍼런스와 같은 사각형 + 선 하나).
+ *  plain = 흰 칸 없이 선만, 글자색 그대로(W37 큰 버튼 묶음 — 어두운 칸에서 흰 칸이 카카오페이보다 튀지 않게). */
+function CardIcon({ plain = false }: { plain?: boolean }) {
+  if (plain) {
+    return (
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true" className="shrink-0">
+        <rect x="2" y="5" width="20" height="14" rx="2" />
+        <line x1="2" y1="10" x2="22" y2="10" />
+      </svg>
+    );
+  }
   return (
     <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-white">
       <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#191919" strokeWidth="2" aria-hidden="true">
