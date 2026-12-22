@@ -4,6 +4,12 @@ export const SAJU_GRADE_PRICE = 34_900;
 export const SAJU_GRADE_COUPON_CODE = "MYEONGUNROK10000";
 export const SAJU_GRADE_COUPON_DISCOUNT = 10_000;
 export const SAJU_GRADE_COUPON_PRICE = SAJU_GRADE_PRICE - SAJU_GRADE_COUPON_DISCOUNT;
+// 쿠폰 화면 스위치 — 코드 상수(env 아님). 2026-12-22 형님 「따라해」: 천기문 사주 등급(v9) 실측엔
+// 랜딩 쿠폰 창·하단 결제 바가 없고, 무료 결과·결제 단계에 쿠폰·할인·지운 값이 없다(34,900원 하나).
+// false = 랜딩 쿠폰 창 자동 뜸·하단 「바로 결제하기」 바를 그리지 않고, /pay 「정상가」 줄은 실제 할인이 있을 때만 그린다.
+// 서버 쿠폰 발급·검증, 주문·결제 금액, 구매 신호는 그대로 둔다 — 이미 받은 쿠폰 토큰은 계속 24,900원으로 통한다.
+// 되돌리려면 true 한 줄.
+export const SAJU_GRADE_COUPON_UI = false;
 export const CHECKOUT_MODE: "manual" | "live" = "manual";
 export function gradeCheckoutMode(): "manual" | "live" {
   const mode = process.env.SAJU_GRADE_CHECKOUT_MODE;

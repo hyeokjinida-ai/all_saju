@@ -6,7 +6,7 @@ import type { TossPaymentsWidgets } from "@tosspayments/tosspayments-sdk";
 import type { GradeResultInput } from "@/lib/saju-grade/schema";
 import type { SajuGrade } from "@/lib/saju/grade";
 import { gradeFillTarget, gradeLockedHeads, gradeTocAsk, gradeTocHeadline } from "@/lib/saju/grade-paywall";
-import { SAJU_GRADE_PRICE } from "@/config/saju-grade-checkout";
+import { SAJU_GRADE_COUPON_UI, SAJU_GRADE_PRICE } from "@/config/saju-grade-checkout";
 import { SAJU_GRADE_WEBTOON_REVIEWS } from "./SajuGradeWebtoonReviews";
 import { readGradeCoupon } from "@/lib/saju-grade/coupon-client";
 import { track } from "@/lib/analytics";
@@ -506,7 +506,8 @@ export function SajuGradePay({ emailReady = false }: { emailReady?: boolean } = 
       <section className={styles.card} aria-label="주문 금액">
         <h2 className={styles.summaryTitle}>사주 등급 전체 풀이</h2>
         <p className={styles.summarySub}>{tocHeadline}</p>
-        <div className={styles.summaryRow}><span>정상가</span><span className={styles.summaryRegular}>{won(listPrice)}</span></div>
+        {/* 쿠폰 화면이 꺼지면(천기문 v9) 할인이 없는 손님에겐 「정상가」 줄을 안 그린다. 이미 받은 쿠폰 토큰이면 그대로 보인다. */}
+        {(SAJU_GRADE_COUPON_UI || listPrice > price) && <div className={styles.summaryRow}><span>정상가</span><span className={styles.summaryRegular}>{won(listPrice)}</span></div>}
         <div className={styles.summaryRow}><span>결제 금액</span><strong className={styles.summaryPrice}>{won(price)}</strong></div>
       </section>
       <PayBar price={price} busy={busy} onPay={() => void payNow()} />

@@ -80,7 +80,9 @@
 /* Only this funnel uses the wider report sheet; intro/form end at the first viewport. */
 :global(body):has(.page[data-grade-phase]) > :global(.max-w-md) { max-width: 560px; }
 :global(body):has(.page[data-grade-phase="intro"], .page[data-grade-phase="form"]) > :global(.max-w-md) > :global(footer) { display: none; }
-.hero { position: relative; isolation: isolate; display: flex; min-height: 100svh; flex-direction: column; overflow: hidden; padding: 30px 24px calc(132px + env(safe-area-inset-bottom, 0px)); text-align: center; color: var(--hanji); }
+.hero { position: relative; isolation: isolate; display: flex; min-height: 100svh; flex-direction: column; overflow: hidden; padding: 30px 24px calc(28px + env(safe-area-inset-bottom, 0px)); text-align: center; color: var(--hanji); }
+/* 아래 여백 132px 은 하단 「바로 결제」 바(.directBar) 자리다 — 바가 떠 있을 때만 둔다(SAJU_GRADE_COUPON_UI 꺼지면 바가 없다, 2026-12-22). */
+:global(body:has([data-saju-direct-bar])) .hero { padding-bottom: calc(132px + env(safe-area-inset-bottom, 0px)); }
 .heroMedia { position: absolute; z-index: -3; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 28%; }
 .hero::after { position: absolute; z-index: -1; inset: 0; content: ""; background: linear-gradient(180deg, rgba(var(--ink-rgb), .78), rgba(var(--ink-rgb), .64) 24%, rgba(var(--ink-rgb), .22) 40%, rgba(var(--ink-rgb), .48) 52%, rgba(var(--ink-rgb), .82) 65%, rgba(var(--ink-rgb), .94) 81%, var(--ink)); }
 .heroBrand { margin: 0; font-size: 15px; line-height: 1.6; letter-spacing: .35em; color: var(--hanji); opacity: .94; text-shadow: 0 2px 12px #000; }
@@ -318,7 +320,8 @@
 /* 하단 「바로 결제」 바(.directBar)는 높이 114px + 안전 영역이다. 히어로 아래 여백을 바보다 12px 크게 둬서
    버튼·캡션이 바 밑으로 들어가지 않게 한다(예전 110px은 바보다 작아 캡션이 가렸다 — W11 점검). */
 @media (max-height: 740px) {
-  .hero { padding-top: 22px; padding-bottom: calc(126px + env(safe-area-inset-bottom, 0px)); }
+  .hero { padding-top: 22px; }
+  :global(body:has([data-saju-direct-bar])) .hero { padding-bottom: calc(126px + env(safe-area-inset-bottom, 0px)); }
   .heroSpace { min-height: 36px; }
   .heroTitle { font-size: 30px; }
   .heroHook { font-size: 24px; }
@@ -779,7 +782,8 @@
 .liveRare { color: var(--seal-light); }
 .liveCommon { color: var(--bone-faint); }
 .liveNow { display: inline-flex; flex-shrink: 0; align-items: center; gap: 4px; color: var(--bone-faint); font-size: 10.5px; }
-.landFoot { padding: 22px 20px calc(118px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid rgba(var(--gold-rgb), .18); color: var(--bone-faint); font-size: 11px; line-height: 1.7; text-align: center; }
+.landFoot { padding: 22px 20px calc(28px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid rgba(var(--gold-rgb), .18); color: var(--bone-faint); font-size: 11px; line-height: 1.7; text-align: center; }
+:global(body:has([data-saju-direct-bar])) .landFoot { padding-bottom: calc(118px + env(safe-area-inset-bottom, 0px)); }
 .landFootCopy { color: var(--grade-gold); letter-spacing: .04em; }
 .landFootInfo { margin-top: 10px; }
 .landFootInfo summary { display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; border: 1px solid rgba(var(--gold-rgb), .3); border-radius: 999px; color: var(--bone-soft); list-style: none; cursor: pointer; }
