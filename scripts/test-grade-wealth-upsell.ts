@@ -522,11 +522,20 @@ async function main() {
   const midAt = gradeHtml.indexOf('data-wealth-upsell="grade-result-mid"');
   check("W29 가운데 카드: 5장 뒤 · 6장 앞에 1개(mid)", ch5At > 0 && midAt > ch5At && midAt < ch6At &&
     (gradeHtml.match(/data-wealth-upsell="grade-result-mid"/g) ?? []).length === 1 && gradeHtml.includes('data-wealth-variant="mid"'), { ch5At, midAt, ch6At });
-  const { gradeMoneyYear } = await import("../src/lib/saju-grade/paid/money-year");
+  const { gradeLeakYears, gradeMoneyYear } = await import("../src/lib/saju-grade/paid/money-year");
   const moneyYear = gradeMoneyYear(gradeFixture);
+  const leakYears = gradeLeakYears(gradeFixture);
   const gradePlain = gradeHtml.replace(/<[^>]+>/g, "");
-  check("W29 첫 줄: 4장 「돈이 크게 붙는 해」(저장값)로 시작 — 두 카드 모두", moneyYear != null && (gradeHtml.match(/data-wealth-hook="year"/g) ?? []).length === 2 &&
-    gradePlain.includes(`4장에서 ${moneyYear}년에 돈이 크게 붙는다 했지.`) && gradePlain.includes(`${moneyYear}년에 돈 붙는 건 방금 봤지.`), { moneyYear });
+  const ch5Line = (gradeFixture.parts as { chapters: { no: number; one_line: string }[] }[]).flatMap((p) => p.chapters).find((c) => c.no === 5)!.one_line;
+  check("W29 끝 카드 첫 줄: 4장 「돈이 크게 붙는 해」(저장값)", moneyYear != null && (gradeHtml.match(/data-wealth-hook="year"/g) ?? []).length === 1 &&
+    gradePlain.includes(`4장에서 ${moneyYear}년에 돈이 크게 붙는다 했지.`), { moneyYear });
+  // 12/22 대장: 5장 바로 뒤 카드가 4장 「붙는 해」를 말하면, 바로 위 5장이 같은 해를 「새는 해」로 말할 때 헷갈린다 → 5장 새는 해를 받는다
+  const midText = gradeHtml.slice(midAt, gradeHtml.indexOf("</section>", midAt)).replace(/<[^>]+>/g, "");
+  check("W29 가운데 카드 첫 줄: 5장 「새는 해」(5장 한 줄 결론의 해) · 「붙는」 말 없음", leakYears.length > 0 && leakYears.every((y) => ch5Line.includes(`${y}년`)) &&
+    midText.includes(`${leakYears.map((y) => `${y}년`).join("·")}, 새는 해는 방금 봤지.`) && !midText.includes("붙는") && gradeHtml.includes('data-wealth-hook="leak"'),
+    { leakYears, ch5Line, mid: midText.slice(0, 90) });
+  const { wealthUpsellBubble } = await import("../src/lib/saju/wealth-upsell-copy");
+  check("W29 가운데 카드: 5장에 해가 없으면 숫자 없이 「새는 해는 방금 봤지.」", wealthUpsellBubble({ placement: "grade-result-mid", variant: "mid", hook: { year: 2030, leakYears: [] } })[0] === "새는 해는 방금 봤지.");
   const peeks = [...gradeHtml.matchAll(/data-wealth-peek[^>]*>(?:<mark[^>]*>)?([^<]+)</g)].map((m) => m[1]);
   check("W29 미리보기 1부 한 줄 = 재물운 결과지 1부 한 줄 결론(같은 글) · 두 카드", peeks.length === 2 && peeks.every((p) => p === oneLiners[0]), { peeks, first: oneLiners[0] });
   const blurs = [...gradeHtml.matchAll(/data-wealth-blur[^>]*>([^<]+)</g)].map((m) => m[1]);

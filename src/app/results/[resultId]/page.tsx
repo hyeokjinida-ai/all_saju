@@ -34,7 +34,7 @@ import { WealthUpsellCard } from "@/components/products/WealthUpsellCard";
 import { WealthResultScreen } from "@/components/saju/WealthResultScreen";
 import { WEALTH_RESULT_SLUG } from "@/lib/saju/wealth-result";
 import { wealthTeaserFor } from "@/lib/saju/wealth-teaser";
-import { gradeMoneyYear } from "@/lib/saju-grade/paid/money-year";
+import { gradeLeakYears, gradeMoneyYear } from "@/lib/saju-grade/paid/money-year";
 
 export const metadata = { title: "결과지" };
 
@@ -94,8 +94,8 @@ export default async function ResultPage({
             timeUnknown: gradeInput.time_unknown, gender: gradeInput.gender as "male" | "female", calendar: gradeInput.calendar as "solar" | "lunar" }}
           email={(order as { guest_email?: string | null }).guest_email ?? memberEmail}
           member={!!ownerId}
-          // W29 첫 줄 = 이 손님 4장 「돈이 크게 붙는 해」 · 미리보기 = 저장된 원국으로 만든 재물운 1부 한 줄(결제 뒤 같은 글). 5장 뒤 가운데 카드도 이 값을 그대로 쓴다.
-          hook={{ year: gradeMoneyYear(grade), typeName: grade.summary.typeName }}
+          // W29 첫 줄 = 끝 카드는 4장 「돈이 크게 붙는 해」, 5장 뒤 가운데 카드는 5장 「새는 해」 · 미리보기 = 저장된 원국으로 만든 재물운 1부 한 줄(결제 뒤 같은 글). 5장 뒤 가운데 카드도 이 값을 그대로 쓴다.
+          hook={{ year: gradeMoneyYear(grade), typeName: grade.summary.typeName, leakYears: gradeLeakYears(grade) }}
           teaser={wealthTeaserFor(gradeInput, (result as { raw_analysis?: unknown }).raw_analysis, result.myeongsik)}
           placement="grade-result-end"
         />

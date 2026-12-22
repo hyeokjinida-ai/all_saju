@@ -18,6 +18,8 @@ export type WealthUpsellHook = {
   year?: number | null;
   /** 사주 등급 유형 이름(예: 자산가형) */
   typeName?: string | null;
+  /** 사주 등급 5장 「새는 해」 — 가운데 카드(5장 바로 뒤) 첫 줄이 받는다. 없으면 숫자 없이 */
+  leakYears?: number[] | null;
 };
 
 /** 잠긴 미리보기에 펼쳐 둘 재물운 1부 한 줄 결론(결제하면 결과지 첫 형광펜으로 그대로 나온다). 없으면 1부도 잠근다. */
@@ -31,8 +33,10 @@ export function wealthUpsellBubble(opts: { placement: string; variant: WealthUps
     return ["15장은 지금 쓰는 중이야. 하나만 더 말해 둘게.", `앞으로 ${TWELVE}, 돈이 ${MONTH} 들어오고 ${MONTH} 새는지는 재물운에서 짚어 줘.`];
   }
   if (opts.variant === "mid") {
+    // 바로 위 5장(조심할 해)을 받는다 — 4장 「붙는 해」를 여기 쓰면 5장이 같은 해를 새는 해로 말할 때 손님이 헷갈린다(12/22 대장).
+    const leak = (opts.hook?.leakYears ?? []).filter((y) => Number.isFinite(y)).map((y) => `${y}년`).join("·");
     return [
-      year ? `${year}년에 돈 붙는 건 방금 봤지.` : "돈 들어오는 해는 방금 봤지.",
+      leak ? `${leak}, 새는 해는 방금 봤지.` : "새는 해는 방금 봤지.",
       `근데 앞으로 ${TWELVE}, ${MONTH} 들어오고 ${MONTH} 새는지는 아직이야.`,
     ];
   }

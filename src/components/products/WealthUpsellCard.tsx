@@ -54,12 +54,11 @@ export type WealthUpsellCardProps = {
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const won = (n: number) => `${n.toLocaleString("ko-KR")}원`;
 
-/** 말풍선 안 해 숫자만 굵게 — 훑어 내려도 「내 해」가 걸리게 */
-function withYear(line: string, year: number | null | undefined) {
-  const key = year ? `${year}년` : "";
-  if (!key || !line.includes(key)) return line;
-  const [pre, ...rest] = line.split(key);
-  return <>{pre}<strong className={styles.key}>{key}</strong>{rest.join(key)}</>;
+/** 말풍선 안 해 숫자(○○○○년)만 굵게 — 훑어 내려도 「내 해」가 걸리게 */
+function withYear(line: string) {
+  const parts = line.split(/(20\d{2}년)/);
+  if (parts.length === 1) return line;
+  return <>{parts.map((p, i) => (i % 2 ? <strong key={i} className={styles.key}>{p}</strong> : <Fragment key={i}>{p}</Fragment>))}</>;
 }
 
 export function WealthUpsellCard({
@@ -74,7 +73,8 @@ export function WealthUpsellCard({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const viewed = useRef(false);
-  const hooked = hook?.year ? "year" : hook?.typeName ? "type" : "none";
+  // 첫 줄에 들어간 손님 값 — 가운데 카드는 5장 새는 해(leak), 끝 카드는 4장 붙는 해(year)
+  const hooked = variant === "mid" ? (hook?.leakYears?.length ? "leak" : "none") : hook?.year ? "year" : hook?.typeName ? "type" : "none";
   const peek = teaser?.first ? 1 : 0;
 
   useEffect(() => {
@@ -175,7 +175,7 @@ export function WealthUpsellCard({
     <section className={`${styles.wrap} ${mid ? styles.wrapMid : ""}`} aria-label="재물운 사주 이어서 보기" data-wealth-upsell={placement} data-wealth-variant={variant}>
       <p className={`${styles.serif} ${styles.eyebrow}`}>{mid ? "— 잠 깐 · 財 運 —" : "— 次 章 · 財 運 —"}</p>
       <p className={styles.bubble} data-wealth-hook={hooked}>
-        {withYear(line1, hook?.year)}
+        {withYear(line1)}
         <br />
         {line2}
       </p>

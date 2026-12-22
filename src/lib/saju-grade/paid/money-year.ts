@@ -24,3 +24,14 @@ export function gradeMoneyYear(result: GradePaidResult, now = new Date()): numbe
   }
   return pick(yearsIn(result.skim.find((s) => s.no === 4)?.text));
 }
+
+/**
+ * 사주 등급 5장 「새는 해」(W29 가운데 카드 첫 줄) — 카드 바로 위에 보이는 5장 한 줄 결론에 적힌 해를 그대로 받는다
+ * (없으면 바쁘면 여기만 5장 줄). 최대 둘, 해 순서. 해가 없으면 [](5장이 습관으로 쓰인 경우 — 카드는 숫자 없이).
+ */
+export function gradeLeakYears(result: GradePaidResult): number[] {
+  const ch5 = result.parts.flatMap((p) => p.chapters).find((c) => c.no === 5);
+  const fromLine = ch5 && !ch5.pending ? yearsIn(ch5.one_line) : [];
+  const years = fromLine.length ? fromLine : yearsIn(result.skim.find((s) => s.no === 5)?.text);
+  return [...new Set(years)].sort((a, b) => a - b).slice(0, 2);
+}
