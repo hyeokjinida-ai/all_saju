@@ -2,23 +2,45 @@
 /* 좌우 여백은 넣는 화면이 준다(결제 완료 화면 .page 20px · 결과지 섹션 20px) — 카드가 겹여백으로 좁아지지 않게 */
 .wrap { margin-top: 30px; padding: 28px 0 30px; border-top: 1px solid #241F1A; background: transparent; color: #F6EDD9; text-align: center; word-break: keep-all; overflow-wrap: anywhere; font-family: "Pretendard Variable", Pretendard, "Noto Sans KR", sans-serif; }
 .wrap * { box-sizing: border-box; }
+/* 결과지 가운데(5장 뒤) — 장과 장 사이라 위아래 여백만 */
+.wrapMid { margin-top: 0; padding: 30px 0 34px; border-top: 0; }
 .serif { font-family: var(--font-myeongjo), "Noto Serif KR", "Nanum Myeongjo", serif; }
 .eyebrow { font-size: 11px; letter-spacing: .22em; color: #D4A037; }
-.bubble { position: relative; margin: 14px auto 0; max-width: 310px; padding: 12px 16px; border: 1.5px solid #1A1410; border-radius: 17px; background: #FFFDF7; color: #111111; font-size: 15.5px; line-height: 1.5; font-weight: 700; box-shadow: 0 3px 10px rgba(15, 11, 9, .3); }
+.bubble { position: relative; margin: 14px auto 0; max-width: 330px; padding: 12px 16px; border: 1.5px solid #1A1410; border-radius: 17px; background: #FFFDF7; color: #111111; font-size: 15px; line-height: 1.55; font-weight: 700; box-shadow: 0 3px 10px rgba(15, 11, 9, .3); }
 .bubble::after { content: ""; position: absolute; left: 50%; bottom: -9px; width: 14px; height: 14px; transform: translateX(-50%) rotate(45deg); border-right: 1.5px solid #1A1410; border-bottom: 1.5px solid #1A1410; background: #FFFDF7; }
-.body { margin: 18px auto 0; max-width: 330px; font-size: 13px; line-height: 1.65; color: #C9BFA9; }
-.bullets { margin: 14px auto 0; max-width: 300px; padding: 0; list-style: none; text-align: left; }
-.bullets li { display: flex; gap: 8px; padding: 3px 0; font-size: 12.5px; line-height: 1.55; color: #F6EDD9; }
-.bullets li::before { content: "✓"; font-weight: 700; color: #F5C76B; }
-.card { margin-top: 18px; padding: 20px 18px; border: 1px solid #A9873C; border-radius: 10px; background: linear-gradient(180deg, #F8EBC4, #EED690 55%, #E0BE6E); color: #2A2219; }
+.key { color: #9E3B2E; font-weight: 900; }
+
+/* 숫자 칸 셋 — 훑어 내려도 걸리게 */
+.tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 22px 0 0; }
+.tile { padding: 10px 4px 9px; border: 1px solid #3a3226; border-radius: 10px; background: #1B1712; }
+.tile b { display: block; font-size: 20px; line-height: 1.2; font-weight: 700; color: #F5C76B; }
+.tile span { display: block; margin-top: 3px; font-size: 11px; line-height: 1.4; color: #C9BFA9; }
+
+.card { margin-top: 16px; padding: 20px 16px; border: 1px solid #A9873C; border-radius: 10px; background: linear-gradient(180deg, #F8EBC4, #EED690 55%, #E0BE6E); color: #2A2219; }
 .seal { display: inline-flex; align-items: center; justify-content: center; width: 42px; height: 42px; border: 1.5px solid #9E3B2E; border-radius: 4px; font-size: 24px; font-weight: 900; color: #9E3B2E; }
 .name { margin-top: 8px; font-size: 21px; font-weight: 700; }
 .meta { margin-top: 2px; font-size: 11px; font-weight: 700; color: #64543E; }
 .price { margin-top: 6px; font-size: 30px; font-weight: 900; }
-.desc { margin: 6px auto 0; max-width: 280px; font-size: 11.5px; line-height: 1.5; font-weight: 500; color: #64543E; }
-.toc { margin: 14px 0 0; padding: 10px 12px; list-style: none; border-radius: 9px; background: rgba(255, 253, 247, .55); text-align: left; display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; }
-.toc li { font-size: 11px; line-height: 1.45; color: #2A2219; }
-.toc b { margin-right: 4px; color: #9E3B2E; }
+.star { margin: 6px auto 0; font-size: 12px; line-height: 1.5; font-weight: 800; color: #9E3B2E; }
+
+/* 잠긴 미리보기 — 무료 결과지 잠긴 넷(번호 · 제목/한 줄 · 잠금 딱지)과 같은 결 */
+.locks { margin: 14px 0 0; padding: 4px 12px; list-style: none; border-radius: 9px; background: rgba(255, 253, 247, .62); text-align: left; }
+.lockRow { display: flex; align-items: flex-start; gap: 10px; padding: 9px 0; }
+.lockRow + .lockRow { border-top: 1px solid rgba(169, 135, 60, .35); }
+.lockNo { flex-shrink: 0; min-width: 30px; font-size: 13px; line-height: 1.5; font-weight: 700; color: #9E3B2E; }
+.lockBody { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.lockTitle { font-size: 13px; line-height: 1.5; font-weight: 800; color: #2A2219; }
+.lockOpen { font-size: 13px; line-height: 1.65; font-weight: 700; color: #2A2219; }
+.ink { background: linear-gradient(rgba(158, 59, 46, .2), rgba(158, 59, 46, .2)) no-repeat; color: inherit; padding: 0 .15em; border-radius: 2px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.lockBlur { font-size: 12.5px; line-height: 1.6; color: #2A2219; filter: blur(4px); user-select: none; -webkit-user-select: none; pointer-events: none; }
+.stateOpen, .stateLock { flex-shrink: 0; margin-top: 1px; padding: 2px 8px; border-radius: 999px; font-size: 10.5px; font-weight: 700; line-height: 1.6; white-space: nowrap; }
+.stateOpen { background: #2f6b4a; color: #FFFDF7; }
+.stateLock { background: #9E3B2E; color: #FFFDF7; }
+
+.midPrice { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-top: 14px; padding: 0 4px; }
+.midPrice span { font-size: 15px; font-weight: 700; }
+.midPrice b { font-size: 24px; font-weight: 900; }
+
 .label { display: block; margin-top: 14px; text-align: left; font-size: 12px; font-weight: 700; color: #2A2219; }
 .input { display: block; width: 100%; height: 46px; margin-top: 6px; padding: 10px 12px; border: 1px solid #A9873C; border-radius: 8px; background: #FFFDF7; color: #111111; font-size: 16px; }
 .input:focus-visible { outline: 2px solid #2A2219; outline-offset: 2px; }
@@ -28,3 +50,4 @@
 .cta:focus-visible { outline: 2px solid #2A2219; outline-offset: 3px; }
 .error { margin-top: 10px; font-size: 12px; line-height: 1.6; font-weight: 700; color: #9E3B2E; }
 .note { margin-top: 12px; font-size: 10.5px; color: #8A7C66; }
+.srOnly { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }

@@ -17,6 +17,7 @@ import { buildGradePromises, type GradePromise } from "@/lib/saju-grade/paid/pro
 import { gradeTotalPotential } from "@/lib/saju/grade-potential";
 import type { Bubble, GradeCard, GradeChapter, GradeExtra, GradePaidResult as Result, GradeTodo } from "@/lib/saju-grade/paid/types";
 import { GradeSaveLink } from "./GradeSaveLink";
+import { GradeMidUpsell, MID_UPSELL_AFTER_CHAPTER } from "./GradeMidUpsell";
 
 const C = {
   ink: "#0F0F12", hanji: "#EFE7D6", card: "#F6EDD9", stroke: "#D5AC91", inset: "#EFE6D3",
@@ -631,7 +632,8 @@ export function GradePaidResult({ result, upsell, free }: { result: Result; upse
       </nav>
 
       {/* ── 1~15장 ── */}
-      {result.parts.map((p) => p.chapters.map((c) => <ChapterView key={c.no} ch={c} partTitle={p.title} guestName={name} dosa={dosa} />))}
+      {result.parts.map((p) => p.chapters.flatMap((c) => [<ChapterView key={c.no} ch={c} partTitle={p.title} guestName={name} dosa={dosa} />,
+        ...(c.no === MID_UPSELL_AFTER_CHAPTER ? [<GradeMidUpsell key="mid-upsell" upsell={upsell} />] : [])]))}
 
       {/* ── 도사의 편지 ── */}
       <section id="letter" data-letter style={{ paddingTop: 30 }}>
