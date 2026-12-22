@@ -101,3 +101,5 @@
 .method_card { color: #1D1812; }
 .widgetBox { margin-top: 16px; padding-top: 14px; border-top: 1px dashed #E7DCC6; }
 .widgetLabel { margin: 0 0 8px; font-size: 12px; font-weight: 700; color: #6B6152; }
+/* W30 — 토스 결제면 우리 수단 칸 없이 위젯만: 제목 「결제수단」 바로 아래, 점선·작은 제목 없이 */
+.widgetOnly { margin-top: 8px; }

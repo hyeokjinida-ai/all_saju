@@ -67,8 +67,8 @@ try {
     const methods = page.locator("#saju-grade-payment-methods iframe");
     try { await methods.waitFor({ timeout: 45000 });
       await page.getByRole("checkbox").first().check();
-      await page.getByRole("button", { name: "카드결제로 주문하기" }).waitFor({ state: "visible" });
-      await page.waitForFunction(() => !Array.from(document.querySelectorAll("button")).find(b => b.textContent.includes("카드결제로 주문하기"))?.disabled, null, { timeout: 45000 });
+      await page.getByRole("button", { name: "결제하기", exact: true }).waitFor({ state: "visible" });
+      await page.waitForFunction(() => !Array.from(document.querySelectorAll("button")).find(b => b.textContent.trim() === "결제하기")?.disabled, null, { timeout: 45000 });
       widget = true;
       await page.locator("#saju-grade-payment-methods").scrollIntoViewIfNeeded(); await shot("widget");
       const methodFrame = page.frameLocator("#saju-grade-payment-methods iframe");
@@ -79,7 +79,7 @@ try {
       await writeFile(`${output}/prod_widget_frames.json`, JSON.stringify(await Promise.all(page.frames().map(async f => ({ url: f.url().split(/[?#]/)[0], text: (await f.locator("body").innerText().catch(() => "")).slice(0, 2500) }))), null, 2));
       await shot("card_selection");
       const popup = page.waitForEvent("popup", { timeout: 12000 }).catch(() => null);
-      await page.getByRole("button", { name: "카드결제로 주문하기" }).click();
+      await page.getByRole("button", { name: "결제하기", exact: true }).click();
       const paymentPage = await popup;
       if (paymentPage) {
         await paymentPage.waitForLoadState("domcontentloaded");

@@ -128,7 +128,7 @@ export function SajuGradeCheckout({ remote = false }: { remote?: boolean }) {
 
   async function payCard(resultId: string, order: NonNullable<Snapshot["order"]>) {
     try { localStorage.setItem("saju-grade-latest", resultId); } catch {
-      throw new Error("카드결제 후 주문을 복구하려면 브라우저 저장소를 허용해 주세요.");
+      throw new Error("결제 후 주문을 복구하려면 브라우저 저장소를 허용해 주세요.");
     }
     const urls = {
       orderId: order.id, orderName: "명운록 사주 등급 전체 풀이",
@@ -240,7 +240,7 @@ export function SajuGradeCheckout({ remote = false }: { remote?: boolean }) {
           }
           setMoving(false);
         }
-        if (query.get("tossFailed")) setError("카드결제가 취소되었거나 승인되지 않았어요. 다시 시도할 수 있습니다.");
+        if (query.get("tossFailed")) setError("결제가 취소되었거나 승인되지 않았어요. 다시 시도할 수 있습니다.");
       }).catch(err => { setMoving(false); setError(err.message); });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -316,6 +316,11 @@ export function SajuGradeCheckout({ remote = false }: { remote?: boolean }) {
   const paid = order?.status === "paid";
   const reported = order?.status === "deposit_reported";
   const live = snapshot?.mode === "live";
+  // W30 — 결제위젯이면 카카오페이·네이버페이·토스페이도 되므로 「카드결제」라 부르지 않는다(버튼 위 간편결제 줄과 맞춘다).
+  //   자체창(direct)은 카드 창만 바로 열어서 「카드결제」 그대로. 무통장은 손대지 않는다.
+  const cardOnly = live && snapshot?.tossUi === "direct";
+  const payWord = cardOnly ? "카드결제" : "결제";
+  const tossPaid = cardOnly ? "카드결제" : "토스페이먼츠 결제";
   const price = snapshot?.price ?? (coupon ? coupon.amount : SAJU_GRADE_PRICE);
   const listPrice = snapshot?.listPrice ?? SAJU_GRADE_PRICE;
   const couponApplied = snapshot?.couponApplied ?? !!coupon;
@@ -333,12 +338,12 @@ export function SajuGradeCheckout({ remote = false }: { remote?: boolean }) {
     {error && <p role="alert" className={styles.error}>{error}</p>}
     {!snapshot || moving ? <div className={styles.card}>
       <h1 className={styles.title}>{error ? "결제 정보를 확인해 주세요" : "불러오고 있어요"}</h1>
-      {confirming && <p className={styles.lead}>카드결제 승인을 확인하고 있어요…</p>}
+      {confirming && <p className={styles.lead}>{payWord} 승인을 확인하고 있어요…</p>}
       <Link href="/products/saju-grade" className={`${styles.button} mt-6`}>사주 등급으로 돌아가기</Link>
     </div> : birthStage && order ? <>
       <span className={styles.status}>결제 완료 · 생년월일 입력 대기</span>
       <h1 className={`font-myeongjo ${styles.title}`}>결제가 끝났어요.<br />이제 생년월일시만</h1>
-      <p className={styles.lead}>주문번호 {order.id}<br />확인 금액 {won(order.amount)} · {order.method === "toss" ? "카드결제" : "무통장 입금"}{order.confirmedAt ? ` · 승인 ${new Date(order.confirmedAt).toLocaleString("ko-KR")}` : ""}</p>
+      <p className={styles.lead}>주문번호 {order.id}<br />확인 금액 {won(order.amount)} · {order.method === "toss" ? tossPaid : "무통장 입금"}{order.confirmedAt ? ` · 승인 ${new Date(order.confirmedAt).toLocaleString("ko-KR")}` : ""}</p>
       <SajuGradeDirectBirthForm
         sessionId={id}
         couponToken={currentCouponToken(id)}
@@ -358,9 +363,9 @@ export function SajuGradeCheckout({ remote = false }: { remote?: boolean }) {
     </> : <>
       <p className={styles.kicker}>命運錄 · {snapshot.typeName || "사주 등급 전체 풀이"}</p>
       {paid ? <>
-        <span className={styles.status}>{order.method === "toss" ? "카드결제 승인 완료" : "입금 확인 완료"} · 전체 풀이 해금</span>
+        <span className={styles.status}>{order.method === "toss" ? `${payWord} 승인 완료` : "입금 확인 완료"} · 전체 풀이 해금</span>
         <h1 className={`font-myeongjo ${styles.title}`}>{snapshot.person}님의<br />다섯 장을 엽니다</h1>
-        <p className={styles.lead}>주문번호 {order.id}<br />확인 금액 {won(order.amount)} · {order.method === "toss" ? "카드결제" : "무통장 입금"}{couponApplied ? ` (10,000원 쿠폰 · 정가 ${won(listPrice)})` : ""}</p>
+        <p className={styles.lead}>주문번호 {order.id}<br />확인 금액 {won(order.amount)} · {order.method === "toss" ? tossPaid : "무통장 입금"}{couponApplied ? ` (10,000원 쿠폰 · 정가 ${won(listPrice)})` : ""}</p>
         {order.confirmedAt && <p className={styles.lead}>승인 상태: 완료 · 승인 시각 {new Date(order.confirmedAt).toLocaleString("ko-KR")}</p>}
         {snapshot.chapters?.map((chapter, index) => <section className={`${styles.card} ${styles.paper}`} key={chapter.title}>
           <p>第 {index + 1} 章</p><h2 className="font-myeongjo">{chapter.title}</h2>
@@ -370,8 +375,8 @@ export function SajuGradeCheckout({ remote = false }: { remote?: boolean }) {
         {snapshot.chapters && <WealthUpsellCard input={(() => { try { return savedResultInput(id); } catch { return undefined; } })()} placement="grade-paid" />}
         <p className={styles.smallNotice}>이 결과지는 사주 원국의 지표를 토대로 쓴 참고용 풀이입니다.</p>
       </> : order?.method === "toss" ? <>
-        <span className={styles.status}>주문번호 발급 · 카드 승인 전</span>
-        <h1 className={`font-myeongjo ${styles.title}`}>카드결제를<br />진행해 주세요</h1>
+        <span className={styles.status}>주문번호 발급 · {cardOnly ? "카드" : "결제"} 승인 전</span>
+        <h1 className={`font-myeongjo ${styles.title}`}>{payWord}를<br />진행해 주세요</h1>
         <p className={styles.lead}>주문번호 {order.id}<br />{won(order.amount)} · 결제 승인 확인 전까지 전체 풀이 잠금</p>
       </> : order ? <>
         <span className={styles.status}>{reported ? "주문 접수 완료 · 입금 확인 대기" : "주문번호 발급 · 입금 전"}</span>
@@ -407,9 +412,9 @@ export function SajuGradeCheckout({ remote = false }: { remote?: boolean }) {
         </section>
         <section className={styles.card}><h2>가격과 제공 방식</h2>
           {couponApplied && <p className={styles.couponLine} data-grade-coupon-line><span>{won(listPrice - price)} 쿠폰 사용 중</span><del>{won(listPrice)}</del><strong>{won(price)}</strong></p>}
-          <div className={styles.price}>{won(price)}</div><p>부가세 포함 · 1회 구매 · 정기 결제 없음<br />{live ? "카드 승인 후 결과지 다섯 장을 바로 엽니다." : "결제 확인 후 결과지 다섯 장을 엽니다."}</p>
+          <div className={styles.price}>{won(price)}</div><p>부가세 포함 · 1회 구매 · 정기 결제 없음<br />{live ? `${cardOnly ? "카드" : "결제"} 승인 후 결과지 다섯 장을 바로 엽니다.` : "결제 확인 후 결과지 다섯 장을 엽니다."}</p>
           <label className={styles.label} htmlFor="grade-depositor">{live ? "주문자명" : "입금자명"} <span className={styles.optional}>(선택)</span><input className={styles.input} id="grade-depositor" autoComplete="name" maxLength={60} placeholder="비워도 됩니다" value={depositor} onChange={e => { setDepositor(e.target.value); depositorRef.current = e.target.value; }} /></label>
-          <label className={styles.consent}><input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} /><span>상품 내용, {live ? "카드결제" : "무통장 입금"} 방식, <Link href="/legal/refund-policy" className="underline" target="_blank">환불정책</Link>을 확인했으며, 결제 확인 후 콘텐츠 제공에 동의합니다.</span></label>
+          <label className={styles.consent}><input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} /><span>상품 내용, {live ? payWord : "무통장 입금"} 방식, <Link href="/legal/refund-policy" className="underline" target="_blank">환불정책</Link>을 확인했으며, 결제 확인 후 콘텐츠 제공에 동의합니다.</span></label>
           {!live && !ready && <p className={styles.notice}>입금 계좌를 준비하고 있습니다. 지금은 주문을 접수하거나 입금을 받을 수 없어요. 고객센터로 문의해 주세요.</p>}
         </section>
         <section className={styles.card}><h2>환불과 문의</h2><p>구매·이용 가능일로부터 7일 이내 청약철회를 요청할 수 있습니다. 디지털 콘텐츠 제공 개시 후에는 제한될 수 있으며, 이중 결제·서비스 미제공은 고객센터로 문의해 주세요.</p><p>결제 완료 전에는 유료 콘텐츠가 제공되지 않습니다. 정확한 적용 범위와 처리 일정은 <Link href="/legal/refund-policy" className="underline">환불정책 전문</Link>에서 확인하세요.</p></section>
@@ -429,14 +434,14 @@ export function SajuGradeCheckout({ remote = false }: { remote?: boolean }) {
         </section>
         <section className={styles.card}><h2>가격과 제공 방식</h2>
           {couponApplied && <p className={styles.couponLine} data-grade-coupon-line><span>{won(listPrice - price)} 쿠폰 사용 중</span><del>{won(listPrice)}</del><strong>{won(price)}</strong></p>}
-          <div className={styles.price}>{won(price)}</div><p>부가세 포함 · 1회 구매 · 정기 결제 없음<br />{live ? "카드 승인 후 현재 결과의 다섯 장을 바로 열람합니다." : "결제 확인 후 현재 결과의 다섯 장을 열람합니다."}</p>
+          <div className={styles.price}>{won(price)}</div><p>부가세 포함 · 1회 구매 · 정기 결제 없음<br />{live ? `${cardOnly ? "카드" : "결제"} 승인 후 현재 결과의 다섯 장을 바로 열람합니다.` : "결제 확인 후 현재 결과의 다섯 장을 열람합니다."}</p>
           <label className={styles.label} htmlFor="grade-depositor">{live ? "주문자명" : "입금자명"}<input className={styles.input} id="grade-depositor" autoComplete="name" maxLength={60} value={depositor} onChange={e => { setDepositor(e.target.value); depositorRef.current = e.target.value; }} /></label>
-          <label className={styles.consent}><input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} /><span>상품 내용, {live ? "카드결제" : "무통장 입금"} 방식, <Link href="/legal/refund-policy" className="underline" target="_blank">환불정책</Link>을 확인했으며, 결제 확인 후 콘텐츠 제공에 동의합니다.</span></label>
+          <label className={styles.consent}><input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} /><span>상품 내용, {live ? payWord : "무통장 입금"} 방식, <Link href="/legal/refund-policy" className="underline" target="_blank">환불정책</Link>을 확인했으며, 결제 확인 후 콘텐츠 제공에 동의합니다.</span></label>
           {!live && !ready && <p className={styles.notice}>입금 계좌를 준비하고 있습니다. 지금은 주문을 접수하거나 입금을 받을 수 없어요. 고객센터로 문의해 주세요.</p>}
         </section>
         <section className={styles.card}><h2>환불과 문의</h2><p>구매·이용 가능일로부터 7일 이내 청약철회를 요청할 수 있습니다. 디지털 콘텐츠 제공 개시 후에는 제한될 수 있으며, 이중 결제·서비스 미제공은 고객센터로 문의해 주세요.</p><p>결제 완료 전에는 유료 콘텐츠가 제공되지 않습니다. 정확한 적용 범위와 처리 일정은 <Link href="/legal/refund-policy" className="underline">환불정책 전문</Link>에서 확인하세요.</p></section>
       </>}
-      {!paid && live && snapshot.tossUi === "widget" && <section className={styles.card} aria-label="카드결제 수단과 약관" data-grade-widget>
+      {!paid && live && snapshot.tossUi === "widget" && <section className={styles.card} aria-label="결제수단과 약관" data-grade-widget>
         <h2>결제수단 선택</h2><div id="saju-grade-payment-methods" /><div id="saju-grade-agreement" />
       </section>}
       <footer className={styles.business}>
@@ -446,17 +451,17 @@ export function SajuGradeCheckout({ remote = false }: { remote?: boolean }) {
         <div className={styles.links}><a href="https://www.ftc.go.kr/bizCommPop.do?wrkr_no=2711302065" target="_blank" rel="noreferrer">공정위 사업자 정보 확인 ↗</a><Link href="/legal/terms">이용약관</Link><Link href="/legal/privacy">개인정보처리방침</Link><Link href="/legal/refund-policy">환불정책</Link></div>
       </footer>
       {!paid && <aside className={styles.sticky} aria-label="결제 진행">
-        <p>{order ? "결제 확인 전까지 전체 풀이 잠금 유지" : `${won(price)} · ${live ? "카드결제" : "무통장 입금"} · 확인 후 해금`}</p>
+        <p>{order ? "결제 확인 전까지 전체 풀이 잠금 유지" : live && !cardOnly ? `${won(price)} · 결제 확인 후 바로 해금` : `${won(price)} · ${live ? "카드결제" : "무통장 입금"} · 확인 후 해금`}</p>
         {/* W30 — 결제위젯 모드일 때만, 버튼 바로 위 한 줄(운영 위젯에 켜진 간편결제만) */}
         {live && snapshot.tossUi === "widget" && !reported && <EasyPayLine tone="gradeDark" />}
         {order?.method === "toss" ? <button className={styles.button} disabled={busy || !ready} onClick={() => {
           setBusy(true); void payCard(id, order).catch(err => setError(err.message)).finally(() => setBusy(false));
-        }}>{busy ? "확인 중…" : "카드결제 진행"}</button> : reported ? <button className={styles.button} disabled={busy} onClick={() => {
+        }}>{busy ? "확인 중…" : cardOnly ? "카드결제 진행" : "결제하기"}</button> : reported ? <button className={styles.button} disabled={busy} onClick={() => {
           setBusy(true); void refresh(id).catch(err => setError(err.message)).finally(() => setBusy(false));
         }}>{busy ? "확인 중…" : "입금 확인 상태 조회"}</button> : <button className={styles.button} data-grade-order-button
           disabled={busy || !ready || (!order && (!consent || (!direct && !depositor.trim())))}
           onClick={() => void act(order ? "deposit" : "order")}>
-          {busy ? "처리 중…" : order ? "입금했어요 · 확인 요청" : live ? `${direct ? `${won(price)} ` : ""}카드결제로 주문하기` : "무통장 입금으로 주문하기"}
+          {busy ? "처리 중…" : order ? "입금했어요 · 확인 요청" : live ? `${direct ? `${won(price)} ` : ""}${cardOnly ? "카드결제로 주문하기" : "결제하기"}` : "무통장 입금으로 주문하기"}
         </button>}
       </aside>}
     </>}

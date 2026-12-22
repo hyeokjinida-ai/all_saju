@@ -229,6 +229,11 @@ export function SajuGradePay({ emailReady = false }: { emailReady?: boolean } = 
   const genderKo = saved?.gender === "male" ? "남성" : saved?.gender === "female" ? "여성" : "-";
   // W23 — 무료 결과 총평의 잠긴 넷과 같은 손님 말(웹툰 미끼를 받는 말, 유료 15장에 실제로 있는 장만). 머리글도 무료 목차와 같은 꼴.
   const lockedHeads = gradeLockedHeads(saved?.grade ? gradeFillTarget(saved.grade).target : "");
+  // W30 — 토스 결제(위젯·자체창)에서는 우리가 그린 수단 칸(N pay·pay·toss pay·카드 결제)을 그리지 않는다.
+  //   그 칸에서 고른 값은 결제에 쓰이지 않아, 카카오페이를 눌러도 위젯 기본값(계좌이체) 창이 열릴 수 있었다(손님은 수단을 두 번 고른다).
+  //   위젯이면 토스 위젯 칸 하나만, 자체창이면(카드 창을 바로 연다) 수단 칸 자체가 없다. 무통장·수동은 그대로.
+  const tossPay = !!snapshot?.liveReady && snapshot?.mode !== "manual" && (snapshot?.tossUi === "widget" || snapshot?.tossUi === "direct");
+  const widgetPay = tossPay && snapshot?.tossUi === "widget";
   const tocHeadline = gradeTocHeadline(15);
 
   async function payNow() {
@@ -513,9 +518,11 @@ export function SajuGradePay({ emailReady = false }: { emailReady?: boolean } = 
       </section>
       )}
 
-      {/* Screen 4 — 결제수단 */}
-      <section className={styles.card} aria-labelledby="pay-s4">
+      {/* Screen 4 — 결제수단. 토스 결제면 토스 위젯 칸 하나만(제목 「결제수단」 하나), 자체창이면 칸 없음, 무통장·수동은 예전 그대로. */}
+      {!(tossPay && !widgetPay) && (
+      <section className={styles.card} aria-labelledby="pay-s4" data-grade-pay-methods={widgetPay ? "widget" : "ours"}>
         <h2 id="pay-s4" className={`font-myeongjo ${styles.sectionTitleLeft}`}>결제수단</h2>
+        {!tossPay && <>
         <p className={styles.methodTitle}>결제 방법</p>
         <div className={styles.methodGrid} role="group" aria-label="결제 방법 선택">
           {PAY_METHODS.map(m => (
@@ -526,18 +533,20 @@ export function SajuGradePay({ emailReady = false }: { emailReady?: boolean } = 
             </button>
           ))}
         </div>
-        {snapshot?.liveReady && snapshot?.tossUi === "widget" && snapshot.mode !== "manual" && (
-          <div className={styles.widgetBox} aria-label="결제수단 선택(토스페이먼츠)">
-            <p className={styles.widgetLabel}>토스페이먼츠 결제수단</p>
+        </>}
+        {/* 「pay_method」 행동 기록은 위 iframe blur 감시가 이 칸(#saju-grade-pay-methods) 클릭으로 남긴다. */}
+        {widgetPay && (
+          <div className={styles.widgetOnly} aria-label="결제수단 선택(토스페이먼츠)">
             <div id="saju-grade-pay-methods" />
             <div id="saju-grade-pay-agreement" />
           </div>
         )}
       </section>
+      )}
 
       {/* 천기문 v9 결제 단계 그대로: 결제 버튼은 화면 맨 아래에 붙은 하나뿐(본문 안 버튼·요약 칸 없음). 쿠폰을 쓴 손님만 버튼 위에 할인 줄. */}
       <PayBar price={price} listPrice={listPrice} couponKind={couponKind} busy={busy} error={error} onPay={() => void payNow()}
-        easyLine={!!snapshot?.liveReady && snapshot?.tossUi === "widget" && snapshot.mode !== "manual"}
+        easyLine={widgetPay}
         pill={exit.phase === "mini" && exit.coupon ? <PayExitPill coupon={exit.coupon} onOpen={exit.open} /> : null} />
       {exit.phase === "sheet" && exit.coupon && (
         <PayExitSheet coupon={exit.coupon} applying={exit.applying} onClose={exit.close}
