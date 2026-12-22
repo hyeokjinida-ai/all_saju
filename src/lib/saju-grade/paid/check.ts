@@ -61,6 +61,22 @@ export function stiffIn(texts: string[]): string[] {
   }
   return hits;
 }
+/** W33 「사람 결」 — 뒤집기 공식. 「A가 아니라 B」 「A가 아니고 B」와 그 변장 「A하기보다 B」 「A보다는 B」 「A 말고 B」.
+ *  「아니라면·아니라고·아니고서야」와 금지 명령 「~지 말고」는 뒤집기로 치지 않는다.
+ *  12/22 W33 전 실측(A·B·C): 「아니라」는 1만 자당 0~3번이지만 「기보다·말고」까지 치면 19~25번(나무위키 100문서 「아니라」 5.4번). 장 하나에 2번부터 다시 쓴다. */
+const FLIP_RE = /아니라(?![면고])|아니고(?!서)|기보다|보다는|(?<!지 )말고/g;
+export const flipCount = (texts: string[]) => texts.reduce((n, t) => n + ((t ?? "").match(FLIP_RE)?.length ?? 0), 0);
+/** W33 — 프롬프트 예시·견본 문장이 결과지에 글자 그대로 옮겨지면 다시 쓴다(prompt.ts 예시를 바꾸면 여기도 맞춘다).
+ *  「이번 한 번만」처럼 누구나 쓰는 말은 넣지 않는다 — 예시에만 있는 구절만. */
+const PROMPT_ECHOES = ["서랍부터요", "안 쓰는 구독 몇 개", "빈손으로 가면 그냥 지나가", "주말에 할 부업 하나", "토끼가 중간에 자서", "안 자고 가는 사주",
+  "팀 일 열 개면", "석 달이면 뻗어", "지수 씨가 하면 깔끔", "우리 사이에 무슨 계약서", "문서 한 장으로 넘겨", "퇴근 버스에서 휴대폰",
+  "월급날 저녁엔 이 말도 까먹", "대개 세 번까지 가요", "장바구니에 몇 개 담겨", "주말에 돈 들어올 데", "계약서 마지막 장부터"];
+export const promptEchoes = (texts: string[]) => { const all = texts.join("\n"); return PROMPT_ECHOES.filter((x) => all.includes(x)); };
+/** 따옴표 안 대사(남이 한 말)를 뺀 글 — 대사 속 반말·물음표는 본문 말투 검사에서 보지 않는다. */
+export const withoutQuotes = (t: string) => t.replace(/"[^"\n]{0,120}"|“[^”\n]{0,120}”|「[^」\n]{0,120}」/g, "");
+/** 자세히 보기에 남이 한 말(따옴표 대사)이 몇 줄인가 */
+export const quoteCount = (paras: string[]) => paras.join("\n").match(/"[^"\n]{2,120}"|“[^”\n]{2,120}”/g)?.length ?? 0;
+
 /** 칸 하나(where)의 말투 검사 — 용어는 hard, 굳은 말은 1개 warn · 2개부터 hard(다시 쓰기, 저장은 막지 않음) */
 export function voiceIssues(texts: string[], where: string, opts: { jargon?: boolean } = {}): CheckResult {
   const hard: string[] = [];
@@ -240,7 +256,7 @@ export function bubbleTone(bubbles: Bubble[], where: string): CheckResult {
 /** 습니다체 끝맺음(12/22 형님: 유료 본문은 해요체 하나) — 「~습니다·~합니다·~입니다·~됩니까」 */
 const FORMAL_END = /(니다|니까)[.?!…]*["”')]?$/;
 export function formalSentences(texts: string[]): string[] {
-  return texts.flatMap((t) => (t ?? "").split(/(?<=[.?!])\s+/)).map((s) => s.trim())
+  return texts.flatMap((t) => withoutQuotes(t ?? "").split(/(?<=[.?!])\s+/)).map((s) => s.trim())
     .filter((s) => FORMAL_END.test(s) && !/하니까[.?!…]*["”')]?$|으니까[.?!…]*["”')]?$/.test(s));
 }
 
@@ -249,9 +265,10 @@ export function bodyTone(paras: string[], where: string): CheckResult {
   const hard: string[] = [];
   const warn: string[] = [];
   let banmal = 0;
-  paras.forEach((b, i) => {
+  paras.forEach((raw, i) => {
+    const b = withoutQuotes(raw); // W33 — 남이 한 말(따옴표)은 반말이어도 본문 말투로 치지 않는다
     for (const sentence of b.split(/(?<=[.?!])\s+/)) {
-      const t = sentence.trim();
+      const t = sentence.trim().replace(/\((?:\.\.\.|…|\?)\)(?=[.?!…]*$)/, ""); // 「~해요(...).」 김빼기 괄호는 끝맺음으로 본다
       if (t && !BODY_END.test(t)) warn.push(`${where} 본문${i + 1} 끝맺음: …${t.slice(-14)}`);
     }
     if (/(^|\s)(네|너|넌|너는|너한테|니가)\s/.test(b)) banmal++;
@@ -337,6 +354,13 @@ export function checkChapter(c: GradeChapter, f: GradeFacts, book: NumberBook): 
   if (POLITE_END.test(c.jikeon.trim())) warn.push(`${where} 직언이 존댓말: …${c.jikeon.slice(-12)}`);
   const ex = extraTexts(c);
   const t = textIssues([...c.bubbles.map((b) => b.text), c.one_line, c.jikeon, ...c.detail, c.next, ...ex], f, book, where);
+  // W33 「사람 결」 — 뒤집기 2번부터 다시 쓰기, 1번은 경고 · 자세히 보기에 남이 한 말(따옴표)이 없으면 경고
+  const flips = flipCount([...c.bubbles.map((b) => b.text), c.one_line, c.jikeon, ...c.detail, c.next, ...ex]);
+  if (flips >= 2) hard.push(`${where} 「~가 아니라」 뒤집기 ${flips}번(장마다 1번까지) — 숫자·물건·남이 한 말로 바로 말하기`);
+  else if (flips === 1) warn.push(`${where} 「~가 아니라」 뒤집기 1번`);
+  if (c.detail.length && !quoteCount(c.detail)) warn.push(`${where} 자세히 보기에 남이 한 말(따옴표) 없음`);
+  const echo = promptEchoes([...c.bubbles.map((b) => b.text), c.one_line, c.jikeon, ...c.detail, c.next, ...ex]);
+  if (echo.length) hard.push(`${where} 프롬프트 예시 문장 그대로: ${echo.join("·")} — 이 손님 생활로 새로 쓰기`);
   const bt = bubbleTone(c.bubbles, where);
   const dt = bodyTone(c.detail, where);
   const formalRest = formalSentences([c.one_line, c.next, ...(c.todo ? [...c.todo.do, c.todo.dont] : []), ...ex]);
@@ -399,6 +423,11 @@ export function checkFront(
     voiceIssues([r.letter.body], "도사의 편지"),
     ...r.secrets.map((s) => voiceIssues([s.body], s.label, { jargon: false })),
   ]) { hard.push(...v.hard); warn.push(...v.warn); }
+  const frontFlips = flipCount([...r.skim.map((s) => s.text), ...r.intro.bubbles.map((b) => b.text), r.letter.body]);
+  if (frontFlips >= 2) hard.push(`앞부분·편지 「~가 아니라」 뒤집기 ${frontFlips}번(1번까지)`);
+  else if (frontFlips === 1) warn.push("앞부분·편지 「~가 아니라」 뒤집기 1번");
+  const frontEcho = promptEchoes([...r.skim.map((s) => s.text), ...r.intro.bubbles.map((b) => b.text), ...r.secrets.flatMap((s) => [s.dosa, s.body]), r.letter.body]);
+  if (frontEcho.length) hard.push(`앞부분·편지 프롬프트 예시 문장 그대로: ${frontEcho.join("·")}`);
   const t = textIssues([...r.skim.map((s) => s.text), ...r.intro.bubbles.map((b) => b.text), ...r.secrets.flatMap((s) => [s.dosa, s.body]), r.letter.body], f, book, "앞부분");
   return { hard: [...hard, ...t.hard], warn: [...warn, ...t.warn] };
 }
