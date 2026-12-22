@@ -418,6 +418,21 @@ async function main() {
     console.log(`9 ✓ 분량 1만 자 — 하한 hard · 최종판 ${finals.map(([k, n]) => `${k} ${n}자`).join(" · ")} · 가짜 AI ${qaChars}자 → hard 표시 · 분량 다시 쓰기 ${g2.stats.rewrittenUnits.filter((u) => u.includes("(분량)")).length}장`);
   }
 
+  // ── 10. W33 사람 결 — 뒤집기 2번·프롬프트 예시 베낌은 다시 쓰기(hard), 흔한 말·「~지 말고」는 통과 ──
+  {
+    const { flipCount, promptEchoes } = await import("../src/lib/saju-grade/paid/check");
+    assert.equal(flipCount(["새 일을 벌이기보다 정리해요. 월급 말고 부업을 해요."]), 2, "기보다·말고 = 뒤집기 2");
+    assert.equal(flipCount(["돈은 쓰지 말고 모아요. 아니라면 다시 봐요."]), 0, "「~지 말고」·「아니라면」은 뒤집기 아님");
+    const c0 = chapters.find((c) => c.no === 2)!;
+    const flipped = { ...c0, detail: [`${c0.detail[0]} 버는 사람이 아니라 지키는 사람이에요. 크게 벌이기보다 작게 가요.`, ...c0.detail.slice(1)] };
+    assert.ok(checkChapter(flipped, facts, book).hard.some((h) => h.includes("뒤집기")), "뒤집기 2번 → hard");
+    const echoed = { ...c0, one_line: "주말에 할 부업 하나를 정해요" };
+    assert.ok(checkChapter(echoed, facts, book).hard.some((h) => h.includes("예시 문장 그대로")), "예시 베낌 → hard");
+    assert.ok(!checkChapter(c0, facts, book).hard.some((h) => h.includes("예시 문장 그대로")), "보통 장은 베낌 없음");
+    assert.deepEqual(promptEchoes(['친구가 "이번 한 번만"이라고 했어요']), [], "흔한 말은 베낌 아님");
+    console.log("10 ✓ 사람 결 검사 — 뒤집기 2번 hard · 「~지 말고」 제외 · 예시 베낌 hard · 흔한 말 통과");
+  }
+
   console.log("\nPASS test-saju-grade-15jang");
 }
 

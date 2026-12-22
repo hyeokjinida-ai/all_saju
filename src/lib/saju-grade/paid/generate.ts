@@ -5,7 +5,7 @@
 import { generateInterpretation, type LlmRequest, type LlmResponse, type LlmUsage } from "@/lib/saju/llm";
 import { dosaFor } from "./art";
 import { calendarCard, cardFor } from "./cards";
-import { chapterChars, checkChapter, checkFront, checkTotal, isReask, jargonIn, numberBook, repeatedPhrases, textIssues, totalChars, LIMITS, type CheckResult } from "./check";
+import { chapterChars, checkChapter, checkFront, checkTotal, flipCount, isReask, jargonIn, numberBook, repeatedPhrases, textIssues, totalChars, LIMITS, type CheckResult } from "./check";
 import { factsBlock, type GradeFacts } from "./facts";
 import { CHAPTER_PLANS, HOWTO_LINES, PART_HANJA, PART_SUB, PART_TITLES, SKIM_LINES, type ChapterPlan } from "./outline";
 import { chaptersPrompt, frontPrompt, frontRewritePrompt, partPrompt, rewritePrompt, systemPrompt } from "./prompt";
@@ -130,6 +130,9 @@ export function pendingChapter(plan: ChapterPlan, f: GradeFacts): GradeChapter {
 /** 숫자·금지어·가족 단정·스키마처럼 「틀린 글」은 내보내지 않는다. 길이·말투만 남은 장은 경고를 달고 낸다. */
 const SEVERE = /(사실 묶음 밖 숫자|값 불일치|금지어|통계처럼|「당신」|가족 단정|말풍선 0개|없음$|없음·짧음|자세히 보기 0문단|도사 말풍선 없음|데이터 카드 없음|비어 있음)/;
 export const isSevere = (issue: string) => SEVERE.test(issue);
+/** 다시 쓰기에 넘길 문제 — 숫자·금지어처럼 「틀린 글」을 앞에 세운다. 6개로 자를 때 분량·말투에 밀려 빠지면
+ *  끝내 못 고치고 pending 이 된다(W33 12/22 후1 실측: C 1장 「매듭짓는 힘 98 → 99」). */
+const severeFirst = (hard: string[]) => [...hard.filter(isSevere), ...hard.filter((h) => !isSevere(h))];
 
 // ── 앞부분 ──────────────────────────────────────────
 type Front = { skim: GradeSkimLine[]; intro: Bubble[]; secrets: GradeSecret[]; letter: GradeLetter };
@@ -286,7 +289,7 @@ export async function generateGradePaidResult(opts: {
     const jobs: Promise<void>[] = [];
     if (frontFailing) {
       rewrites++; rewritten.add("앞부분");
-      jobs.push(ask("앞부분", round, frontRewritePrompt(f, frontCheck.hard.slice(0, 8), frontRawLast)).then((json) => {
+      jobs.push(ask("앞부분", round, frontRewritePrompt(f, severeFirst(frontCheck.hard).slice(0, 8), frontRawLast)).then((json) => {
         if (!json) return;
         const next = buildFront(json, f);
         const c = checkF(next);
@@ -298,7 +301,7 @@ export async function generateGradePaidResult(opts: {
       plans.forEach((p) => rewritten.add(`${p.no}장`));
       const items = plans.map((plan) => ({
         plan,
-        problems: chapters.get(plan.no)?.check.hard.slice(0, 6) ?? ["지난 응답에 이 장이 없었다 — 스키마대로 다시"],
+        problems: severeFirst(chapters.get(plan.no)?.check.hard ?? []).slice(0, 6).concat(chapters.get(plan.no) ? [] : ["지난 응답에 이 장이 없었다 — 스키마대로 다시"]),
         previous: chapters.get(plan.no)?.raw ?? {},
       }));
       jobs.push(ask(`${part}부(${plans.map((p) => p.no).join("·")}장)`, round, rewritePrompt(f, items)).then((json) => {
@@ -406,6 +409,12 @@ export async function generateGradePaidResult(opts: {
   // 손님 말 표를 글자 그대로 옮긴 횟수(잠긴 풀이 4종은 빼고) — 3번 넘게 나오면 사람이 쓴 글로 안 읽힌다(12/22 A 실측 6번)
   const said = [...finalChapters.flatMap((c) => [...c.bubbles.map((b) => b.text), c.one_line, c.jikeon, ...c.detail]), ...result.skim.map((s) => s.text), result.letter.body ?? ""];
   for (const x of plainCopies(said, plainPhrases(f))) if (x.n > 2) warn.push(`표 말 그대로 ${x.n}번: ${x.phrase}`);
+  // W33 「사람 결」 — 뒤집기 전체 횟수(목표 1만 자당 6번 이하)
+  const flipsAll = flipCount(said);
+  if (flipsAll > Math.round((chars / 10000) * 6)) warn.push(`「~가 아니라」 뒤집기 전체 ${flipsAll}번(1만 자당 6번 넘음)`);
+  // 맺음이 한 꼴로 몰리면 그것도 틀이다(12/22 후1 실측 「다들 "…"라고 하잖아요」가 장마다)
+  const jana = said.join(" ").match(/하잖아/g)?.length ?? 0;
+  if (jana > 3) warn.push(`맺음 「~하잖아요」 ${jana}번(3번까지)`);
   const pending = finalChapters.filter((c) => c.pending).length + result.secrets.filter((s) => s.pending).length + (result.letter.pending ? 1 : 0);
   result.qa = { rewrites, pending, calls, chars, warnings: warn.slice(0, 80) };
 
@@ -473,7 +482,7 @@ export async function generateGradeChapters(opts: { facts: GradeFacts; nos: numb
   for (let round = 1; calls < maxCalls; round++) {
     const failing = plans.filter((p) => !got.get(p.no) || got.get(p.no)!.check.hard.length > 0);
     if (!failing.length) break;
-    const items = failing.map((plan) => ({ plan, problems: got.get(plan.no)?.check.hard.slice(0, 6) ?? ["지난 응답에 이 장이 없었다"], previous: got.get(plan.no)?.raw ?? {} }));
+    const items = failing.map((plan) => ({ plan, problems: got.get(plan.no) ? severeFirst(got.get(plan.no)!.check.hard).slice(0, 6) : ["지난 응답에 이 장이 없었다"], previous: got.get(plan.no)?.raw ?? {} }));
     take(await ask(`${failing.map((p) => `${p.no}장`).join("·")}`, round, rewritePrompt(f, items)), failing);
   }
   return { chapters: plans.map((p) => got.get(p.no) ?? null), calls, usage, units };

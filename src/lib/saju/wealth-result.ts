@@ -149,7 +149,8 @@ export const chrono = (facts: WealthFacts, list: WealthMonth[]) => {
 };
 const joinMonths = (list: WealthMonth[]) => list.map((m) => shortMonth(m.label)).join("·");
 
-/** 장마다 한 줄 결론(형광펜). 숫자·달·해는 전부 computeWealthResultFacts 값만 쓴다. */
+/** 장마다 한 줄 결론(형광펜). 숫자·달·해는 전부 computeWealthResultFacts 값만 쓴다.
+ *  W33(12/22 「사람 결」) — 「~보다 ~가 먼저」 뒤집기를 빼고 숫자 다음에 바로 할 일을 말한다. 1부 줄은 업셀 미리보기(wealth-teaser)도 같이 쓴다. */
 export function wealthOneLiners(f: WealthFacts): string[] {
   const top = chrono(f, f.top);
   const bad = chrono(f, f.bad);
@@ -157,29 +158,29 @@ export function wealthOneLiners(f: WealthFacts): string[] {
   const { gwanseong: g, bigyeop: b, siksang: s, jaeseong: j } = f.sip;
   return [
     f.score >= 70
-      ? `재물그릇 ${f.score}점이에요. 담을 자리는 넉넉하니 새는 구멍만 막으면 돼요.`
+      ? `재물그릇 ${f.score}점. 담을 자리는 넉넉해요. 새는 구멍만 막으면 돼요.`
       : f.score >= 55
-        ? `재물그릇 ${f.score}점이에요. 크게 버는 것보다 덜 새게 담는 쪽이 먼저예요.`
-        : `재물그릇 ${f.score}점이에요. 그릇은 매달 채우는 습관으로 키우는 거예요.`,
+        ? `재물그릇 ${f.score}점. 버는 건 돼요. 근데 새요. 지난달 카드 내역부터 열어 봐요.`
+        : `재물그릇 ${f.score}점. 월급날 먼저 떼어 두는 돈이 이 그릇을 키워요.`,
     top.length
       ? `돈이 들어오는 달은 ${copula(joinMonths(top))}. 이 달에 일을 벌이고 값을 올려 부르세요.`
-      : `식상 ${s}개, 재성 ${j}개예요. 만든 것을 값으로 바꾸는 단계부터 채우세요.`,
+      : `식상 ${s}개, 재성 ${j}개예요. 만든 것에 값표부터 붙이세요.`,
     lack
-      ? `가장 부족한 기운은 ${copula(lack)}. 이 기운을 채우는 생활 습관이 새는 돈부터 막아요.`
-      : "지출은 금액보다 날짜를 적어야 새는 자리가 보여요.",
+      ? `가장 부족한 기운은 ${copula(lack)}. 이 기운을 채우는 생활 습관 하나가 새는 돈부터 막아요.`
+      : "지출은 금액과 날짜를 같이 적어야 새는 자리가 보여요.",
     b > g
-      ? `비겁 ${b}개가 관성 ${g}개보다 많아요. 내 판단으로 움직일 때 돈이 붙지만, 독립은 작게 시험하고 넓히세요.`
+      ? `비겁 ${b}개, 관성 ${g}개. 내 판단으로 움직일 때 돈이 붙어요. 독립은 주말에 작게 시험부터 하세요.`
       : g > b
-        ? `관성 ${g}개가 비겁 ${b}개보다 많아요. 틀 안에서 인정받을 때 돈이 쌓이니, 옮기기 전에 지금 자리의 값부터 올리세요.`
-        : `관성과 비겁이 ${g}개로 같아요. 어느 쪽도 기울지 않으니 공백 기간 생활비부터 정하고 고르세요.`,
+        ? `관성 ${g}개, 비겁 ${b}개. 자리에서 인정받을 때 돈이 쌓여요. 옮기기 전에 지금 자리 값부터 올리세요.`
+        : `관성과 비겁이 ${g}개로 같아요. 고르기 전에 쉬는 달 생활비부터 정해 두세요.`,
     f.chung > f.hap
-      ? `충 ${f.chung}곳이 합 ${f.hap}곳보다 많아요. 돈 얘기에서 부딪히기 쉬우니 정산 날짜를 먼저 정하세요.`
-      : `합 ${f.hap}곳, 충 ${f.chung}곳이에요. 사람과 손잡기 쉬운 결이라 손잡기 전에 나눌 몫을 글로 남기세요.`,
+      ? `충 ${f.chung}곳, 합 ${f.hap}곳. 돈 얘기에서 부딪히기 쉬워요. 정산 날짜부터 정하세요.`
+      : `합 ${f.hap}곳, 충 ${f.chung}곳. "같이 하자"는 말이 잘 붙어요. 손잡기 전에 나눌 몫을 글로 남기세요.`,
     f.years.length
       ? `크게 벌리는 해는 ${copula(f.years.map((y) => shortYear(y.label)).join("·"))}. 그 전 해부터 수입원을 하나 더 만들어 두세요.`
       : f.daeunYears.length
-        ? `대운이 바뀌는 해는 ${copula(f.daeunYears.slice(0, 3).map((y) => `${y}년`).join("·"))}. 그 앞뒤로 생활비 구조를 다시 짜세요.`
-        : "다섯 해 계획은 수익률 표가 아니라 선택의 순서를 적는 노트예요.",
+        ? `대운이 바뀌는 해는 ${copula(f.daeunYears.slice(0, 3).map((y) => `${y}년`).join("·"))}. 그 앞뒤로 고정비 목록을 다시 적으세요.`
+        : "다섯 해 노트 첫 장엔 올해 할 일 하나만 적어요.",
     bad.length
       ? `돈이 새는 달은 ${copula(joinMonths(bad))}. 이 달엔 큰 계약과 투자를 한 박자 늦추세요.`
       : "크게 새는 달은 없어요. 대신 「오늘 안에 답해 달라」는 말이 들리면 멈추세요.",
