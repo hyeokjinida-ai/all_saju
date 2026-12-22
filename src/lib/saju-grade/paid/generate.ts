@@ -11,6 +11,7 @@ import { CHAPTER_PLANS, HOWTO_LINES, PART_HANJA, PART_SUB, PART_TITLES, SECRET_L
 import { chaptersPrompt, frontPrompt, frontRewritePrompt, partPrompt, rewritePrompt, systemPrompt } from "./prompt";
 import type { Bubble, GradeChapter, GradeExtra, GradeLetter, GradePaidResult, GradeSecret, GradeSkimLine, GradeTodo } from "./types";
 import { hasTodo } from "./outline";
+import { plainCopies, plainPhrases } from "./plain";
 
 export type LlmFn = (req: LlmRequest) => Promise<LlmResponse>;
 
@@ -362,6 +363,9 @@ export async function generateGradePaidResult(opts: {
   }
   const must = finalChapters.flatMap((c) => c.detail).join(" ").match(/야 합니다/g)?.length ?? 0;
   if (must > 8) warn.push(`「~해야 합니다」 ${must}번`);
+  // 손님 말 표를 글자 그대로 옮긴 횟수(잠긴 풀이 4종은 빼고) — 3번 넘게 나오면 사람이 쓴 글로 안 읽힌다(12/22 A 실측 6번)
+  const said = [...finalChapters.flatMap((c) => [...c.bubbles.map((b) => b.text), c.one_line, c.jikeon, ...c.detail]), ...result.skim.map((s) => s.text), result.letter.body ?? ""];
+  for (const x of plainCopies(said, plainPhrases(f))) if (x.n > 2) warn.push(`표 말 그대로 ${x.n}번: ${x.phrase}`);
   const pending = finalChapters.filter((c) => c.pending).length + result.secrets.filter((s) => s.pending).length + (result.letter.pending ? 1 : 0);
   result.qa = { rewrites, pending, calls, chars, warnings: warn.slice(0, 80) };
 

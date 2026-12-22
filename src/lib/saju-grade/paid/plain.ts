@@ -99,10 +99,30 @@ const endYear = (years: string) => Number((years.match(/~(\d{4})/) ?? [])[1]) ||
 /** 용신과 가장 많은 기운이 같을 때(A: 토 5개에 용신 토) — 「많아서 굳는다」와 「더 채워라」가 부딪히지 않게 한 뜻으로만 쓴다. */
 export const yongsinIsStrongest = (f: GradeFacts) => !!f.yongsin && !!f.strongest && f.yongsin.ko === f.strongest.ko;
 
+/** 이 손님에게 표에 올라간 말들 — 결과지에 글자 그대로 몇 번 나왔는지 세는 데 쓴다(12/22 A 실측 「내 편도 많고 손 벌리는」 6번). */
+export function plainPhrases(f: GradeFacts): string[] {
+  const out: string[] = [];
+  for (const g of f.sipseong.groups) out.push(...(SIP_PLAIN[g.label]?.by[bucket(g.count)] ?? []));
+  if (f.strongest) out.push(...(OH_MOST[f.strongest.ko] ?? []));
+  for (const m of f.missing) out.push(...(OH_MISSING[m] ?? []));
+  return out.filter((t) => t.replace(/\s+/g, "").length >= 9);
+}
+
+/** 표 말이 글에 글자 그대로 나온 횟수 — 첫 글자(내/네 같은 말투 차이)는 빼고 공백 없이 8글자로 맞춘다. */
+export function plainCopies(texts: string[], phrases: string[]): { phrase: string; n: number }[] {
+  const body = texts.join(" ").replace(/\s+/g, "");
+  return phrases
+    .map((phrase) => {
+      const key = phrase.replace(/\s+/g, "").slice(1, 9);
+      return { phrase, n: key.length < 8 ? 0 : body.split(key).length - 1 };
+    })
+    .filter((x) => x.n > 0);
+}
+
 /** 사실 묶음 끝에 붙는 「손님 말 표」 */
 export function plainBlock(f: GradeFacts): string {
   const L: string[] = [];
-  L.push(`[손님 말 표 — 말풍선·한 줄 결론·직언·자세히 보기·그래서 이렇게·바쁘면 여기만·편지에는 사주 용어 대신 이 말을 쓴다. 뜻을 새로 지어내지 말고 여기서 고른다]`);
+  L.push(`[손님 말 표 — 말풍선·한 줄 결론·직언·자세히 보기·그래서 이렇게·바쁘면 여기만·편지에는 사주 용어 대신 이 말을 쓴다. 뜻을 새로 지어내지 말고 여기서 고른다. 단 표 말 하나를 글자 그대로 쓰는 건 결과지 전체에서 두 번까지 — 나머지 장은 그 장 장면으로 풀어 쓴다(예: 「친구가 급하다며 카드를 빌려 달라고 해요」)]`);
   for (const g of f.sipseong.groups) {
     const t = SIP_PLAIN[g.label];
     if (t) L.push(`- ${g.label} ${g.count}개(${t.name}) → 「${t.by[bucket(g.count)].join("」 「")}」`);
@@ -141,7 +161,7 @@ export function plainBlock(f: GradeFacts): string {
   }
   const side = f.workLean.side === "사업" ? "내 이름을 걸고 하는 일이 맞는 사람" : f.workLean.side === "조직" ? "회사·조직 안에서 커지는 사람" : "회사 안에서 내 몫이 분명한 자리가 맞는 사람";
   L.push(`- 사업이냐 조직이냐 ${f.workLean.side} → 「${side}」`);
-  L.push(`- 바꿔 쓰기 예: 「재성 1개라」 → 「돈 들어오는 문이 하나뿐이라」 · 「비겁 4개」 → 도사 말풍선 「네 편도 많고 손 벌리는 사람도 많아」, 본문 「내 편도 많고 손 벌리는 사람도 많은 사주예요」 · 「지금 대운이 유리」 → 「지금 시기」 칸의 말`);
+  L.push(`- 바꿔 쓰기 예: 「재성 1개라」 → 「돈 들어오는 문이 하나뿐이라」 또는 「한 군데서 꾸준히 받는 돈이 맞아서」 · 「비겁 4개」 → 장마다 다르게 「부탁하는 사람이 자꾸 생겨요」 「같이 하자는 말을 자주 들어요」 「내 뜻대로 해야 속이 편해요」 · 「지금 대운이 유리」 → 「지금 시기」 칸의 말`);
   L.push(`- 이 손님 나이에 맞는 생활 낱말: ${lifeWords(f.person.ageMan).join(" · ")}`);
   return L.join("\n");
 }

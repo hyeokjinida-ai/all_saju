@@ -291,6 +291,13 @@ async function main() {
   assert.equal(voiceIssues(["지금 틀을 만들어요. 수익 구조로 묶어 둬."], "x").hard.length, 1, "굳은 말 2개 → 다시 쓰기");
   assert.equal(voiceIssues(["2030년에 돈이 붙어요."], "x").hard.length, 0);
   assert.deepEqual(monthsOutside("2027년 4월에 밀고 2029년 3월엔 멈춰요", facts), ["2029년 3월"]);
+  {
+    // 표 말 글자 그대로 옮기기 — 내/네 말투 차이도 같은 말로 센다(12/22 A 실측 6번)
+    const { plainCopies } = await import("../src/lib/saju-grade/paid/plain");
+    const p = ["내 편도 많고 손 벌리는 사람도 많은 사주"];
+    assert.equal(plainCopies(["내 편도 많고 손 벌리는 사람도 많은 사주예요.", "네 편도 많고 손 벌리는 사람도 많아.", "부탁하는 사람이 자꾸 생겨요."], p)[0].n, 2);
+    assert.deepEqual(plainCopies(["부탁하는 사람이 자꾸 생겨요."], p), []);
+  }
   // 고치기 전 판(W10 재생성 A, 12/22 형님이 본 것)의 4장·9장 → 새 검사기에 걸린다
   const beforeW15 = JSON.parse(fs.readFileSync("src/app/dev/saju-grade-result/fixtures/a2.json", "utf8")) as { parts: { chapters: import("../src/lib/saju-grade/paid/types").GradeChapter[] }[] };
   const old = beforeW15.parts.flatMap((p) => p.chapters);
