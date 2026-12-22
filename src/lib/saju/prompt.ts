@@ -1,4 +1,4 @@
-import { GUISIN_TITLE, GUISIN_VOICE, GUISIN_OUTLINE } from "./guisin-prompt";
+import { GUISIN_TITLE, GUISIN_VOICE, GUISIN_OUTLINE, GUISIN_CHAPTER_FORMAT } from "./guisin-prompt";
 // =====================================================
 // 사주 해석 프롬프트 빌더
 // =====================================================
@@ -628,7 +628,8 @@ export function buildChapterPrompts(input: PromptInput): {
   const chapters: ChapterPrompt[] = style.outline.map((sectionTitle, i) => {
     const clean = sectionTitle.replace(/^★\s*/, "");
     const heading = `### ${i + 1}. ${clean.split(" — ")[0]}`;
-    const others = allTitles.filter((_, j) => j !== i).join(" / ");
+    // 귀신사주는 편 지시에 머리 줄 꼴(「[결론]은 ○○ 꼴로」)이 들어 있어, 남의 편 지시까지 보이면 섞어 쓴다 — 제목만 준다.
+    const others = (input.productSlug === "guisin-saju" ? allTitles.map((t) => t.split(" — ")[0]) : allTitles).filter((_, j) => j !== i).join(" / ");
     const isConcern = /고민|물음/.test(sectionTitle);
     // ★ 표시 챕터는 상품의 핵심 챕터 — 고민 챕터와 같은 심화 분량을 준다.
     const isCore = sectionTitle.startsWith("★");
@@ -640,8 +641,9 @@ export function buildChapterPrompts(input: PromptInput): {
     // 밀도(내용)는 지키고 **호흡(형태)**만 바꾼다 — 같은 3박자를 여러 단락에 나눠 싣는 것.
     const density =
       "①명식 근거 → ②그 사람 생활에서 벌어지는 실제 장면 → ③해라/마라 행동, 세 박자를 갖추세요. 단, 세 박자를 한 단락에 몰아넣지 말고 두세 단락에 나눠 담으세요 — **한 단락은 세 문장을 넘기지 않습니다**(길어지면 그 자리에서 단락을 끊으세요). 단락마다 손에 잡히는 구절 하나에만 굵게(**)를 쳐서, 굵은 글씨만 훑어도 그 단락의 요지가 잡히게 하세요. 장면 없이 성격 형용사만 늘어놓는 문장, 근거 없이 좋은 말만 하는 문장은 쓰지 마세요.";
-    const lenHint = input.productSlug === "guisin-saju"
-      ? "이 편 지시에 정해진 5~6장, 장당 320~420자·2~4문단을 모두 채우세요. 소제목 하나가 한 장입니다. 명식 근거·생활 장면·지금 할 행동을 사투리로 씁니다."
+    const isGuisin = input.productSlug === "guisin-saju";
+    const lenHint = isGuisin
+      ? "머리 줄 7줄을 먼저 쓰고, 이 편 지시에 정해진 5~6장(장당 320~420자·2~4문단)을 모두 채워라. 소제목 하나가 한 장이다. 문장은 짧게, 끝맺음은 할매 사투리 반말로."
       : isConcern || isCore
       ? `이 챕터는 결과지의 핵심입니다 — 소제목마다 깊게. ${density}`
       : /당부|행동/.test(sectionTitle)
@@ -671,6 +673,8 @@ export function buildChapterPrompts(input: PromptInput): {
     const isAction = /행동/.test(sectionTitle);
     const factsCite = !input.keyFacts
       ? ""
+      : isGuisin
+        ? " 해·달·나이는 위 [할매 달력]에서 콕 집어 써라. 달력에 없는 숫자는 지어내지 마라. 사주 용어(대운·세운·용신·비겁 같은 말)와 간지 이름은 글에 쓰지 말고 [할매 말 표]의 생활 말로 바꿔 써라."
       : isTiming
         ? " 위 [확정 사실]의 나이·대운·세운·시기(예: 6·10월)를 콕 집어 구체적으로 쓰세요. 단, 숫자·간지 값은 새로 지어내지 마세요."
         : isAction
@@ -709,8 +713,8 @@ export function buildChapterPrompts(input: PromptInput): {
     // 당부(번호 목록)·행동 챕터는 제외 — 목록에 소제목을 얹으면 오히려 부스러진다.
     const hasBpSections = !!input.blueprint?.chapters[i]?.sections?.length;
     const sectionLine =
-      input.productSlug === "guisin-saju"
-        ? "\n■ 귀신사주 전용: 이 편 지시의 장 수만큼 굵은 소제목을 정확히 세우고, 각 장을 320~420자로 채우세요. 이 편에서 푸는 갈래의 한자와 제목(鬼 니 발목 잡은 그놈 / 欲 기회인 척하는 헛것 / 情 니 곁에 올 사람 / 財 니가 쥘 돈의 그릇 / 運 니 황금기가 트이는 때)을 본문에 한 번 명시하세요. 금지 어미는 인용 대사에도 쓰지 마세요. 면접·직장 대사는 직접 인용하지 말고 사투리 간접화법으로 쓰세요."
+      isGuisin
+        ? `\n${GUISIN_CHAPTER_FORMAT}\n■ 금지 끝맺음은 인용 대사에도 쓰지 마라. 면접·직장 대사는 직접 인용하지 말고 사투리 간접화법으로 써라.`
         : hasBpSections || /당부|행동/.test(sectionTitle)
         ? ""
         : `\n■ 장 안을 **소제목 ${isCore || isConcern ? "2~3" : "2"}개**로 가르세요 — 소제목은 굵은 글씨 한 줄(**이렇게**)로 세우고, 밋밋한 이름표("성격 분석")가 아니라 읽고 싶어지는 말("네가 숨겨온 얼굴", "돈이 새는 구멍")로 짓습니다. 맨 첫 줄의 장 제목("${heading}")은 그대로 두고, 소제목에만 ### 대신 굵은 글씨를 쓰세요.`;
@@ -725,7 +729,7 @@ ${baseInfo}${bpBlock}
 ■ 다른 챕터(여기서 다루지 마세요): ${others}${planLine}${sectionLine}${concernLine}${scoreBan}
 ■ **이 챕터에서 가장 중요한 한 문장을 골라 앞뒤를 == 로 감싸세요(==이렇게==). 정확히 한 문장, 반드시 한 번.** 빠뜨리지 마세요.
 
-"${heading}" 소제목으로 시작해, 이 챕터 내용만 쓰세요. 다른 챕터와 같은 문장·같은 사실을 반복하지 말고 이 챕터만의 새로운 내용을 쓰세요. 위 [좋은/나쁜 문장 예시]의 '좋은' 스타일을 반드시 따르세요.${factsCite}${
+"${heading}" 소제목으로 시작해, 이 챕터 내용만 쓰세요. 다른 챕터와 같은 문장·같은 사실을 반복하지 말고 이 챕터만의 새로운 내용을 쓰세요. 위 [좋은/나쁜 문장 예시]의 '좋은' 스타일을 반드시 따르세요${isGuisin ? "(단 끝맺음은 할매 사투리 반말, 사주 용어 없이)" : ""}.${factsCite}${
       input.timeUnknown ? " 태어난 시각을 모르니 시(時)에 의존하는 단정은 피하세요." : ""
     }`;
 
