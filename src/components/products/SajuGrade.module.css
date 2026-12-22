@@ -663,7 +663,7 @@
 .wtScoreSealRow { display: flex; justify-content: center; margin-bottom: 4px; }
 .wtScoreSeal { display: inline-flex; width: 46px; height: 46px; align-items: center; justify-content: center; border: 1.5px solid var(--seal); border-radius: 4px; background: rgba(255,255,255,.35); color: var(--seal-deep); font-size: 30px; line-height: 1; transform: rotate(-3deg); }
 .wtScoreKicker { margin: 4px 0 0; font-size: 13px; line-height: 1.5; letter-spacing: -.01em; color: #5b4a24; }
-.wtScoreTier { margin: 10px 0 12px; padding: 0 0 12px; border-bottom: 1px solid rgba(91,74,36,.28); font-size: 24px; font-weight: 800; line-height: 1.4; color: var(--paper-ink); }
+.wtScoreTier { margin: 10px 0 12px; padding: 0 0 12px; border-bottom: 1px solid rgba(91,74,36,.28); font-size: 24px; font-weight: 800; line-height: 1.4; color: #2a1f0e; }
 .wtScoreTier strong { color: #B3261E; font-size: 30px; }
 .wtScoreTier em { display: block; font-style: normal; font-size: 14px; font-weight: 700; color: #5b4a24; }
 .wtScoreTitle { margin: 2px 0 0; font-size: 20px; font-weight: 700; line-height: 1.5; color: var(--paper-ink); }
