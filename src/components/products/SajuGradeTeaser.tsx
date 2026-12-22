@@ -83,6 +83,8 @@ export function SajuGradeTeaser({ grade, loading, name, birthDate, gender, price
   const [mounted, setMounted] = useState(false);
   const [barH, setBarH] = useState(0);
   const [showBar, setShowBar] = useState(false);
+  // 웹툰형 ⏰ 시계의 마감 — 결과가 열릴 때 한 번 정한다(바가 숨었다 다시 떠도 이어서 흐른다). 새로 열면 다시 3:00:00.
+  const [wtDeadline, setWtDeadline] = useState(0);
   const articleRef = useRef<HTMLElement>(null);
   const barRef = useRef<HTMLElement>(null);
   const resultHeroRef = useRef<HTMLElement>(null);
@@ -103,10 +105,22 @@ export function SajuGradeTeaser({ grade, loading, name, birthDate, gender, price
     setMounted(true);
   }, []);
   useEffect(() => {
-    // 웹툰형(v11.2): 피그마 119:2처럼 첫 화면부터 하단 고정바(⏰ 카운트다운 알약)를 띄운다.
+    if (variant === "webtoon" && !loading && grade) setWtDeadline(d => d || Date.now() + WT_COUNTDOWN_MS);
+  }, [variant, loading, grade]);
+  useEffect(() => {
+    // 웹툰형: 천기문 v9 실측(2026-12-22) 그대로 — 하단 ⏰ 바는 스크롤 35% 지점부터 뜨고, 그 위로 올리면 숨는다.
+    // 천기문 코드: scrollY / (scrollHeight − innerHeight) ≥ 0.35. 천기문 검수하(70,293px)에선 73컷 중 37번째
+    // 「시키는 대로만 사는 구조는 잘 안 맞을 수 있어」 칸에서 처음 떴다. (예전: 피그마 119:2처럼 첫 화면부터)
     if (variant === "webtoon") {
-      setShowBar(!loading && !!grade);
-      return;
+      if (loading || !grade) { setShowBar(false); return; }
+      const check = () => {
+        const range = document.documentElement.scrollHeight - window.innerHeight;
+        if (range <= 0) return;
+        setShowBar(window.scrollY / range >= WT_BAR_SHOW_AT);
+      };
+      check();
+      window.addEventListener("scroll", check, { passive: true });
+      return () => window.removeEventListener("scroll", check);
     }
     const article = articleRef.current;
     if (!article) { setShowBar(false); return; }
@@ -119,7 +133,8 @@ export function SajuGradeTeaser({ grade, loading, name, birthDate, gender, price
   useEffect(() => {
     const bar = barRef.current;
     if (!bar) return;
-    const measure = () => setBarH(bar.offsetHeight);
+    // 바가 빠질 때 ResizeObserver 가 0을 한 번 더 알린다 — 그 0은 버려서 받침 높이가 출렁이지 않게 한다(웹툰형은 35%에서 뜨고 숨는다).
+    const measure = () => { if (bar.offsetHeight > 0) setBarH(bar.offsetHeight); };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(bar);
@@ -335,14 +350,16 @@ export function SajuGradeTeaser({ grade, loading, name, birthDate, gender, price
       </section>
       )}
 
-      {mounted && showBar && createPortal(variant === "webtoon" ? <>
+      {/* 웹툰형: 바 자리 받침은 결과가 떠 있는 동안 늘 둔다 — 바가 35%에서 뜨고 숨을 때 페이지 길이가 출렁이지 않게. */}
+      {mounted && variant === "webtoon" && !loading && grade && createPortal(<>
         <div aria-hidden="true" data-saju-sticky-spacer style={{ height: barH }} />
-        <aside ref={barRef} className={`world-sangun ${styles.wtStickyBar}`} aria-label="사주 등급 전체풀이 보기 고정바" data-saju-sticky="webtoon-v112">
+        {showBar && <aside ref={barRef} className={`world-sangun ${styles.wtStickyBar}`} aria-label="사주 등급 전체풀이 보기 고정바" data-saju-sticky="webtoon-v112">
           <button type="button" onClick={onBuyClick} className={styles.wtStickyPill} data-webtoon-sticky>
-            <span aria-hidden="true">⏰</span>&nbsp;<WtCountdown />&nbsp;· 사주 등급 전체풀이 보기
+            <span aria-hidden="true">⏰</span>&nbsp;<WtCountdown deadline={wtDeadline} />&nbsp;· 사주 등급 전체풀이 보기
           </button>
-        </aside>
-      </> : <>
+        </aside>}
+      </>, document.body)}
+      {mounted && variant !== "webtoon" && showBar && createPortal(<>
         <div aria-hidden="true" data-saju-sticky-spacer style={{ height: barH }} />
         <aside ref={barRef} className={`world-sangun ${styles.stickyBuy}`} aria-label="전체 풀이 구매 고정바" data-saju-sticky={showUpsell ? packSelection : "single"}>
           <div className={styles.stickyTimer}>1회 구매 · 결제 확인 전 잠금 유지</div>
@@ -361,23 +378,21 @@ export function SajuGradeTeaser({ grade, loading, name, birthDate, gender, price
   );
 }
 
-/** v11.2 고정바 카운트다운 — 02:59:00에서 1초씩 줄어든다(같은 세션에서는 이어서 흐름). */
-function WtCountdown() {
-  const TOTAL = 2 * 3600 + 59 * 60; // 02:59:00
-  const [left, setLeft] = useState(TOTAL);
+/** 천기문 v9 실측: 바는 스크롤 35% 지점부터. */
+const WT_BAR_SHOW_AT = 0.35;
+/** 천기문 v9 실측: 결과를 열 때마다 3:00:00부터 다시 센다(저장하지 않음 — 새로고침하면 다시 3시간). */
+const WT_COUNTDOWN_MS = 3 * 3600 * 1000;
+
+/** 웹툰형 고정바 카운트다운 — 마감은 결과가 열릴 때 부모가 정한다. */
+function WtCountdown({ deadline }: { deadline: number }) {
+  const [left, setLeft] = useState(() => Math.max(0, Math.round(((deadline || Date.now() + WT_COUNTDOWN_MS) - Date.now()) / 1000)));
   useEffect(() => {
-    const KEY = "saju-grade-wt-deadline-v112";
-    let deadline = 0;
-    try { deadline = Number(sessionStorage.getItem(KEY) || 0); } catch { /* 저장소 차단 시 이번 화면에서만 새로 시작 */ }
-    if (!deadline || deadline <= Date.now()) {
-      deadline = Date.now() + TOTAL * 1000;
-      try { sessionStorage.setItem(KEY, String(deadline)); } catch { /* noop */ }
-    }
-    const tick = () => setLeft(Math.max(0, Math.round((deadline - Date.now()) / 1000)));
+    const end = deadline || Date.now() + WT_COUNTDOWN_MS;
+    const tick = () => setLeft(Math.max(0, Math.round((end - Date.now()) / 1000)));
     tick();
     const timer = setInterval(tick, 1000);
     return () => clearInterval(timer);
-  }, []);
+  }, [deadline]);
   const hh = String(Math.floor(left / 3600)).padStart(2, "0");
   const mm = String(Math.floor((left % 3600) / 60)).padStart(2, "0");
   const ss = String(left % 60).padStart(2, "0");
