@@ -17,6 +17,7 @@ import { startPurchaseReceiptPolling } from "@/lib/purchase-receipt-poller";
 import { SajuGradeDirectBirthForm } from "./SajuGradeDirectBirthForm";
 import { gradeSharedFlowEnabled } from "@/lib/saju-grade/shared-flow";
 import { WealthUpsellCard } from "./WealthUpsellCard";
+import { EasyPayLine } from "@/components/checkout/EasyPayLine";
 import styles from "./SajuGradeCheckout.module.css";
 
 type Snapshot = {
@@ -446,6 +447,8 @@ export function SajuGradeCheckout({ remote = false }: { remote?: boolean }) {
       </footer>
       {!paid && <aside className={styles.sticky} aria-label="결제 진행">
         <p>{order ? "결제 확인 전까지 전체 풀이 잠금 유지" : `${won(price)} · ${live ? "카드결제" : "무통장 입금"} · 확인 후 해금`}</p>
+        {/* W30 — 결제위젯 모드일 때만, 버튼 바로 위 한 줄(운영 위젯에 켜진 간편결제만) */}
+        {live && snapshot.tossUi === "widget" && !reported && <EasyPayLine tone="gradeDark" />}
         {order?.method === "toss" ? <button className={styles.button} disabled={busy || !ready} onClick={() => {
           setBusy(true); void payCard(id, order).catch(err => setError(err.message)).finally(() => setBusy(false));
         }}>{busy ? "확인 중…" : "카드결제 진행"}</button> : reported ? <button className={styles.button} disabled={busy} onClick={() => {

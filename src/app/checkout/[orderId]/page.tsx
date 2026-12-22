@@ -11,6 +11,7 @@ import { worldOfSlug, worldClass, worldBg } from "@/lib/world";
 import { directPayReady } from "@/lib/toss/keys";
 import { checkoutRetryPath } from "@/lib/checkout-recovery";
 import { GRADE_WEALTH_SKU } from "@/lib/saju/grade-upsell";
+import { EasyPayLine } from "@/components/checkout/EasyPayLine";
 
 export const metadata = { title: "결제" };
 
@@ -119,6 +120,7 @@ export default async function CheckoutPage({
   // 대기 화면만 재회·번들을 못 알아보는 병이 났다(2026-09-07).
   const world = worldOfSlug(slug);
   const bg = worldBg(world);
+  const directPay = directPayReady();
 
   // ── 영수증 산수 ────────────────────────────────────────────────
   // ⚠ 판매가를 상품 테이블에서 다시 읽어 계산하지 않는다. 주문을 만든 뒤 가격을 바꾸면
@@ -209,7 +211,9 @@ export default async function CheckoutPage({
             customerEmail={email}
             defaultPhone={memberPhone}
             savedContact={savedContact}
-            directPay={directPayReady()}
+            directPay={directPay}
+            // W30 — 귀신사주만, 결제위젯일 때(자체창은 수단 버튼을 직접 그린다) 버튼 바로 위 한 줄.
+            beforeButton={slug === "guisin-saju" && !directPay ? <EasyPayLine tone="ledger" gap={0} /> : undefined}
             ctaLabel={
               world === "sangun"
                 ? `${formatKRW(order.amount)} 내고 내 장부 전체 열기`

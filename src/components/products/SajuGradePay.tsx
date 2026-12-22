@@ -12,6 +12,7 @@ import { readGradeCoupon } from "@/lib/saju-grade/coupon-client";
 import { track } from "@/lib/analytics";
 import { gradeSharedFlowEnabled } from "@/lib/saju-grade/shared-flow";
 import { LAST_ORDER_SLUG_KEY } from "@/components/checkout/TossWidget";
+import { EasyPayLine } from "@/components/checkout/EasyPayLine";
 import { PayExitPill, PayExitSheet, SajuGradeRevisitGift, usePayExitCoupon } from "./SajuGradeHiddenCoupons";
 import styles from "./SajuGradePay.module.css";
 
@@ -536,6 +537,7 @@ export function SajuGradePay({ emailReady = false }: { emailReady?: boolean } = 
 
       {/* 천기문 v9 결제 단계 그대로: 결제 버튼은 화면 맨 아래에 붙은 하나뿐(본문 안 버튼·요약 칸 없음). 쿠폰을 쓴 손님만 버튼 위에 할인 줄. */}
       <PayBar price={price} listPrice={listPrice} couponKind={couponKind} busy={busy} error={error} onPay={() => void payNow()}
+        easyLine={!!snapshot?.liveReady && snapshot?.tossUi === "widget" && snapshot.mode !== "manual"}
         pill={exit.phase === "mini" && exit.coupon ? <PayExitPill coupon={exit.coupon} onOpen={exit.open} /> : null} />
       {exit.phase === "sheet" && exit.coupon && (
         <PayExitSheet coupon={exit.coupon} applying={exit.applying} onClose={exit.close}
@@ -562,8 +564,10 @@ function ReviewSlide({ review }: { review: (typeof SAJU_GRADE_WEBTOON_REVIEWS)[n
   );
 }
 
-function PayBar({ price, listPrice, couponKind, busy, error, onPay, pill }: {
+function PayBar({ price, listPrice, couponKind, busy, error, onPay, pill, easyLine = false }: {
   price: number; listPrice: number; couponKind: GradeCouponKind | null; busy: boolean; error: string; onPay: () => void; pill?: ReactNode;
+  /** W30 — 결제위젯 모드일 때만 버튼 바로 위에 「카카오페이·네이버페이·토스페이로 3초 결제」(운영 위젯에 켜진 수단만) */
+  easyLine?: boolean;
 }) {
   return (
     <div className={styles.payBar} data-grade-paybar>
@@ -575,6 +579,7 @@ function PayBar({ price, listPrice, couponKind, busy, error, onPay, pill }: {
         </div>
       )}
       {error && <p role="alert" className={styles.payErr}>{error}</p>}
+      {easyLine && <EasyPayLine tone="grade" />}
       <button type="button" className={styles.payBtn} disabled={busy} onClick={onPay} data-grade-pay-btn>
         {busy ? "처리 중..." : `${won(price)} 결제하기`}
       </button>

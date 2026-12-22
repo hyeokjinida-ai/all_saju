@@ -45,6 +45,7 @@ export function CheckoutForm({
   ctaLabel,
   directPay,
   savedContact,
+  beforeButton,
 }: {
   orderId: string;
   amount: number;
@@ -56,6 +57,8 @@ export function CheckoutForm({
   ctaLabel: string;
   directPay: boolean;
   savedContact?: { phone: string | null; marketingOptIn: boolean } | null;
+  /** 결제 버튼 바로 위 한 줄(예: 귀신사주 간편결제 줄) — 결제 페이지가 정해 내려준다. */
+  beforeButton?: React.ReactNode;
 }) {
   const Pay = directPay ? PayMethods : TossWidget;
   const [phone, setPhone] = useState(fmt(defaultPhone ?? ""));
@@ -96,6 +99,7 @@ export function CheckoutForm({
         customerMobilePhone={digits || null}
         onBeforePay={beforePay}
         ctaLabel={ctaLabel}
+        beforeButton={beforeButton}
       />
 
       {/* ↓ 결제 버튼 아래 — 선택 항목이 버튼을 화면 밖으로 밀지 않게 */}
