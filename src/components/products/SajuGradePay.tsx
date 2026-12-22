@@ -307,7 +307,7 @@ export function SajuGradePay({ emailReady = false }: { emailReady?: boolean } = 
       {/* Screen 1 — 항목별 구성표 */}
       <section className={styles.card} aria-labelledby="pay-s1">
         <h1 id="pay-s1" className={`font-myeongjo ${styles.heroTitle}`}>무료는 여기까지,<br />사주 등급은 여기부터</h1>
-        <p className={styles.heroSub}>{direct ? "무료 풀이에서 보이는 것과, 전체 풀이에서 보실 것" : displayName ? `${displayName}님이 방금 보신 것과, 앞으로 보실 것` : "방금 보신 것과, 앞으로 보실 것"}</p>
+        <p className={styles.heroSub}>{direct ? "무료 풀이에서 보이는 것과, 전체 풀이에서 보실 것" : displayName ? `${displayName}님이 지금까지 보신 것과, 이어서 열릴 것` : "지금까지 보신 것과, 이어서 열릴 것"}</p>
         <table className={styles.table}>
           <thead>
             <tr><th>항목</th><th>방금 본 무료</th><th className={styles.thAll}>전체 풀이</th></tr>
@@ -338,32 +338,32 @@ export function SajuGradePay({ emailReady = false }: { emailReady?: boolean } = 
             </td></tr>
           </tbody>
         </table>
-        <p className={styles.tableNote}>{tocHeadline} · 평생 다시 볼 수 있어요</p>
+        <p className={styles.tableNote}>{tocHeadline} · 한 번 결제로 평생 다시 열어 봐요</p>
       </section>
       <PayBar price={price} busy={busy} onPay={() => void payNow()} />
 
       {/* Screen 2 — 실시간 열람 + 환불 안내 */}
       <section className={styles.liveRow} aria-label="지금 보는 사람">
         <span className={styles.liveDot} aria-hidden="true" />
-        <span className={styles.liveText}>지금 10명이 이 페이지를 함께 보고 있어요</span>
+        <span className={styles.liveText}>지금 10명이 같은 화면을 보는 중이에요</span>
         <span className={styles.liveTime}>방금 전</span>
       </section>
       <section className={styles.card} aria-labelledby="pay-s2">
-        <div className={styles.refundBadge}>100% 환불 보장</div>
-        <h2 id="pay-s2" className={`font-myeongjo ${styles.sectionTitle}`}>풀이가 안 맞으면,<br />100% 환불 보장</h2>
-        <p className={styles.refundSub}><strong>{personLabel}</strong>만을 위한 사주 풀이, 받아보고 결정하세요!</p>
+        <div className={styles.refundBadge}>환불 100% 약속</div>
+        <h2 id="pay-s2" className={`font-myeongjo ${styles.sectionTitle}`}>풀이가 와닿지 않으면,<br />낸 돈 전부 돌려드려요</h2>
+        <p className={styles.refundSub}><strong>{personLabel}</strong> 사주 하나로만 쓴 풀이, 받아 보고 정하셔도 늦지 않아요.</p>
         <ol className={styles.refundList}>
           <li>
             <span className={styles.refundNo}>01</span>
-            <div><h3>7일 이내 100% 환불 보장</h3><p>받아보고 아니다 싶으면, 전액 그대로 돌려드려요.</p></div>
+            <div><h3>받고 7일 안에는 전액 환불</h3><p>읽고 나서 내 얘기 같지 않으면, 한 푼 남김없이 환불해 드려요.</p></div>
           </li>
           <li>
             <span className={styles.refundNo}>02</span>
-            <div><h3>풀이가 어려우면, 무제한으로 다시 물어보세요</h3><p>{personLabel}의 팔자를 토대로 바로 응대해드려요!</p></div>
+            <div><h3>어려운 대목은 몇 번이든 다시 물어보셔도 돼요</h3><p>{personLabel} 사주를 펼쳐 놓고 바로 답해 드려요.</p></div>
           </li>
           <li>
             <span className={styles.refundNo}>03</span>
-            <div><h3>카드 할부도 가능해요</h3><p>한 번에 부담되면, 나눠서 시작하셔도 돼요.</p></div>
+            <div><h3>카드 할부도 받아요</h3><p>한꺼번에 내기 버거우시면, 몇 달로 나눠 내셔도 괜찮아요.</p></div>
           </li>
         </ol>
       </section>
@@ -395,7 +395,7 @@ export function SajuGradePay({ emailReady = false }: { emailReady?: boolean } = 
             onClick={() => setReviewAt(i => (i + 1) % REVIEW_COUNT)}>›</button>
         </div>
       </section>
-      <p className={styles.checkNotice}>ⓘ 입력하신 생년월일이 정확한지 한 번 더 확인해 주세요.</p>
+      <p className={styles.checkNotice}>ⓘ 생일·태어난 시간이 맞는지 결제 전에 한 번 더 봐 주세요.</p>
 
       {direct ? (
       <section className={styles.card} aria-labelledby="pay-info" data-grade-direct-form>
@@ -468,9 +468,9 @@ export function SajuGradePay({ emailReady = false }: { emailReady?: boolean } = 
       </section>
       ) : (
       <section className={styles.card} aria-labelledby="pay-phone">
-        <h2 id="pay-phone" className={`font-myeongjo ${styles.sectionTitleLeft}`}>결과를 받을 휴대번호</h2>
-        <p className={styles.phoneLead}>평생 다시 볼 수 있는 링크를 보내드려요</p>
-        <input className={styles.phoneInput} type="tel" inputMode="numeric" placeholder="010-0000-0000" aria-label="결과를 받을 휴대번호"
+        <h2 id="pay-phone" className={`font-myeongjo ${styles.sectionTitleLeft}`}>풀이 링크 받을 번호</h2>
+        <p className={styles.phoneLead}>평생 언제든 다시 열어 볼 주소를 보내 드려요</p>
+        <input className={styles.phoneInput} type="tel" inputMode="numeric" placeholder="010-0000-0000" aria-label="풀이 링크 받을 번호"
           value={phone} onChange={e => {
             const digits = e.target.value.replace(/\D/g, "").slice(0, 11);
             const fmt = digits.length <= 3 ? digits : digits.length <= 7 ? `${digits.slice(0, 3)}-${digits.slice(3)}` : `${digits.slice(0, 3)}-${digits.slice(3, 7)}-${digits.slice(7)}`;
