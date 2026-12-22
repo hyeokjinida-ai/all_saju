@@ -91,6 +91,7 @@ function buildExtra(no: number, o: Record<string, unknown>, f: GradeFacts): Grad
     const items = arr(o.stops).map((x) => str(typeof x === "string" ? x : rec(x).text, 60)).filter(Boolean).slice(0, 3);
     return items.length ? { kind: "stops", title: "이런 제안이 오면 멈춰", items } : undefined;
   }
+  if (no === 10) return binderExtra(f);
   if (no === 15) {
     const st = rec(o.steps);
     const items = arr(st.items ?? o.steps).map(rec).map((x) => ({ when: str(x.when, 30), what: str(x.what, 60) })).filter((x) => x.when && x.what).slice(0, 3);
@@ -98,6 +99,16 @@ function buildExtra(no: number, o: Record<string, unknown>, f: GradeFacts): Grad
     return items.length || goal ? { kind: "steps", title: `${f.person.focusYear}년에 할 한 가지`, goal, items } : undefined;
   }
   return undefined;
+}
+
+/** W49 — 「네 줄을 쥔 사람」 칸에 쓰면 안 되는 말: 특정 인물(가족·연인 호칭·생김새)과 관계 끊기. 코드 표 검사용. */
+export const BINDER_BANNED = /엄마|아빠|어머니|어머님|아버지|아버님|부모|남편|아내|와이프|남친|여친|남자친구|여자친구|언니|오빠|누나|형님|동생|시어머니|시댁|장모|처가|사촌|삼촌|이모|고모|친척|얼굴|생김|안경|키가|끊|손절|차단|멀리해|멀리하|떠나|헤어/;
+
+/** 10장 덧칸 — 칸 글은 전부 코드 표 그대로(유형·어떤 사람·어디서·자주 하는 말·줄 푸는 법).
+ *  12/23 진짜 AI 3명 시험에서 칸 글을 AI가 다듬게 하니 「응」의 꺾쇠가 빠지고 손님 이름(○○님)이 반말 칸에 섞였다 → AI는 10장 말풍선·한 줄·직언·자세히만 이 유형에 맞춰 쓴다. */
+export function binderExtra(f: GradeFacts): GradeExtra {
+  const b = f.binder;
+  return { kind: "binder", title: "네 줄을 쥔 사람", type: b.key, who: b.who, where: b.where, says: [...b.says], first: b.first, dont: b.dont, front: b.front };
 }
 
 /** AI가 준 장 하나 → GradeChapter. 카드·제목·★ 는 코드 값. 굵게는 본문에 실제로 있는 것만 남긴다. */

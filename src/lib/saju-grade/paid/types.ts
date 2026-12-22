@@ -31,11 +31,15 @@ export type GradeTodo = { do: string[]; dont: string };
 /**
  * ★장 덧칸(W15) — 카드 옆에 붙는 「그래서 언제 뭘」. 해·나이·길흉은 코드 값, AI는 행동 한마디만 쓴다.
  *  yearPlan(4장): 앞으로 5년 해마다 한 줄 · stops(5장): 「이런 제안이 오면 멈춰」 3가지 · steps(15장): 올해 할 일 하나 + 달별 순서 3단계
+ *  binder(10장, W49): 네 줄을 쥔 사람 — 어떤 사람·어디서·자주 하는 말 셋·줄 푸는 법
  */
 export type GradeExtra =
   | { kind: "yearPlan"; title: string; items: { year: number; age: number | null; verdict: string; tone: "up" | "flat" | "down"; tag: string; act: string }[] }
   | { kind: "stops"; title: string; items: string[] }
-  | { kind: "steps"; title: string; goal: string; items: { when: string; what: string }[] };
+  | { kind: "steps"; title: string; goal: string; items: { when: string; what: string }[] }
+  /** W49 10장 「네 줄을 쥔 사람」 — 칸 글은 전부 코드 표(grade-binder.ts) 그대로. AI는 장 글만 이 유형에 맞춰 쓴다.
+   *  W49 전 저장본엔 없다(화면은 그대로). */
+  | { kind: "binder"; title: string; type: string; who: string; where: string; says: string[]; first: string; dont: string; /** 잠긴 네 줄 둘째 줄 앞 토막(says[0] 머리) */ front?: string };
 
 /** 장 하나. 생성 실패로 비어 있으면 pending=true(「도사가 아직 이 장을 쓰고 있어요」). */
 export type GradeChapter = {

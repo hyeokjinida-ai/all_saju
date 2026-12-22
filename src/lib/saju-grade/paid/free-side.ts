@@ -4,6 +4,7 @@
 // 무료 /api/saju/chart 와 유료 save.ts 가 같은 입력(birthTime 앞 다섯 자)으로 buildSajuGrade 를 부르므로 같은 결과면 같은 값이 나온다.
 import { buildSajuGrade } from "@/lib/saju/grade";
 import { buildGradeKnots, chartSipseongCounts, type GradeKnot } from "@/lib/saju/grade-knots";
+import { gradeBinderType } from "@/lib/saju/grade-binder";
 import { gradeFillTarget, gradeLockedHeads } from "@/lib/saju/grade-paywall";
 import type { Myeongsik } from "@/lib/saju/manseryeok";
 import { buildResultView, ELEMENT_META } from "@/lib/saju/result-view";
@@ -31,6 +32,8 @@ export type GradeFreeSide = {
   fillMissing: string;
   /** 符 「팔자에 걸린 매듭」 여섯 줄 — 무료는 一~三만 보이고 四~六은 흐렸다 */
   knots: GradeKnot[];
+  /** W49 잠긴 네 줄 둘째 줄 앞 토막 — 무료(/api/saju/chart grade.binderFront)와 같은 함수 */
+  binderFront?: string;
 };
 
 export function gradeFreeSide(args: {
@@ -59,6 +62,7 @@ export function gradeFreeSide(args: {
       typeName: grade.typeName,
       typeLine: grade.typeLine,
       heads: gradeLockedHeads(fill.target),
+      binderFront: gradeBinderType(analysis, input.gender).front,
       fillTarget: fill.target,
       fillMissing: fill.missing,
       // W36 — 무료 웹툰과 같은 재료(원국 표 십성 갈래 · 일주 12운성 · 전체 대운)로 같은 여섯 줄을 만든다.

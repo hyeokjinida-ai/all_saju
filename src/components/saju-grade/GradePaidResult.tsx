@@ -13,10 +13,11 @@ import { InkMark } from "@/components/saju/InkMark";
 import { artRatio, artSrc, CHAPTER_ART, HERO_ART, INTRO_ART, LETTER_ART, SECRETS_ART } from "@/lib/saju-grade/paid/art";
 import type { GradeFreeSide } from "@/lib/saju-grade/paid/free-side";
 import { HOWTO_LINES, isDeep } from "@/lib/saju-grade/paid/outline";
-import { buildGradePromises, type GradePromise } from "@/lib/saju-grade/paid/promise";
+import { buildGradePromises, type GradeBinderExtra, type GradePromise } from "@/lib/saju-grade/paid/promise";
 import { gradeTotalPotential } from "@/lib/saju/grade-potential";
 import type { Bubble, GradeCard, GradeChapter, GradeExtra, GradePaidResult as Result, GradeTodo } from "@/lib/saju-grade/paid/types";
 import { GradeSaveLink } from "./GradeSaveLink";
+import { GradeLockText } from "@/components/products/GradeLockText";
 import { GradeMidUpsell, MID_UPSELL_AFTER_CHAPTER } from "./GradeMidUpsell";
 
 const C = {
@@ -246,6 +247,7 @@ export function yearPlanMoneyOnly(y: { tone: string; tag: string }): boolean {
 /** ★장 덧칸 — 4장 해마다 할 일 · 5장 멈출 제안 · 15장 달별 순서. 해·나이·길흉은 저장된 계산값.
  *  copy: 「잠겨 있던 네 가지」에 다시 보여 주는 사본 — 장 안 덧칸과 표시(data-*)를 나눈다. */
 function ExtraBox({ x, copy }: { x: GradeExtra; copy?: boolean }) {
+  if (x.kind === "binder") return <BinderBox x={x} />;
   const box: CSSProperties = { marginTop: 12, background: C.card, border: `1px solid ${C.stroke}`, borderRadius: 11, padding: 14, color: C.text }; // 장 바탕이 어두워 글자색이 밝게 물려 옴 — 칸 안은 짙게 고정(12/22 4장 연도 안 보임)
   const head = <div style={{ fontSize: 12, color: C.desc, marginBottom: 8 }}>{x.title}</div>;
   if (x.kind === "yearPlan") {
@@ -298,6 +300,37 @@ function ExtraBox({ x, copy }: { x: GradeExtra; copy?: boolean }) {
           </div>
         </div>
       ))}
+    </div>
+  );
+}
+
+/** W49 10장 「네 줄을 쥔 사람」 — 어떤 사람 · 어디서 · 자주 하는 말(카톡 말풍선) · 줄 푸는 법.
+ *  top: 「잠겨 있던 네 가지」 ② 맨 위에 크게 보여 주는 사본(장 안 덧칸과 표시를 나눈다). */
+function BinderBox({ x, top }: { x: GradeBinderExtra; top?: boolean }) {
+  return (
+    <div data-extra={top ? undefined : "binder"} data-promise-binder={top ? x.type : undefined}
+      style={{ marginTop: top ? 4 : 12, background: C.card, border: `1.5px solid ${C.seal}`, borderRadius: 11, padding: top ? "16px 16px 14px" : 14, color: C.text }}>
+      <div style={{ fontSize: 12, fontWeight: 700, color: C.seal, letterSpacing: 1 }}>{x.title}</div>
+      <p data-binder-who style={{ margin: "6px 0 0", fontFamily: SERIF, fontSize: top ? 21 : 18, lineHeight: top ? "31px" : "27px", fontWeight: 700, wordBreak: "keep-all" }}>{x.who}</p>
+      <p data-binder-where style={{ margin: "6px 0 0", fontSize: 13, lineHeight: "20px", color: C.desc, wordBreak: "keep-all" }}>어디서 만난 쪽 · {x.where}</p>
+      <div style={{ marginTop: 12, background: C.inset, borderRadius: 9, padding: "12px 12px 8px" }}>
+        <div style={{ fontSize: 12, color: C.desc, marginBottom: 8 }}>이런 말을 자주 해</div>
+        {x.says.map((t, i) => (
+          <div key={i} data-binder-say style={{ display: "table", maxWidth: "88%", marginBottom: 6, background: "#fff", border: `1px solid ${C.stroke}`,
+            borderRadius: "4px 14px 14px 14px", padding: "7px 12px", fontSize: top ? 16 : 15, lineHeight: "22px", fontWeight: 700, color: C.bubbleText, wordBreak: "keep-all" }}>{t}</div>
+        ))}
+      </div>
+      <div style={{ marginTop: 12 }}>
+        <div style={{ fontSize: 12, fontWeight: 700, color: C.seal }}>줄 푸는 법</div>
+        <div data-binder-first style={{ display: "flex", gap: 10, alignItems: "flex-start", padding: "6px 0 3px" }}>
+          <span style={{ flex: "none", fontSize: 12, fontWeight: 700, color: "#2f6b4a", lineHeight: "22px" }}>먼저</span>
+          <span style={{ fontSize: 15, lineHeight: "22px", fontWeight: 700, wordBreak: "keep-all" }}>「{x.first}」</span>
+        </div>
+        <div data-binder-dont style={{ display: "flex", gap: 10, alignItems: "flex-start", padding: "3px 0 0" }}>
+          <span style={{ flex: "none", width: 24, textAlign: "center", fontSize: 15, fontWeight: 700, color: C.seal, lineHeight: "22px" }}>✕</span>
+          <span style={{ fontSize: 15, lineHeight: "22px", fontWeight: 700, wordBreak: "keep-all" }}>{x.dont}</span>
+        </div>
+      </div>
     </div>
   );
 }
@@ -438,11 +471,16 @@ function PromiseCard({ p, i, guestName }: { p: GradePromise; i: number; guestNam
         <span><b style={{ color: C.seal, fontFamily: SERIF, fontSize: 14 }}>0{i + 1}</b> 무료에서 잠가 둔 줄</span>
         <span style={{ color: C.seal, fontWeight: 700 }}>풀림</span>
       </div>
-      <h3 data-promise-head style={{ margin: "8px 0 12px", fontFamily: SERIF, fontSize: 19, lineHeight: "27px", wordBreak: "keep-all" }}>{p.head}</h3>
+      {p.lock ? (
+        <h3 data-promise-head data-promise-lock={i + 1} style={{ margin: "8px 0 12px", fontFamily: SERIF, fontSize: 18, lineHeight: "28px", wordBreak: "keep-all" }}><GradeLockText line={p.lock} /></h3>
+      ) : (
+        <h3 data-promise-head style={{ margin: "8px 0 12px", fontFamily: SERIF, fontSize: 19, lineHeight: "27px", wordBreak: "keep-all" }}>{p.head}</h3>
+      )}
       {p.pending ? (
         <p style={{ fontSize: 14, color: C.desc }}>{PENDING_LINE}</p>
       ) : (
         <>
+          {p.binder && <div style={{ marginBottom: 14 }}><BinderBox x={p.binder} top /></div>}
           <BubbleBox b={{ slot: 1, speaker: "dosa", text: p.dosa }} guestName={guestName} />
           {p.knots && p.knots.length > 0 && (
             <ol data-promise-knots style={{ margin: "14px 0 0", padding: 0, listStyle: "none", background: C.inset, borderRadius: 9 }}>

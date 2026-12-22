@@ -6,10 +6,12 @@ import { preload } from "react-dom";
 import { PillarChart } from "@/components/saju/PillarChart";
 import { ELEMENT_META, type ElementKey, type ResultView } from "@/lib/saju/result-view";
 import type { SajuGrade } from "@/lib/saju/grade";
-import { gradeFillTarget, gradeFocusYear, gradeLockedHeads, gradeTocAsk, gradeTocHeadline } from "@/lib/saju/grade-paywall";
+import { gradeFillTarget, gradeFocusYear, gradeTocAsk, gradeTocHeadline } from "@/lib/saju/grade-paywall";
 import { buildGradeKnots, chartSipseongCounts, KNOT_NO, knotLocked } from "@/lib/saju/grade-knots";
 import { buildGradeMind } from "@/lib/saju/grade-mind";
 import { pickGradeManga } from "@/lib/saju/grade-manga";
+import { binderEpisode, ilganSimile } from "@/lib/saju/grade-manga/episodes/binder";
+import { GRADE_LOCK_CTA, GRADE_LOCK_HEAD, gradeLockLines } from "@/lib/saju/grade-lock-lines";
 import { gradeTotalPotential } from "@/lib/saju/grade-potential";
 import type { ChartRow } from "@/lib/saju/teaser";
 import { SajuGradeManga } from "./SajuGradeManga";
@@ -302,16 +304,28 @@ export type SajuGradeWebtoonProps = {
   offerDiscount?: number;
   /** W41 — 「돈이 크게 붙는 해」 장면을 켜고 끄기(없으면 MONEY_SCENE_ON). 개발 미리보기용 */
   moneyScene?: boolean;
+  /** W49 — 「네 줄을 쥔 사람」 장면을 켜고 끄기(없으면 BINDER_SCENE_ON). 개발 미리보기용 */
+  binderScene?: boolean;
 };
+
+/** W49 「네 줄을 쥔 사람」 장면(컷 51·52·61 자리 → 컷 62·돈 장면 앞). 그림(마음컷_W47 S1~S5c)이 남자 도사라
+ *  남자 도사로 보는 손님(여자 손님)에게만 — 남자 손님(여자 도사)은 여자 도사 판 그림이 올 때까지 예전 컷 51·52·61 그대로. */
+export const BINDER_SCENE_ON = true;
+
+/** W49 잠긴 네 줄 바탕 통이미지 — 형님이 고른 안(L1_1b 등)이 오면 { src, w, h } 로. null 이면 어두운 바탕만 */
+const LOCK_BG: { src: string; w: number; h: number } | null = null;
+/** 네 줄 자리(390 기준 top) — 시안 왼쪽 A 값 그대로 */
+const LOCK_ROW_TOP = [122, 318, 470, 632] as const;
 
 /** W41 「돈이 크게 붙는 해」 장면 — 형님 확정(12/23)으로 켬. 끄려면 false(개발 미리보기는 ?money=0|1 로 덮어쓴다) */
 export const MONEY_SCENE_ON = true;
 
 export function SajuGradeWebtoon({
   grade, name, birthDate, gender, pillars, chartRows, heroRef,
-  onBuyClick, moneyScene,
+  onBuyClick, moneyScene, binderScene,
 }: SajuGradeWebtoonProps) {
   const dosaPrefix = gender === "male" ? "f" : "m";
+  const binderOn = (binderScene ?? BINDER_SCENE_ON) && dosaPrefix === "m";
   const allPillars = (pillars ?? []).slice().reverse();
   const shown = allPillars.filter(p => p.gan.char !== "?");
   const knownCount = shown.length * 2;
@@ -320,6 +334,7 @@ export function SajuGradeWebtoon({
   const dayElementKo = dayElement ? ELEMENT_META[dayElement]?.ko ?? "" : "";
   const ilganHanja = grade.ilgan?.hanja || day?.gan?.char || "";
   const ilganText = `${ilganHanja}${dayElementKo}`;
+  const binderSimile = ilganSimile(ilganHanja); // W49 장면 첫 줄 — 일간을 모르면 ""(비유 줄만 빠진다)
   const strength = grade.ilgan?.strength || "";
   const dayPillar = grade.dayPillar || (day ? `${day.gan.read}${day.ji.read}(${day.gan.char}${day.ji.char}) 일주` : "");
   const ilju = dayPillar.replace(/\s*일주$/, "");
@@ -393,17 +408,9 @@ export function SajuGradeWebtoon({
   const fill = gradeFillTarget(grade, dayElement);
   const fillTarget = fill.target;
   const bridgeWho = [grade.typeName, iljuLabel].filter(Boolean).join(" ");
-  const lockedHeads = gradeLockedHeads(fillTarget);
-  const lockedRows: { head: string; sub: ReactNode }[] = [
-    // 4장 — 재물이 크게 오르는 해 + 기준 해부터 다섯 해 세운 표·해마다 할 일
-    { head: lockedHeads[0], sub: <><strong className={styles.wtKey}>{focusYear}년</strong>부터 다섯 해 · <span className={styles.wtNoWrap}>크게 오르는 해 ███년</span></> },
-    // 9장 내 편·손 벌리는 사람 · 10장 끌리는·피할 사람 · 11장 인연이 움직이는 해
-    { head: lockedHeads[1], sub: <>{grade.typeName ? `${grade.typeName} 곁에 ` : "곁에 "}둘 사람·피할 사람 · <span className={styles.wtNoWrap}>만나는 해 ███년</span></> },
-    // 14장 살이 움직이는 해 · 15장 기준 해에 할 한 가지 + 10년 흐름 3단계
-    { head: lockedHeads[2], sub: <><strong className={styles.wtKey}>{focusYear}년</strong>에 먼저 풀 한 가지 · <span className={styles.wtNoWrap}>10년 흐름 ███</span></> },
-    // 13장 지금 채워야 할 오행과 생활 습관(용신이 있으면 그 기운, 없는 오행도 함께 본다)
-    { head: lockedHeads[3], sub: fill.missing && fillTarget !== fill.missing ? <>없는 {fill.missing}까지 · <span className={styles.wtNoWrap}>매일 채우는 습관 ███</span></> : <>색·방향 다음, <span className={styles.wtNoWrap}>매일 채우는 습관 ███</span></> },
-  ];
+  // W49 잠긴 네 줄 — 앞은 읽히고 핵심만 가린다(시안 왼쪽 A). 둘째 줄 앞 토막은 서버가 유형 표에서 고른 것(grade.binderFront)만 온다.
+  const lockLines = gradeLockLines({ binderFront: grade.binderFront, focusYear, fillTarget });
+
 
   // ── v11.2 64컷 대사 — 피그마 tree_119_2_v5(남자 도사)·tree_119_232_v5(여자 도사) 정본.
   //    컷 안 말풍선(bubble) · 컷 사이 캡슐(gap)을 나눠 담고, 동적 자리표시자는 위 계산값으로 채운다.
@@ -878,7 +885,8 @@ export function SajuGradeWebtoon({
           )}
         </div>
       </section>
-      {cutRange(50, 52)}
+      {/* W49 — 「네 줄을 쥔 사람」 장면이 나오는 손님은 컷 51·52(「혼자 끌어안고」「사람 하나 잘 붙으면」)를 뺀다(같은 말을 장면이 한다) */}
+      {binderOn ? cutEl(50) : cutRange(50, 52)}
 
       {/* ⑦ 재능·잠재력 — 컷 53~55 → 한지 카드 06 才能 → 컷 56~60 */}
       {cutRange(53, 55)}
@@ -912,7 +920,14 @@ export function SajuGradeWebtoon({
           <p className={styles.wtCardNote}>점수는 원국 기운으로 본 성향 지표야. 실제 통계나 성공 확률은 아니야.</p>
         </div>
       </section>
-      {cutRange(56, 62)}
+      {/* W49 「네 줄을 쥔 사람」 장면 — 컷 61(「그 사람 얼굴은…」)을 빼고 그 자리에. 「여기까지.」 다음 컷 62 → 돈 장면 → 잠긴 총평 */}
+      {binderOn ? (
+        <>
+          {cutRange(56, 60)}
+          <SajuGradeManga episode={binderEpisode(!!binderSimile)} ground={binderSimile} />
+          {cutEl(62)}
+        </>
+      ) : cutRange(56, 62)}
 
       {/* W41 「돈이 크게 붙는 해」 장면(형님 확정 12/23) — 귀인 이야기가 「여기까지」(컷 61·62)로 끊긴 다음, 잠긴 총평 바로 앞.
           컷 32 「그게 언제 터지는지는… 아직 안 봤지.」를 여기서 받는다. 유료 4장에 그 해가 서는 손님(grade.moneyAhead)에게만,
@@ -923,9 +938,7 @@ export function SajuGradeWebtoon({
 
       {/* ⑧ 총평 카드 — 한지 카드 · 유형/총평 · 잠재력 4지표(2×2) · 흐린 4비밀 · 남색 잠금 바 */}
       <section className={styles.wtSection} aria-labelledby="wt-summary">
-        <div className={styles.wtCaps}>
-          <p className={styles.wtCapsule}>이제 한 장으로 묶어 줄게.</p>
-        </div>
+        {/* W49 — 「이제 한 장으로 묶어 줄게.」는 돈 장면(「그해를 열어 본다」) 뒤에서 긴장을 풀어 뺐다(작업서 3번 끝) */}
         <div className={`${styles.wtCard} ${styles.wtSummary}`} data-wt-card="summary">
           <p className={styles.wtCardEyebrow}>— 總 評 —</p>
           <h3 id="wt-summary" className={`font-myeongjo ${styles.wtSummaryType}`}>{grade.typeName}</h3>
@@ -950,26 +963,23 @@ export function SajuGradeWebtoon({
             {" "}전체 풀이에선 <strong className={styles.wtKey}>{focusYear}년</strong>부터 다섯 해를 해마다 짚고,
             {" "}{fillTarget ? `${fillTarget} 기운` : "부족한 기운"} 채우는 법까지 하나씩 일러 줄게.
           </p>
-          <ul className={styles.wtSummarySecrets} aria-label="전체 풀이에서 여는 네 가지">
-            {lockedRows.map((row, i) => (
-              <li key={row.head} data-wt-locked-row={i + 1}>
-                <span className={styles.wtSecretNo}>0{i + 1}</span>
-                <span className={styles.wtSecretBody}>
-                  <strong className={styles.wtSecretHead}>{row.head}</strong>
-                  <span className={styles.wtSecretSub}>{row.sub}</span>
-                </span>
-                <span className={styles.wtSecretState}>잠금</span>
-              </li>
-            ))}
-          </ul>
-          <button type="button" onClick={onBuyClick} className={styles.wtLockBar} data-webtoon-buy>
-            <span className={styles.wtLockBarLock} aria-hidden="true">🔒</span>
-            <span className={styles.wtLockBarText}>
-              <strong data-wt-lock-title>그래서 언제 풀리는지, 여기부터 잠겨 있어</strong>
-              <em>전체 풀이 열기 <span aria-hidden="true">→</span></em>
-            </span>
-          </button>
         </div>
+      </section>
+
+      {/* W49 잠긴 네 줄 — 무료 총평의 잠긴 넷 목록·잠금 바 자리. 시안 `잠긴네줄_시안.py` 왼쪽 A(390 기준, 글은 왼쪽 · 가림은 밧줄과 같은 진홍).
+          바탕 통이미지(L1)는 형님이 안을 고르면 LOCK_BG 에 넣는다 — 그 전엔 어두운 바탕에 글만(자리는 같은 비율로 잡아 둔다). */}
+      <section className={styles.wtLock4} data-wt-card="lock4" aria-labelledby="wt-lock4">
+        {LOCK_BG && <Image src={LOCK_BG.src} alt="" width={LOCK_BG.w} height={LOCK_BG.h} sizes={CUT_SIZES} className={styles.wtLock4Bg} />}
+        <h3 id="wt-lock4" className={styles.wtLock4Head}>{br(GRADE_LOCK_HEAD)}</h3>
+        {lockLines.map((line, i) => (
+          <p key={line.no} className={styles.wtLock4Row} style={{ top: `calc(var(--wt-u) * ${LOCK_ROW_TOP[i]})` }} data-wt-lock-line={i + 1}>
+            <small>{line.no}</small>
+            {line.parts.map((part, j) => typeof part === "string"
+              ? (part === "\n" ? <br key={j} /> : <Fragment key={j}>{part}</Fragment>)
+              : <i key={j} className={styles.wtLock4Mask} style={{ width: `${part.mask}em` }} role="img" aria-label="가림" />)}
+          </p>
+        ))}
+        <button type="button" onClick={onBuyClick} className={styles.wtLock4Cta} data-webtoon-buy="lock4">{GRADE_LOCK_CTA}</button>
       </section>
 
       {/* 符 총 잠재력 카드(천기문판) — 잠재력 상위 넷 평균을 90~98로 + 메인 CTA. 등급·상위 %·원국 지표·금액은 안 쓴다(W23: 금액은 /pay 에서 처음) */}

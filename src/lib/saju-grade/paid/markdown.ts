@@ -61,6 +61,10 @@ function extraLines(c: GradeChapter): string[] {
   if (x?.kind === "yearPlan") { L.push(`> **${x.title}**`); x.items.forEach((i) => L.push(`> ${i.year}년${i.age != null ? `(${i.age}세)` : ""} · ${i.verdict} · ${i.tag} — ${i.act}`)); }
   if (x?.kind === "stops") { L.push(`> **${x.title}**`); x.items.forEach((t) => L.push(`> ✋ ${t}`)); }
   if (x?.kind === "steps") { L.push(`> **${x.title}** ${x.goal}`); x.items.forEach((i, k) => L.push(`> ${k + 1}. ${i.when} — ${i.what}`)); }
+  if (x?.kind === "binder") {
+    L.push(`> **${x.title}** ${x.who}`, `> 어디서: ${x.where}`, `> 자주 하는 말: ${x.says.map((t) => `「${t}」`).join(" ")}`);
+    L.push(`> 줄 푸는 법: 먼저 「${x.first}」 · ✕ ${x.dont}`);
+  }
   if (c.todo) {
     if (L.length) L.push("");
     L.push("**그래서 이렇게**");

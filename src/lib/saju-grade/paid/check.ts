@@ -6,6 +6,7 @@
 //  W15: ⑩ 글 칸의 사주 용어(hard) ⑪ AI 티 나는 말(한 칸에 2개부터 hard — 다시 쓰기) ⑫ ★장 분량 500~700자
 //       ⑬ 「그래서 이렇게」 세 줄 ⑭ 한 줄 결론에 해·달 숫자(4·5·6·11·15장) ⑮ 「○년 ○월」은 사실 묶음의 12달 안에서만
 // 금지어·말투·숫자 대조 항목은 W5의 check_content_v2.py 를 옮겨 온 것이다.
+import { binderOverlap } from "@/lib/saju/grade-binder";
 import { findFamilyAssertions } from "@/lib/saju/quality-gate";
 import type { GradeFacts } from "./facts";
 import { DATED_ONE_LINE, hasTodo, isDeep } from "./outline";
@@ -338,6 +339,12 @@ export function checkChapter(c: GradeChapter, f: GradeFacts, book: NumberBook): 
   if (c.no === 4 && c.extra?.kind !== "yearPlan" && f.years.length) hard.push(`${where} 해마다 할 일 빠짐`);
   if (c.no === 5 && (c.extra?.kind !== "stops" || c.extra.items.length < 3)) hard.push(`${where} 멈출 제안 3가지 빠짐`);
   if (c.no === 15 && (c.extra?.kind !== "steps" || !c.extra.goal || c.extra.items.length < 3)) hard.push(`${where} 달별 순서 3단계 빠짐`);
+  // W49 — 10장 「네 줄을 쥔 사람」(코드 유형) · 5장 멈출 제안이 그 사람이 자주 하는 말과 겹치면 다시 쓴다
+  if (c.no === 10 && c.extra?.kind !== "binder") hard.push(`${where} 네 줄을 쥔 사람 빠짐`);
+  if (c.no === 5 && c.extra?.kind === "stops") {
+    const hit = c.extra.items.map((t) => [t, binderOverlap(t, f.binder)] as const).find(([, h]) => h);
+    if (hit) hard.push(`${where} 멈출 제안이 10장 「네 줄을 쥔 사람」 말과 겹침(「${hit[1]}」): ${hit[0].slice(0, 20)}`);
+  }
   if ((DATED_ONE_LINE as readonly number[]).includes(c.no) && c.one_line && !/\d/.test(c.one_line)) hard.push(`${where} 한 줄 결론에 해·달 숫자 빠짐`);
   if (c.jikeon && !/\d/.test(c.jikeon)) warn.push(`${where} 직언에 해·달 없음`);
   if (!c.one_line) hard.push(`${where} 한 줄 결론 없음`);

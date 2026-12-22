@@ -3,6 +3,7 @@
 // AI는 이 묶음에 있는 숫자·연도·달만 쓸 수 있고(check.ts 가 확인한다), 그래프는 전부 이 묶음으로 코드가 그린다.
 import { ELEMENT_META, ILGAN_TITLE, type ElementKey } from "@/lib/saju/result-view";
 import { plainBlock } from "./plain";
+import { gradeBinderType, type GradeBinderType } from "@/lib/saju/grade-binder";
 import type { SajuGrade } from "@/lib/saju/grade";
 import { gradeFillTarget, gradeLockedHeads } from "@/lib/saju/grade-paywall";
 import {
@@ -64,6 +65,8 @@ export type GradeFacts = {
   secrets: string[];
   lockedLines: string[];
   hasHarmfulSinsal: boolean;
+  /** W49 10장 「네 줄을 쥔 사람」 — 코드 표에서 고른 유형(grade-binder.ts). 무료 잠긴 줄 앞 토막과 같은 함수. */
+  binder: GradeBinderType;
 };
 
 const rec = (v: unknown): Record<string, unknown> => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
@@ -267,6 +270,7 @@ export function buildGradeFacts(args: { analysis: SajuAnalysisResponse; grade: S
     secrets: grade.secrets ?? [],
     lockedLines: reportParts.map((p) => p.locked),
     hasHarmfulSinsal: sinsal.some((s) => s.kind === "흉살"),
+    binder: gradeBinderType(analysis, input.gender),
   };
 }
 
@@ -311,6 +315,10 @@ export function factsBlock(f: GradeFacts): string {
   if (f.inyeon.topMonths.length) L.push(`- 인연이 들어오기 좋은 달: ${f.inyeon.topMonths.join(", ")}`);
   if (f.inyeon.partnerKind) L.push(`- 짝의 결: ${f.inyeon.partnerKind}`);
   if (f.inyeon.pattern) L.push(`- 관계에서 되풀이되는 버릇(판정): ${f.inyeon.pattern}`);
+  {
+    const b = f.binder;
+    L.push(`- 네 줄을 쥔 사람(코드가 고른 유형 — 바꾸거나 다른 유형을 지어내지 않는다): ${b.name} — ${b.who} · 어디서 만난 쪽: ${b.where} · 자주 하는 말: ${b.says.map((x) => `「${x}」`).join(" ")} · 줄 푸는 법: 먼저 할 말 「${b.first}」 / 하지 말 것: ${b.dont} · 근거: ${b.basis}`);
+  }
   L.push(`- 사업이냐 조직이냐(판정): ${f.workLean.side} — ${f.workLean.reason}`);
   L.push(`- 재능 지표(100점 만점): ${f.potential.map((x) => `${x.label} ${x.score}점${x.percent ? `(상위 ${x.percent}%)` : ""}`).join(" · ")}`);
   // W26 — 유료 첫머리 「잠겨 있던 네 가지」는 이 네 줄을 아래 장의 한 줄 결론·직언으로 다시 보여 준다(그 장이 이 물음에 바로 답해야 한다).

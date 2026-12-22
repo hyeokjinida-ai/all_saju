@@ -174,15 +174,16 @@ async function main() {
     //   만화 손님(여자 손님 · 식상 갈래): 칭찬(컷 42) → 「겉 다르고 속 다른 세 가지」 카드 → 만화(끝 칸이 형님 말 세 줄) → 符.
     //   그 밖의 손님: 칭찬 → 돌아서는 말 세 줄(형님 문장 그대로) → 符. 符 → 채울 기운 → 잠금은 모두 같다.
     assert.ok(!html.includes("data-wt-mind"), `${p.label} W36 마음 구간 글 캡슐이 남음`);
-    const praise = html.indexOf('data-wt-cut="42"'), knotAt = html.indexOf('data-wt-card="knot"'), fill = html.indexOf('data-wt-card="yongsin"'), lock = html.indexOf("data-wt-lock-title");
-    const mangaAt = html.indexOf("data-grade-manga="), faceAt = html.indexOf("data-wt-face"), turn = html.indexOf("data-wt-turn");
+    const praise = html.indexOf('data-wt-cut="42"'), knotAt = html.indexOf('data-wt-card="knot"'), fill = html.indexOf('data-wt-card="yongsin"'), lock = html.indexOf('data-wt-card="lock4"');
+    // W49 「네 줄을 쥔 사람」 장면도 만화 틀(data-grade-manga="binder…")로 그린다 — 마음 구간 만화는 그것을 빼고 찾는다
+    const mangaAt = html.search(/data-grade-manga="(?!binder)/), faceAt = html.indexOf("data-wt-face"), turn = html.indexOf("data-wt-turn");
     assert.ok(praise > 0 && praise < knotAt && knotAt < fill && fill < lock, `${p.label} 칭찬 → 符 → 채울 기운 → 잠금 순서: ${[praise, knotAt, fill, lock].join(",")}`);
     const between = html.slice(praise, knotAt);
     assert.ok(!/class="wtCapsule"/.test(between.slice(between.indexOf("</section>"))) || turn > 0, `${p.label} 칭찬과 符 사이에 글 캡슐`);
     assert.ok(!/어릴 때|아이가 있다면/.test(htmlText(between)), `${p.label} 어릴 때·아이 한마디가 남음`);
     const PRAISE_END = html.indexOf("</section>", praise);
     if (mangaAt > 0) {
-      const epKey = /data-grade-manga="(\w+)"/.exec(html)?.[1] ?? "";
+      const epKey = /data-grade-manga="(?!binder)(\w+)"/.exec(html)?.[1] ?? "";
       mangaPeople.push(`${p.label}=${epKey}`);
       assert.equal(p.gender, "female", `${p.label} 남자 손님에게 만화`);
       assert.ok(turn < 0, `${p.label} 만화 손님에게 돌아서는 말 캡슐이 또 나옴`);
@@ -241,7 +242,7 @@ async function main() {
         person: "검수", onBuyClick: () => {}, ctaLabel: "" }));
       const yes = render(true);
       const at = yes.indexOf("data-wt-money-year"), cut62 = yes.indexOf('data-wt-cut="62"'), sumAt = yes.indexOf('data-wt-card="summary"');
-      assert.ok(cut62 > 0 && cut62 < at && at < sumAt && sumAt < yes.indexOf("data-wt-lock-title"), `${p.label} 돈 장면 자리 = 컷 62 → 돈 → 잠긴 총평: ${[cut62, at, sumAt].join(",")}`);
+      assert.ok(cut62 > 0 && cut62 < at && at < sumAt && sumAt < yes.indexOf('data-wt-card="lock4"'), `${p.label} 돈 장면 자리 = 컷 62 → 돈 → 총평 → 잠긴 네 줄: ${[cut62, at, sumAt].join(",")}`);
       assert.equal(htmlText(yes.slice(yes.indexOf("</section>", cut62), yes.lastIndexOf("<section", at))).trim(), "", `${p.label} 컷 62 와 돈 장면 사이에 다른 것`);
       const scene = /<section[^>]*data-wt-money-year[\s\S]*?<\/section>/.exec(yes)?.[0] ?? "";
       const sceneText = htmlText(scene).replace(/\s+/g, "");
@@ -269,7 +270,17 @@ async function main() {
       assert.equal(bare[3]?.kind, "nextDaeun");
       assert.equal(bare[3]?.line, "네 판이 다시 바뀌는 나이, 37살");
     }
-    assert.ok(htmlText(/data-wt-lock-title[\s\S]*?<\/strong>/.exec(html)?.[0] ?? "").includes("언제 풀리는지"), `${p.label} 잠금 칸 제목`);
+    // W49 — 잠긴 총평 칸(「언제 풀리는지」 제목·흐린 넷·잠금 바)을 「잠긴 네 줄」 카드로 바꿨다. 총평 바로 뒤 · 符 점수 카드 앞
+    {
+      const lockHtml = /<section[^>]*data-wt-card="lock4"[\s\S]*?<\/section>/.exec(html)?.[0] ?? "";
+      const sumEnd = html.indexOf("</section>", html.indexOf('data-wt-card="summary"'));
+      assert.ok(lockHtml && sumEnd < lock && lock < html.indexOf('data-wt-card="score"'), `${p.label} 총평 → 잠긴 네 줄 → 符 점수`);
+      assert.equal(htmlText(html.slice(sumEnd, html.lastIndexOf("<section", lock))).trim(), "", `${p.label} 총평과 잠긴 네 줄 사이에 다른 것`);
+      assert.equal((lockHtml.match(/data-wt-lock-line=/g) ?? []).length, 4, `${p.label} 잠긴 네 줄 넷`);
+      assert.ok(!html.includes("data-wt-lock-title") && !html.includes("언제 풀리는지"), `${p.label} 옛 잠금 칸이 남음`);
+      assert.ok(!html.includes("한 장으로 묶어 줄게"), `${p.label} 「이제 한 장으로 묶어 줄게」가 남음`);
+      assert.ok(/data-webtoon-buy="lock4"/.test(lockHtml) && htmlText(lockHtml).includes("묶인 줄 풀어 보기"), `${p.label} 잠긴 네 줄 버튼`);
+    }
     const text = htmlText(html);
     tiers.add(p.grade.tier);
     assert.deepEqual(bannedIn(text), [], `${p.label}(tier ${p.grade.tier}) 금지어`);
@@ -291,6 +302,99 @@ async function main() {
   // 같은 원국이면 늘 같은 N·점 자리
   const again = buildSajuGrade({ ...potentialSamples()[0] });
   assert.deepEqual(again.rarity, people.find(x => x.label === "sample0")!.grade.rarity, "희소 N·점 자리는 결정적");
+  // W49 2번 — 「네 줄을 쥔 사람」 장면: 컷 51·52·61 자리 → 컷 60 다음 · 컷 62(→ 돈 장면) 앞. 그림이 남자 도사라 여자 손님만(남자 손님은 예전 컷 그대로).
+  //   3번 — 잠긴 네 줄: 앞은 읽히고 가림은 고정 폭. 둘째 줄 앞 토막만 서버(grade.binderFront)가 준다. 숨은 답(말 나머지·사람·푸는 법)은 화면·grade 값에 없다.
+  {
+    const { GRADE_BINDER_TYPES, gradeBinderType } = await import("../src/lib/saju/grade-binder");
+    const { gradeLockFillWord, GRADE_LOCK_MASK } = await import("../src/lib/saju/grade-lock-lines");
+    const { ilganSimile, binderEpisode, BINDER_ART, ILGAN_SIMILE } = await import("../src/lib/saju/grade-manga/episodes/binder");
+    const { gradeFocusYear, gradeFillTarget } = await import("../src/lib/saju/grade-paywall");
+    for (const a of Object.values(BINDER_ART)) assert.ok(fs.existsSync(`public/products/saju-grade/webtoon/binder/${a.file}.webp`), `장면 그림 ${a.file}.webp 없음`);
+    assert.equal(ilganSimile("甲"), ILGAN_SIMILE["갑"]); assert.equal(ilganSimile("계"), ILGAN_SIMILE["계"]);
+    assert.equal(ilganSimile(""), ""); assert.equal(ilganSimile("?"), "");
+    assert.ok(!binderEpisode(false).els.some(e => e.k === "caps" && e.lines.some(t => typeof t !== "string")), "일간 모름 → 비유 줄 자리 없음");
+    assert.notEqual(binderEpisode(false).key, binderEpisode(true).key);
+    const SCENE = ["그래서 네 팔자는", "누가 옆에 있느냐가 커.", "네 옆에 사람 없는 거 아니야.", "근데 이 중에 하나가", "네 줄을 쥐고 있어.",
+      "다들 웃고 있어서", "넌 몰랐을 거야.", "정작 너 풀어 줄 사람은", "저 밖에서 못 들어오고 있고.", "그게 누군지는…", "여기까지."];
+    const render = (p: (typeof people)[number], extra: Record<string, unknown> = {}) => renderToStaticMarkup(React.createElement(SajuGradeWebtoon, {
+      grade: p.grade, name: "검수", birthDate: p.birthDate, gender: p.gender, pillars: p.view.pillars, chartRows: p.chartRows ?? [],
+      person: "검수", onBuyClick: () => {}, ctaLabel: "", ...extra }));
+    let scenes = 0, similes = 0;
+    for (const p of people) {
+      const html = render(p);
+      const cut = (n: number) => html.indexOf(`data-wt-cut="${n}"`);
+      const at = html.search(/data-grade-manga="binder/);
+      if (p.gender === "female") {
+        scenes++;
+        assert.ok(at > 0 && cut(60) < at && at < cut(62), `${p.label} 장면 자리 = 컷 60 → 장면 → 컷 62: ${[cut(60), at, cut(62)].join(",")}`);
+        assert.ok(cut(50) > 0 && [51, 52, 61].every(n => cut(n) < 0), `${p.label} 장면 손님에게 컷 51·52·61 이 남음`);
+        const flat = htmlText(html.slice(at, cut(62))).replace(/\s+/g, "");
+        const simile = ilganSimile(p.grade.ilgan?.hanja || p.view.pillars.find(x => x.isDay)?.gan.char);
+        let pos = -1;
+        for (const l of [...(simile ? [simile] : []), ...SCENE]) {
+          const i = flat.indexOf(l.replace(/\s+/g, ""), pos + 1);
+          assert.ok(i > pos, `${p.label} 장면 글 「${l}」 없음·순서`); pos = i;
+        }
+        if (simile) similes++;
+        assert.ok(!/기운/.test(flat), `${p.label} 장면에 「기운」`);
+      } else {
+        assert.ok(at < 0 && [50, 51, 52, 61, 62].every(n => cut(n) > 0), `${p.label} 남자 손님(여자 도사)은 예전 컷 50~52·61·62 그대로`);
+      }
+      const off = render(p, { binderScene: false });
+      assert.ok(off.search(/data-grade-manga="binder/) < 0 && [51, 52, 61].every(n => off.includes(`data-wt-cut="${n}"`)), `${p.label} 장면을 끄면 예전 컷`);
+    }
+    assert.ok(scenes >= 3 && similes >= 1, `장면 손님 ${scenes}명 · 비유 줄 ${similes}명`);
+
+    const lockRows = (html: string) => {
+      const sec = /<section[^>]*data-wt-card="lock4"[\s\S]*?<\/section>/.exec(html)?.[0] ?? "";
+      return { sec, rows: [...sec.matchAll(/<p[^>]*data-wt-lock-line="\d"[^>]*>([\s\S]*?)<\/p>/g)]
+        .map(m => htmlText(m[1].replace(/<i[^>]*aria-label="가림"[^>]*><\/i>/g, "██").replace(/<small>[^<]*<\/small>/, "").replace(/<br\/?>/g, " ")).replace(/\s+/g, " ").trim()) };
+    };
+    const base = people.find(x => x.label === "full15")!;
+    const fill = gradeFillTarget(base.grade, base.view.pillars.find(x => x.isDay)?.gan.element as never).target;
+    const word = gradeLockFillWord(fill);
+    assert.ok(word, `full15 채울 기운 「${fill}」 → 쉬운 말`);
+    const masks = new Set<string>();
+    const shown: string[] = [];
+    const hangul = (t: string) => t.replace(/[^가-힣]/g, "");
+    for (const t of Object.values(GRADE_BINDER_TYPES)) {
+      assert.ok(t.says[0].startsWith(`${t.front} `), `${t.key} 첫 말이 앞 토막 + 띄어쓰기`);
+      const grade = { ...base.grade, binderFront: t.front };
+      const html = render({ ...base, grade });
+      const { sec, rows } = lockRows(html);
+      assert.deepEqual(rows, [
+        "큰돈은 20██년에 붙어. 그 전까진 ██부터 해 둬.",
+        `네 줄 쥔 사람, 이 말을 자주 해. “${t.front} ██”`,
+        `매듭은 ${gradeFocusYear()}년에 풀려. ██만 끝내면 돼.`,
+        `부족한 건 ${word}. 매일 ██ 하나면 채워져.`,
+      ], `${t.key} 잠긴 네 줄`);
+      shown.push(rows[1]);
+      masks.add([...sec.matchAll(/width:\s*([\d.]+)em/g)].map(m => m[1]).join(","));
+      // 숨은 답 — 이 유형뿐 아니라 일곱 유형 것 모두 화면 글·grade 값(JSON)에 없다
+      const flat = hangul(htmlText(html)), json = hangul(JSON.stringify(grade));
+      for (const u of Object.values(GRADE_BINDER_TYPES)) {
+        for (const h of [u.says[0].slice(u.front.length), u.says[1], u.says[2], u.who, u.where, u.first, u.dont]) {
+          const n = hangul(h);
+          if (n.length < 4) continue;
+          assert.ok(!flat.includes(n), `${t.key} 무료 화면에 ${u.key} 답 「${h}」`);
+          assert.ok(!json.includes(n), `${t.key} grade 값에 ${u.key} 답 「${h}」`);
+        }
+      }
+    }
+    assert.equal(masks.size, 1, `가림 폭이 유형마다 다름: ${[...masks].join(" / ")}`);
+    assert.deepEqual([...masks][0].split(",").map(Number), [GRADE_LOCK_MASK.year, GRADE_LOCK_MASK.before, GRADE_LOCK_MASK.say, GRADE_LOCK_MASK.knot, GRADE_LOCK_MASK.habit], "가림 폭 = 고정 값");
+    // 앞 토막이 없으면(옛 결과·계산 실패) 둘째 줄은 가림만
+    assert.equal(lockRows(render({ ...base, grade: { ...base.grade, binderFront: undefined } })).rows[1], "네 줄 쥔 사람, 이 말을 자주 해. “██”");
+    // 같은 원국이면 같은 유형(서버 route 가 grade.binderFront 로 넣는 값)
+    const demoA = JSON.parse(fs.readFileSync("scripts/fixtures/grade-demo-analysis.json", "utf8")) as Analysis;
+    assert.equal(gradeBinderType(demoA, "female").front, gradeBinderType(demoA, "female").front);
+    // 답 표(grade-binder.ts)는 화면 쪽 파일이 import 하지 않는다 — 클라이언트 번들에 답이 실리지 않게
+    for (const f of ["src/components/products/SajuGradeWebtoon.tsx", "src/components/products/SajuGradePay.tsx", "src/components/products/GradeLockText.tsx",
+      "src/components/saju-grade/GradePaidResult.tsx", "src/lib/saju-grade/paid/promise.ts", "src/lib/saju/grade-lock-lines.ts", "src/lib/saju/grade-manga/episodes/binder.ts",
+      "src/lib/saju/grade-paywall.ts", "src/lib/saju/grade.ts"])
+      assert.ok(!/(from\s+|import\()\s*["'][^"']*grade-binder["']/.test(fs.readFileSync(f, "utf8")), `${f} 가 답 표 grade-binder 를 import`);
+    console.log(`W49 ✓ 장면 ${scenes}명(컷 60 → 장면 → 컷 62, 51·52·61 빠짐, 글 순서 · 비유 ${similes}명) · 남자 손님 예전 컷 · 잠긴 네 줄 일곱 유형 앞 토막 ${shown.map(r => r.slice(r.indexOf("“"))).join(" ")} · 가림 폭 고정 · 숨은 답 화면·grade 값 0 · 답 표 import 0`);
+  }
   // W41 — 만화 여백 글 첫 줄 「네 사주엔 ○○이 N이야.」: 식신만 · 상관만 · 둘 다 · 없음
   assert.equal(mangaGroundLine([["식신", 3], ["상관", 0]]), "네 사주엔 식신이 셋이야.");
   assert.equal(mangaGroundLine([["식신", 0], ["상관", 2]]), "네 사주엔 상관이 둘이야.");
@@ -366,7 +470,7 @@ async function main() {
     console.log(`3c ✓ 符 줄·풀이 ${pairs}짝 되풀이 0 · 뭉친 십성 매듭 비겁·식상·재성·관성·인성 다섯 갈래 모두 다름`);
   }
   console.log(`3b ✓ 마음 구간 ${people.length}명 — 글 캡슐 0 · 만화 ${mangaPeople.length}명(${mangaPeople.join(", ")}: 칭찬 → 겉·속 카드 → 만화(형님 말 세 줄로 끝) → 符, 근거 줄 = 원국 그 갈래 두 십성 개수) · 나머지 ${people.length - mangaPeople.length}명 칭찬 → 돌아서는 말(형님 문장) → 符 · 符 一~三 실제(원국 있는 ${realKnotPeople}명) · 근거 줄 식신만·상관만·둘 다 · 남자·성별 모름·다른 갈래 만화 없음`);
-  console.log(`1 ✓ 무료 화면 ${people.length}명(등급 ${[...tiers].sort().join("·")}) — 등급·상위 % 금지어 0 · 칭찬 → (겉·속 카드 → 만화 | 돌아서는 말) → 符 → 채울 기운 → 「언제 풀리는지」 잠금 · 천 명 중 N명 2~7 · 총 잠재력 90~98 · 符 여섯 줄(셋 흐림)`);
+  console.log(`1 ✓ 무료 화면 ${people.length}명(등급 ${[...tiers].sort().join("·")}) — 등급·상위 % 금지어 0 · 칭찬 → (겉·속 카드 → 만화 | 돌아서는 말) → 符 → 채울 기운 → 총평 → 잠긴 네 줄 · 천 명 중 N명 2~7 · 총 잠재력 90~98 · 符 여섯 줄(셋 흐림)`);
 
   // 캡처 텍스트(인자로 준 파일)도 같은 금지어 검사
   for (const file of process.argv.slice(2)) {
@@ -390,8 +494,11 @@ async function main() {
     // W36 C — 시험 사람에게 나온 글만 보면, 그 사람에게 안 나온 갈래 줄(예: 「기댈 언덕 없이 혼자 버텨 온 자리다」)이 샌다.
     //   매듭 표·마음 구간 표·웹툰 대사 표의 한글 문자열 전체를 천기문 원문과 6글자로 대조한다. 업계 낱말·라벨은 빼고 본다.
     const TABLE_FILES = ["src/lib/saju/grade-knots.ts", "src/lib/saju/grade-mind.ts", "src/components/products/SajuGradeWebtoon.tsx", "src/lib/saju/grade-manga/index.ts",
-      ...["common", "siksang", "bigyeop", "jaeseong", "gwanseong", "inseong"].map(f => `src/lib/saju/grade-manga/episodes/${f}.ts`)].filter(f => fs.existsSync(f));
-    const tableHits = tableOverlaps(TABLE_FILES.map(f => fs.readFileSync(f, "utf8")), theirs);
+      ...["common", "siksang", "bigyeop", "jaeseong", "gwanseong", "inseong", "binder"].map(f => `src/lib/saju/grade-manga/episodes/${f}.ts`), "src/lib/saju/grade-lock-lines.ts"].filter(f => fs.existsSync(f));
+    // W49 작업서 2번이 고정한 글 두 줄은 천기문 무료 결과의 「(일간 비유) → 그래서 네 팔자는 / 누구를 만나느냐가 커.」 꼴을 일부러 따른 것 —
+    //   「그래서 네 팔자는」 · 임 일간 비유(「…사람이 있어야…」)만 예외로 둔다(12/23 보고에 적음). 다른 줄은 그대로 막는다.
+    const W49_FIXED = new Set(["그래서 네 팔자는", "큰 물도 물길 터 주는 사람이 있어야 바다로 가잖아."]);
+    const tableHits = tableOverlaps(TABLE_FILES.map(f => fs.readFileSync(f, "utf8")), theirs).filter(h => !W49_FIXED.has(h.line));
     if (tableHits.length) console.log(tableHits.map(h => `  · ${h.line}  ⇐ ${h.piece}`).join("\n"));
     assert.deepEqual(tableHits, [], `표 문자열이 천기문과 6글자 겹침 ${tableHits.length}곳`);
     console.log(`2b ✓ 표 전체(${TABLE_FILES.map(f => path.basename(f)).join(" · ")}) 한글 문자열 — 천기문 6글자 겹침 0 (라벨 ${TABLE_LABELS.length}개 제외)`);

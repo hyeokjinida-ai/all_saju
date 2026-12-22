@@ -5,7 +5,9 @@ import { type ReactNode, useCallback, useEffect, useRef, useState } from "react"
 import type { TossPaymentsWidgets } from "@tosspayments/tosspayments-sdk";
 import type { GradeResultInput } from "@/lib/saju-grade/schema";
 import type { SajuGrade } from "@/lib/saju/grade";
-import { gradeFillTarget, gradeLockedHeads, gradePart2Asks, gradeTocAsk, gradeTocHeadline } from "@/lib/saju/grade-paywall";
+import { gradeFillTarget, gradeFocusYear, gradePart2Asks, gradeTocAsk, gradeTocHeadline } from "@/lib/saju/grade-paywall";
+import { gradeLockLines } from "@/lib/saju/grade-lock-lines";
+import { GradeLockText } from "./GradeLockText";
 import { SAJU_GRADE_HIDDEN_COUPONS, SAJU_GRADE_PRICE, type GradeCouponKind } from "@/config/saju-grade-checkout";
 import { SAJU_GRADE_WEBTOON_REVIEWS } from "./SajuGradeWebtoonReviews";
 import { readGradeCoupon } from "@/lib/saju-grade/coupon-client";
@@ -232,7 +234,8 @@ export function SajuGradePay({ emailReady = false }: { emailReady?: boolean } = 
   const calendarKo = saved?.calendar === "lunar" ? "음력" : "양력";
   const genderKo = saved?.gender === "male" ? "남성" : saved?.gender === "female" ? "여성" : "-";
   // W23 — 무료 결과 총평의 잠긴 넷과 같은 손님 말(웹툰 미끼를 받는 말, 유료 15장에 실제로 있는 장만). 머리글도 무료 목차와 같은 꼴.
-  const lockedHeads = gradeLockedHeads(saved?.grade ? gradeFillTarget(saved.grade).target : "");
+  // W49 — 머리 줄만으론 뭐가 잠겼는지 몰라서 무료 카드와 같은 「잠긴 네 줄」(앞은 읽히고 핵심만 가림). 둘째 줄 앞 토막은 무료 결과가 받아 둔 grade.binderFront.
+  const lockLines = gradeLockLines({ binderFront: saved?.grade?.binderFront, focusYear: gradeFocusYear(), fillTarget: saved?.grade ? gradeFillTarget(saved.grade).target : "" });
   // W30 — 토스 결제(위젯·자체창)에서는 우리가 그린 수단 칸(N pay·pay·toss pay·카드 결제)을 그리지 않는다.
   //   그 칸에서 고른 값은 결제에 쓰이지 않아, 카카오페이를 눌러도 위젯 기본값(계좌이체) 창이 열릴 수 있었다(손님은 수단을 두 번 고른다).
   //   위젯이면 토스 위젯 칸 하나만, 자체창이면(카드 창을 바로 연다) 수단 칸 자체가 없다. 무통장·수동은 그대로.
@@ -378,7 +381,7 @@ export function SajuGradePay({ emailReady = false }: { emailReady?: boolean } = 
             </tr>
             <tr className={styles.rowSub}><td colSpan={3}>
               <ol>
-                {lockedHeads.map((head, i) => <li key={head}>0{i + 1}　{head}</li>)}
+                {lockLines.map((line, i) => <li key={line.no} data-pay-lock-line={i + 1}>0{i + 1}　<GradeLockText line={line} /></li>)}
               </ol>
             </td></tr>
           </tbody>

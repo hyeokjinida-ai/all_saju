@@ -164,6 +164,55 @@ async function main() {
   const ch15 = chapters.find((c) => c.no === 15)!;
   assert.ok(ch15.extra?.kind === "steps" && ch15.extra.items.length === 3, "15장 달별 3단계");
   assert.ok(ch15.card2?.kind === "months12" && ch15.card2.title === `${facts.person.focusYear}년 달력`, "15장 올해 달력 카드");
+  {
+    // W49 — 10장 「네 줄을 쥔 사람」: 유형도 칸 글도 코드 표 그대로(같은 사주 = 같은 유형·같은 글). AI는 장 글만 쓴다
+    const { GRADE_BINDER_TYPES, pickGradeBinder, gradeBinderBasis, gradeBinderType, binderOverlap } = await import("../src/lib/saju/grade-binder");
+    const { binderExtra, BINDER_BANNED } = await import("../src/lib/saju-grade/paid/generate");
+    const ch10 = chapters.find((c) => c.no === 10)!;
+    const want = gradeBinderType(analysis, input.gender);
+    assert.ok(ch10.extra?.kind === "binder", "10장 덧칸 = 네 줄을 쥔 사람");
+    if (ch10.extra?.kind === "binder") {
+      assert.equal(ch10.extra.type, want.key, "10장 유형 = 코드 표");
+      assert.deepEqual(ch10.extra.says, [...want.says], "자주 하는 말 = 코드 글 그대로");
+      assert.equal(ch10.extra.where, want.where, "어디서 = 코드 글 그대로");
+      assert.deepEqual(ch10.extra, binderExtra(facts), "칸 글 전부 코드 표 그대로");
+    }
+    assert.equal(facts.binder.key, want.key, "사실 묶음 유형 = 같은 함수");
+    for (const t of Object.values(GRADE_BINDER_TYPES)) {
+      assert.ok(t.says[0].startsWith(t.front), `${t.key}: 첫 말이 무료 앞 토막 「${t.front}」로 시작`);
+      assert.equal(t.says.length, 3, `${t.key}: 자주 하는 말 셋`);
+      for (const x of [t.who, t.where, t.first, t.dont, ...t.says]) assert.ok(!BINDER_BANNED.test(x), `${t.key}: 가족 호칭·생김새·끊기 없음 — ${x}`);
+      assert.ok(!/\d/.test([t.who, t.where, t.first, t.dont, ...t.says].join("")), `${t.key}: 숫자 없음`);
+    }
+    assert.equal(new Set(Object.values(GRADE_BINDER_TYPES).map((t) => t.front)).size, 7, "앞 토막 일곱 갈래 모두 다름");
+    // 고르기 규칙
+    const P = (g: "male" | "female", b: number, j: number, gw: number, i: number, sp: "정" | "편" = "정") => pickGradeBinder({ gender: g, counts: { bigyeop: b, jaeseong: j, gwanseong: gw, inseong: i }, spouseType: sp });
+    assert.equal(P("female", 3, 1, 1, 1), "borrow");
+    assert.equal(P("female", 2, 1, 1, 2), "borrow", "동점이면 비겁 먼저");
+    assert.equal(P("female", 1, 1, 1, 2), "elder");
+    assert.equal(P("female", 0, 1, 3, 1, "편"), "flame");
+    assert.equal(P("female", 0, 1, 3, 1, "정"), "steady");
+    assert.equal(P("female", 0, 3, 1, 1), "money");
+    assert.equal(P("male", 0, 3, 1, 1, "편"), "flame", "남자 짝의 별 = 재성");
+    assert.equal(P("male", 0, 1, 3, 1), "boss");
+    assert.equal(P("male", 1, 1, 1, 1), "praise", "넷 다 1개 이하");
+    assert.equal(P("male", 0, 0, 0, 0), "praise");
+    // 짝의 결 = 인연 계산(computeInyeonFacts)과 같다
+    const { computeInyeonFacts } = await import("../src/lib/saju/saju-api");
+    for (const g of ["male", "female"] as const) assert.equal(gradeBinderBasis(analysis, g).spouseType, computeInyeonFacts(analysis, g).spouseType, `${g} 짝의 결 = 인연 계산`);
+    // 5장 멈출 제안과 겹침 검사
+    const borrow = GRADE_BINDER_TYPES.borrow;
+    assert.ok(binderOverlap("급한데 보증 한 번만 서 줘", borrow), "같은 첫머리 「급한데」는 겹침");
+    assert.ok(binderOverlap("우리 사이에 뭘 따져, 도장만 찍어", borrow), "다섯 글자 같은 토막은 겹침");
+    assert.equal(binderOverlap("보증 한 번만 서 줘, 형식이야", borrow), null, "다른 말은 통과");
+    assert.equal(binderOverlap("오늘 안에 계약하자", GRADE_BINDER_TYPES.flame), null, "두 글자 첫머리(오늘)는 안 본다");
+    const ch5 = chapters.find((c) => c.no === 5)!;
+    assert.ok(ch5.extra?.kind === "stops" && ch5.extra.items.every((t) => !binderOverlap(t, facts.binder)), "5장 멈출 제안 ↔ 10장 자주 하는 말 겹침 0");
+    const { checkChapter: cc } = await import("../src/lib/saju-grade/paid/check");
+    const clash = cc({ ...ch5, extra: { kind: "stops", title: "이런 제안이 오면 멈춰", items: [`${facts.binder.says[0]} 부탁해`, "b", "c"] } }, facts, book);
+    assert.ok(clash.hard.some((h) => h.includes("네 줄을 쥔 사람")), "겹치면 다시 쓰기");
+    console.log(`2b ✓ W49 10장 네 줄을 쥔 사람 — 유형 ${want.key}(코드 표) · 칸 글 코드 그대로 · 일곱 갈래 앞 토막 · 5장 겹침 0`);
+  }
 
   // 같은 주문을 다시 만들어도 행은 하나(upsert)
   const again = await buildAndSaveGradePaid({ service: db.client, orderUuid: "order-uuid-1", input, chart, llm: mockGradeLlm(), now: NOW });
@@ -277,10 +326,11 @@ async function main() {
   const htmlPending = renderToStaticMarkup(React.createElement(GradePaidResult, { result: withPending }));
   assert.equal((htmlPending.match(/data-pending/g) ?? []).length, 1, "pending 장은 「아직 쓰는 중」 한 칸");
   assert.equal((html.match(/data-todo/g) ?? []).length, TODO_CHAPTERS.length, `그래서 이렇게 ${TODO_CHAPTERS.length}곳`);
-  assert.equal((html.match(/data-extra="/g) ?? []).length, 3, "★장 덧칸 3곳(4·5·15)");
+  assert.equal((html.match(/data-extra="/g) ?? []).length, 4, "덧칸 4곳(★4·5·15 + W49 10장)");
+  assert.equal((html.match(/data-extra="binder"/g) ?? []).length, 1, "10장 네 줄을 쥔 사람");
   assert.equal((html.match(/data-detail="open"/g) ?? []).length, DEEP_CHAPTERS.length, "★·9장은 펼친 채");
   assert.equal((html.match(/<details/g) ?? []).length, 15 - DEEP_CHAPTERS.length, "나머지는 접힘");
-  console.log(`7 ✓ 결과 화면 렌더 — 15장 · 굵게 ${strongCount}곳 · 별표 0 · pending 표시 · 세 줄 ${TODO_CHAPTERS.length} · 덧칸 3 · 펼침 ${DEEP_CHAPTERS.length}`);
+  console.log(`7 ✓ 결과 화면 렌더 — 15장 · 굵게 ${strongCount}곳 · 별표 0 · pending 표시 · 세 줄 ${TODO_CHAPTERS.length} · 덧칸 4(10장 포함) · 펼침 ${DEEP_CHAPTERS.length}`);
   {
     // W26 — 첫 카드는 무료 「총 잠재력」과 같은 숫자·이름, 잠긴 넷은 무료 결제 직전 칸(= /pay 표) 머리 줄 그대로 + 장 대목
     const { gradeFreeSide } = await import("../src/lib/saju-grade/paid/free-side");
@@ -297,9 +347,27 @@ async function main() {
       assert.equal((h.match(/data-promise="/g) ?? []).length, 4, `${label}: 잠긴 넷 4칸`);
     }
     const hFree = renderToStaticMarkup(React.createElement(GradePaidResult, { result: r, free }));
-    const heads = [...hFree.matchAll(/data-promise-head[^>]*>([^<]+)</g)].map((m) => m[1]);
     const fillTarget = gradeFillTarget(grade, (view.pillars.find((p) => p.isDay)?.gan.element) as never).target;
-    assert.deepEqual(heads, gradeLockedHeads(fillTarget), "잠긴 넷 머리 줄 = 무료·/pay 와 같은 말");
+    // W49 — 새 결과(10장 binder)는 머리 줄 = 무료 카드·/pay 와 같은 「잠긴 네 줄」(가림 ██ · 둘째 줄 앞 토막 = 10장 첫 말 머리 · 셋째 줄 해 = 15장 해)
+    const { gradeLockLines } = await import("../src/lib/saju/grade-lock-lines");
+    const lockText = (h: string) => text(h.replace(/<i[^>]*aria-label="가림"[^>]*><\/i>/g, "██")).trim();
+    const lockHeads = [...hFree.matchAll(/data-promise-lock="\d"[^>]*>([\s\S]*?)<\/h3>/g)].map((m) => lockText(m[1]));
+    const c15x = chapters.find((c) => c.no === 15)?.extra;
+    const y15 = c15x?.kind === "steps" ? Number(/(20\d\d)년/.exec(c15x.title)?.[1]) : NaN;
+    const wantLock = gradeLockLines({ binderFront: free!.binderFront, focusYear: Number.isFinite(y15) ? y15 : (await import("../src/lib/saju/grade-paywall")).gradeFocusYear(), fillTarget })
+      .map((l) => l.parts.map((x) => (typeof x === "string" ? (x === "\n" ? " " : x) : "██")).join("").replace(/\s+/g, " ").trim());
+    assert.deepEqual(lockHeads, wantLock, "잠긴 넷 머리 줄 = 무료·/pay 와 같은 잠긴 네 줄");
+    assert.equal(free!.binderFront, facts.binder.front, "둘째 줄 앞 토막 = 10장 유형");
+    assert.ok(facts.binder.says[0].startsWith(`${free!.binderFront} `), "앞 토막이 10장 첫 말로 그대로 이어진다");
+    assert.ok(Number.isFinite(y15) && wantLock[2].includes(`${y15}년에 풀려`), `셋째 줄 해 = 15장 해(${y15})`);
+    // 무료 쪽 값이 없어도(저장값만) 10장 binder 의 앞 토막으로 같은 줄
+    const lockHeadsSaved = [...html.matchAll(/data-promise-lock="\d"[^>]*>([\s\S]*?)<\/h3>/g)].map((m) => lockText(m[1]));
+    assert.equal(lockHeadsSaved[1], wantLock[1], "저장값만: 둘째 줄 앞 토막");
+    // 옛 저장본(10장 binder 없음)은 예전 머리 줄 그대로
+    const aOld = JSON.parse(fs.readFileSync("src/app/dev/saju-grade-result/fixtures/a.json", "utf8"));
+    const hOld = renderToStaticMarkup(React.createElement(GradePaidResult, { result: aOld, free }));
+    assert.ok(!hOld.includes("data-promise-lock"), "옛 저장본에 잠긴 네 줄 머리");
+    assert.deepEqual([...hOld.matchAll(/data-promise-head[^>]*>([^<]+)</g)].map((m) => m[1]), gradeLockedHeads(fillTarget), "옛 저장본 머리 줄 = 예전 잠긴 넷");
     for (const no of [4, 10, 11, 13, 15]) assert.ok(hFree.includes(`→ ${no}장 자세히`), `잠긴 넷 → ${no}장 바로가기`);
     const knotPart = text(/data-promise="knot"[\s\S]*?data-promise="fill"/.exec(hFree)?.[0] ?? "");
     assert.ok(!knotPart.includes("이 줄은 전체 풀이에서 이어서 푼다"), "매듭 채움 줄은 장 대목으로 연다");
@@ -320,6 +388,14 @@ async function main() {
     const a = JSON.parse(fs.readFileSync("src/app/dev/saju-grade-result/fixtures/a.json", "utf8"));
     const ha = text(renderToStaticMarkup(React.createElement(GradePaidResult, { result: a })));
     assert.ok(!/총점 88점|원국 지표 총점|상위 11%/.test(ha), "옛 저장본 화면에 원국 지표·상위 % 없음");
+    // W49 — 새 결과: ② 칸 맨 위(머리 줄 바로 아래)에 네 줄을 쥔 사람. 옛 저장본(binder 없음): ② 는 예전 그대로
+    const personPart = /data-promise="person"[\s\S]*?data-promise="knot"/.exec(hFree)?.[0] ?? "";
+    const bAt = personPart.indexOf("data-promise-binder="), headAt = personPart.indexOf("data-promise-head"), lineAt = personPart.indexOf("data-promise-line");
+    assert.ok(bAt > headAt && (lineAt < 0 || bAt < lineAt) && !personPart.slice(headAt, bAt).includes("곁에 둘 사람"), "② 머리 줄 바로 아래 네 줄을 쥔 사람");
+    for (const say of facts.binder.says) assert.ok(text(personPart).includes(say), `② 자주 하는 말 「${say}」`);
+    const aPerson = /data-promise="person"[\s\S]*?data-promise="knot"/.exec(renderToStaticMarkup(React.createElement(GradePaidResult, { result: a })))?.[0] ?? "";
+    assert.ok(aPerson && !aPerson.includes("data-promise-binder") && text(aPerson).includes("곁에 둘 사람, 만나는 해까지 알려 줄게."), "옛 저장본 ② = 예전 화면(네 줄 칸 없음 · 예전 도사 말)");
+    assert.ok(!ha.includes("네 줄을 쥔 사람"), "옛 저장본 10장에도 새 칸 없음");
     // 「인연이 움직이는 때」 해는 앞에서부터 오름차순 — 옛 저장본(a.json 은 「지금 2029 2028」로 저장됨)도 화면에서 바로잡는다
     const yearRuns = [...ha.matchAll(/인연이 움직이는 때([\s\S]{0,400})/g)]
       .map((m) => [...m[1].matchAll(/(20\d\d) 인연이 크게 움직이는 해/g)].map((y) => Number(y[1])));
