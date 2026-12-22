@@ -10,6 +10,8 @@
 //  ⑥ 분량 — 공백 빼고 1만 자 아래면 hard(형님: 줄이지 않는다, 지금 1만 5천 자 안팎)
 //  ⑦ 할매 입말 — 본문 문장 끝맺음 중 사투리 입말(~데이·~제·~기라·~거래이·~아이가·~해라·~나? …)이 40% 아래거나
 //     글말 「~한다/~이다」가 50%를 넘으면 hard(조정 12/22: 첫 견본 709문장 중 사투리 27 — 「할매가 아니라 해설자」).
+//  ⑧ 끝맺음 돌려 쓰기(v2c 손질 12/22) — 같은 끝맺음 세 문장 연달아(단락 넘어도 이어 셈) hard,
+//     한 단락에 같은 끝맺음 세 번 · 「아이데이」 겹침 · 존대 「~니더」 · 남 일에 붙은 「~꾸마」(가벼워지꾸마)는 warn.
 // hard 가 하나라도 있으면 그 편을 한 번 다시 쓴다(generate-result.ts). 그래도 남으면 그대로 보고한다.
 
 import { splitChapters, isPendingChapter } from "./chapters";
@@ -61,7 +63,7 @@ export const GUISIN_STIFF: [string, RegExp][] = [
   ["~것이 중요", /것이\s?(?:중요|핵심)/g], ["중요합니다", /중요합니다/g], ["흐름", /흐름/g], ["에너지", /에너지/g], ["균형", /균형/g],
   ["성장", /성장/g], ["여정", /여정/g], ["구조", /구조/g], ["기반", /기반/g], ["짜임", /짜임/g], ["장치", /장치/g],
   ["장면", /장면/g], ["선명하게", /선명하게/g], ["방향성", /방향성/g], ["의식적", /의식적/g], ["체계", /체계/g],
-  ["잠재력", /잠재력/g], ["내면", /내면/g], ["진정한", /진정한/g], ["시사", /시사(?:하|합|해)/g], ["포트폴리오", /포트폴리오/g],
+  ["잠재력", /잠재력/g], ["내면", /내면(?=[이의을에은도과])/g], ["진정한", /진정한/g], ["시사", /시사(?:하|합|해)/g], ["포트폴리오", /포트폴리오/g],
 ];
 export function stiffHits(text: string): { term: string; n: number }[] {
   const out: { term: string; n: number }[] = [];
@@ -122,7 +124,8 @@ export const isDialectEnding = (s: string) => DIALECT_TAIL.test(tail(s)) && !isS
 export const isPlainBanmal = (s: string) => /(?:다|라)$/.test(tail(s)) && !isDialectEnding(s) && !isStandardEnding(s);
 /** 할매 입말 끝맺음 — 사투리 표지(~데이·~제·~기라·~아이가 …) + 시킴(~해라·~봐라·~마라·~더라) + 물음(~나? ~노?) */
 export const isSpokenEnding = (s: string) =>
-  !isStandardEnding(s) && (isDialectEnding(s) || /라$/.test(tail(s)) || /\?[\s"'”’」)]*$/.test(s.trim()));
+  !isStandardEnding(s) &&
+  (isDialectEnding(s) || /라$/.test(tail(s)) || /[보하가두놓세]자$/.test(tail(s)) || /\?[\s"'”’」)]*$/.test(s.trim()));
 /** 글말 「~다.」 끝맺음(~한다·~이다·~있다·~었다) — 사투리 「~끼다·~기다·~아이다」는 입말이라 빠진다 */
 export const isWrittenDa = (s: string) => /다$/.test(tail(s)) && !isSpokenEnding(s);
 /** 끝맺음 갈래 — 같은 끝맺음이 세 번 잇따르는지 볼 때 쓴다 */
@@ -132,6 +135,8 @@ export function endingKind(s: string): string {
   const d = t.match(DIALECT_TAIL);
   if (d) return d[1];
   if (/\?[\s"'”’」)]*$/.test(s.trim())) return "물음";
+  if (/더라$/.test(t)) return "더라";
+  if (/[보하가두놓세]자$/.test(t)) return "~자";
   if (/라$/.test(t)) return "~라";
   if (/다$/.test(t)) return "~다";
   return "기타";
@@ -157,6 +162,33 @@ export function voiceOf(sents: string[]): { n: number; spoken: number; writtenDa
   return { n, spoken, writtenDa, spokenRatio: n ? spoken / n : 0, writtenRatio: n ? writtenDa / n : 0, sameRun, sameKind };
 }
 const pct = (x: number) => `${Math.round(x * 100)}%`;
+/** 단락 하나의 끝맺음 겹침 — 같은 끝맺음 세 번, 「아이데이」 두 번 */
+export function paragraphVoiceIssues(detail: string): string[] {
+  const out: string[] = [];
+  const paras = detail.split(/\n\s*\n/).map((x) => x.trim()).filter(Boolean);
+  paras.forEach((para) => {
+    const sents = sentencesOf(para);
+    const cnt = new Map<string, number>();
+    for (const x of sents) {
+      const k = endingKind(x);
+      if (k !== "기타") cnt.set(k, (cnt.get(k) ?? 0) + 1);
+    }
+    for (const [k, n] of cnt) if (n >= 3) out.push(`한 단락에 「${k}」 ${n}번: …${sents.find((x) => endingKind(x) === k)?.slice(-14) ?? ""}`);
+    const aide = (para.match(/아이데이/g) ?? []).length;
+    if (aide >= 2) out.push(`한 단락에 「아이데이」 ${aide}번`);
+  });
+  return out;
+}
+/** 할매 반말에 안 맞는 꼴 — 존대 「~니더」, 남 일에 붙은 「~꾸마」(가벼워지꾸마·좋아지꾸마) */
+export function oddDialect(sents: string[]): string[] {
+  const out: string[] = [];
+  for (const x of sents) {
+    const t = tail(x);
+    if (/니더$/.test(t)) out.push(`존대 「~니더」: …${t.slice(-12)}`);
+    if (/(?:지|되|있|없)꾸마$/.test(t)) out.push(`「~꾸마」 어색: …${t.slice(-12)}`);
+  }
+  return out;
+}
 
 export type GuisinStats = {
   chapters: number;
@@ -248,7 +280,9 @@ export function checkGuisinMarkdown(md: string): GuisinCheck & { stats: GuisinSt
     bodyWrittenDa += vo.writtenDa;
     if (vo.n && vo.spokenRatio < GUISIN_SPOKEN_MIN) hard.push(`${no}편 본문 사투리 끝맺음 ${pct(vo.spokenRatio)}(${vo.spoken}/${vo.n}, 40% 아래)`);
     if (vo.n && vo.writtenRatio > GUISIN_WRITTEN_DA_MAX) hard.push(`${no}편 본문 글말 「~다」 ${pct(vo.writtenRatio)}(${vo.writtenDa}/${vo.n}, 50% 넘음)`);
-    if (vo.sameRun >= 3) warn.push(`${no}편 같은 끝맺음(${vo.sameKind}) ${vo.sameRun}문장 연달아`);
+    if (vo.sameRun >= 3) hard.push(`${no}편 같은 끝맺음(${vo.sameKind}) ${vo.sameRun}문장 연달아`);
+    for (const x of paragraphVoiceIssues(parts.detail)) warn.push(`${no}편 ${x}`);
+    for (const x of oddDialect(sents)) warn.push(`${no}편 ${x}`);
     const se = sents.filter((s) => !isStandardEnding(s) && isSeoulBanmal(s));
     const di = sents.filter(isDialectEnding);
     sentences += sents.length;
@@ -284,7 +318,6 @@ export function checkGuisinMarkdown(md: string): GuisinCheck & { stats: GuisinSt
     }
     giraMax = Math.max(giraMax, maxRun);
     const gira = sents.filter((s) => /기라$/.test(tail(s))).length;
-    if (maxRun >= 3) warn.push(`${no}편 「~기라」 ${maxRun}문장 연달아`);
     if (gira > 5) warn.push(`${no}편 「~기라」 ${gira}번`);
 
     const ratio = sents.length ? long.length / sents.length : 0;
@@ -378,6 +411,9 @@ export function guisinChapterRetryNote(chapterMd: string, no: number): { note: s
   const vo = voiceOf(sentencesOf(parts.detail));
   const voiceBad = vo.n > 0 && (vo.spokenRatio < GUISIN_SPOKEN_MIN || vo.writtenRatio > GUISIN_WRITTEN_DA_MAX);
   if (voiceBad) score += 3;
+  if (vo.sameRun >= 3) score += 2;
+  if (vo.sameRun >= 3)
+    issues.push(`같은 끝맺음(${vo.sameKind})이 ${vo.sameRun}문장 연달아 나온다. 세 번째는 ~카이·~거래이·~나?·~해라·~더라·~끼다 가운데 다른 것으로 바꿔라.`);
   if (voiceBad)
     issues.push(
       `본문이 해설자 글말이다(사투리 끝맺음 ${pct(vo.spokenRatio)}, 「~한다/~이다」 ${pct(vo.writtenRatio)}). 끝맺음을 ~데이·~제·~기라·~거래이·~아이가·~카더라·~해라·~나?로 돌려 쓰고, 「~한다/~이다」는 한 단락에 하나까지만 둬라. 같은 끝맺음을 세 번 잇지 마라. 예: 「끝난 일도 서류처럼 접어 두고 계속 품는다.」→「끝난 일도 서류맨치로 접어 놓고 자꾸 품고 있데이.」`,
