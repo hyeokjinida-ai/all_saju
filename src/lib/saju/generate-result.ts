@@ -35,7 +35,7 @@ import {
 import { parseProfileTags } from "@/lib/saju/profile-tags";
 import { generateByChapters, generateInterpretation } from "@/lib/saju/llm";
 import { normalizeResultVoice } from "@/lib/saju/normalize-voice";
-import { sendResultEmail } from "@/lib/email";
+import { resultMailTarget, sendResultEmail } from "@/lib/email";
 import {
   isSajuApiConfigured,
   fetchSajuAnalysis,
@@ -326,7 +326,7 @@ export async function generateResultForOrder(
   // 1. 주문 — paid 만 생성
   const { data: order } = await service
     .from("orders")
-    .select("id, status, product_id, guest_email")
+    .select("id, status, product_id, guest_email, user_id")
     .eq("id", orderUuid)
     .maybeSingle();
   if (!order) return { ok: false, reason: "no_order" };
@@ -436,15 +436,15 @@ export async function generateResultForOrder(
   // 구성품 중 하나라도 미완이면 주문 전체가 미완이다 — 크론이 계속 잡아야 한다.
   const pending = outcomes.reduce((n, o) => n + (o.pending ?? 0), 0);
 
-  // 비회원: 결과 링크를 이메일로 발송(베스트 에포트 — 실패해도 결과는 이미 저장됨).
-  // 회원은 마이페이지/결제완료 화면에서 바로 확인하므로 메일 생략.
+  // 결과 링크를 이메일로 발송(베스트 에포트 — 실패해도 결과는 이미 저장됨).
+  // 비회원은 적은 이메일, 회원은 적은 이메일이 있으면 그 주소·없으면 계정 주소(12/23 형님 — 회원도 메일을 받는다).
   // 패키지는 대표 결과지 링크 하나만 보낸다 — 그 화면에서 나머지 장부로 넘어갈 수 있다.
   // 아직 채우는 중인 장이 있으면 **부르지 않는다** — 「결과지가 나왔어요」 메일을 받고 들어와
   // 「준비 중」 자리표시를 보면 그게 첫인상이 된다. 다 채워진 뒤 크론이 같은 자리에서 보낸다.
-  const guestEmail = (order as { guest_email?: string | null }).guest_email;
-  if (guestEmail && !pending) {
+  if (!pending) {
     try {
-      await sendResultEmail({ to: guestEmail, resultId: primary.resultId, productName: product.name });
+      const target = await resultMailTarget(service, order as { user_id?: string | null; guest_email?: string | null });
+      if (target) await sendResultEmail({ ...target, resultId: primary.resultId, productName: product.name });
     } catch {
       /* 발송 실패는 무시 — 결과 생성은 성공 */
     }

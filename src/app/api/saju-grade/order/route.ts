@@ -58,7 +58,6 @@ export async function POST(request: NextRequest) {
     service.from("products").select("id, slug").eq("slug", GRADE_PAID_SLUG).maybeSingle(),
   ]);
   if (!product) return reply({ error: "결제 준비 중입니다. 잠시 후 다시 시도해 주세요.", code: "PRODUCT_MISSING" }, 503);
-  const guestEmail = user ? null : email;
 
   const inputRow = {
     name: input.name.trim() || null,
@@ -82,13 +81,17 @@ export async function POST(request: NextRequest) {
   if (existing) {
     const { error } = await service.from("saju_inputs").update(inputRow).eq("order_id", existing.id);
     if (error) return reply({ error: "사주 정보를 저장하지 못했습니다. 다시 시도해 주세요." }, 503);
+    // 회원이 이메일을 고쳐 적고 다시 누른 경우 — 결과 메일은 마지막에 적은 주소로 간다(비회원은 이 주소로 찾은 주문이라 같다).
+    if (user) await service.from("orders").update({ guest_email: email }).eq("id", existing.id);
     await capturePurchaseContext(service, request, existing.id);
     return reply({ orderId: existing.order_id, amount: existing.amount });
   }
 
   const orderId = `ord_${nanoid(20)}`;
   const { data: order, error: orderErr } = await service.from("orders").insert({
-    order_id: orderId, user_id: user?.id ?? null, guest_email: guestEmail, product_id: product.id, amount: price.amount, status: "pending",
+    order_id: orderId, user_id: user?.id ?? null,
+    // 회원도 /pay 에서 「결과를 받을 이메일」을 적는다 — 버리지 않고 남겨 그 주소로 보낸다. 결과지 열람 권한은 user_id 로만 본다.
+    guest_email: email, product_id: product.id, amount: price.amount, status: "pending",
   }).select("id").single();
   if (orderErr || !order) return reply({ error: "주문을 만들지 못했습니다. 다시 시도해 주세요." }, 500);
 

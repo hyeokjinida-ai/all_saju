@@ -247,7 +247,7 @@ export function SuccessClient({
             >
               {copied ? "복사했어요" : "주소 복사하기"}
             </button>
-            {isGuest && emailReady && <p style={{ marginTop: 8, fontSize: 11, color: "#8A7C66" }}>결제할 때 적은 이메일로도 같은 주소를 보내 드려요.</p>}
+            {emailReady && <p style={{ marginTop: 8, fontSize: 11, color: "#8A7C66" }}>결제할 때 적은 이메일로도 같은 주소를 보내 드려요.</p>}
           </div>
           {/* W13 재물운 업셀 — 이 블록 아래, gradeShell 의 두 번째 칸(대기 화면과 같은 자리)에 붙는다. */}
         </div>

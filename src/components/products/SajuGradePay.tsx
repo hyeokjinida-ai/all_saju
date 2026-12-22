@@ -498,7 +498,7 @@ export function SajuGradePay({ emailReady = false }: { emailReady?: boolean } = 
       {shared ? (
       <section className={styles.card} aria-labelledby="pay-email">
         {/* 실제로 하는 일만 적는다: 결제 직후 화면에서 결과가 열리고 주소 복사 버튼이 있다(항상).
-            메일은 발송 설정이 있을 때만, 비회원에게, 15장이 다 채워진 뒤 간다. */}
+            메일은 발송 설정이 있을 때만, 15장이 다 채워진 뒤 간다(회원도 여기 적은 주소로). */}
         <h2 id="pay-email" className={`font-myeongjo ${styles.sectionTitleLeft}`}>{emailReady ? "결과를 받을 이메일" : "결제 확인용 이메일"}</h2>
         <p className={styles.phoneLead}>
           {emailReady
