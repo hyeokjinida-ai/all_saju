@@ -1,6 +1,7 @@
 // 사주 등급 15장 — 실제 만세력·AI로 시험 생성(형님 허락 범위: 3명분, 사람당 AI 호출 12회 이하).
 //
 //  npx tsx scripts/gen-saju-grade-15jang-sample.ts --out <폴더> [--fetch-only] [--only A,B] [--mock]
+//  장만 다시(W15 — 남은 호출로 4·9장만): ... --only A --chapters 4,9 --max-calls 4  → <폴더>/<사람>/chapters.json
 //
 // 안전장치
 //  - DB 클라이언트를 만들지 않는다: Supabase 주소를 자리표시로 덮어써 isSupabaseConfigured()=false 로 만든다
@@ -10,9 +11,14 @@
 import fs from "node:fs";
 import path from "node:path";
 
-for (const file of [".env.local", ".env"]) {
+// --env <경로>: 이 사본에 .env.local 이 없을 때 다른 사본의 파일을 이 프로세스 안에서만 읽는다(값은 출력·저장하지 않는다).
+const envArg = (() => { const i = process.argv.indexOf("--env"); return i >= 0 ? process.argv[i + 1] : undefined; })();
+for (const file of [...(envArg ? [envArg] : []), ".env.local", ".env"]) {
   try { process.loadEnvFile(file); } catch { /* 다음 파일 */ }
 }
+// 공개 env 검사(zod)가 모듈을 읽을 때 굳는다 — 비어 있으면 자리표시(결제·사이트 주소는 이 스크립트가 쓰지 않는다)
+process.env.NEXT_PUBLIC_SITE_URL ??= "http://localhost:3000";
+process.env.NEXT_PUBLIC_TOSS_CLIENT_KEY ??= "placeholder";
 // ⚠ DB 차단 — 운영 DB 주소가 .env.local 에 있어도 쓰지 않는다.
 process.env.NEXT_PUBLIC_SUPABASE_URL = "https://YOUR_PROJECT.supabase.co";
 process.env.SUPABASE_SECRET_KEY = "placeholder";
@@ -25,6 +31,8 @@ const FETCH_ONLY = args.includes("--fetch-only");
 const MOCK = args.includes("--mock");
 const ONLY = (arg("--only") ?? "").split(",").filter(Boolean);
 const MAX_CALLS = Number(arg("--max-calls") ?? 12);
+const CHAPTERS = (arg("--chapters") ?? "").split(",").map(Number).filter(Boolean);
+const SHORT = args.includes("--short"); // 폴더 이름을 A·B·C 로(W15 대장 지시 「말투개선\A\」)
 
 export const PEOPLE = [
   { key: "A_여성1993", name: "검수", birthDate: "1993-04-17", birthTime: "14:20", timeUnknown: false, gender: "female" as const, calendar: "solar" as const },
@@ -62,7 +70,7 @@ async function main() {
   fs.mkdirSync(OUT, { recursive: true });
   for (const p of PEOPLE) {
     if (ONLY.length && !ONLY.includes(p.key.split("_")[0])) continue;
-    const dir = path.join(OUT, p.key);
+    const dir = path.join(OUT, SHORT ? p.key.split("_")[0] : p.key);
     fs.mkdirSync(dir, { recursive: true });
     const analysisFile = path.join(dir, "analysis.json");
     let analysis;
@@ -92,6 +100,15 @@ async function main() {
     const facts = buildGradeFacts({ analysis, grade, input: p, now: new Date() });
     fs.writeFileSync(path.join(dir, "facts.json"), JSON.stringify(facts, null, 1));
     const t0 = Date.now();
+    if (CHAPTERS.length) {
+      const part = await paid.generateGradeChapters({ facts, nos: CHAPTERS, maxCalls: MAX_CALLS, llm: MOCK ? mockGradeLlm() : undefined,
+        log: (m) => console.log(`[${p.key}] ${m}`) });
+      const ms = Date.now() - t0;
+      fs.writeFileSync(path.join(dir, "chapters.json"), JSON.stringify(part.chapters.map((c) => c && { ...c.ch, check: c.check }), null, 1));
+      fs.writeFileSync(path.join(dir, "run.json"), JSON.stringify({ chapters: CHAPTERS, calls: part.calls, usage: part.usage, units: part.units, ms, mock: MOCK }, null, 1));
+      console.log(`[${p.key}] 장만 끝 · ${(ms / 1000).toFixed(1)}초 · 호출 ${part.calls}회 · hard ${part.chapters.map((c) => c?.check.hard.length ?? "없음").join("/")}`);
+      continue;
+    }
     const out = await generateGradePaidResult({ facts, maxCalls: MAX_CALLS, llm: MOCK ? mockGradeLlm() : undefined,
       log: (m) => console.log(`[${p.key}] ${m}`) });
     const ms = Date.now() - t0;
