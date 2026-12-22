@@ -403,13 +403,13 @@ export function SajuGradePay({ emailReady = false }: { emailReady?: boolean } = 
               <span className={styles.reviewVia}>네이버페이 결제</span>
             </div>
             <blockquote className={styles.reviewQuote}>
-              모진 세월 버티느라 가슴에 맺힌 게 많았는데...{' '}
-              <mark>누가 내 속을 대신 풀어 준 것 같아</mark> 후련했어요. 큰 위로 받았습니다.
+              애들 키우면서 진 빚은 지금도 남편만 알아요. 그런데{' '}
+              <mark>돈이 새던 해가 그 해 그대로 찍혀 있어서</mark> 한참을 멈춰 있었어요. 이제 갚는 순서부터 정했습니다.
             </blockquote>
             <p className={styles.reviewWho}>정OO · 50대</p>
           </>
         ) : (
-          // 2~30번째 = 무료 웹툰 이용 후기(피그마 09_이용후기 정본) 1~29번 그대로
+          // 2~30번째 = 이용 후기 1~29번(SajuGradeWebtoonReviews.ts) — 긴 글은 pay 줄(두세 줄)로 보여 준다(천기문 결제 단계 후기 길이)
           <ReviewSlide review={SAJU_GRADE_WEBTOON_REVIEWS[reviewAt - 1]} />
         )}
         <div className={styles.carousel} aria-label={`후기 ${reviewAt + 1} / ${REVIEW_COUNT}`}>
@@ -556,7 +556,7 @@ function ReviewSlide({ review }: { review: (typeof SAJU_GRADE_WEBTOON_REVIEWS)[n
         <span className={styles.reviewStars} aria-label={`별점 5점 만점에 ${review.rating}점`}>{stars}</span>
         <span className={styles.reviewVia}>{review.ilju} · {review.time}</span>
       </div>
-      <blockquote className={styles.reviewQuote}>{review.text}</blockquote>
+      <blockquote className={styles.reviewQuote}>{review.pay ?? review.text}</blockquote>
       <p className={styles.reviewWho}>{review.email}</p>
     </>
   );
