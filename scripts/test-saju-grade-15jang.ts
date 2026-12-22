@@ -11,6 +11,7 @@
 //  5. 구매 신호 행(purchase_tracking 트리거가 만드는 행 모양) → 브라우저 영수증·서버 이벤트가 24,900/34,900 · content_ids saju-grade
 //  6. 주문 API: 스위치 꺼짐 404 · 다른 사이트 403 · 잘못된 입력 400 (DB 앞에서 끝남) · 값은 서버가 정함
 //  7. 결과 화면 정적 렌더: 15장 · 굵게(bold[] 글자 맞춤) · 별표 0 · 형광펜 한 줄 · 도사 성별 컷 · pending 칸
+//  8. W15 말투·직관·분량: 그래서 이렇게 세 줄 · ★장 덧칸 · ★/9장 500자대 펼침 · 사주 용어·굳은 말 검사(고치기 전 A 4·9장이 걸리는지)
 import assert from "node:assert/strict";
 import fs from "node:fs";
 
@@ -72,7 +73,8 @@ async function main() {
   const { generateGradePaidResult } = await import("../src/lib/saju-grade/paid/generate");
   const { parseGradeResult, serializeGradeResult, isGradeResultMd, renderGradeResultMarkdown } = await import("../src/lib/saju-grade/paid/markdown");
   const { mockGradeLlm } = await import("../src/lib/saju-grade/paid/mock");
-  const { BANNED, LIMITS, chapterChars, numberBook, strayNumbers, textIssues } = await import("../src/lib/saju-grade/paid/check");
+  const { BANNED, LIMITS, chapterChars, numberBook, strayNumbers, textIssues, checkChapter, jargonIn, stiffIn, voiceIssues, monthsOutside } = await import("../src/lib/saju-grade/paid/check");
+  const { DEEP_CHAPTERS, TODO_CHAPTERS } = await import("../src/lib/saju-grade/paid/outline");
   const { STAR_CHAPTERS } = await import("../src/lib/saju-grade/paid/outline");
   const { GRADE_PAID_SLUG } = await import("../src/lib/saju-grade/shared-flow");
   type LlmFn = import("../src/lib/saju-grade/paid/generate").LlmFn;
@@ -146,6 +148,21 @@ async function main() {
   assert.deepEqual(stray, [], "사실 밖 숫자 0");
   assert.ok(!joined.includes("13개월"), "일부러 넣은 틀린 숫자가 다시 쓰기로 빠졌다");
   assert.ok((r.qa?.rewrites ?? 0) >= 1, "다시 쓰기가 돌았다");
+
+  // W15 새 칸
+  for (const c of chapters) {
+    if ((TODO_CHAPTERS as readonly number[]).includes(c.no)) assert.ok(c.todo && c.todo.do.length === 2 && c.todo.dont, `${c.no}장 그래서 이렇게 세 줄`);
+    else assert.ok(!c.todo, `${c.no}장엔 세 줄 없음`);
+    if ((DEEP_CHAPTERS as readonly number[]).includes(c.no)) assert.ok(c.detail.join("").length >= LIMITS.deep.min, `${c.no}장 깊은 장 분량 ${c.detail.join("").length}`);
+    assert.deepEqual(jargonIn([...c.bubbles.map((b) => b.text), c.one_line, c.jikeon, ...c.detail].join(" ")), [], `${c.no}장 사주 용어 0`);
+  }
+  const ch4 = chapters.find((c) => c.no === 4)!;
+  assert.equal(ch4.extra?.kind, "yearPlan");
+  assert.ok(ch4.extra?.kind === "yearPlan" && ch4.extra.items.length === facts.years.length && ch4.extra.items.every((i) => i.act), "4장 해마다 할 일 = 사실 묶음 5년");
+  assert.ok(chapters.find((c) => c.no === 5)!.extra?.kind === "stops", "5장 멈출 제안");
+  const ch15 = chapters.find((c) => c.no === 15)!;
+  assert.ok(ch15.extra?.kind === "steps" && ch15.extra.items.length === 3, "15장 달별 3단계");
+  assert.ok(ch15.card2?.kind === "months12" && ch15.card2.title === `${facts.person.focusYear}년 달력`, "15장 올해 달력 카드");
 
   // 같은 주문을 다시 만들어도 행은 하나(upsert)
   const again = await buildAndSaveGradePaid({ service: db.client, orderUuid: "order-uuid-1", input, chart, llm: mockGradeLlm(), now: NOW });
@@ -258,7 +275,35 @@ async function main() {
   assert.ok(html.includes("/products/saju-grade/webtoon/v11/m"), "여자 손님 → 남자 도사 컷");
   const htmlPending = renderToStaticMarkup(React.createElement(GradePaidResult, { result: withPending }));
   assert.equal((htmlPending.match(/data-pending/g) ?? []).length, 1, "pending 장은 「아직 쓰는 중」 한 칸");
-  console.log(`7 ✓ 결과 화면 렌더 — 15장 · 굵게 ${strongCount}곳 · 별표 0 · pending 표시`);
+  assert.equal((html.match(/data-todo/g) ?? []).length, TODO_CHAPTERS.length, "그래서 이렇게 7곳");
+  assert.equal((html.match(/data-extra="/g) ?? []).length, 3, "★장 덧칸 3곳(4·5·15)");
+  assert.equal((html.match(/data-detail="open"/g) ?? []).length, DEEP_CHAPTERS.length, "★·9장은 펼친 채");
+  assert.equal((html.match(/<details/g) ?? []).length, 15 - DEEP_CHAPTERS.length, "나머지는 접힘");
+  console.log(`7 ✓ 결과 화면 렌더 — 15장 · 굵게 ${strongCount}곳 · 별표 0 · pending 표시 · 세 줄 ${TODO_CHAPTERS.length} · 덧칸 3 · 펼침 ${DEEP_CHAPTERS.length}`);
+
+  // ── 8. W15 검사기 — 사주 용어·굳은 말·해 숫자·12달 밖 달 ──
+  assert.deepEqual(jargonIn("재성 1개라, 먼저 쓰고 나중에 맞추는 선택을 줄여"), ["재성", "재성1개"]);
+  assert.ok(jargonIn("지금 대운이 유리해").includes("대운"));
+  assert.ok(jargonIn("토 5개에 용신 토").length >= 2);
+  for (const ok of ["기준을 세운 뒤에 움직여요", "식상한 말은 빼요", "관성적으로 하던 일", "돈 들어오는 문이 하나뿐이라"]) assert.deepEqual(jargonIn(ok), [], `용어 오탐: ${ok}`);
+  assert.equal(stiffIn(["그전에 수익 구조를 하나 정리해 두세요. 기회를 더 선명하게 맞이할 수 있어요."]).length, 3);
+  assert.ok(stiffIn(["틀린 말은 아니에요."]).length === 0, "「틀린」은 굳은 말 아님");
+  assert.equal(voiceIssues(["지금 틀을 만들어요. 수익 구조로 묶어 둬."], "x").hard.length, 1, "굳은 말 2개 → 다시 쓰기");
+  assert.equal(voiceIssues(["2030년에 돈이 붙어요."], "x").hard.length, 0);
+  assert.deepEqual(monthsOutside("2027년 4월에 밀고 2029년 3월엔 멈춰요", facts), ["2029년 3월"]);
+  // 고치기 전 판(W10 재생성 A, 12/22 형님이 본 것)의 4장·9장 → 새 검사기에 걸린다
+  const beforeW15 = JSON.parse(fs.readFileSync("src/app/dev/saju-grade-result/fixtures/a2.json", "utf8")) as { parts: { chapters: import("../src/lib/saju-grade/paid/types").GradeChapter[] }[] };
+  const old = beforeW15.parts.flatMap((p) => p.chapters);
+  const old4 = checkChapter(old.find((c) => c.no === 4)!, facts, book).hard;
+  const old9 = checkChapter(old.find((c) => c.no === 9)!, facts, book).hard;
+  for (const [no, h] of [[4, old4], [9, old9]] as const) {
+    assert.ok(h.some((x) => x.includes("그래서 이렇게")), `옛 ${no}장: 세 줄 빠짐`);
+    assert.ok(h.some((x) => x.includes("자세히 보기") && x.includes("하한")), `옛 ${no}장: ★/9장 분량 부족`);
+  }
+  assert.ok(old4.some((x) => x.includes("굳은 말")), "옛 4장: 굳은 말(구조·틀·선명하게…)");
+  assert.ok(old4.some((x) => x.includes("사주 용어")), "옛 4장: 대운");
+  assert.ok(old9.some((x) => x.includes("사주 용어")), "옛 9장: 재성·비겁");
+  console.log(`8 ✓ W15 검사기 — 옛 4장 hard ${old4.length}개 · 옛 9장 hard ${old9.length}개 · 용어 오탐 0`);
 
   console.log("\nPASS test-saju-grade-15jang");
 }
