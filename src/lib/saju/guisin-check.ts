@@ -16,7 +16,7 @@
 
 import { splitChapters, isPendingChapter } from "./chapters";
 import { GUISIN_CHAPTERS } from "./guisin";
-import { GUISIN_COPY, GUISIN_NEXT, parseGuisinChapter, type GuisinHead } from "./guisin-paid";
+import { GUISIN_COPY, GUISIN_NEXT, GUISIN_WAIT, parseGuisinChapter, type GuisinHead } from "./guisin-paid";
 
 export type GuisinCheck = { hard: string[]; warn: string[] };
 
@@ -229,6 +229,7 @@ export function fixedCopyIssues(): string[] {
   const texts = [
     ...Object.values(GUISIN_COPY),
     ...Object.values(GUISIN_NEXT),
+    ...Object.values(GUISIN_WAIT),
     ...GUISIN_CHAPTERS.map((c) => c.title),
   ];
   const bad: string[] = [];

@@ -7,6 +7,8 @@ import { PillarChart } from "@/components/saju/PillarChart";
 import { ELEMENT_META, type ElementKey, type ResultView } from "@/lib/saju/result-view";
 import type { SajuGrade } from "@/lib/saju/grade";
 import { gradeFillTarget, gradeFocusYear, gradeLockedHeads, gradeTocAsk, gradeTocHeadline } from "@/lib/saju/grade-paywall";
+import { buildGradeKnots, chartSipseongCounts, KNOT_NO } from "@/lib/saju/grade-knots";
+import { gradeTotalPotential } from "@/lib/saju/grade-potential";
 import type { ChartRow } from "@/lib/saju/teaser";
 import { SAJU_GRADE_FREE_REVIEWS } from "./SajuGradeWebtoonReviews";
 import styles from "./SajuGrade.module.css";
@@ -93,15 +95,6 @@ const ELEMENT_COLOR_DIR: Record<ElementKey, { color: string; dir: string }> = {
 // 일간을 돕는 오행(생조) — grade-reading.ts 의 SUPPORT 와 같은 표. 격국 용신이 비었을 때만 보조로 쓴다.
 const SUPPORT: Record<ElementKey, ElementKey> = { wood: "water", fire: "wood", earth: "fire", metal: "earth", water: "metal" };
 
-// 십성 다섯 갈래 — chartRows 의 ganSip/jiSip 문자열을 같은 갈래로 묶는다(일간 '나 자신'은 빠진다).
-const SIPSEONG_GROUPS = [
-  { key: "bigyeop", label: "비겁", names: ["비견", "겁재"] },
-  { key: "siksang", label: "식상", names: ["식신", "상관"] },
-  { key: "jaeseong", label: "재성", names: ["정재", "편재"] },
-  { key: "gwanseong", label: "관성", names: ["정관", "편관"] },
-  { key: "inseong", label: "인성", names: ["정인", "편인"] },
-] as const;
-
 // 귀인·신살 한 줄 풀이(40~41컷 {신살1설명}/{신살2설명}). grade.ts 의 sinReading 과 같은 결.
 const SINSAL_DESC: Record<string, string> = {
   천을귀인: "막힐 때마다 누가 와서 손 잡아 주는 별이야",
@@ -122,44 +115,7 @@ const SINSAL_DESC: Record<string, string> = {
   육해살: "인연이든 건강이든 무리하지 말라는 살이야",
 };
 
-// W17 천기문판 符 「팔자에 걸린 매듭」 — 비어 있는 오행이 일간에게 무엇인지(십성 갈래)로 뜻을 가른다.
-const ELEMENT_MAKES: Record<ElementKey, ElementKey> = { wood: "fire", fire: "earth", earth: "metal", metal: "water", water: "wood" };
-const ELEMENT_BEATS: Record<ElementKey, ElementKey> = { wood: "earth", earth: "water", water: "fire", fire: "metal", metal: "wood" };
-type KnotKind = "jae" | "gwan" | "sik" | "in" | "bi";
-const KNOT_KIND_ORDER: KnotKind[] = ["jae", "gwan", "sik", "in", "bi"];
-function knotKind(day: ElementKey, other: ElementKey): KnotKind {
-  if (day === other) return "bi";
-  if (ELEMENT_MAKES[day] === other) return "sik";
-  if (ELEMENT_BEATS[day] === other) return "jae";
-  if (ELEMENT_BEATS[other] === day) return "gwan";
-  return "in";
-}
-const KNOT_MEANING: Record<KnotKind, { line: string; talk: string }> = {
-  jae: { line: "들어온 돈이 손에 붙어 있질 않는다", talk: "번 돈이 다 어디 갔나 싶을 때 있지?" },
-  gwan: { line: "붙잡아 줄 울타리가 없어 마음이 흩어진다", talk: "누가 딱 잡아 주면 좋겠다 싶을 때 있지?" },
-  sik: { line: "속에 든 걸 밖으로 꺼내 보이기가 어렵다", talk: "할 말 삼키고 넘어간 적 많지?" },
-  in: { line: "기댈 언덕 없이 혼자 버텨 온 자리다", talk: "힘들 때 기댈 데가 마땅치 않았지?" },
-  bi: { line: "내 편 들어 줄 사람이 늘 모자라다", talk: "혼자 다 짊어진 적 많지?" },
-};
-const SINSAL_KNOT: Record<string, string> = {
-  역마살: "한자리에 오래 못 붙고 자꾸 떠돈다",
-  망신살: "믿던 사람 앞에서 체면 구길 일이 생긴다",
-  도화살: "원치 않는 눈길까지 같이 끌려온다",
-  홍염살: "가까운 사이일수록 마음 소모가 크다",
-  화개살: "혼자 파고들다 사람과 멀어진다",
-  겁살: "급하게 움직이다 손해를 본다",
-  재살: "도장 찍는 자리에서 발목이 잡힌다",
-  천살: "뜻밖의 일에 계획이 엎어진다",
-  지살: "사는 곳·일터가 자주 바뀐다",
-  년살: "마음이 먼저 앞서 일을 그르친다",
-  연살: "마음이 먼저 앞서 일을 그르친다",
-  월살: "될 듯하다가 막판에 막힌다",
-  육해살: "몸도 사람도 쉽게 지친다",
-  장성살: "앞장선 만큼 견제가 붙는다",
-  반안살: "자리 욕심이 시비를 부른다",
-};
-const KNOT_NO = ["一", "二", "三", "四", "五", "六"] as const;
-const KNOT_FILLER = { title: "이 줄은 전체 풀이에서 이어서 푼다.", line: "아직 안 드러난 기운이 한 겹 더 있다" };
+// W17 천기문판 符 「팔자에 걸린 매듭」 여섯 줄은 grade-knots.ts(유료 결과지 「잠겨 있던 네 가지」 ③과 같이 쓴다).
 /** 세 / 네 / 다섯 — 「편인 세 글자」 */
 function countKo(n: number) {
   return ["", "한", "두", "세", "네", "다섯", "여섯", "일곱", "여덟"][n] ?? String(n);
@@ -394,10 +350,7 @@ export function SajuGradeWebtoon({
   const totalItems = reportParts.reduce((sum, part) => sum + part.solved.length, 0);
 
   // 재성 수 — grade.ts 의 십성 요약값. 없으면 chartRows 에서 같은 갈래를 세어 보조로 쓴다.
-  const sipEntries = (chartRows ?? []).flatMap(r => [r.ganSip, r.jiSip]).filter(Boolean);
-  const sipseongCounts = SIPSEONG_GROUPS.map(g => ({
-    ...g, count: sipEntries.filter(s => (g.names as readonly string[]).includes(s)).length,
-  }));
+  const sipseongCounts = chartSipseongCounts(chartRows);
   const sipseongTotal = sipseongCounts.reduce((n, g) => n + g.count, 0);
   const topSip = sipseongCounts.reduce<(typeof sipseongCounts)[number] | null>((a, b) => (!a || b.count > a.count ? b : a), null);
   const jaeseongCount = typeof grade.jaeseongCount === "number" ? grade.jaeseongCount
@@ -415,44 +368,8 @@ export function SajuGradeWebtoon({
   const rarity = grade.rarity ?? null;
   const rarityDots = new Set(rarity?.dots ?? []);
   const topFour = [...potential].sort((a, b) => b.score - a.score).slice(0, 4);
-  const totalPotential = grade.totalPotential ?? (topFour.length ? Math.round(topFour.reduce((n, p) => n + p.score, 0) / topFour.length) : 90);
-  const knotRows: { title: string; line: string; talk?: string }[] = [];
-  if (dayElement && total > 0) {
-    const pick = (list: typeof grade.ohaeng) => list.slice().sort((a, b) =>
-      KNOT_KIND_ORDER.indexOf(knotKind(dayElement, a.key as ElementKey)) - KNOT_KIND_ORDER.indexOf(knotKind(dayElement, b.key as ElementKey)))[0];
-    const empty = pick(missing);
-    const thin = empty ? null : pick(grade.ohaeng.filter(o => o.count === 1));
-    const target = empty ?? thin;
-    if (target) {
-      const meaning = KNOT_MEANING[knotKind(dayElement, target.key as ElementKey)];
-      knotRows.push({
-        title: empty
-          ? `${ilganText} 일간인데 ${target.ko}(${target.hanja}) 기운이 한 글자도 없다.`
-          : `${ilganText} 일간인데 ${target.ko}(${target.hanja}) 기운이 딱 한 글자뿐이다.`,
-        line: meaning.line, talk: meaning.talk,
-      });
-    }
-  }
-  const knotSinsal = (grade.twelveSinsal ?? []).slice(0, 3);
-  if (knotSinsal.length) {
-    const last = knotSinsal[knotSinsal.length - 1];
-    knotRows.push({
-      title: knotSinsal.length === 1
-        ? `${last}${josa(last, "이", "가")} 원국에 들어앉아 있다.`
-        : `${knotSinsal.join(" · ")}${josa(last, "이", "가")} 한 사주에 같이 들었다.`,
-      line: SINSAL_KNOT[knotSinsal[0]] ?? "기운이 한쪽으로 거칠게 몰린다",
-    });
-  }
-  const chung = grade.chungPairs?.[0];
-  if (chung) knotRows.push({ title: `${chung.a}·${chung.b}${josa(chung.b.replace(/\(.*$/, ""), "이", "가")} 맞부딪치는 충이 있다.`, line: "내가 고른 길이 주변 사정과 자꾸 어긋난다" });
-  const crowd = rarity && rarity.sipseongCount >= 3 ? { label: rarity.sipseong, count: rarity.sipseongCount }
-    : topSip && topSip.count >= 3 ? { label: topSip.label, count: topSip.count } : null;
-  if (crowd) knotRows.push({ title: `${crowd.label} ${countKo(crowd.count)} 글자가 한쪽에 뭉쳐 있다.`, line: "쏠린 기운이 나머지 자리를 짓누른다" });
-  const birthYear = Number(/^(\d{4})/.exec(birthDate ?? "")?.[1] ?? 0);
-  const nowYear = new Date().getFullYear();
-  const recentDaeun = birthYear ? (grade.daeunYears ?? []).filter(y => y <= nowYear && y >= nowYear - 4).pop() : undefined;
-  if (recentDaeun) knotRows.push({ title: `${recentDaeun - birthYear + 1}세 무렵 대운 판이 새로 깔렸다.`, line: "판이 바뀐 직후 두세 해가 제일 출렁인다" });
-  while (knotRows.length < KNOT_NO.length) knotRows.push(KNOT_FILLER);
+  const totalPotential = grade.totalPotential ?? gradeTotalPotential(potential) ?? 90; // 유료 결과지 첫 카드와 같은 함수
+  const knotRows = buildGradeKnots({ grade, dayElement, ilganText, sipseongCounts, birthDate });
   const knotTalk = knotRows[0]?.talk ?? "";
 
   const strongestJosa = strongest ? josa(strongest.ko, "은", "는") : "는";

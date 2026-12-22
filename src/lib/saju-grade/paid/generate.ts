@@ -4,10 +4,10 @@
 // DB 를 모른다. 저장은 store.ts, 주문 연결은 generate-result.ts 가 한다.
 import { generateInterpretation, type LlmRequest, type LlmResponse, type LlmUsage } from "@/lib/saju/llm";
 import { dosaFor } from "./art";
-import { calendarCard, cardFor, secretCard } from "./cards";
+import { calendarCard, cardFor } from "./cards";
 import { chapterChars, checkChapter, checkFront, checkTotal, isReask, jargonIn, numberBook, repeatedPhrases, textIssues, totalChars, LIMITS, type CheckResult } from "./check";
 import { factsBlock, type GradeFacts } from "./facts";
-import { CHAPTER_PLANS, HOWTO_LINES, PART_HANJA, PART_SUB, PART_TITLES, SECRET_LABELS, SKIM_LINES, type ChapterPlan } from "./outline";
+import { CHAPTER_PLANS, HOWTO_LINES, PART_HANJA, PART_SUB, PART_TITLES, SKIM_LINES, type ChapterPlan } from "./outline";
 import { chaptersPrompt, frontPrompt, frontRewritePrompt, partPrompt, rewritePrompt, systemPrompt } from "./prompt";
 import type { Bubble, GradeChapter, GradeExtra, GradeLetter, GradePaidResult, GradeSecret, GradeSkimLine, GradeTodo } from "./types";
 import { hasTodo, isDeep } from "./outline";
@@ -161,12 +161,8 @@ function buildFront(raw: Record<string, unknown> | null, f: GradeFacts): Front {
     const r = skimRaw[i];
     return { ...s, text: typeof r === "string" ? str(r, 80) : str(rec(r).text, 80) };
   });
-  const secretsRaw = arr(o.secrets).map(rec);
-  const secrets: GradeSecret[] = SECRET_LABELS.map((s, i) => {
-    const r = secretsRaw.find((x) => x.key === s.key) ?? secretsRaw[i] ?? {};
-    const body = Array.isArray(r.body) ? normParas(r.body).join(" ") : str(r.body, 600);
-    return { key: s.key, label: s.label, title: f.secrets[i] ?? s.label, dosa: str(r.dosa, 80), body, card: secretCard(s.key, f), ...(body ? {} : { pending: true }) };
-  });
+  // W26 — 잠긴 풀이는 AI가 따로 쓰지 않는다. 결과 화면이 무료 잠긴 넷을 15장 대목으로 다시 보여 준다(promise.ts).
+  const secrets: GradeSecret[] = [];
   const letterBody = Array.isArray(o.letter) ? normParas(o.letter).join(" ") : str(typeof o.letter === "string" ? o.letter : rec(o.letter).body, 700);
   return {
     skim, intro: normBubbles(rec(o.intro).bubbles), secrets,
@@ -380,6 +376,7 @@ export async function generateGradePaidResult(opts: {
     summary: {
       person: f.person.name, typeName: f.grade.typeName, typeLine: f.grade.typeLine, score: f.grade.score,
       rankPercent: f.grade.rankPercent, tierHeadline: f.grade.headline, ilju: f.ilgan.ilju,
+      ...(f.grade.totalPotential != null ? { totalPotential: f.grade.totalPotential } : {}),
     },
     skim: settled.front.skim,
     intro: { bubbles: settled.front.intro, howto: [...HOWTO_LINES] },

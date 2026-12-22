@@ -26,8 +26,8 @@ export const STAR_CHAPTERS = [4, 5, 15] as const;
 
 /** 자세히 보기를 500~700자로 두껍게 쓰고 화면에서 펼친 채 보여 주는 장(W15 — ★ 4·5·15 + 9장 돈 새는 습관). */
 export const DEEP_CHAPTERS = [4, 5, 9, 15] as const;
-/** 「그래서 이렇게」 세 줄을 넣는 장(W15 — ★장 + 돈 장 1·7·8·9). */
-export const TODO_CHAPTERS = [1, 4, 5, 7, 8, 9, 15] as const;
+/** 「그래서 이렇게」 세 줄을 넣는 장(W15 — ★장 + 돈 장 1·7·8·9 · W26 13장 — 무료가 잠가 둔 「매일 채우는 습관」). */
+export const TODO_CHAPTERS = [1, 4, 5, 7, 8, 9, 13, 15] as const;
 /** 한 줄 결론에 해나 달 숫자가 꼭 있어야 하는 장(W15). */
 export const DATED_ONE_LINE = [4, 5, 6, 11, 15] as const;
 export const isDeep = (no: number) => (DEEP_CHAPTERS as readonly number[]).includes(no);
@@ -65,7 +65,7 @@ const DIRECTIONS: string[] = [
   "인연이 크게 움직이는 해와 들어오기 좋은 달을 근거로 만남·결혼에 좋은 시기를 콕 집는다. 결혼·자녀·배우자 유무는 단정하지 않는다.",
   "사실 묶음의 「관계에서 되풀이되는 버릇(판정)」을 그대로 쓰고, 갈등이 되풀이되는 고리와 끊는 말 한마디.",
   // 5부 실천 전략
-  "오행 개수·없는 기운·용신(색·방향)을 근거로 지금 채워야 할 기운과 생활 습관. 무료 결과가 가려 둔 「지금 채워야 할 기운」을 채운다.",
+  "오행 개수·없는 기운·용신(색·방향)과 사실 묶음의 「지금 채워야 할 기운」을 근거로, 무료 결과가 잠가 둔 「그 기운을 어떻게 채우는지」에 바로 답한다. 한 줄 결론은 그 기운을 채우는 매일 습관 하나, todo 는 매일 채우는 습관 두 가지와 하지 말 것 하나(생활 말로).",
   "신살 목록을 근거로, 흉살이 있으면 그 살이 움직일 때의 대처를, 없으면 귀인·기운을 쓰는 법을.",
   "기준 해, 지금 시기와 다음 시기(손님 말 표), 채울 기운을 근거로 10년을 한 번에 정리하고 기준 해에 할 한 가지를 못 박는다. steps 에 그 한 가지를 달별 순서 3단계(언제까지 무엇을)로 쓴다. 달은 사실 묶음의 추진할 달·피할 달만.",
 ];
@@ -88,7 +88,7 @@ export const CHAPTER_PLANS: ChapterPlan[] = GRADE_REPORT_OUTLINE.flatMap((part, 
 
 export const PART_TITLES: string[] = GRADE_REPORT_OUTLINE.map((p) => p.title);
 
-/** 결제 화면(/pay) 「잠긴 풀이 4종」 이름 — 순서가 무료 grade.secrets 와 같다. */
+/** 옛 「잠긴 풀이 4종」 이름(W26 전 저장본에만 있다). 지금 잠긴 넷은 grade-paywall.ts gradeLockedHeads · 유료 화면은 promise.ts. */
 export const SECRET_LABELS = [
   { key: "ilgan", label: "일간의 의미" },
   { key: "ohaeng", label: "오행의 작용" },

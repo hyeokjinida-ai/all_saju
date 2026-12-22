@@ -2,6 +2,7 @@ import { createServiceClient } from "@/lib/supabase/server";
 import { worldOfSlug, type World } from "@/lib/world";
 import { SuccessClient, type GradeWaitUpsell } from "./success-client";
 import { GRADE_PAID_SLUG } from "@/lib/saju-grade/shared-flow";
+import { GRADE_WEALTH_SKU } from "@/lib/saju/grade-upsell";
 import { dosaFor } from "@/lib/saju-grade/paid/art";
 import { isEmailConfigured } from "@/lib/email";
 
@@ -41,6 +42,16 @@ async function worldOfOrder(orderId?: string): Promise<OrderLook | null> {
     let dosa: "m" | "f" | null = null;
     let name: string | null = null;
     let upsell: GradeWaitUpsell | null = null;
+    // 재물운(사주 등급 추가 상품) — 대기 화면도 도사 컷과 손님 이름을 쓴다(W28). 재물운 카드는 없다.
+    if (slug === GRADE_WEALTH_SKU) {
+      const { data: input } = await service
+        .from("saju_inputs")
+        .select("name, gender")
+        .eq("order_id", order.id)
+        .maybeSingle();
+      dosa = dosaFor(input?.gender);
+      name = input?.name?.trim() || null;
+    }
     if (slug === GRADE_PAID_SLUG) {
       const { data: input } = await service
         .from("saju_inputs")

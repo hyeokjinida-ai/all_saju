@@ -1,6 +1,7 @@
 // 사주 등급 유료 결과지(v3 · 짧은 유료 웹툰) — 390px 모바일 한 줄 조판.
 // 시안: W5 v3 — Figma MYoz7XjrYdcYhbZRG7Rh9Z 프레임 203:3 `AFTER_v3_웹툰형_390`, PNG `D:\saju_paid_1222\export_v3\`.
-//   히어로·바쁘면 여기만 → 들어가며 → 잠긴 풀이 4종 → 목차 → 1~15장 → 도사의 편지 → 업셀 자리.
+//   히어로·총 잠재력·바쁘면 여기만 → 들어가며 → 잠겨 있던 네 가지 → 목차 → 1~15장 → 도사의 편지 → 업셀 자리.
+//   W26: 첫 카드·잠긴 넷은 무료 결과(웹툰판)와 같은 숫자·같은 말 — 무료 쪽 값(free-side.ts)을 결과 화면이 넘긴다.
 //   장 틀: 표지 컷+말풍선 → 말풍선 칸 2개 → 계산 카드 → 형광펜 한 줄 → 도사의 직언 → 자세히 보기(접힘) → 다음 장 예고. 소품 칸 없음.
 //   시안의 「새 컷 D○○ · 지금 m○○ 임시」 딱지는 손님 화면에 넣지 않는다.
 // 칸 이름과 순서는 Figma `AFTER_v2.1_읽을곳_390`과 같다: skim → (장마다) one_line · jikeon · detail(bold) · next.
@@ -10,7 +11,10 @@
 import type { CSSProperties, ReactNode } from "react";
 import { InkMark } from "@/components/saju/InkMark";
 import { artRatio, artSrc, CHAPTER_ART, HERO_ART, INTRO_ART, LETTER_ART, SECRETS_ART } from "@/lib/saju-grade/paid/art";
+import type { GradeFreeSide } from "@/lib/saju-grade/paid/free-side";
 import { HOWTO_LINES, isDeep } from "@/lib/saju-grade/paid/outline";
+import { buildGradePromises, type GradePromise } from "@/lib/saju-grade/paid/promise";
+import { gradeTotalPotential } from "@/lib/saju/grade-potential";
 import type { Bubble, GradeCard, GradeChapter, GradeExtra, GradePaidResult as Result, GradeTodo } from "@/lib/saju-grade/paid/types";
 import { GradeSaveLink } from "./GradeSaveLink";
 import { GradeMidUpsell, MID_UPSELL_AFTER_CHAPTER } from "./GradeMidUpsell";
@@ -106,10 +110,13 @@ function CardBody({ card }: { card: GradeCard }) {
           {i.note ? <span style={{ width: 52, fontSize: 11, color: C.dim }}>{i.note}</span> : null}
         </div>))}</>;
     }
-    case "timeline":
+    case "timeline": {
+      // 저장된 옛 결과도 해 오름차순으로(W26 「지금 2029 2028」) — 「지금」 같은 글자 칸은 앞에 둔다.
+      const yearOf = (w: string) => (/^\d{4}$/.test(w) ? Number(w) : 0);
+      const items = [...card.items].sort((a, b) => yearOf(a.when) - yearOf(b.when));
       return (
         <div style={{ display: "flex", justifyContent: "space-between", gap: 4, padding: "6px 0" }}>
-          {card.items.map((it, i) => (
+          {items.map((it, i) => (
             <div key={i} style={{ flex: 1, textAlign: "center" }}>
               <div style={{ fontFamily: SERIF, fontSize: 15, fontWeight: 700, color: it.state === "past" ? C.desc : C.seal }}>{it.when}</div>
               <div style={{ width: 14, height: 14, margin: "8px auto", borderRadius: 999, border: `2px solid ${it.state === "past" ? "#B9AC93" : C.gold}`,
@@ -119,6 +126,7 @@ function CardBody({ card }: { card: GradeCard }) {
           ))}
         </div>
       );
+    }
     case "years":
       return <>{card.items.map((y) => (
         <div key={y.year} style={{ ...row, justifyContent: "space-between", borderBottom: "1px solid #E4D9C3" }}>
@@ -235,13 +243,14 @@ export function yearPlanMoneyOnly(y: { tone: string; tag: string }): boolean {
   return (y.tag === MONEY_UP_TAG && y.tone === "down") || (y.tag === MONEY_LEAK_TAG && y.tone === "up");
 }
 
-/** ★장 덧칸 — 4장 해마다 할 일 · 5장 멈출 제안 · 15장 달별 순서. 해·나이·길흉은 저장된 계산값. */
-function ExtraBox({ x }: { x: GradeExtra }) {
+/** ★장 덧칸 — 4장 해마다 할 일 · 5장 멈출 제안 · 15장 달별 순서. 해·나이·길흉은 저장된 계산값.
+ *  copy: 「잠겨 있던 네 가지」에 다시 보여 주는 사본 — 장 안 덧칸과 표시(data-*)를 나눈다. */
+function ExtraBox({ x, copy }: { x: GradeExtra; copy?: boolean }) {
   const box: CSSProperties = { marginTop: 12, background: C.card, border: `1px solid ${C.stroke}`, borderRadius: 11, padding: 14, color: C.text }; // 장 바탕이 어두워 글자색이 밝게 물려 옴 — 칸 안은 짙게 고정(12/22 4장 연도 안 보임)
   const head = <div style={{ fontSize: 12, color: C.desc, marginBottom: 8 }}>{x.title}</div>;
   if (x.kind === "yearPlan") {
     return (
-      <div data-extra="yearPlan" style={box}>
+      <div data-extra={copy ? undefined : "yearPlan"} data-promise-extra={copy ? "yearPlan" : undefined} style={box}>
         <div style={{ background: C.inset, borderRadius: 9, padding: "12px 14px" }}>
           {head}
           {x.items.map((y, i) => {
@@ -250,7 +259,7 @@ function ExtraBox({ x }: { x: GradeExtra }) {
             <div key={y.year} style={{ padding: "8px 0", borderBottom: i < x.items.length - 1 ? "1px solid #E4D9C3" : "none" }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8 }}>
                 <span style={{ fontFamily: SERIF, fontWeight: 700, fontSize: 15, color: C.text }}>{y.year}년{y.age != null ? <span style={{ fontSize: 11, color: C.dim, fontFamily: "inherit" }}> · {y.age}세</span> : null}</span>
-                <span data-year-tag={moneyOnly ? "money-only" : undefined} style={{ fontSize: 12, fontWeight: 700,
+                <span data-year-tag={moneyOnly && !copy ? "money-only" : undefined} style={{ fontSize: 12, fontWeight: 700,
                   color: moneyOnly ? (y.tag === MONEY_UP_TAG ? "#2f6b4a" : C.seal) : y.tone === "up" ? "#2f6b4a" : y.tone === "down" ? C.seal : C.desc }}>
                   {moneyOnly ? y.tag : <>{y.tone === "up" ? "▲ " : y.tone === "down" ? "▼ " : "― "}{y.verdict} · {y.tag}</>}
                 </span>
@@ -265,7 +274,7 @@ function ExtraBox({ x }: { x: GradeExtra }) {
   }
   if (x.kind === "stops") {
     return (
-      <div data-extra="stops" style={box}>
+      <div data-extra={copy ? undefined : "stops"} data-promise-extra={copy ? "stops" : undefined} style={box}>
         {head}
         {x.items.map((t, i) => (
           <div key={i} style={{ display: "flex", gap: 10, alignItems: "flex-start", padding: "7px 0", borderTop: i ? "1px dashed #E4D9C3" : "none" }}>
@@ -277,7 +286,7 @@ function ExtraBox({ x }: { x: GradeExtra }) {
     );
   }
   return (
-    <div data-extra="steps" style={box}>
+    <div data-extra={copy ? undefined : "steps"} data-promise-extra={copy ? "steps" : undefined} style={box}>
       {head}
       {x.goal && <p style={{ margin: "0 0 10px", fontFamily: SERIF, fontSize: 17, fontWeight: 700, color: C.seal, wordBreak: "keep-all" }}>{x.goal}</p>}
       {x.items.map((it, i) => (
@@ -294,7 +303,7 @@ function ExtraBox({ x }: { x: GradeExtra }) {
 }
 
 /** 「그래서 이렇게」 세 줄 — 카드 아래 · 한 줄 결론 위 */
-function TodoBox({ t }: { t: GradeTodo }) {
+function TodoBox({ t, copy }: { t: GradeTodo; copy?: boolean }) {
   const line = (mark: string, color: string, text: string, k: string) => (
     <div key={k} style={{ display: "flex", gap: 10, alignItems: "flex-start", padding: "5px 0" }}>
       <span style={{ flex: "none", width: 20, textAlign: "center", fontWeight: 700, fontSize: 15, color }}>{mark}</span>
@@ -302,7 +311,7 @@ function TodoBox({ t }: { t: GradeTodo }) {
     </div>
   );
   return (
-    <div data-todo style={{ marginTop: 14, background: "#FFFDF7", border: `1.5px solid ${C.bubbleLine}`, borderRadius: 11, padding: "12px 14px" }}>
+    <div data-todo={copy ? undefined : ""} data-promise-todo={copy ? "" : undefined} style={{ marginTop: 14, background: "#FFFDF7", border: `1.5px solid ${C.bubbleLine}`, borderRadius: 11, padding: "12px 14px" }}>
       <div style={{ fontSize: 12, fontWeight: 700, color: C.seal, marginBottom: 4 }}>그래서 이렇게</div>
       {t.do.map((d, i) => line("✓", "#2f6b4a", d, `d${i}`))}
       {t.dont && line("✕", C.seal, t.dont, "x")}
@@ -421,16 +430,89 @@ function ChapterView({ ch, partTitle, guestName, dosa }: { ch: GradeChapter; par
   );
 }
 
+// ── 잠겨 있던 네 가지(W26) — 무료 잠긴 넷 머리 줄 그대로 + 15장에서 고른 대목 ─────────────
+function PromiseCard({ p, i, guestName }: { p: GradePromise; i: number; guestName: string }) {
+  return (
+    <div data-promise={p.key} style={{ background: C.card, border: `1px solid ${C.stroke}`, borderRadius: 11, padding: 16, marginBottom: 16 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 11, color: C.desc }}>
+        <span><b style={{ color: C.seal, fontFamily: SERIF, fontSize: 14 }}>0{i + 1}</b> 무료에서 잠가 둔 줄</span>
+        <span style={{ color: C.seal, fontWeight: 700 }}>풀림</span>
+      </div>
+      <h3 data-promise-head style={{ margin: "8px 0 12px", fontFamily: SERIF, fontSize: 19, lineHeight: "27px", wordBreak: "keep-all" }}>{p.head}</h3>
+      {p.pending ? (
+        <p style={{ fontSize: 14, color: C.desc }}>{PENDING_LINE}</p>
+      ) : (
+        <>
+          <BubbleBox b={{ slot: 1, speaker: "dosa", text: p.dosa }} guestName={guestName} />
+          {p.knots && p.knots.length > 0 && (
+            <ol data-promise-knots style={{ margin: "14px 0 0", padding: 0, listStyle: "none", background: C.inset, borderRadius: 9 }}>
+              {p.knots.map((k, j) => (
+                <li key={k.no} style={{ display: "flex", gap: 12, padding: "11px 14px", borderTop: j ? "1px solid #E4D9C3" : "none" }}>
+                  <span style={{ flex: "none", width: 22, fontFamily: SERIF, fontWeight: 700, fontSize: 18, color: C.seal, lineHeight: "24px" }}>{k.no}</span>
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontSize: 14, lineHeight: "21px", fontWeight: 700, color: C.text, wordBreak: "keep-all" }}>{k.title}</div>
+                    <div style={{ fontSize: 13.5, lineHeight: "21px", color: C.desc, marginTop: 2, wordBreak: "keep-all" }}>
+                      {k.line}{k.ch ? <a href={`#ch-${k.ch}`} style={{ marginLeft: 6, color: C.seal, fontWeight: 700, fontSize: 12, textDecoration: "none", whiteSpace: "nowrap" }}>→ {k.ch}장</a> : null}
+                    </div>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          )}
+          {p.lines.map((l, j) => (
+            <div key={j} data-promise-line={l.label} style={{ marginTop: j || p.knots?.length ? 14 : 12 }}>
+              <div style={{ fontSize: 11, fontWeight: 700, color: C.seal }}>{l.no}장 · {l.label}</div>
+              {l.strong ? (
+                <p style={{ margin: "4px 0 0", fontFamily: SERIF, fontSize: 17, lineHeight: "27px", fontWeight: 700, color: C.text, wordBreak: "keep-all" }}>
+                  <InkMark style={HL}>{l.text}</InkMark>
+                </p>
+              ) : (
+                <p style={{ margin: "4px 0 0", fontSize: 14.5, lineHeight: "23px", fontWeight: 700, color: C.text, wordBreak: "keep-all" }}>{l.text}</p>
+              )}
+            </div>
+          ))}
+          {p.extra && <ExtraBox x={p.extra} copy />}
+          {p.todo && <TodoBox t={p.todo} copy />}
+          {p.cards.map((c, j) => <div key={j} style={{ marginTop: 12 }}><DataCard card={c} /></div>)}
+          {p.chapters.length > 0 && (
+            <div style={{ marginTop: 12, display: "flex", flexWrap: "wrap", gap: 6, justifyContent: "flex-end" }}>
+              {p.chapters.map((no) => (
+                <a key={no} href={`#ch-${no}`} style={{ background: C.seal, color: "#fff", fontSize: 12, fontWeight: 700, padding: "3px 10px", borderRadius: 999, textDecoration: "none" }}>→ {no}장 자세히</a>
+              ))}
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+/** 옛 저장본의 들어가며 말풍선이 원국 지표 총점·상위 %를 짚었으면 무료 「총 잠재력」 말로 바꿔 보여 준다(W26 — 무료 카드와 숫자가 달랐다). */
+function introWithPotential(bubbles: Bubble[], summary: Result["summary"], total: number | null, typeName: string): Bubble[] {
+  const old = (t: string) => !t.includes("총 잠재력") && ((summary.score > 0 && new RegExp(`(?<!\\d)${summary.score}\\s?점`).test(t))
+    || (summary.rankPercent > 0 && new RegExp(`상위\\s?${summary.rankPercent}\\s?%`).test(t)));
+  if (!bubbles.some((b) => old(b.text))) return bubbles;
+  const line = total != null ? `${typeName}, 총 잠재력 ${total}점이야. 이제 다 풀어 줄게.` : `${typeName}, 이제 다 풀어 줄게.`;
+  return bubbles.filter((b) => b.speaker === "dosa" || !old(b.text)).map((b) => (old(b.text) ? { ...b, text: line } : b));
+}
+
 // ── 전체 ────────────────────────────────────────────────────
 /** upsell: 편지 다음 자리에 넣을 카드(재물운 WealthUpsellCard). 결과 화면이 주문·명식을 알아서 만들어 넘긴다. */
-export function GradePaidResult({ result, upsell }: { result: Result; upsell?: ReactNode }) {
+/** free: 무료 쪽 값(같은 원국·입력으로 무료 함수를 다시 돌린 값) — 없으면 저장된 값으로 같은 셈을 한다. */
+export function GradePaidResult({ result, upsell, free }: { result: Result; upsell?: ReactNode; free?: GradeFreeSide | null }) {
   const { summary, dosa } = result;
   const name = summary.person || "손님";
   const chapters = result.parts.flatMap((p) => p.chapters);
   const done = chapters.filter((c) => !c.pending).length;
   const topBars = chapters.find((c) => c.no === 1)?.card;
   const bars = topBars && topBars.kind === "bars" ? topBars.rows.slice(0, 4) : [];
-  const introSlot = (s: number) => result.intro.bubbles.filter((b) => b.slot === s);
+  // 총 잠재력 — 무료 카드와 같은 함수·같은 값. 무료 쪽 값 → 저장된 값 → 1장 재능 막대(같은 잠재력 상위 넷) 순.
+  const totalPotential = free?.totalPotential ?? summary.totalPotential ?? gradeTotalPotential(bars.map(([, score]) => ({ score }))) ?? null;
+  const typeName = free?.typeName || summary.typeName;
+  const typeLine = free?.typeLine || summary.typeLine;
+  const introBubbles = introWithPotential(result.intro.bubbles, summary, totalPotential, typeName);
+  const introSlot = (s: number) => introBubbles.filter((b) => b.slot === s);
+  const promises = buildGradePromises(result, free);
   const howto = result.intro.howto?.length ? result.intro.howto : [...HOWTO_LINES];
 
   return (
@@ -449,14 +531,14 @@ export function GradePaidResult({ result, upsell }: { result: Result; upsell?: R
         <p style={{ margin: "10px 0 0", fontSize: 14, lineHeight: "22px", color: C.onDarkSoft }}>무료에서 멈췄던 자리부터 이어서,<br />다섯 부 열다섯 장을 끝까지 풀어 줄게.</p>
       </div>
 
-      {/* 원국 지표 — 무료 결과와 같은 계산값 */}
-      <div style={{ margin: "20px 20px 0", background: C.leaf, borderRadius: 14, padding: "22px 18px", color: C.text, textAlign: "center" }}>
+      {/* 총 잠재력 — 무료 결과 「총 잠재력」 카드와 같은 숫자·같은 이름(W26). 원국 지표 총점·상위 %는 무료에 없던 숫자라 쓰지 않는다. */}
+      <div data-first-card style={{ margin: "20px 20px 0", background: C.leaf, borderRadius: 14, padding: "22px 18px", color: C.text, textAlign: "center" }}>
         <div style={{ width: 40, height: 40, margin: "0 auto", border: `1.5px solid ${C.seal}`, borderRadius: 4, color: C.seal, fontFamily: SERIF,
           fontSize: 22, fontWeight: 700, display: "flex", alignItems: "center", justifyContent: "center" }}>符</div>
-        <div style={{ fontSize: 12, color: C.desc, marginTop: 10 }}>{name}님의 타고난 사주팔자 · {summary.ilju}</div>
-        <div style={{ fontFamily: SERIF, fontSize: 20, fontWeight: 700, marginTop: 4 }}>원국 지표 총점</div>
-        <div style={{ fontFamily: SERIF, fontSize: 56, lineHeight: "64px", fontWeight: 700 }}>{summary.score}<span style={{ fontSize: 18 }}> 점</span></div>
-        <div style={{ fontSize: 12, fontWeight: 700, color: C.desc }}>{summary.typeName} · 상위 {summary.rankPercent}%</div>
+        <div style={{ fontSize: 12, color: C.desc, marginTop: 10 }}>{name}님의 타고난 사주팔자{summary.ilju ? ` · ${summary.ilju}` : ""}</div>
+        <div style={{ fontFamily: SERIF, fontSize: 20, fontWeight: 700, marginTop: 4 }}>총 잠재력</div>
+        {totalPotential != null && <div data-total-potential style={{ fontFamily: SERIF, fontSize: 56, lineHeight: "64px", fontWeight: 700 }}>{totalPotential}<span style={{ fontSize: 18 }}> 점</span></div>}
+        <div style={{ fontSize: 12, fontWeight: 700, color: C.desc }}>{typeName}</div>
         {bars.length > 0 && (
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px 18px", marginTop: 14, textAlign: "left" }}>
             {bars.map(([label, score]) => (
@@ -471,7 +553,7 @@ export function GradePaidResult({ result, upsell }: { result: Result; upsell?: R
             ))}
           </div>
         )}
-        <p style={{ margin: "14px 0 0", fontSize: 13, color: C.desc, wordBreak: "keep-all" }}>{summary.typeLine}</p>
+        <p style={{ margin: "14px 0 0", fontSize: 13, color: C.desc, wordBreak: "keep-all" }}>{typeLine}</p>
       </div>
 
       {/* ── 바쁘면 여기만 ── */}
@@ -514,31 +596,14 @@ export function GradePaidResult({ result, upsell }: { result: Result; upsell?: R
         </div>
       </section>
 
-      {/* ── 잠긴 풀이 4종 ── */}
+      {/* ── 잠겨 있던 네 가지(W26) — 무료 결제 직전 칸의 잠긴 넷(= /pay 표)과 같은 말. 답은 15장 대목에서 고른다 ── */}
       <section id="secrets" data-secrets>
         <Panel src={artSrc(SECRETS_ART, dosa)} ratio={artRatio(SECRETS_ART)} guestName={name} bubbles={[{ slot: 1, speaker: "dosa", text: "무료에선 잠가 뒀던 네 가지야. 지금 다 풀어 줄게." }]} />
         <div style={{ background: C.hanji, padding: "24px 20px 8px", color: C.text }}>
           <p style={{ margin: 0, textAlign: "center", fontSize: 11, letterSpacing: 2, color: C.gold, fontFamily: SERIF }}>— 四 秘 · 잠긴 풀이 —</p>
           <h2 style={{ margin: "6px 0 0", textAlign: "center", fontFamily: SERIF, fontSize: 21 }}>잠겨 있던 네 가지를 풀어요</h2>
-          <p style={{ margin: "4px 0 18px", textAlign: "center", fontSize: 12, color: C.desc }}>무료 결과에서 자물쇠로 닫혀 있던 칸이에요.</p>
-          {result.secrets.map((s, i) => (
-            <div key={s.key} data-secret={s.key} style={{ background: C.card, border: `1px solid ${C.stroke}`, borderRadius: 11, padding: 16, marginBottom: 16 }}>
-              <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11, color: C.desc }}>
-                <span><b style={{ color: C.seal, fontFamily: SERIF, fontSize: 14 }}>0{i + 1}</b> 무료에서 잠겨 있던 칸 · {s.label}</span>
-                <span style={{ color: C.seal, fontWeight: 700 }}>풀림</span>
-              </div>
-              <h3 style={{ margin: "8px 0 10px", fontFamily: SERIF, fontSize: 19 }}>{s.title}</h3>
-              {s.pending ? (
-                <p style={{ fontSize: 14, color: C.desc }}>{PENDING_LINE}</p>
-              ) : (
-                <>
-                  <BubbleBox b={{ slot: 1, speaker: "dosa", text: s.dosa }} guestName={name} />
-                  <p style={{ margin: "12px 0 12px", fontSize: 14.5, lineHeight: "25px", wordBreak: "keep-all" }}>{s.body}</p>
-                  <DataCard card={s.card} />
-                </>
-              )}
-            </div>
-          ))}
+          <p style={{ margin: "4px 0 18px", textAlign: "center", fontSize: 12, color: C.desc }}>무료 결과에서 자물쇠로 닫혀 있던 줄이에요.</p>
+          {promises.map((p, i) => <PromiseCard key={p.key} p={p} i={i} guestName={name} />)}
         </div>
       </section>
 

@@ -28,6 +28,7 @@ import {
 } from "@/lib/saju/saju-api";
 import { computePrescription } from "@/lib/saju/prescription";
 import { GradePaidResult } from "@/components/saju-grade/GradePaidResult";
+import { gradeFreeSide } from "@/lib/saju-grade/paid/free-side";
 import { parseGradeResult } from "@/lib/saju-grade/paid/markdown";
 import { GRADE_PAID_SLUG } from "@/lib/saju-grade/shared-flow";
 import { WealthUpsellCard } from "@/components/products/WealthUpsellCard";
@@ -100,9 +101,16 @@ export default async function ResultPage({
           placement="grade-result-end"
         />
       ) : null;
+      // W26 첫 카드 「총 잠재력」·잠긴 넷 — 무료 결과와 같은 함수·같은 입력으로 다시 센다(같은 결과면 같은 숫자).
+      const free = gradeInput ? gradeFreeSide({
+        analysis: ((result as { raw_analysis?: unknown }).raw_analysis ?? null) as SajuAnalysisResponse | null,
+        myeongsik: result.myeongsik as unknown as Myeongsik,
+        input: { name: gradeInput.name, birthDate: gradeInput.birth_date, birthTime: gradeInput.birth_time, timeUnknown: !!gradeInput.time_unknown,
+          gender: gradeInput.gender as "male" | "female", calendar: gradeInput.calendar as "solar" | "lunar" },
+      }) : null;
       return (
         <div style={{ minHeight: "100vh", width: "100%", background: "#0F0F12" }}>
-          <GradePaidResult result={grade} upsell={upsell} />
+          <GradePaidResult result={grade} upsell={upsell} free={free} />
         </div>
       );
     }

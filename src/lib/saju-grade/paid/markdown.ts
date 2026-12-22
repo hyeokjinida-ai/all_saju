@@ -77,7 +77,7 @@ export function renderGradeResultMarkdown(r: GradePaidResult): string {
   const L: string[] = [];
   L.push(`## 사주 등급 전체 풀이 — ${r.summary.person}`);
   L.push("");
-  L.push(`${r.summary.typeName} · 원국 지표 ${r.summary.score}점 · 상위 ${r.summary.rankPercent}%`);
+  L.push(`${r.summary.typeName}${r.summary.totalPotential != null ? ` · 총 잠재력 ${r.summary.totalPotential}점` : ""}`);
   L.push("");
   L.push("**바쁘면 여기만**");
   for (const s of r.skim) L.push(`- ${s.label} — ${s.text} (${s.no}장)`);

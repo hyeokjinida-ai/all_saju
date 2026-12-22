@@ -6,6 +6,7 @@
 import { useEffect, useState } from "react";
 import { CHAPTER_PLANS, PART_TITLES } from "@/lib/saju-grade/paid/outline";
 import { artSrc, HERO_ART } from "@/lib/saju-grade/paid/art";
+import { objectJosa } from "@/lib/josa";
 
 const STEP_MS = 4000;
 
@@ -30,7 +31,7 @@ export function GradeAnalyzingScreen({ dosa = "m", name }: { dosa?: "m" | "f"; n
         </div>
         <p style={{ textAlign: "center", color: "#D4A037", fontSize: 11, letterSpacing: 2.4, marginTop: 18 }}>— 全 書 · 5 部 15 章 —</p>
         <p role="status" aria-live="polite" style={{ textAlign: "center", fontSize: 14, color: "#C9BFA9", marginTop: 8 }}>
-          도사가 {current.no}장 「{current.title}」을 쓰는 중…
+          도사가 {current.no}장 「{current.title}」{objectJosa(current.title)} 쓰는 중…
         </p>
         <div style={{ height: 6, margin: "14px 24px 6px", background: "#241F1A", borderRadius: 3, overflow: "hidden" }}>
           <div style={{ height: "100%", width: `${Math.round(((done + 0.5) / CHAPTER_PLANS.length) * 100)}%`, background: "#D4A037", transition: "width .6s" }} />

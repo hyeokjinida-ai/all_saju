@@ -206,8 +206,9 @@ export function labeledMismatches(text: string, f: GradeFacts): string[] {
     const re = new RegExp(`${p.label}[^0-9.\\n]{0,8}?(\\d+)\\s?점`, "g");
     for (const m of text.matchAll(re)) expect(p.label, m[1], p.score);
   }
-  for (const m of text.matchAll(/(?:총점|원국 지표)[^0-9\n]{0,8}?(\d+)\s?점/g)) expect("총점", m[1], f.grade.score);
-  const pcts = new Set([String(f.grade.rankPercent), ...f.potential.filter((p) => p.percent).map((p) => String(p.percent))]);
+  // W26 — 총점은 무료 「총 잠재력」 하나. 원국 지표 총점·상위 %는 사실 묶음에 없다(무료 화면에 없는 숫자).
+  for (const m of text.matchAll(/(?:총점|원국 지표|총 잠재력)[^0-9\n]{0,8}?(\d+)\s?점/g)) expect("총 잠재력", m[1], f.grade.totalPotential ?? -1);
+  const pcts = new Set(f.potential.filter((p) => p.percent).map((p) => String(p.percent)));
   for (const m of text.matchAll(/상위\s?(\d+(?:\.\d+)?)\s?%/g)) if (!pcts.has(m[1])) out.push(`상위 ${m[1]}% → 사실 묶음에 없는 퍼센트`);
   for (const s of f.sinsal) {
     const re = new RegExp(`${s.name}(?:이|가|은|는)?\\s?(\\d+)\\s?개`, "g");
@@ -381,7 +382,6 @@ export function checkFront(
     const bt = bodyTone([s.body], s.label);
     hard.push(...bt.hard); warn.push(...bt.warn);
   }
-  if (r.secrets.length !== 4) hard.push(`잠긴 풀이 ${r.secrets.length}종(4)`);
   const skimFormal = formalSentences(r.skim.map((s) => s.text));
   if (skimFormal.length) hard.push(`바쁘면 여기만 습니다체 ${skimFormal.length}문장 — 해요체로`);
   const L = r.letter.body.length;
@@ -391,7 +391,7 @@ export function checkFront(
   if (POLITE_END.test(r.letter.body.trim())) warn.push("도사의 편지 끝이 존댓말");
   const bt = bubbleTone(r.intro.bubbles, "들어가며");
   hard.push(...bt.hard); warn.push(...bt.warn);
-  // W15 — 바쁘면 여기만은 「해 + 행동」, 앞부분·편지는 사주 용어 금지(잠긴 풀이 4종만 용어 허용 → 굳은 말만 본다)
+  // W15 — 바쁘면 여기만은 「해 + 행동」, 앞부분·편지는 사주 용어 금지(옛 잠긴 풀이 4종만 용어 허용 → 굳은 말만 본다 · W26부터 새 결과엔 없음)
   r.skim.forEach((s, i) => { if (s.text && !/\d/.test(s.text) && !(i === 1 && !f.wealth.leakYears.length)) hard.push(`바쁘면 여기만 「${s.label}」 해 숫자 빠짐`); });
   for (const v of [
     voiceIssues(r.skim.map((s) => s.text), "바쁘면 여기만"),

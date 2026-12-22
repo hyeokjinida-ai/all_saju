@@ -206,6 +206,28 @@ export function guisinBusyLines(heads: (GuisinHead | null)[]): { text: string; n
 /** 편 제목 — 화면·검사기가 같이 쓴다 */
 export const guisinChapterTitle = (no: number) => GUISIN_CHAPTERS[no - 1]?.title ?? "";
 
+// ── W28(2026-12-22 형님 「야 이거 왜 귀신사주에서도 또 쓰는 거야?」): 결제 뒤 대기 화면 ─────────────
+/** 귀신사주 유료 상품 slug — 결제 뒤 대기 화면이 이 값으로 할매 화면을 고른다. */
+export const GUISIN_PAID_SLUG = "guisin-saju";
+
+/**
+ * 결제 뒤 대기 화면의 할매 말(GuisinAnalyzingScreen). 고정 문구라 검사기 말투 검사(fixedCopyIssues)에 들어간다.
+ * - 그놈 이름은 아직 안 부른다 — 이름은 1편에서 처음 나온다.
+ * - 원조(토속사주) 실측 글과 공백 뺀 한글 8글자·6글자 겹침 0(W28 `D:\saju_funnel_1222\로딩\W28\_scripts\overlap.py`).
+ * 단계: open(장부 펴기) → face(1·2편, 그놈 생김새) → write(3~9편) → last(10편) → slow(65초 넘으면).
+ */
+export const GUISIN_WAIT = {
+  paid: "복채 잘 받았데이.",
+  title: "할매가 니 장부 적는 중…",
+  open: "가만 있거라. 니 난 날부터 펴 놓고 묵은 장부 꺼내 오꾸마.",
+  face: "니 어깨 너머에 뭐가 섰는지, 그놈 낯짝부터 찬찬히 뜯어보는 중이데이.",
+  write: "인자 열 편을 한 장씩 적어 내려간데이. 붓 놓을 때꺼정 쪼매만 참아래이.",
+  last: "거진 다 됐데이. 끝 장에 할매 도장만 꾹 찍으믄 된다카이.",
+  slow: "오늘따라 할매 손이 더디데이. 쪼매만 더 기다리래이.",
+  close: "창 닫아도 괜찮데이. 적어 둔 장부는 할매가 단디 챙겨 두꾸마.",
+  writing: "적는 중",
+} as const;
+
 // ── 수정 4(2026-12-22 형님 「이걸로도」): 2000년대 음침한 개인 홈페이지 판(?look=hp) ─────────────
 // 메신저 판과 같은 글을 다른 껍데기로 보여 준다. 아래는 홈페이지 꾸밈 문구라 할매 말투 검사 밖이다.
 export type GuisinLook = "messenger" | "hp";

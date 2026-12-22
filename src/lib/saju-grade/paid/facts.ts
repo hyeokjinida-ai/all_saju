@@ -4,6 +4,7 @@
 import { ELEMENT_META, ILGAN_TITLE, type ElementKey } from "@/lib/saju/result-view";
 import { plainBlock } from "./plain";
 import type { SajuGrade } from "@/lib/saju/grade";
+import { gradeFillTarget, gradeLockedHeads } from "@/lib/saju/grade-paywall";
 import {
   computeDaeunTimeline,
   computeInyeonFacts,
@@ -33,7 +34,11 @@ export type GradeFacts = {
   grade: {
     typeName: string; typeLine: string; score: number; rankPercent: number; tier: number;
     headline: string; verdict: string; archetype: string; reasons: string[];
+    /** 무료 「총 잠재력」 카드 숫자(W26 — 유료 첫 카드도 이 값). 원국 지표 총점·상위 %는 무료에 안 나와서 글에 안 준다. */
+    totalPotential: number | null;
   };
+  /** W26 무료 결제 직전 칸 「잠긴 넷」 머리 줄(= /pay 표)과 ④의 채울 기운 */
+  promise: { heads: [string, string, string, string]; fillTarget: string; fillMissing: string };
   ilgan: { hanja: string; ko: string; elementKo: string; elementHanja: string; strength: string; level: number | null; title: string; ilju: string };
   ohaeng: { key: ElementKey; ko: string; hanja: string; count: number }[];
   missing: string[];
@@ -239,7 +244,12 @@ export function buildGradeFacts(args: { analysis: SajuAnalysisResponse; grade: S
     grade: {
       typeName: grade.typeName, typeLine: grade.typeLine, score: grade.score, rankPercent: grade.rankPercent, tier: grade.tier,
       headline: grade.headline, verdict: grade.verdict, archetype: grade.archetype, reasons: grade.reasons,
+      totalPotential: grade.totalPotential ?? null,
     },
+    promise: (() => {
+      const fill = gradeFillTarget(grade, elementKey);
+      return { heads: gradeLockedHeads(fill.target), fillTarget: fill.target, fillMissing: fill.missing };
+    })(),
     ilgan: {
       hanja: grade.ilgan.hanja, ko: grade.ilgan.ko, elementKo, elementHanja: elementKey ? ELEMENT_META[elementKey].hanja : grade.ilgan.element,
       strength: grade.ilgan.strength || str(sinS.strength), level: num(sinS.level), title: ILGAN_TITLE[grade.ilgan.hanja] ?? "",
@@ -271,7 +281,7 @@ export function factsBlock(f: GradeFacts): string {
   L.push(`- 기준 시점: ${p.today} · 「올해의 한 가지」는 ${p.focusYear}년 기준으로 쓴다`);
   L.push(`- 원국 범위: ${p.timeUnknown ? `태어난 시간 모름 → 확인된 ${p.knownChars}글자로만 본다(시주 이야기 금지)` : "사주팔자 8글자 확인"}`);
   L.push(`- 사주 유형: ${f.grade.typeName} — ${f.grade.typeLine}`);
-  L.push(`- 원국 지표 총점: ${f.grade.score}점 · 상위 ${f.grade.rankPercent}% · ${f.grade.headline}`);
+  if (f.grade.totalPotential != null) L.push(`- 총 잠재력(무료 결과 첫 카드와 같은 값): ${f.grade.totalPotential}점`);
   L.push(`- 무료 결과 총평: ${f.grade.verdict}`);
   if (f.grade.reasons.length) L.push(`- 무료 결과에서 보여 준 판정 근거: ${f.grade.reasons.join(" / ")}`);
   L.push(`- 일간: ${f.ilgan.hanja}(${f.ilgan.ko}, ${f.ilgan.elementKo}) — ${f.ilgan.title}${f.ilgan.ilju ? ` · ${f.ilgan.ilju}` : ""}`);
@@ -303,7 +313,10 @@ export function factsBlock(f: GradeFacts): string {
   if (f.inyeon.pattern) L.push(`- 관계에서 되풀이되는 버릇(판정): ${f.inyeon.pattern}`);
   L.push(`- 사업이냐 조직이냐(판정): ${f.workLean.side} — ${f.workLean.reason}`);
   L.push(`- 재능 지표(100점 만점): ${f.potential.map((x) => `${x.label} ${x.score}점${x.percent ? `(상위 ${x.percent}%)` : ""}`).join(" · ")}`);
-  if (f.secrets.length) L.push(`- 무료 결과에서 잠겨 있던 네 제목: ${f.secrets.map((s) => `「${s}」`).join(" ")}`);
+  // W26 — 유료 첫머리 「잠겨 있던 네 가지」는 이 네 줄을 아래 장의 한 줄 결론·직언으로 다시 보여 준다(그 장이 이 물음에 바로 답해야 한다).
+  const [h1, h2, h3, h4] = f.promise.heads;
+  L.push(`- 무료 결과가 잠가 둔 네 줄과 답하는 장: 「${h1}」→ 가장 크게 오르는 대운과 세운 / 「${h2}」→ 끌리는 상대의 유형과 피할 유형·만남과 결혼에 좋은 시기 / 「${h3}」→ 돈이 새는 해와 조심할 선택·관계에서 반복되는 갈등 패턴·흉살이 움직이는 해의 대처법·10년 단위 로드맵과 올해의 한 가지 / 「${h4}」→ 지금 채워야 할 오행과 생활 습관`);
+  if (f.promise.fillTarget) L.push(`- 지금 채워야 할 기운(무료 결과가 약속한 값): ${f.promise.fillTarget}${f.promise.fillMissing && f.promise.fillMissing !== f.promise.fillTarget ? ` · 원국에 없는 기운 ${f.promise.fillMissing}` : ""}`);
   if (f.lockedLines.length) L.push(`- 무료 결과가 ███로 가려 둔 문장(이번에 채운다): ${f.lockedLines.map((s) => `「${s}」`).join(" ")}`);
   L.push("");
   L.push(plainBlock(f));

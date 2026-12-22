@@ -80,6 +80,9 @@ export type GradePaidSummary = {
   person: string;
   typeName: string;
   typeLine: string;
+  /** 무료 「총 잠재력」 카드 숫자 — 유료 첫 카드(W26). 옛 저장본엔 없다(화면이 무료 함수로 다시 센다). */
+  totalPotential?: number;
+  /** 원국 지표 총점·상위 % — 기록용. 무료 화면에 없는 숫자라 결과 화면엔 안 쓴다(W26). */
   score: number;
   rankPercent: number;
   tierHeadline: string;
@@ -93,6 +96,7 @@ export type GradePaidResult = {
   summary: GradePaidSummary;
   skim: GradeSkimLine[];
   intro: GradeIntro;
+  /** W26 전 저장본의 AI 잠긴 풀이 4종. 새 결과는 [] — 화면은 promise.ts 로 15장 대목을 보여 준다. */
   secrets: GradeSecret[];
   parts: GradePart[];
   letter: GradeLetter;
