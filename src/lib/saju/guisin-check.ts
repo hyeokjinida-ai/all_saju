@@ -399,6 +399,7 @@ export function checkGuisinMarkdown(md: string): GuisinCheck & { stats: GuisinSt
   let jargonBody = 0;
   let jargonHead = 0;
   const stiffAll = new Map<string, number>();
+  const sentSeen = new Map<string, number>(); // 같은 문장 되풀이(W32: 「촛불이 자꾸 한쪽으로 눕는다」가 한 권에 넷)
 
   chapters.forEach((chapter, i) => {
     const no = i + 1;
@@ -414,6 +415,10 @@ export function checkGuisinMarkdown(md: string): GuisinCheck & { stats: GuisinSt
     const long = sents.filter((s) => s.length > GUISIN_SENTENCE_MAX);
     const std = sents.filter(isStandardEnding);
     const vo = voiceOf(bodySents);
+    for (const x of bodySents) {
+      const k = x.replace(/[\s.!?…,"'“”‘’「」]/g, "");
+      if (k.length >= 10) sentSeen.set(k, (sentSeen.get(k) ?? 0) + 1);
+    }
     bodySentences += vo.n;
     bodySpoken += vo.spoken;
     bodyWrittenDa += vo.writtenDa;
@@ -506,6 +511,8 @@ export function checkGuisinMarkdown(md: string): GuisinCheck & { stats: GuisinSt
   const aniraPer10k = hangulLen(md) ? (anira / hangulLen(md)) * 10000 : 0;
   if (aniraPer10k > GUISIN_ANIRA_PER10K_MAX)
     hard.push(`「~가 아니라」 뒤집기 ${anira}번(한글 1만 자당 ${aniraPer10k.toFixed(1)}, ${GUISIN_ANIRA_PER10K_MAX} 넘음)`);
+  const repeats = [...sentSeen].filter(([, n]) => n >= 2);
+  if (repeats.length) warn.push(`같은 문장 되풀이 ${repeats.length}개: ${repeats.slice(0, 2).map(([k, n]) => `「${k.slice(0, 16)}…」 ${n}번`).join(" ")}`);
   const fixed = fixedCopyIssues();
   if (fixed.length) hard.push(`고정 문구 말투 ${fixed.length}곳: ${fixed[0]}`);
 
