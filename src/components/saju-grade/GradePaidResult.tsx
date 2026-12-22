@@ -109,10 +109,13 @@ function CardBody({ card }: { card: GradeCard }) {
           {i.note ? <span style={{ width: 52, fontSize: 11, color: C.dim }}>{i.note}</span> : null}
         </div>))}</>;
     }
-    case "timeline":
+    case "timeline": {
+      // 저장된 옛 결과도 해 오름차순으로(W26 「지금 2029 2028」) — 「지금」 같은 글자 칸은 앞에 둔다.
+      const yearOf = (w: string) => (/^\d{4}$/.test(w) ? Number(w) : 0);
+      const items = [...card.items].sort((a, b) => yearOf(a.when) - yearOf(b.when));
       return (
         <div style={{ display: "flex", justifyContent: "space-between", gap: 4, padding: "6px 0" }}>
-          {card.items.map((it, i) => (
+          {items.map((it, i) => (
             <div key={i} style={{ flex: 1, textAlign: "center" }}>
               <div style={{ fontFamily: SERIF, fontSize: 15, fontWeight: 700, color: it.state === "past" ? C.desc : C.seal }}>{it.when}</div>
               <div style={{ width: 14, height: 14, margin: "8px auto", borderRadius: 999, border: `2px solid ${it.state === "past" ? "#B9AC93" : C.gold}`,
@@ -122,6 +125,7 @@ function CardBody({ card }: { card: GradeCard }) {
           ))}
         </div>
       );
+    }
     case "years":
       return <>{card.items.map((y) => (
         <div key={y.year} style={{ ...row, justifyContent: "space-between", borderBottom: "1px solid #E4D9C3" }}>

@@ -308,6 +308,14 @@ async function main() {
     const a = JSON.parse(fs.readFileSync("src/app/dev/saju-grade-result/fixtures/a.json", "utf8"));
     const ha = text(renderToStaticMarkup(React.createElement(GradePaidResult, { result: a })));
     assert.ok(!/총점 88점|원국 지표 총점|상위 11%/.test(ha), "옛 저장본 화면에 원국 지표·상위 % 없음");
+    // 「인연이 움직이는 때」 해는 앞에서부터 오름차순 — 옛 저장본(a.json 은 「지금 2029 2028」로 저장됨)도 화면에서 바로잡는다
+    const yearRuns = [...ha.matchAll(/인연이 움직이는 때([\s\S]{0,400})/g)]
+      .map((m) => [...m[1].matchAll(/(20\d\d) 인연이 크게 움직이는 해/g)].map((y) => Number(y[1])));
+    assert.ok(yearRuns.length >= 1 && yearRuns.every((ys) => ys.length >= 2), `인연 시간 줄 찾음 — ${JSON.stringify(yearRuns)}`);
+    for (const ys of yearRuns) assert.deepEqual(ys, [...ys].sort((x, y) => x - y), `인연 시간 줄 해 오름차순 — ${ys.join(" ")}`);
+    const { cardFor } = await import("../src/lib/saju-grade/paid/cards");
+    const it = cardFor("inyeonTimeline", { ...facts, inyeon: { ...facts.inyeon, topYears: [{ year: 2029, age: null }, { year: 2028, age: null }] } });
+    assert.deepEqual(it?.kind === "timeline" ? it.items.filter((x) => x.state === "next").map((x) => x.when) : [], ["2028", "2029"], "새 결과 카드도 해 오름차순(점수순 2029·2028 → 2028·2029)");
     console.log(`7d ✓ W26 첫 카드 총 잠재력 ${grade.totalPotential}점(무료와 같음) · 잠긴 넷 머리 줄 = /pay · 장 바로가기 · 매듭 四~六`);
   }
   {

@@ -98,7 +98,8 @@ export function cardFor(kind: CardKind, f: GradeFacts): GradeCard | null {
     case "inyeonTimeline": {
       const items: { when: string; label: string; state: "past" | "now" | "next" }[] = [];
       if (f.daeun.current) items.push({ when: "지금", label: `${f.daeun.current.range} 대운 · ${f.daeun.current.favor}`, state: "now" });
-      for (const y of f.inyeon.topYears) items.push({ when: `${y.year}`, label: "인연이 크게 움직이는 해", state: "next" });
+      // topYears 는 점수순(가장 큰 해가 [0]) — 시간 줄은 해 오름차순으로 보여 준다(W26 「지금 2029 2028」 뒤집힘).
+      for (const y of [...f.inyeon.topYears].sort((a, b) => a.year - b.year)) items.push({ when: `${y.year}`, label: "인연이 크게 움직이는 해", state: "next" });
       if (!items.length) return null;
       return { kind: "timeline", title: "인연이 움직이는 때", items,
         tip: f.inyeon.topMonths.length ? `들어오기 좋은 달 · ${f.inyeon.topMonths.join(", ")}` : undefined };
