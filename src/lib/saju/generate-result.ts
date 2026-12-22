@@ -1,7 +1,7 @@
 import { buildGuisinReading } from "./guisin";
 import { buildGuisinFactsBlock, GUISIN_BRANCH_LABELS } from "./guisin-prompt";
 import { buildGuisinPlainBlock } from "./guisin-plain";
-import { guisinChapterRetryNote } from "./guisin-check";
+import { breakEndingRuns, fixStemKai, guisinChapterRetryNote } from "./guisin-check";
 import { buildResultView } from "./result-view";
 import { saveWealthResult, WEALTH_RESULT_SLUG } from "./wealth-result";
 // =====================================================
@@ -500,7 +500,8 @@ async function buildAndSaveOne(args: {
     title,
     chapters,
     slug === "guisin-saju"
-      ? { revise: (text, i) => guisinChapterRetryNote(text, i + 1), maxRevise: Number(process.env.GUISIN_MAX_REVISE ?? 3), warmFirst: true }
+      ? // 다시 쓰기 고를 때도 끝맺음 끊기(breakEndingRuns)를 거친 글로 본다 — 세 자리를 기계로 못 고치는 문제에 쓴다(W32)
+        { revise: (text, i) => guisinChapterRetryNote(breakEndingRuns(text).text, i + 1), maxRevise: Number(process.env.GUISIN_MAX_REVISE ?? 3), warmFirst: true }
       : undefined,
   );
   if (slug === "guisin-saju") {
@@ -519,6 +520,13 @@ async function buildAndSaveOne(args: {
     console.info(`[generate] 문체 교정(${slug}):`, norm.fixed.map((f) => `${f.rule} ${f.before}건`).join(" · "));
   }
   llm.text = norm.text;
+  if (slug === "guisin-saju") {
+    // 같은 끝맺음 세 문장 연달아(주로 시키는 말 「~라」)는 가운데 문장만 뜻 같은 사투리로 돌린다(W32, 비용 0).
+    const kai = fixStemKai(llm.text); // 「있카이」→「있다 카이」
+    const runs = breakEndingRuns(kai.text);
+    if (runs.fixed || kai.fixed) console.info(`[generate] 끝맺음 끊기(${slug}): ${runs.fixed}문장 · 「~카이」 붙임 ${kai.fixed}곳`);
+    llm.text = runs.text;
+  }
 
   // 완성도 검증 — 빈/부분 결과지를 저장하면 멱등 재시도/복구 큐에서 영구 제외되어
   // 유료 고객이 잘린 풀이를 받는다.
