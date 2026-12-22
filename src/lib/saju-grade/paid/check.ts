@@ -2,10 +2,13 @@
 // AI가 쓴 글을 저장하기 전에 기계로 확인한다. 「hard」가 하나라도 있으면 그 장(또는 앞부분)을 다시 쓴다(generate.ts).
 //  ① 모양(스키마)  ② 말풍선 40자 이하·칸별 분량  ③ 금지어(지어낸 후기·통계·단정)  ④ 사실 묶음 밖 숫자·연도
 //  ⑤ 값 대조(「재성 3개」가 사실과 같은가)  ⑥ 가족 단정  ⑦ 말투(도사 반말 / 본문 존댓말 / 손님 해요체)
-//  ⑧ 굵게 낱말이 본문에 글자 그대로 있는가  ⑨ 전체 분량 7,000~9,000자(결과지 단위 — 경고)
+//  ⑧ 굵게 낱말이 본문에 글자 그대로 있는가  ⑨ 전체 분량 9,500~11,000자(결과지 단위 — 경고)
+//  W15: ⑩ 글 칸의 사주 용어(hard) ⑪ AI 티 나는 말(한 칸에 2개부터 hard — 다시 쓰기) ⑫ ★장 분량 500~700자
+//       ⑬ 「그래서 이렇게」 세 줄 ⑭ 한 줄 결론에 해·달 숫자(4·5·6·11·15장) ⑮ 「○년 ○월」은 사실 묶음의 12달 안에서만
 // 금지어·말투·숫자 대조 항목은 W5의 check_content_v2.py 를 옮겨 온 것이다.
 import { findFamilyAssertions } from "@/lib/saju/quality-gate";
 import type { GradeFacts } from "./facts";
+import { DATED_ONE_LINE, hasTodo, isDeep } from "./outline";
 import type { Bubble, GradeChapter, GradePaidResult } from "./types";
 
 /** 「아들」이 글자로 들어 있지만 가족이 아닌 동사 — 받아들이다·알아듣다·찾아들다·날아들다·몰아들다·모아들이다·잡아들이다·빨아들이다 */
@@ -20,20 +23,80 @@ export const LIMITS = {
   oneLine: { max: 40, target: [14, 32] as const },
   jikeon: { min: 12, max: 60 },
   detail: { min: 220, target: [250, 350] as const, max: 380 },
+  deep: { min: 450, target: [500, 700] as const, max: 780 }, // ★ 4·5·15장과 9장(W15)
+  todo: { min: 8, target: [14, 30] as const, max: 36 },
   next: { max: 40 },
   skim: { max: 48 },
   secret: { min: 130, target: [150, 200] as const, max: 240 },
   letter: { min: 180, target: [200, 300] as const, max: 340 },
-  total: [7000, 9000] as const,
+  total: [9500, 11000] as const,
 };
 
 export const BANNED = ["반드시", "100%", "무조건", "틀림없", "명이 봤", "명이 선택", "판매량", "후기", "만 명", "천 명", "보장합", "확실히 됩"];
 
 const sum = (xs: string[]) => xs.reduce((n, x) => n + x.length, 0);
 
-/** 장 하나의 글자 수 — 말풍선 + 한 줄 + 직언 + 자세히 보기 + 예고(카드·제목은 코드 글이라 빼고 센다) */
-export const chapterChars = (c: Pick<GradeChapter, "bubbles" | "one_line" | "jikeon" | "detail" | "next">) =>
-  sum(c.bubbles.map((b) => b.text)) + c.one_line.length + c.jikeon.length + sum(c.detail) + c.next.length;
+// ── W15 말투 — 사주 용어·AI 티 나는 말 ──────────────────────────
+/** 글 칸(말풍선·한 줄·직언·자세히·세 줄·바쁘면 여기만·편지)에 쓰면 안 되는 사주 용어. 카드·잠긴 풀이는 예외.
+ *  「식상하다」「관성적」「기준을 세운」 같은 보통 말은 빼고 잡는다. */
+const JARGON_RE = /비겁|비견|겁재|식상(?![하한해했])|재성|관성(?!적)|인성|십성|신강|신약|태왕|용신|대운|(?<![을를] )세운(?=[이은에의과와을]|으로)|원국/g;
+const COUNT_RE = /(?<![가-힣])(목|화|토|금|수|비겁|비견|겁재|식상|식신|상관|재성|편재|정재|관성|편관|정관|인성|편인|정인)(?:\([^)]{1,3}\))?\s?(?:기운\s?)?(?:이|가|은|는)?\s?\d+\s?개/g;
+export function jargonIn(text: string): string[] {
+  const hits = [...text.matchAll(JARGON_RE)].map((m) => m[0]);
+  for (const m of text.matchAll(COUNT_RE)) hits.push(m[0].replace(/\s+/g, ""));
+  return [...new Set(hits)];
+}
+/** AI가 쓴 티가 나는 말(형님 12/22) — 한 칸에 하나는 경고, 둘부터 그 칸을 다시 쓴다. 「돈의 흐름」 카드 제목은 카드라 검사 밖. */
+const STIFF: [string, RegExp][] = [
+  ["구조", /구조/g], ["틀", /(?<![가-힣])틀(?=[을이은로에만]|부터|\s|[.,]|$)/g], ["기반", /기반/g], ["흐름", /흐름/g], ["짜임", /짜임/g],
+  ["장치", /장치/g], ["장면", /장면/g], ["선명하게", /선명하게/g], ["맞이할 수 있어요", /맞이할 수 있/g], ["~하는 편이 안전해요·좋아요", /편이 (?:안전|좋)/g],
+  ["살펴보세요", /살펴\s?보세요/g], ["의식적", /의식적/g], ["방향성", /방향성/g], ["균형", /균형/g], ["에너지", /에너지/g],
+];
+export function stiffIn(texts: string[]): string[] {
+  const hits: string[] = [];
+  for (const t of texts) {
+    for (const [label, re] of STIFF) for (const _ of t.matchAll(re)) hits.push(label);
+    const tryIt = t.split(/(?<=[.?!])\s+/).filter((x) => /보세요[.!]?$/.test(x.trim())).length;
+    if (tryIt >= 2) hits.push(`「~해 보세요」 ${tryIt}번`);
+  }
+  return hits;
+}
+/** 칸 하나(where)의 말투 검사 — 용어는 hard, 굳은 말은 1개 warn · 2개부터 hard(다시 쓰기, 저장은 막지 않음) */
+export function voiceIssues(texts: string[], where: string, opts: { jargon?: boolean } = {}): CheckResult {
+  const hard: string[] = [];
+  const warn: string[] = [];
+  if (opts.jargon !== false) {
+    const j = jargonIn(texts.join("\n"));
+    if (j.length) hard.push(`${where} 사주 용어: ${j.slice(0, 4).join("·")}`);
+  }
+  const s = stiffIn(texts);
+  if (s.length >= 2) hard.push(`${where} 굳은 말 ${s.length}개: ${[...new Set(s)].slice(0, 4).join("·")}`);
+  else if (s.length === 1) warn.push(`${where} 굳은 말: ${s[0]}`);
+  return { hard, warn };
+}
+/** 「2027년 4월」처럼 해·달을 함께 쓴 곳이 사실 묶음 12달 안의 달인가 */
+export function monthsOutside(text: string, f: GradeFacts): string[] {
+  const ok = new Set(f.months.map((m) => `${m.year}-${m.month}`));
+  if (!ok.size) return [];
+  return [...text.matchAll(/(20\d\d)년\s?(\d{1,2})월/g)].filter((m) => !ok.has(`${m[1]}-${Number(m[2])}`)).map((m) => m[0]);
+}
+/** 「그럼 언제예요?」처럼 되묻기만 하는 손님 말풍선 */
+export const isReask = (t: string) => /[?？]$/.test(t.trim()) && /^(그럼|그러면|그래서|언제|어떤|어떻게|뭘|무엇|왜|어디)/.test(t.trim()) && t.trim().length <= 22;
+
+/** 「그래서 이렇게」·★장 덧칸에서 AI가 쓴 글 */
+export function extraTexts(c: Pick<GradeChapter, "todo" | "extra">): string[] {
+  const out: string[] = [];
+  if (c.todo) out.push(...c.todo.do, c.todo.dont);
+  const x = c.extra;
+  if (x?.kind === "yearPlan") out.push(...x.items.map((i) => i.act));
+  if (x?.kind === "stops") out.push(...x.items);
+  if (x?.kind === "steps") out.push(x.goal, ...x.items.map((i) => i.what));
+  return out.filter(Boolean);
+}
+
+/** 장 하나의 글자 수 — 말풍선 + 한 줄 + 직언 + 세 줄·덧칸 + 자세히 보기 + 예고(카드·제목·해·달 이름은 코드 글이라 빼고 센다) */
+export const chapterChars = (c: Pick<GradeChapter, "bubbles" | "one_line" | "jikeon" | "detail" | "next"> & Partial<Pick<GradeChapter, "todo" | "extra">>) =>
+  sum(c.bubbles.map((b) => b.text)) + c.one_line.length + c.jikeon.length + sum(c.detail) + c.next.length + sum(extraTexts(c));
 
 /** 결과지 전체 글자 수(AI가 쓴 글만). 요약표·검사가 같은 셈을 쓴다. */
 export function totalChars(r: Pick<GradePaidResult, "skim" | "intro" | "secrets" | "parts" | "letter">): number {
@@ -207,10 +270,28 @@ export function checkChapter(c: GradeChapter, f: GradeFacts, book: NumberBook): 
   const hard = [...shape.hard];
   const warn = [...shape.warn];
   const detail = sum(c.detail);
-  if (c.detail.length !== 2) (c.detail.length < 1 || c.detail.length > 3 ? hard : warn).push(`${where} 자세히 보기 ${c.detail.length}문단(2)`);
-  if (detail < LIMITS.detail.min) hard.push(`${where} 자세히 보기 ${detail}자 < 하한 ${LIMITS.detail.min}`);
-  else if (detail > LIMITS.detail.max) hard.push(`${where} 자세히 보기 ${detail}자 > 상한 ${LIMITS.detail.max}`);
-  else if (detail < LIMITS.detail.target[0] || detail > LIMITS.detail.target[1]) warn.push(`${where} 자세히 보기 ${detail}자(목표 250~350)`);
+  const deep = isDeep(c.no);
+  const lim = deep ? LIMITS.deep : LIMITS.detail;
+  const paras: [number, number] = deep ? [3, 4] : [2, 2];
+  if (c.detail.length < paras[0] || c.detail.length > paras[1]) (c.detail.length < 1 || c.detail.length > paras[1] + 1 ? hard : warn).push(`${where} 자세히 보기 ${c.detail.length}문단(${paras[0]}${paras[1] > paras[0] ? `~${paras[1]}` : ""})`);
+  if (detail < lim.min) hard.push(`${where} 자세히 보기 ${detail}자 < 하한 ${lim.min}`);
+  else if (detail > lim.max) hard.push(`${where} 자세히 보기 ${detail}자 > 상한 ${lim.max}`);
+  else if (detail < lim.target[0] || detail > lim.target[1]) warn.push(`${where} 자세히 보기 ${detail}자(목표 ${lim.target[0]}~${lim.target[1]})`);
+  // W15 「그래서 이렇게」 세 줄 — 빠지면 다시 쓴다(「없음」으로 끝내지 않는다: 그 말은 생성기에서 pending 신호다)
+  if (hasTodo(c.no)) {
+    const t = c.todo;
+    if (!t || t.do.filter(Boolean).length < 2 || !t.dont) hard.push(`${where} 그래서 이렇게 세 줄 빠짐`);
+    else for (const line of [...t.do, t.dont]) {
+      if (line.length > LIMITS.todo.max) hard.push(`${where} 그래서 이렇게 ${line.length}자 > ${LIMITS.todo.max}: ${line.slice(0, 14)}…`);
+      else if (line.length < LIMITS.todo.min || line.length > LIMITS.todo.target[1]) warn.push(`${where} 그래서 이렇게 ${line.length}자(목표 ${LIMITS.todo.target[0]}~${LIMITS.todo.target[1]})`);
+    }
+  }
+  if (c.no === 4 && c.extra?.kind === "yearPlan" && c.extra.items.some((i) => !i.act)) hard.push(`${where} 해마다 할 일 빠짐`);
+  if (c.no === 4 && c.extra?.kind !== "yearPlan" && f.years.length) hard.push(`${where} 해마다 할 일 빠짐`);
+  if (c.no === 5 && (c.extra?.kind !== "stops" || c.extra.items.length < 3)) hard.push(`${where} 멈출 제안 3가지 빠짐`);
+  if (c.no === 15 && (c.extra?.kind !== "steps" || !c.extra.goal || c.extra.items.length < 3)) hard.push(`${where} 달별 순서 3단계 빠짐`);
+  if ((DATED_ONE_LINE as readonly number[]).includes(c.no) && c.one_line && !/\d/.test(c.one_line)) hard.push(`${where} 한 줄 결론에 해·달 숫자 빠짐`);
+  if (c.jikeon && !/\d/.test(c.jikeon)) warn.push(`${where} 직언에 해·달 없음`);
   if (!c.one_line) hard.push(`${where} 한 줄 결론 없음`);
   else if (c.one_line.length > LIMITS.oneLine.max) hard.push(`${where} 한 줄 결론 ${c.one_line.length}자 > ${LIMITS.oneLine.max}`);
   if (!c.jikeon || c.jikeon.length < LIMITS.jikeon.min) hard.push(`${where} 직언 없음·짧음`);
@@ -223,10 +304,24 @@ export function checkChapter(c: GradeChapter, f: GradeFacts, book: NumberBook): 
   if (c.bold.length < 1 || c.bold.length > 5) warn.push(`${where} 굵게 ${c.bold.length}개(2~3)`);
   if (!c.card) hard.push(`${where} 데이터 카드 없음`);
   if (POLITE_END.test(c.jikeon.trim())) warn.push(`${where} 직언이 존댓말: …${c.jikeon.slice(-12)}`);
-  const t = textIssues([...c.bubbles.map((b) => b.text), c.one_line, c.jikeon, ...c.detail, c.next], f, book, where);
+  const ex = extraTexts(c);
+  const t = textIssues([...c.bubbles.map((b) => b.text), c.one_line, c.jikeon, ...c.detail, c.next, ...ex], f, book, where);
   const bt = bubbleTone(c.bubbles, where);
   const dt = bodyTone(c.detail, where);
-  return { hard: [...hard, ...t.hard, ...bt.hard, ...dt.hard], warn: [...warn, ...t.warn, ...bt.warn, ...dt.warn] };
+  // 말투 — 칸마다(말풍선 · 한 줄 · 직언 · 자세히 보기 · 세 줄과 덧칸)
+  const voice = [
+    voiceIssues(c.bubbles.map((b) => b.text), `${where} 말풍선`),
+    voiceIssues([c.one_line], `${where} 한 줄 결론`),
+    voiceIssues([c.jikeon], `${where} 직언`),
+    voiceIssues(c.detail, `${where} 자세히 보기`),
+    voiceIssues([...ex, c.next], `${where} 세 줄·덧칸`),
+  ];
+  const outside = monthsOutside([c.one_line, c.jikeon, ...c.detail, ...ex, ...c.bubbles.map((b) => b.text)].join("\n"), f);
+  if (outside.length) hard.push(`${where} 사실 묶음 12달 밖의 달: ${[...new Set(outside)].slice(0, 3).join(", ")}`);
+  return {
+    hard: [...hard, ...t.hard, ...bt.hard, ...dt.hard, ...voice.flatMap((v) => v.hard)],
+    warn: [...warn, ...t.warn, ...bt.warn, ...dt.warn, ...voice.flatMap((v) => v.warn)],
+  };
 }
 
 /** 앞부분(바쁘면 여기만·들어가며·잠긴 풀이)과 편지 */
@@ -260,6 +355,14 @@ export function checkFront(
   if (POLITE_END.test(r.letter.body.trim())) warn.push("도사의 편지 끝이 존댓말");
   const bt = bubbleTone(r.intro.bubbles, "들어가며");
   hard.push(...bt.hard); warn.push(...bt.warn);
+  // W15 — 바쁘면 여기만은 「해 + 행동」, 앞부분·편지는 사주 용어 금지(잠긴 풀이 4종만 용어 허용 → 굳은 말만 본다)
+  r.skim.forEach((s, i) => { if (s.text && !/\d/.test(s.text) && !(i === 1 && !f.wealth.leakYears.length)) hard.push(`바쁘면 여기만 「${s.label}」 해 숫자 빠짐`); });
+  for (const v of [
+    voiceIssues(r.skim.map((s) => s.text), "바쁘면 여기만"),
+    voiceIssues(r.intro.bubbles.map((b) => b.text), "들어가며"),
+    voiceIssues([r.letter.body], "도사의 편지"),
+    ...r.secrets.map((s) => voiceIssues([s.body], s.label, { jargon: false })),
+  ]) { hard.push(...v.hard); warn.push(...v.warn); }
   const t = textIssues([...r.skim.map((s) => s.text), ...r.intro.bubbles.map((b) => b.text), ...r.secrets.flatMap((s) => [s.dosa, s.body]), r.letter.body], f, book, "앞부분");
   return { hard: [...hard, ...t.hard], warn: [...warn, ...t.warn] };
 }

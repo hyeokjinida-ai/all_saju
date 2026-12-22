@@ -2,6 +2,7 @@
 // 만세력 원본(analysis)과 무료 결과 판정(grade)에서 **글에 쓸 수 있는 숫자와 판정**만 골라 한 덩어리로 만든다.
 // AI는 이 묶음에 있는 숫자·연도·달만 쓸 수 있고(check.ts 가 확인한다), 그래프는 전부 이 묶음으로 코드가 그린다.
 import { ELEMENT_META, ILGAN_TITLE, type ElementKey } from "@/lib/saju/result-view";
+import { plainBlock } from "./plain";
 import type { SajuGrade } from "@/lib/saju/grade";
 import {
   computeDaeunTimeline,
@@ -304,5 +305,7 @@ export function factsBlock(f: GradeFacts): string {
   L.push(`- 재능 지표(100점 만점): ${f.potential.map((x) => `${x.label} ${x.score}점${x.percent ? `(상위 ${x.percent}%)` : ""}`).join(" · ")}`);
   if (f.secrets.length) L.push(`- 무료 결과에서 잠겨 있던 네 제목: ${f.secrets.map((s) => `「${s}」`).join(" ")}`);
   if (f.lockedLines.length) L.push(`- 무료 결과가 ███로 가려 둔 문장(이번에 채운다): ${f.lockedLines.map((s) => `「${s}」`).join(" ")}`);
+  L.push("");
+  L.push(plainBlock(f));
   return L.join("\n");
 }

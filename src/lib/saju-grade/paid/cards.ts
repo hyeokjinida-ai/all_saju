@@ -138,6 +138,20 @@ export function cardFor(kind: CardKind, f: GradeFacts): GradeCard | null {
   }
 }
 
+/** 15장 둘째 카드 — 6장의 좋은 달·피할 달을 기준 해만 「○○○○년 달력」으로 한 번 더(W15). 새 계산 없음. */
+export function calendarCard(f: GradeFacts): GradeCard | null {
+  const y = f.person.focusYear;
+  const ms = f.months.filter((m) => m.year === y);
+  if (ms.length < 3) return null;
+  const by = (c: string) => ms.filter((m) => m.cls === c).map((m) => `${m.month}월`).join("·");
+  return {
+    kind: "months12", title: `${y}년 달력`,
+    legend: [["추진", "#D4A037"], ["점검", "#E1D5BC"], ["피함", "#9E3B2E"]],
+    items: ms.map((m) => ({ label: `${m.month}월`, cls: m.cls })),
+    tip: [by("추진") && `밀 달 ${by("추진")}`, by("피함") && `멈출 달 ${by("피함")}`].filter(Boolean).join(" · "),
+  };
+}
+
 export function ohaengCard(f: GradeFacts, title: string): GradeCard {
   return {
     kind: "ohaeng5", title, sub: charsSub(f),

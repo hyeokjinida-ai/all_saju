@@ -25,6 +25,18 @@ export type GradeCard =
   /** 둘 중 어느 쪽 — 사업이냐 조직이냐 */
   | { kind: "versus"; title: string; left: { label: string; score: number }; right: { label: string; score: number }; verdict: string; tip?: string };
 
+/** 「그래서 이렇게」 세 줄(W15) — 할 것 2줄(✓) + 하지 말 것 1줄(✕). 카드 아래·한 줄 결론 위. ★ 4·5·15장과 돈 장(1·7·8·9장)만. */
+export type GradeTodo = { do: string[]; dont: string };
+
+/**
+ * ★장 덧칸(W15) — 카드 옆에 붙는 「그래서 언제 뭘」. 해·나이·길흉은 코드 값, AI는 행동 한마디만 쓴다.
+ *  yearPlan(4장): 앞으로 5년 해마다 한 줄 · stops(5장): 「이런 제안이 오면 멈춰」 3가지 · steps(15장): 올해 할 일 하나 + 달별 순서 3단계
+ */
+export type GradeExtra =
+  | { kind: "yearPlan"; title: string; items: { year: number; age: number | null; verdict: string; tone: "up" | "flat" | "down"; tag: string; act: string }[] }
+  | { kind: "stops"; title: string; items: string[] }
+  | { kind: "steps"; title: string; goal: string; items: { when: string; what: string }[] };
+
 /** 장 하나. 생성 실패로 비어 있으면 pending=true(「도사가 아직 이 장을 쓰고 있어요」). */
 export type GradeChapter = {
   no: number; // 1~15
@@ -33,9 +45,13 @@ export type GradeChapter = {
   star: boolean; // 목차 「★ 꼭 읽어」 — 4·5·15장 고정
   bubbles: Bubble[];
   card: GradeCard | null;
+  /** 둘째 계산 카드(W15) — 15장 「올해 달력」(6장의 좋은 달·피할 달을 기준 해만) */
+  card2?: GradeCard | null;
+  todo?: GradeTodo;
+  extra?: GradeExtra;
   one_line: string; // 한 줄 결론 — 형광펜
   jikeon: string; // 도사의 직언 — 시기와 행동 한 문장
-  detail: string[]; // 「자세히 보기」 접힘 — 2문단
+  detail: string[]; // 「자세히 보기」 — 보통 장은 접힘 2문단, 깊은 장(DEEP_CHAPTERS)은 펼친 채 3~4문단
   bold: string[]; // detail 안에 글자 그대로 있는 낱말 2~3개
   next: string; // 다음 장 예고 내레이션
   pending?: boolean;

@@ -4,12 +4,13 @@
 // DB 를 모른다. 저장은 store.ts, 주문 연결은 generate-result.ts 가 한다.
 import { generateInterpretation, type LlmRequest, type LlmResponse, type LlmUsage } from "@/lib/saju/llm";
 import { dosaFor } from "./art";
-import { cardFor, secretCard } from "./cards";
-import { checkChapter, checkFront, numberBook, repeatedPhrases, textIssues, totalChars, LIMITS, type CheckResult } from "./check";
+import { calendarCard, cardFor, secretCard } from "./cards";
+import { checkChapter, checkFront, isReask, jargonIn, numberBook, repeatedPhrases, textIssues, totalChars, LIMITS, type CheckResult } from "./check";
 import { factsBlock, type GradeFacts } from "./facts";
 import { CHAPTER_PLANS, HOWTO_LINES, PART_HANJA, PART_SUB, PART_TITLES, SECRET_LABELS, SKIM_LINES, type ChapterPlan } from "./outline";
-import { frontPrompt, frontRewritePrompt, partPrompt, rewritePrompt, systemPrompt } from "./prompt";
-import type { Bubble, GradeChapter, GradeLetter, GradePaidResult, GradeSecret, GradeSkimLine } from "./types";
+import { chaptersPrompt, frontPrompt, frontRewritePrompt, partPrompt, rewritePrompt, systemPrompt } from "./prompt";
+import type { Bubble, GradeChapter, GradeExtra, GradeLetter, GradePaidResult, GradeSecret, GradeSkimLine, GradeTodo } from "./types";
+import { hasTodo } from "./outline";
 
 export type LlmFn = (req: LlmRequest) => Promise<LlmResponse>;
 
@@ -61,6 +62,43 @@ function normParas(v: unknown): string[] {
   return arr(v).map((x) => str(x, 900)).filter(Boolean);
 }
 
+/** 「그래서 이렇게」 — do 2줄 + dont 1줄. 모양이 조금 달라도(배열 하나·문자열) 받아 준다. */
+function normTodo(v: unknown): GradeTodo | undefined {
+  const o = rec(v);
+  const doRaw = arr(o.do ?? o.dos).map((x) => str(x, 80)).filter(Boolean);
+  const dont = str(Array.isArray(o.dont) ? (o.dont as unknown[])[0] : (o.dont ?? o.dont_do), 80);
+  if (!doRaw.length && !dont) return undefined;
+  return { do: doRaw.slice(0, 2), dont };
+}
+
+/** ★장 덧칸 — 해·나이·길흉은 사실 묶음 값을 코드가 붙이고, AI 글(act·제안·단계)만 받는다. */
+function buildExtra(no: number, o: Record<string, unknown>, f: GradeFacts): GradeExtra | undefined {
+  if (no === 4 && f.years.length) {
+    const acts = arr(o.years).map(rec);
+    const top = new Set(f.wealth.topYears.map((t) => t.year));
+    const leak = new Set(f.wealth.leakYears.map((t) => t.year));
+    return {
+      kind: "yearPlan", title: "앞으로 5년, 해마다 할 일",
+      items: f.years.map((y, i) => ({
+        year: y.year, age: y.age, verdict: y.verdict, tone: y.tone,
+        tag: top.has(y.year) ? "돈이 크게 붙는 해" : leak.has(y.year) ? "돈이 새기 쉬운 해" : y.tone === "up" ? "밀어붙이는 해" : y.tone === "down" ? "지키는 해" : "다지는 해",
+        act: str((acts.find((a) => Number(a.year) === y.year) ?? (acts.length === f.years.length ? acts[i] : {}))?.act, 60),
+      })),
+    };
+  }
+  if (no === 5) {
+    const items = arr(o.stops).map((x) => str(typeof x === "string" ? x : rec(x).text, 60)).filter(Boolean).slice(0, 3);
+    return items.length ? { kind: "stops", title: "이런 제안이 오면 멈춰", items } : undefined;
+  }
+  if (no === 15) {
+    const st = rec(o.steps);
+    const items = arr(st.items ?? o.steps).map(rec).map((x) => ({ when: str(x.when, 30), what: str(x.what, 60) })).filter((x) => x.when && x.what).slice(0, 3);
+    const goal = str(st.goal, 60);
+    return items.length || goal ? { kind: "steps", title: `${f.person.focusYear}년에 할 한 가지`, goal, items } : undefined;
+  }
+  return undefined;
+}
+
 /** AI가 준 장 하나 → GradeChapter. 카드·제목·★ 는 코드 값. 굵게는 본문에 실제로 있는 것만 남긴다. */
 export function buildChapter(plan: ChapterPlan, raw: unknown, f: GradeFacts): GradeChapter {
   const o = rec(raw);
@@ -71,15 +109,20 @@ export function buildChapter(plan: ChapterPlan, raw: unknown, f: GradeFacts): Gr
   const joined = detail.join("\n");
   const bold = [...new Set([...arr(o.bold).map((x) => str(x, 30)), ...marked])]
     .filter((b) => b.length >= 2 && joined.includes(b)).slice(0, 5);
+  const todo = hasTodo(plan.no) ? normTodo(o.todo) : undefined;
+  const extra = buildExtra(plan.no, o, f);
+  const card2 = plan.no === 15 ? calendarCard(f) : null;
   return {
     no: plan.no, part: plan.part, title: plan.title, star: plan.star,
-    bubbles: normBubbles(o.bubbles), card: cardFor(plan.card, f),
+    bubbles: normBubbles(o.bubbles), card: cardFor(plan.card, f), ...(card2 ? { card2 } : {}),
+    ...(todo ? { todo } : {}), ...(extra ? { extra } : {}),
     one_line: str(o.one_line, 120), jikeon: str(o.jikeon, 160), detail, bold, next: str(o.next, 120),
   };
 }
 
 export function pendingChapter(plan: ChapterPlan, f: GradeFacts): GradeChapter {
-  return { no: plan.no, part: plan.part, title: plan.title, star: plan.star, bubbles: [], card: cardFor(plan.card, f),
+  const card2 = plan.no === 15 ? calendarCard(f) : null;
+  return { no: plan.no, part: plan.part, title: plan.title, star: plan.star, bubbles: [], card: cardFor(plan.card, f), ...(card2 ? { card2 } : {}),
     one_line: "", jikeon: "", detail: [], bold: [], next: "", pending: true };
 }
 
@@ -90,13 +133,15 @@ export const isSevere = (issue: string) => SEVERE.test(issue);
 // ── 앞부분 ──────────────────────────────────────────
 type Front = { skim: GradeSkimLine[]; intro: Bubble[]; secrets: GradeSecret[]; letter: GradeLetter };
 
+/** 바쁘면 여기만 — AI 줄이 끝내 걸리면 쓰는 코드 문구(해 + 행동, 사주 용어 없음) */
 function codeSkim(f: GradeFacts): GradeSkimLine[] {
   const top = f.wealth.topYears.map((y) => `${y.year}년`).join("·");
   const leak = f.wealth.leakYears.map((y) => `${y.year}년`).join("·");
+  const push = f.months.find((m) => m.year === f.person.focusYear && m.cls === "추진");
   return [
-    { ...SKIM_LINES[0], text: top ? `${top}, 재물이 크게 올라요` : "큰 해보다 꾸준히 쌓는 사주예요" },
-    { ...SKIM_LINES[1], text: leak ? `${leak}엔 보증·충동 지출을 막아요` : "흉한 해는 없어요. 새는 습관만 막아요" },
-    { ...SKIM_LINES[2], text: f.yongsin ? `${f.person.focusYear}년엔 ${f.yongsin.ko} 기운부터 채워요` : `${f.person.focusYear}년엔 기본기부터 다져요` },
+    { ...SKIM_LINES[0], text: top ? `${top}에 돈이 크게 붙어요. 그 전엔 모아요` : `${f.person.focusYear}년부터 꾸준히 모으는 쪽이 남아요` },
+    { ...SKIM_LINES[1], text: leak ? `${leak}엔 보증·빌려주기를 멈춰요` : "흉한 해는 없어요. 카드값만 막아요" },
+    { ...SKIM_LINES[2], text: push ? `${f.person.focusYear}년 ${push.month}월에 할 일 하나를 시작해요` : `${f.person.focusYear}년엔 할 일 하나만 끝까지 해요` },
   ];
 }
 
@@ -134,7 +179,7 @@ function settleFront(front: Front, f: GradeFacts, book: ReturnType<typeof number
   const severe = (texts: string[], where: string) => textIssues(texts, f, book, where).hard.filter(isSevere);
   const fallback = codeSkim(f);
   const skim = front.skim.map((s, i) => {
-    if (!s.text || s.text.length > LIMITS.skim.max || severe([s.text], s.label).length) { warn.push(`바쁘면 여기만 「${s.label}」 코드 문구로 대체`); return fallback[i]; }
+    if (!s.text || s.text.length > LIMITS.skim.max || severe([s.text], s.label).length || jargonIn(s.text).length) { warn.push(`바쁘면 여기만 「${s.label}」 코드 문구로 대체`); return fallback[i]; }
     return s;
   });
   let intro = front.intro;
@@ -305,6 +350,8 @@ export async function generateGradePaidResult(opts: {
   if (chars < LIMITS.total[0] || chars > LIMITS.total[1]) warn.push(`전체 ${chars}자(목표 ${LIMITS.total[0]}~${LIMITS.total[1]})`);
   const rep = repeatedPhrases(finalChapters.flatMap((c) => [...c.detail, ...c.bubbles.map((b) => b.text), c.jikeon]));
   if (rep.length) warn.push(`말버릇 반복: ${rep.slice(0, 4).join(" ")}`);
+  const reasks = finalChapters.flatMap((c) => c.bubbles).filter((b) => b.speaker === "guest" && isReask(b.text)).length;
+  if (reasks > 3) warn.push(`손님 되묻기 ${reasks}번(3번까지)`);
   const pending = finalChapters.filter((c) => c.pending).length + result.secrets.filter((s) => s.pending).length + (result.letter.pending ? 1 : 0);
   result.qa = { rewrites, pending, calls, chars, warnings: warn.slice(0, 80) };
 
@@ -321,6 +368,60 @@ export async function generateGradePaidResult(opts: {
       check: { hard: finalHard, warn: finalWarn }, chars, ms: now() - started, model, provider,
     },
   };
+}
+
+/**
+ * 장 몇 개만 다시 쓴다(W15 시험 — 남은 AI 호출 4회로 4장·9장만). 처음 1콜 + 걸린 장 다시 쓰기(호출 한도 안에서).
+ * 저장하지 않는다. 검사·pending 규칙은 전체 생성과 같다.
+ */
+export async function generateGradeChapters(opts: { facts: GradeFacts; nos: number[]; llm?: LlmFn; maxCalls?: number; log?: (line: string) => void }) {
+  const f = opts.facts;
+  const llm = opts.llm ?? generateInterpretation;
+  const maxCalls = opts.maxCalls ?? 3;
+  const log = opts.log ?? (() => {});
+  const book = numberBook(factsBlock(f));
+  const system = systemPrompt(f);
+  const plans = CHAPTER_PLANS.filter((p) => opts.nos.includes(p.no));
+  const usage: LlmUsage = { prompt: 0, cached: 0, completion: 0 };
+  const units: UnitStat[] = [];
+  const got = new Map<number, { ch: GradeChapter; check: CheckResult; raw: unknown }>();
+  const score = (c: CheckResult) => c.hard.filter(isSevere).length * 100 + c.hard.length * 10 + c.warn.length;
+  let calls = 0;
+  const ask = async (unit: string, round: number, user: string) => {
+    if (calls >= maxCalls) return null;
+    calls++;
+    const t0 = now();
+    try {
+      const res = await llm({ system, user });
+      if (res.usage) { usage.prompt += res.usage.prompt; usage.cached += res.usage.cached; usage.completion += res.usage.completion; }
+      const json = parseJson(res.text);
+      units.push({ unit, round, ms: now() - t0, ok: !!json, usage: res.usage });
+      log(`[${round ? `다시${round}` : "처음"}] ${unit} ${((now() - t0) / 1000).toFixed(1)}s ${json ? "ok" : "JSON 실패"}`);
+      return json;
+    } catch (e) {
+      units.push({ unit, round, ms: now() - t0, ok: false, error: e instanceof Error ? e.message.slice(0, 120) : "error" });
+      return null;
+    }
+  };
+  const take = (json: Record<string, unknown> | null, list: typeof plans) => {
+    const raws = arr(json?.chapters).map(rec);
+    list.forEach((plan, k) => {
+      const raw = raws.find((x) => Number(x.no) === plan.no) ?? (list.length === raws.length ? raws[k] : undefined);
+      if (!raw) return;
+      const ch = buildChapter(plan, raw, f);
+      const check = checkChapter(ch, f, book);
+      const prev = got.get(plan.no);
+      if (!prev || score(check) <= score(prev.check)) got.set(plan.no, { ch, check, raw });
+    });
+  };
+  take(await ask(plans.map((p) => `${p.no}장`).join("·"), 0, chaptersPrompt(f, plans, `${plans.map((p) => `${p.no}장`).join("·")}`)), plans);
+  for (let round = 1; calls < maxCalls; round++) {
+    const failing = plans.filter((p) => !got.get(p.no) || got.get(p.no)!.check.hard.length > 0);
+    if (!failing.length) break;
+    const items = failing.map((plan) => ({ plan, problems: got.get(plan.no)?.check.hard.slice(0, 6) ?? ["지난 응답에 이 장이 없었다"], previous: got.get(plan.no)?.raw ?? {} }));
+    take(await ask(`${failing.map((p) => `${p.no}장`).join("·")}`, round, rewritePrompt(f, items)), failing);
+  }
+  return { chapters: plans.map((p) => got.get(p.no) ?? null), calls, usage, units };
 }
 
 /** 다시 만들 때 이번에 못 채운 장은 저장돼 있던 좋은 판을 남긴다(공용 mergeCompletedChapters 와 같은 뜻). */

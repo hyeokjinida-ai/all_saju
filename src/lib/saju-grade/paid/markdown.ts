@@ -6,7 +6,7 @@
 //     이 부분으로 「아직 준비 중인 장」을 센다. 그래서 pending 장은 공용 자리표시(PENDING_CHAPTER_NOTE)를 그대로 쓴다.
 // 새 컬럼·마이그레이션이 필요 없다.
 import { PENDING_CHAPTER_NOTE } from "@/lib/saju/chapters";
-import type { GradeCard, GradePaidResult } from "./types";
+import type { GradeCard, GradeChapter, GradePaidResult } from "./types";
 
 const OPEN = "<!--saju-grade-v3";
 const CLOSE = "-->";
@@ -54,6 +54,22 @@ function cardLines(card: GradeCard | null): string[] {
   return L;
 }
 
+/** W15 덧칸·세 줄 */
+function extraLines(c: GradeChapter): string[] {
+  const L: string[] = [];
+  const x = c.extra;
+  if (x?.kind === "yearPlan") { L.push(`> **${x.title}**`); x.items.forEach((i) => L.push(`> ${i.year}년${i.age != null ? `(${i.age}세)` : ""} · ${i.verdict} · ${i.tag} — ${i.act}`)); }
+  if (x?.kind === "stops") { L.push(`> **${x.title}**`); x.items.forEach((t) => L.push(`> ✋ ${t}`)); }
+  if (x?.kind === "steps") { L.push(`> **${x.title}** ${x.goal}`); x.items.forEach((i, k) => L.push(`> ${k + 1}. ${i.when} — ${i.what}`)); }
+  if (c.todo) {
+    if (L.length) L.push("");
+    L.push("**그래서 이렇게**");
+    c.todo.do.forEach((t) => L.push(`- ✓ ${t}`));
+    if (c.todo.dont) L.push(`- ✕ ${c.todo.dont}`);
+  }
+  return L;
+}
+
 const bold = (text: string, words: string[]) => words.reduce((t, w) => (w && t.includes(w) ? t.replace(w, `**${w}**`) : t), text);
 
 /** 사람이 읽는 마크다운(검수용 result.md · 메일·관리 화면 폴백) */
@@ -92,6 +108,9 @@ export function renderGradeResultMarkdown(r: GradePaidResult): string {
       L.push("");
       L.push(...cardLines(c.card));
       L.push("");
+      if (c.card2) { L.push(...cardLines(c.card2)); L.push(""); }
+      const ex = extraLines(c);
+      if (ex.length) { L.push(...ex); L.push(""); }
       L.push(`==${c.one_line}==`);
       L.push("");
       L.push(`**도사의 직언** ${c.jikeon}`);
