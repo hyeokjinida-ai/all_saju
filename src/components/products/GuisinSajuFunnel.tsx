@@ -156,31 +156,7 @@ export function GuisinSajuFunnel(props: Props) {
             </div>
           </section>
 
-          <section className={styles.section} aria-labelledby="guisin-price">
-            <div className={styles.sectionHead}>
-              <p className={styles.eyebrow}>— 대면 사주 앵커 —</p>
-              <h2 id="guisin-price" className={styles.heading}>할매가 직접 보면<br />한 번에 50만 원이었다.</h2>
-            </div>
-            <div className={styles.anchorBox}>
-              <p className={styles.anchorOld}>
-                안도순 할머니 대면 사주 1회 <del>500,000원</del>
-              </p>
-              <div className={styles.anchorRow}>
-                <span className={styles.anchorNew}>39,900원</span>
-                <span className={styles.anchorBadge}>92% ↓</span>
-              </div>
-              <p className={styles.anchorMeta}>
-                귀신사주 풀이 · 열 편 쉰 두 장<br />
-                무료 결과를 본 뒤에 결제 여부를 정하셔도 됩니다.
-              </p>
-              <div className={styles.centerCta}>
-                <button type="button" className={styles.cta} onClick={start}>
-                  사주 풀이 보기 <span aria-hidden="true">→</span>
-                </button>
-              </div>
-            </div>
-          </section>
-
+          {/* W35 — 대면 50만 원·39,900원·92% 칸은 뺐다. 값은 무료 결과에서 잠근 뒤(결제 유도 칸)에 처음 나온다(토속 순서). */}
           <section className={styles.section} aria-labelledby="guisin-faq">
             <div className={styles.sectionHead}>
               <p className={styles.eyebrow}>자주 묻는 이야기</p>

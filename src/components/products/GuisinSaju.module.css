@@ -239,21 +239,6 @@
 .fiveTitle { font-family: var(--font-myeongjo), serif; font-size: 16px; font-weight: 700; color: var(--bone); letter-spacing: -.01em; }
 .fiveLine { margin-top: 3px; font-size: 12px; line-height: 1.65; color: var(--bone-faint); }
 
-.anchorBox {
-  margin-top: 26px;
-  padding: 24px 18px 22px;
-  border: 1px solid var(--gold-deep);
-  background: var(--moon-glow);
-  text-align: center;
-}
-.anchorOld { font-size: 13px; color: var(--bone-soft); }
-.anchorOld del { color: var(--bone-faint); }
-.anchorRow { display: flex; align-items: baseline; justify-content: center; gap: 10px; margin-top: 10px; flex-wrap: wrap; }
-.anchorNew { font-family: var(--font-myeongjo), serif; font-size: 34px; font-weight: 800; color: var(--gold-bright); letter-spacing: -.03em; }
-.anchorBadge { display: inline-block; padding: 3px 9px; border: 1px solid var(--seal); border-radius: 999px; font-size: 11px; font-weight: 700; color: var(--seal-light); background: rgba(var(--seal-rgb), .14); }
-.anchorMeta { margin-top: 8px; font-size: 12px; line-height: 1.7; color: var(--bone-faint); }
-.centerCta { margin-top: 22px; }
-
 .faq { margin-top: 20px; }
 .faq details { border-bottom: 1px solid rgba(var(--gold-rgb), .13); }
 .faq summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 0; list-style: none; cursor: pointer; font-size: 14px; color: var(--hanji); }
@@ -436,7 +421,9 @@
 .spiritLead { margin-top: 14px; font-family: var(--font-myeongjo), serif; font-size: 17px; font-weight: 700; line-height: 1.75; letter-spacing: -.02em; color: var(--gold-bright); }
 .spiritText { margin-top: 20px; display: grid; gap: 16px; font-size: 16px; line-height: 2.02; letter-spacing: -.012em; color: #EFE7D6; }
 .emphasis { font-weight: 700; color: var(--gold-bright); }
-.spiritClosing { margin-top: 24px; text-align: center; font-family: var(--font-myeongjo), serif; font-size: 19px; font-weight: 700; letter-spacing: .02em; color: var(--seal-light); }
+.bridge { margin-top: 36px; display: grid; gap: 14px; text-align: center; font-family: var(--font-myeongjo), serif; font-size: 17.5px; font-weight: 700; line-height: 1.7; letter-spacing: -.02em; color: var(--hanji); word-break: keep-all; }
+.bridgeKey { color: var(--gold-bright); }
+.bridgeLast { color: var(--seal-light); }
 .spiritArrow { margin-top: 10px; text-align: center; font-size: 18px; color: var(--gold-soft); animation: breathe 1.8s ease-in-out infinite; }
 @keyframes breathe { 0%, 100% { transform: translateY(0); opacity: .55; } 50% { transform: translateY(4px); opacity: 1; } }
 
@@ -630,8 +617,5 @@
   .heroTitle { letter-spacing: .08em; text-indent: .08em; }
 }
 
-/* W34 — 무료 결과 맨 위 한 줄(할매) · 결제 유도 첫 줄 */
-.resultTopLine { display: grid; gap: 4px; max-width: 340px; margin: 18px auto 0; text-align: center; word-break: keep-all; }
-.resultTopLine strong { font-family: var(--font-myeongjo), serif; font-size: 18px; font-weight: 700; line-height: 1.55; color: var(--gold-bright); }
-.resultTopLine span { font-size: 14px; line-height: 1.7; color: var(--bone-soft); }
+/* W34·W35 — 결제 유도 첫 줄(할매) */
 .offerLead { margin: 0 0 18px; font-family: var(--font-myeongjo), serif; font-size: 17px; font-weight: 700; line-height: 1.7; letter-spacing: -.02em; color: var(--gold-bright); text-align: center; word-break: keep-all; }

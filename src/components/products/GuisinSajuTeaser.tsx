@@ -119,8 +119,19 @@ function EmphasisText({ text }: { text: string }) {
   );
 }
 
+/** W35 성격 풀이 끝 → 귀신 칸 다리 글. 한 줄씩 띄워 읽힌다. 넷째 줄(니 탓 아이다)만 금빛. */
+const GUISIN_BRIDGE = [
+  "바탕은 참 잘 타고났데이.",
+  "근데 와 이래 매번 끝에서 미끄러졌노.",
+  "다 된 줄 알았던 일, 도장 찍기 직전에 엎어진 게 한두 번이 아이제?",
+  "그거 니 탓 아이다.",
+  "니 앞에 떡하니 버티고 선 놈이 하나 있데이.",
+] as const;
+/** 다리 글과 같은 말을 하는 reading 끝 단락(guisin.ts) — 화면에서만 뺀다. */
+const BRIDGE_DUP = ["헌데 한 가지가 걸린다.", "니가 모르고 데리고 다니는 게 뭔지"] as const;
+
 /**
- * 무료 결과 끝 귀신 칸 — A(원조식): 「그 정체가 뭐냐면—」 + 손님 귀신 그림을 어둡게 깔고 가운데 큰 「?」.
+ * 무료 결과 끝 귀신 칸 — A(원조식): 「그놈이 누구냐면—」(W35, 전엔 「그 정체가 뭐냐면—」) + 손님 귀신 그림을 어둡게 깔고 가운데 큰 「?」.
  * 이름·한 줄·버릇은 하나도 안 보인다(그림 alt 에도 안 넣는다). 그림이 없으면 예전 그림 한 장으로 내려앉는다.
  * B(천기문식 장면 넷)는 2차에서 GhostRevealB 로 이 자리에 끼운다(lib/saju/guisin-ab.ts GUISIN_GV_READY).
  */
@@ -128,7 +139,7 @@ function GhostRevealA({ image }: { image: string | null }) {
   return (
     <>
       <p className={styles.revealEyebrow}>— 할매가 본 그놈 —</p>
-      <h2 id="guisin-reveal" className={styles.revealTitle}>그 정체가 뭐냐면—</h2>
+      <h2 id="guisin-reveal" className={styles.revealTitle}>그놈이 누구냐면—</h2>
       <figure className={styles.revealFigure}>
         <div className={`${styles.revealFrame} ${styles.ghostFrame}`} data-guisin-ghost-frame>
           <Image
@@ -200,15 +211,24 @@ export function GuisinSajuTeaser({
   const [barH, setBarH] = useState(0);
   const [showBar, setShowBar] = useState(false);
   const articleRef = useRef<HTMLElement>(null);
+  const lockRef = useRef<HTMLElement>(null);
   const barRef = useRef<HTMLElement>(null);
 
   useEffect(() => setMounted(true), []);
+  // W35 — 고정 바(가격)는 잠금 칸(lockSection)에 닿은 뒤부터. 그 전엔 가격이 한 번도 안 보인다(토속 순서: 잠근 뒤에 값).
+  //   잠금 칸이 화면에 들어왔거나 이미 지나 위로 올라갔으면 닿은 것, 결과(article)를 벗어나면 다시 숨긴다.
   useEffect(() => {
     const article = articleRef.current;
-    if (!article) { setShowBar(false); return; }
-    const observer = new IntersectionObserver(([entry]) => setShowBar(entry.isIntersecting), { root: null, threshold: 0 });
-    observer.observe(article);
-    return () => observer.disconnect();
+    const lock = lockRef.current;
+    if (!article || !lock) { setShowBar(false); return; }
+    let inArticle = false;
+    let reachedLock = false;
+    const sync = () => setShowBar(inArticle && reachedLock);
+    const articleIo = new IntersectionObserver(([entry]) => { inArticle = entry.isIntersecting; sync(); }, { root: null, threshold: 0 });
+    const lockIo = new IntersectionObserver(([entry]) => { reachedLock = entry.isIntersecting || entry.boundingClientRect.top < 0; sync(); }, { root: null, threshold: 0 });
+    articleIo.observe(article);
+    lockIo.observe(lock);
+    return () => { articleIo.disconnect(); lockIo.disconnect(); };
   }, [loading, reading]);
   useEffect(() => {
     const bar = barRef.current;
@@ -262,11 +282,6 @@ export function GuisinSajuTeaser({
           </div>
         </div>
 
-        {/* W34 맨 위 한 줄 — 랜딩 「니 탓 아이다. 붙은 놈이 있데이」를 받는다. 그놈 이름·그림은 아래 칸(A판)에서도 가린 그대로. */}
-        <p className={styles.resultTopLine} data-guisin-top-line>
-          <strong>살 만은 한데, 와 맨날 제자리고?</strong>
-          <span>니 탓 아이다. 니 뒤에 붙은 놈이 있데이. 밑에서 그놈부터 보자.</span>
-        </p>
       </header>
 
       <section className={styles.spiritSection} aria-labelledby="guisin-spirit">
@@ -276,11 +291,17 @@ export function GuisinSajuTeaser({
         </div>
         <p className={styles.spiritLead}>“{reading.lead}”</p>
         <div className={styles.spiritText}>
-          {reading.paragraphs.map((line, i) => (
+          {reading.paragraphs.filter((line) => !BRIDGE_DUP.some((head) => line.startsWith(head))).map((line, i) => (
             <p key={i}><EmphasisText text={line} /></p>
           ))}
         </div>
-        <p className={styles.spiritClosing}>{reading.closing}</p>
+        {/* W35 다리 글(토속 순서: 잘될 사주 → 와 끝에서 미끄러졌노 → 니 탓 아이다 → 버티고 선 놈 → 그놈이 누구냐면—).
+            reading 끝의 「막혀 있다」 두 단락과 closing 은 이 말과 겹쳐 화면에서만 뺀다(생성 쪽 guisin.ts 는 그대로). */}
+        <div className={styles.bridge} data-guisin-bridge>
+          {GUISIN_BRIDGE.map((line, i) => (
+            <p key={line} className={i === 3 ? styles.bridgeKey : i === GUISIN_BRIDGE.length - 1 ? styles.bridgeLast : undefined}>{line}</p>
+          ))}
+        </div>
         <p className={styles.spiritArrow} aria-hidden="true">↓</p>
       </section>
 
@@ -289,7 +310,7 @@ export function GuisinSajuTeaser({
         <GhostRevealA image={reading.ghost?.image ?? null} />
       </section>
 
-      <section className={styles.lockSection} aria-labelledby="guisin-locks">
+      <section ref={lockRef} className={styles.lockSection} aria-labelledby="guisin-locks" data-guisin-lock>
         <div className={styles.lockIntro}>
           <p className={styles.eyebrow}>— 여기서부터 잠김 —</p>
           <h2 id="guisin-locks" className={styles.lockIntroTitle}>다섯 갈래가<br />아직 막혀 있다</h2>
@@ -353,8 +374,8 @@ export function GuisinSajuTeaser({
       </section>
 
       <section className={styles.offer} aria-label="귀신사주 풀이 구매">
-        {/* W34 결제 유도 첫 줄 — 맨 위 「니 탓 아이다」를 다시 받는다(할매 입말). */}
-        <p className={styles.offerLead} data-guisin-offer-lead>“제자리 맴돈 거 니 탓 아이라 캤제.<br />그놈 다루는 법은 이 장부에 다 적어 놨데이.”</p>
+        {/* W34·W35 결제 유도 첫 줄 — 다리 글 「끝에서 미끄러졌노 · 니 탓 아이다」를 다시 받는다(할매 입말). 이름·다루는 법 = 유료 1·2편. */}
+        <p className={styles.offerLead} data-guisin-offer-lead>“끝에서 자꾸 미끄러진 거, 니 탓 아이라 캤제.<br />그놈 이름이랑 다루는 법은 이 장부에 다 적어 놨데이.”</p>
         <p className={styles.offerEyebrow}>— 안도순 할매의 생전 사주 풀이 —</p>
         <p className={styles.offerStory}>
           생전 할매가 사람을 직접 마주 보고 사주를 봐 줄 때는<br />
