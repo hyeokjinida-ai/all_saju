@@ -35,6 +35,9 @@ export type SajuGrade = {
   reportParts?: SajuGradePartPreview[];
   tierNote?: string;
   daeunYears?: number[];
+  /** W36 — 대운이 바뀌는 해 전부(오름차순, 최대 12). daeunYears 는 앞 다섯만이라 50·60대의 가장 최근 대운이 빠진다.
+   *  符 매듭이 「가장 최근에 바뀐 때(지난 나이)」와 「다음에 바뀌는 때(가린 나이)」를 여기서 찾는다. */
+  daeunAll?: number[];
   secrets?: string[];
   /** 재성 개수(십성 요약값). 확인되지 않으면 없음. 웹툰 v11 64컷 {재성수} 자리표시자용. */
   jaeseongCount?: number;
@@ -237,8 +240,9 @@ export function buildSajuGrade(args: {
   const keyline = `${extent}의 짜임으로 본 사주 유형, 상위 ${definition.rankPercent}% 구간입니다.`;
   const dayPillar = day && hanja && text(day.ji.char) && day.ji.char !== "?"
     ? `${text(day.gan.read)}${text(day.ji.read)}(${hanja}${day.ji.char}) 일주` : "";
-  const daeunYears = [...new Set(rows(obj(raw.daeun).all_daeun).map(r => r.year_start)
-    .filter((n): n is number => typeof n === "number" && Number.isInteger(n) && n >= 1800 && n <= 2300))].sort((a, b) => a - b).slice(0, 5);
+  const daeunAll = [...new Set(rows(obj(raw.daeun).all_daeun).map(r => r.year_start)
+    .filter((n): n is number => typeof n === "number" && Number.isInteger(n) && n >= 1800 && n <= 2300))].sort((a, b) => a - b).slice(0, 12);
+  const daeunYears = daeunAll.slice(0, 5);
   const KO_TO_ELEMENT: Record<string, ElementKey> = { 목: "wood", 木: "wood", 화: "fire", 火: "fire", 토: "earth", 土: "earth", 금: "metal", 金: "metal", 수: "water", 水: "water" };
   const yongsinRaw = text(obj(gk.yongsin)["오행"]);
   const yongsinKey = [...yongsinRaw].map(ch => KO_TO_ELEMENT[ch]).find((k): k is ElementKey => !!k) ?? null;
@@ -304,7 +308,7 @@ export function buildSajuGrade(args: {
     tagline: `${archetype ? `${archetype} — ` : ""}${typeName}, 상위 ${definition.rankPercent}%`,
     ilgan: { hanja, ko: hanja ? text(day?.gan?.read) : "", element: hanja ? element : "", strength }, ohaeng, potential,
     reasons: reasons.slice(0, 4), sinsal,
-    dayPillar, knownCharacterCount, secrets, daeunYears,
+    dayPillar, knownCharacterCount, secrets, daeunYears, daeunAll,
     jaeseongCount: typeof summary.jaeseong === "number" && Number.isFinite(summary.jaeseong) && summary.jaeseong >= 0 ? sp.jaeseong : undefined,
     yongsinKey: yongsinKey ?? null,
     rarity, totalPotential, twelveSinsal, chungPairs,

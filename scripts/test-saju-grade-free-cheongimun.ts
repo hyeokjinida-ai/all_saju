@@ -3,6 +3,8 @@
 //  2) 「귀한 팔자」·「귀하다」(정정 3)·「흔한 팔자가 아니」(점수와 어긋나는 칭찬)가 남으면 실패
 //  3) 「천 명 중 N명」(2~7) · 점 N개 · 「총 잠재력 N점」(90~98) · 符 매듭 여섯 줄(넷째부터 흐림)이 있어야 통과
 //  4) 천기문 실측 글(D:\saju_funnel_1222\천기문_무료결과_1222\*.txt)과 띄어쓰기·문장부호 빼고 8글자 이상 같은 말이 없어야 통과(폴더가 있을 때만)
+//  3b) W36: 칭찬(컷 42) → 마음 구간(캡슐 8~11 + 카드 하나, 질문 둘까지) → 돌아서는 말(형님 문장) → 符 一~三 실제 내용(원국이 있는 사람) → 채울 기운 → 잠금
+//      마음 구간이 똑같은 사람 쌍을 센다(같은 원국이면 같은 글 · 원국 값으로만 고름).
 //  4b) W36 C: 화면에 나온 글뿐 아니라 매듭 표·마음 구간 표·웹툰 대사 표의 한글 문자열 전체가 천기문과 6글자 겹침 0(업계 라벨 TABLE_LABELS 제외)
 // 사용: ./node_modules/.bin/tsx scripts/test-saju-grade-free-cheongimun.ts [캡처 텍스트.txt ...]
 import assert from "node:assert/strict";
@@ -101,15 +103,27 @@ async function main() {
   const { buildResultView } = await import("../src/lib/saju/result-view");
   const { ganjiToMyeongsik } = await import("../src/lib/saju/saju-api");
   const { potentialSamples } = await import("./fixtures/grade-potential-samples");
+  const { buildChartRows } = await import("../src/lib/saju/teaser");
+  const { KNOT_FILLER } = await import("../src/lib/saju/grade-knots");
   type Analysis = import("../src/lib/saju/saju-api").SajuAnalysisResponse;
 
   const demo = JSON.parse(fs.readFileSync("scripts/fixtures/grade-demo-analysis.json", "utf8")) as Analysis;
-  const people: { label: string; grade: ReturnType<typeof buildSajuGrade>; view: import("../src/lib/saju/result-view").ResultView; birthDate: string; gender: "male" | "female" }[] = [];
+  type ChartRows = ReturnType<typeof buildChartRows>;
+  const people: { label: string; grade: ReturnType<typeof buildSajuGrade>; view: import("../src/lib/saju/result-view").ResultView; birthDate: string; gender: "male" | "female"; chartRows?: ChartRows }[] = [];
   {
     const myeongsik = ganjiToMyeongsik(demo)!;
     const view = buildResultView({ myeongsik, rawAnalysis: demo, name: "검수", birthDate: "1993-04-17", birthTime: "14:20", timeUnknown: false,
       gender: "female", calendar: "solar", concerns: [], showScores: true, showDaeun: false });
     people.push({ label: "demo", grade: buildSajuGrade({ analysis: demo, view, name: "검수", gender: "female", birthDate: "1993-04-17", birthTime: "14:20", calendar: "solar" }), view, birthDate: "1993-04-17", gender: "female" });
+  }
+  {
+    // W36 — 대운·12운성까지 있는 실제 원국 하나(15장 시험 원국). 符 대운 줄 「지난 나이 · 다음 ██」 확인용.
+    const full = JSON.parse(fs.readFileSync("scripts/fixtures/saju-grade-15jang-analysis.json", "utf8")) as Analysis;
+    const myeongsik = ganjiToMyeongsik(full)!;
+    const view = buildResultView({ myeongsik, rawAnalysis: full, name: "검수", birthDate: "1993-04-17", birthTime: "14:20", timeUnknown: false,
+      gender: "female", calendar: "solar", concerns: [], showScores: true, showDaeun: false });
+    people.push({ label: "full15", grade: buildSajuGrade({ analysis: full, view, name: "검수", gender: "female", birthDate: "1993-04-17", birthTime: "14:20", calendar: "solar" }),
+      view, birthDate: "1993-04-17", gender: "female", chartRows: buildChartRows(full) });
   }
   for (const [i, s] of potentialSamples().entries()) {
     if (i % 25) continue; // 625개 중 25개
@@ -118,15 +132,58 @@ async function main() {
 
   const lines = new Set<string>();
   const tiers = new Set<number>();
+  const mindTexts: { label: string; text: string }[] = [];
+  let realKnotPeople = 0;
   for (const p of people) {
     const html = renderToStaticMarkup(React.createElement(SajuGradeWebtoon, {
-      grade: p.grade, name: "검수", birthDate: p.birthDate, gender: p.gender, pillars: p.view.pillars, chartRows: [],
+      grade: p.grade, name: "검수", birthDate: p.birthDate, gender: p.gender, pillars: p.view.pillars, chartRows: p.chartRows ?? [],
       person: "검수", onBuyClick: () => {}, ctaLabel: "", offerPrice: 34900, offerRegular: 59000, offerDiscount: 40,
     }));
     // W35 — 맨 위 요약·점수판 밑 2부 카드는 뺐다(천기문처럼 도사 첫 컷부터). 칭찬 끝 → 돌아서는 말 → 符 → 채울 기운 → 잠금 순서.
     assert.ok(!html.includes("data-wt-verdict") && !html.includes("data-wt-part2-asks"), `${p.label} W34 요약·2부 카드가 남음`);
+    const praise = html.indexOf('data-wt-cut="42"'), mindAt = html.indexOf("data-wt-mind");
     const turn = html.indexOf("data-wt-turn"), knotAt = html.indexOf('data-wt-card="knot"'), fill = html.indexOf('data-wt-card="yongsin"'), lock = html.indexOf("data-wt-lock-title");
-    assert.ok(turn > 0 && turn < knotAt && knotAt < fill && fill < lock, `${p.label} 돌아서는 말 → 符 → 채울 기운 → 잠금 순서: ${[turn, knotAt, fill, lock].join(",")}`);
+    assert.ok(praise > 0 && praise < mindAt && mindAt < turn && turn < knotAt && knotAt < fill && fill < lock,
+      `${p.label} 칭찬 → 마음 → 돌아서는 말 → 符 → 채울 기운 → 잠금 순서: ${[praise, mindAt, turn, knotAt, fill, lock].join(",")}`);
+    // W36 A1·D — 마음 구간: 캡슐 8~11 + 카드 하나 · 사주 근거로 시작 · 질문 둘까지 · 「기운」 없음 · 아이 자리는 시를 알 때만
+    const mindHtml = /<section[^>]*data-wt-mind[\s\S]*?<\/section>/.exec(html)?.[0] ?? "";
+    const mindText = htmlText(mindHtml).trim();
+    const capsules = (mindHtml.match(/class="wtCapsule"/g) ?? []).length;
+    assert.ok(capsules >= 8 && capsules <= 11, `${p.label} 마음 구간 캡슐 ${capsules}개`);
+    assert.equal((mindHtml.match(/data-wt-card="mind"/g) ?? []).length, 1, `${p.label} 마음 카드 하나`);
+    assert.ok(mindText.includes("겉 다르고 속 다른 세 가지") && (mindHtml.match(/class="wtReason"/g) ?? []).length === 3, `${p.label} 겉·속 카드 세 줄`);
+    assert.ok(/^네 사주엔 \S+[이가] \S+야\./.test(mindText), `${p.label} 마음 구간 첫 줄이 사주 근거가 아님: ${mindText.slice(0, 30)}`);
+    const asks = (mindText.replace(/“[^”]*”/g, "").match(/\?/g) ?? []).length;
+    assert.ok(asks <= 2, `${p.label} 마음 구간 질문 ${asks}개`);
+    assert.ok(!/기운/.test(mindText), `${p.label} 마음 구간에 「기운」`);
+    const hourKnown = p.view.pillars.some(x => x.label === "태어난 시" && x.gan.char !== "?");
+    assert.equal(mindText.includes("아이가 있다면"), hourKnown, `${p.label} 아이 자리는 태어난 시를 알 때만`);
+    assert.ok(!/자녀가|자식이 (있|없)|이혼|사별|빚이/.test(mindText), `${p.label} 단정 금지 낱말`);
+    mindTexts.push({ label: p.label, text: mindText });
+    // W36 E — 돌아서는 말은 형님 문장 그대로
+    const turnText = htmlText(/<section[^>]*data-wt-turn[\s\S]*?<\/section>/.exec(html)?.[0] ?? "");
+    assert.ok(turnText.includes("근데 이렇게 타고났는데\n왜 남들보다 뒤처지는 것 같지?") && turnText.includes("꽉 막힌 데가 있어서야. 이거 봐."), `${p.label} 돌아서는 말: ${turnText}`);
+    assert.ok(!/늦는 것 같지|걸린 데가 있어서야/.test(turnText), `${p.label} 옛 돌아서는 말이 남음`);
+    // W36 A2 — 符 一~三: 원국(오행)이 있는 사람은 셋 다 실제 내용 + 줄마다 장면 한 마디. 「나머지 두 줄도…」는 뺐다.
+    const knotRowsHtml = (/data-wt-card="knot"[\s\S]*?<\/ol>/.exec(html)?.[0] ?? "").split("<li").slice(1);
+    const talkHtml = /<section[^>]*data-wt-knot-talk[\s\S]*?<\/section>/.exec(html)?.[0] ?? "";
+    assert.ok(!html.includes("나머지 두 줄도"), `${p.label} 「나머지 두 줄도」가 남음`);
+    if (p.grade.ohaeng.some(o => o.count > 0)) {
+      assert.ok(knotRowsHtml.slice(0, 3).every(r => !r.includes(KNOT_FILLER.title)), `${p.label} 符 一~三 에 채움 줄`);
+      assert.equal((talkHtml.match(/data-wt-knot-talk-no=/g) ?? []).length, 3, `${p.label} 符 一~三 장면 풀이 셋`);
+      realKnotPeople++;
+    }
+    if (p.label === "full15") {
+      // 이 원국은 一~三 이 오행·살·십성으로 이미 차서 대운 줄은 四(흐림, 유료 ③ 에서 연다)
+      assert.ok(knotRowsHtml.some(r => r.includes("27세 무렵 대운 판이 새로 깔렸다.")), `${p.label} 대운 줄(가장 최근에 바뀐 때 2019 → 27세)`);
+      // 살·충·쏠림이 없는 같은 원국이면 대운 줄이 一~三 으로 올라와 지난 나이는 말하고 다음 나이는 가린다
+      const { buildGradeKnots } = await import("../src/lib/saju/grade-knots");
+      const bare = buildGradeKnots({ grade: { ...p.grade, twelveSinsal: [], chungPairs: [], rarity: undefined }, dayElement: "earth", ilganText: "戊토",
+        sipseongCounts: [], birthDate: p.birthDate, nowYear: 2026 });
+      const daeunRow = bare.slice(0, 3).find(r => r.title.includes("대운"));
+      assert.ok(daeunRow?.talk?.startsWith("스물일곱 무렵에 판이 한 번 갈렸어.") && daeunRow.talk.endsWith("다음 판은 ██살에 깔려."), `대운 장면 말: ${daeunRow?.talk}`);
+      assert.ok(!/37|서른일곱/.test(JSON.stringify(bare)), "다음 대운 나이(37)가 무료 매듭에 샘");
+    }
     assert.ok(htmlText(/data-wt-lock-title[\s\S]*?<\/strong>/.exec(html)?.[0] ?? "").includes("언제 풀리는지"), `${p.label} 잠금 칸 제목`);
     const text = htmlText(html);
     tiers.add(p.grade.tier);
@@ -148,8 +205,19 @@ async function main() {
   }
   // 같은 원국이면 늘 같은 N·점 자리
   const again = buildSajuGrade({ ...potentialSamples()[0] });
-  assert.deepEqual(again.rarity, people[1].grade.rarity, "희소 N·점 자리는 결정적");
-  console.log(`1 ✓ 무료 화면 ${people.length}명(등급 ${[...tiers].sort().join("·")}) — 등급·상위 % 금지어 0 · 돌아서는 말 → 符 → 채울 기운 → 「언제 풀리는지」 잠금 · 천 명 중 N명 2~7 · 총 잠재력 90~98 · 符 여섯 줄(셋 흐림)`);
+  assert.deepEqual(again.rarity, people.find(x => x.label === "sample0")!.grade.rarity, "희소 N·점 자리는 결정적");
+  // W36 A3 — 마음 구간이 똑같은 사람 쌍(같은 원국이면 같은 글이 맞고, 다른 원국끼리 몇 쌍이 겹치는지 센다)
+  const byText = new Map<string, string[]>();
+  for (const m of mindTexts) byText.set(m.text, [...(byText.get(m.text) ?? []), m.label]);
+  const samePairs = [...byText.values()].reduce((n, g) => n + (g.length * (g.length - 1)) / 2, 0);
+  const groups = [...byText.values()].filter(g => g.length > 1).map(g => g.join("="));
+  const mindAgain = renderToStaticMarkup(React.createElement(SajuGradeWebtoon, {
+    grade: people[0].grade, name: "검수", birthDate: people[0].birthDate, gender: people[0].gender, pillars: people[0].view.pillars, chartRows: [],
+    person: "검수", onBuyClick: () => {}, ctaLabel: "",
+  }));
+  assert.equal(htmlText(/<section[^>]*data-wt-mind[\s\S]*?<\/section>/.exec(mindAgain)?.[0] ?? "").trim(), mindTexts[0].text, "같은 원국이면 같은 마음 구간");
+  console.log(`3b ✓ 마음 구간 ${mindTexts.length}명 — 칭찬 → 마음 → 돌아서는 말(형님 문장) → 符 一~三 실제(원국 있는 ${realKnotPeople}명) · 캡슐 8~11 · 질문 ≤2 · 서로 다른 글 ${byText.size}가지, 똑같은 쌍 ${samePairs}쌍${groups.length ? ` (${groups.join(", ")})` : ""}`);
+  console.log(`1 ✓ 무료 화면 ${people.length}명(등급 ${[...tiers].sort().join("·")}) — 등급·상위 % 금지어 0 · 칭찬 → 마음 → 돌아서는 말 → 符 → 채울 기운 → 「언제 풀리는지」 잠금 · 천 명 중 N명 2~7 · 총 잠재력 90~98 · 符 여섯 줄(셋 흐림)`);
 
   // 캡처 텍스트(인자로 준 파일)도 같은 금지어 검사
   for (const file of process.argv.slice(2)) {

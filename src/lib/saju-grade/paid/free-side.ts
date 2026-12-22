@@ -53,6 +53,7 @@ export function gradeFreeSide(args: {
     const dayElement = day?.gan?.element;
     const ilganText = `${grade.ilgan?.hanja || day?.gan?.char || ""}${dayElement ? ELEMENT_META[dayElement]?.ko ?? "" : ""}`;
     const fill = gradeFillTarget(grade, dayElement);
+    const chartRows = buildChartRows(analysis);
     return {
       totalPotential: grade.totalPotential ?? null,
       typeName: grade.typeName,
@@ -60,8 +61,10 @@ export function gradeFreeSide(args: {
       heads: gradeLockedHeads(fill.target),
       fillTarget: fill.target,
       fillMissing: fill.missing,
+      // W36 — 무료 웹툰과 같은 재료(원국 표 십성 갈래 · 일주 12운성 · 전체 대운)로 같은 여섯 줄을 만든다.
       knots: buildGradeKnots({
-        grade, dayElement, ilganText, sipseongCounts: chartSipseongCounts(buildChartRows(analysis)),
+        grade, dayElement, ilganText, sipseongCounts: chartSipseongCounts(chartRows),
+        dayFortune: chartRows.find((r) => r.ganSip === "나 자신")?.fortune ?? "",
         birthDate: input.birthDate, nowYear: args.nowYear,
       }),
     };

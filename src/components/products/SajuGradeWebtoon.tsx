@@ -8,6 +8,7 @@ import { ELEMENT_META, type ElementKey, type ResultView } from "@/lib/saju/resul
 import type { SajuGrade } from "@/lib/saju/grade";
 import { gradeFillTarget, gradeFocusYear, gradeLockedHeads, gradeTocAsk, gradeTocHeadline } from "@/lib/saju/grade-paywall";
 import { buildGradeKnots, chartSipseongCounts, KNOT_NO } from "@/lib/saju/grade-knots";
+import { buildGradeMind } from "@/lib/saju/grade-mind";
 import { gradeTotalPotential } from "@/lib/saju/grade-potential";
 import type { ChartRow } from "@/lib/saju/teaser";
 import { SAJU_GRADE_FREE_REVIEWS } from "./SajuGradeWebtoonReviews";
@@ -369,8 +370,15 @@ export function SajuGradeWebtoon({
   const rarityDots = new Set(rarity?.dots ?? []);
   const topFour = [...potential].sort((a, b) => b.score - a.score).slice(0, 4);
   const totalPotential = grade.totalPotential ?? gradeTotalPotential(potential) ?? 90; // 유료 결과지 첫 카드와 같은 함수
-  const knotRows = buildGradeKnots({ grade, dayElement, ilganText, sipseongCounts, birthDate });
-  const knotTalk = knotRows[0]?.talk ?? "";
+  const dayFortune = chartRows?.find(r => r.ganSip === "나 자신")?.fortune ?? "";
+  const knotRows = buildGradeKnots({ grade, dayElement, ilganText, sipseongCounts, birthDate, dayFortune });
+  // W36 마음 구간 — 칭찬 끝(컷 42)과 돌아서는 말 사이. 원국 값으로만 고른다(grade-mind.ts).
+  const hourPillar = (pillars ?? []).find(p => p.label === "태어난 시" && p.gan.char !== "?");
+  const mind = buildGradeMind({
+    rarity, topSip: topSip && topSip.count > 0 ? topSip : null, strength, sinsal,
+    dayStem: grade.ilgan?.hanja || day?.gan?.char || "", dayElement, hourStemElement: hourPillar?.gan.element ?? null,
+  });
+  const br = (t: string) => t.split("\n").map((piece, i) => <Fragment key={i}>{i > 0 && <br />}{piece}</Fragment>);
 
   const strongestJosa = strongest ? josa(strongest.ko, "은", "는") : "는";
   const missingJosa = missingLast ? josa(missingLast, "은", "는") : "는";
@@ -742,12 +750,42 @@ export function SajuGradeWebtoon({
       </section>
       {cutRange(39, 42)}
 
-      {/* W35 돌아서는 말 — 칭찬(컷 42)이 끝나는 자리. 남보다 늦는 것 같은 마음을 여기서 짚는다(랜딩은 천기문처럼 궁금증만, 12/22 형님) → 符(문제 셋 공개) → 채울 기운 → 잠금. */}
+      {/* W36 마음 구간 — 칭찬(컷 42) 다음, 돌아서는 말 앞. 알아주는 말이 먼저고 찌르는 말은 그 뒤(작업서 W36 A1).
+          사주 근거 한 줄 → 속마음 → 버릇 둘 → 「겉 다르고 속 다른 세 가지」 → 들어 온 말·속마음·듣고 싶었던 말 → 어릴 때 → (시를 알면) 아이 자리 */}
+      <section className={styles.wtSection} data-wt-mind aria-labelledby="wt-mind">
+        <div className={styles.wtCaps}>
+          <p className={styles.wtCapsule}>
+            {mind.ground.member
+              ? <>네 사주엔 <strong className={styles.wtKey}>{mind.ground.member}</strong>{mind.ground.rest}<br /></>
+              : null}
+            {br(mind.ground.after)}
+          </p>
+          {mind.lead.map(t => <p key={t} className={styles.wtCapsule}>{br(t)}</p>)}
+        </div>
+        <div className={styles.wtCard} data-wt-card="mind">
+          <p className={styles.wtCardEyebrow}>— 겉 · 속 —</p>
+          <h3 id="wt-mind" className={`font-myeongjo ${styles.wtCardTitle}`}>{mind.card.title}</h3>
+          <ol className={styles.wtReasons}>
+            {mind.card.rows.map(([outer, inner], i) => (
+              <li key={outer} className={styles.wtReason}>
+                <span className={`font-myeongjo ${styles.wtReasonNo}`}>0{i + 1}</span>
+                <p>{outer}<br /><strong className={styles.wtKey}>{inner}</strong></p>
+              </li>
+            ))}
+          </ol>
+        </div>
+        <div className={styles.wtCaps}>
+          {mind.tail.map(t => <p key={t} className={styles.wtCapsule}>{br(t)}</p>)}
+        </div>
+      </section>
+
+      {/* W35 돌아서는 말 — 마음 구간 다음. 남보다 뒤처지는 것 같은 마음을 여기서 짚는다(랜딩은 천기문처럼 궁금증만, 12/22 형님) → 符(문제 셋 공개) → 채울 기운 → 잠금.
+          W36 E: 첫 줄·끝 줄은 형님 문장 그대로(「뒤처지는」 맞춤법, 「꽉 막힌 데가 있어서야」). */}
       <section className={styles.wtSection} data-wt-turn>
         <div className={styles.wtCaps}>
-          <p className={styles.wtCapsule}>근데 이렇게 타고났는데<br />왜 남들보다 늦는 것 같지?</p>
+          <p className={styles.wtCapsule}>근데 이렇게 타고났는데<br />왜 남들보다 뒤처지는 것 같지?</p>
           <p className={styles.wtCapsule}>누구는 집 샀다는데<br />넌 작년이랑 똑같고.</p>
-          <p className={styles.wtCapsule}>걸린 데가 있어서야. 이거 봐.</p>
+          <p className={styles.wtCapsule}>꽉 막힌 데가 있어서야. 이거 봐.</p>
         </div>
       </section>
 
@@ -772,11 +810,15 @@ export function SajuGradeWebtoon({
           <p className={styles.wtKnotFoot}>남은 매듭은 전체 풀이에서 푼다</p>
         </div>
       </section>
-      <section className={styles.wtSection}>
+      {/* W36 A2 — 一~三 을 한 줄씩 장면으로 푼다(대운 줄은 지난 나이만 말하고 다음 나이는 ██). */}
+      <section className={styles.wtSection} data-wt-knot-talk>
         <div className={styles.wtCaps}>
           <p className={styles.wtCapsule}>맨 윗줄부터 풀어 줄게.</p>
-          {knotTalk && <p className={styles.wtCapsule}>{knotTalk}</p>}
-          <p className={styles.wtCapsule}>나머지 두 줄도 그냥 넘길 게 아니야.</p>
+          {knotRows.slice(0, 3).map((row, i) => (row.talk && !row.filler ? (
+            <p key={i} className={styles.wtCapsule} data-wt-knot-talk-no={KNOT_NO[i]}>
+              <strong className={`font-myeongjo ${styles.wtKey}`}>{KNOT_NO[i]}</strong> {br(row.talk)}
+            </p>
+          ) : null))}
         </div>
       </section>
 
