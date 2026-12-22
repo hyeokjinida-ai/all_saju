@@ -283,7 +283,10 @@ async function main() {
     }
     const text = htmlText(html);
     tiers.add(p.grade.tier);
-    assert.deepEqual(bannedIn(text), [], `${p.label}(tier ${p.grade.tier}) 금지어`);
+    // 12/23 — 광고가 「내 사주 등급 확인」이라 등급·상위 %는 총 잠재력 카드 한 줄에만 나온다. 그 밖에는 여전히 금지.
+    const tierLine = /<p[^>]*data-wt-tier[\s\S]*?<\/p>/.exec(html)?.[0] ?? "";
+    assert.ok(htmlText(tierLine).includes(`${p.grade.tier}등급 ${p.grade.animal}`) && tierLine.includes("상위"), `${p.label} 등급 줄`);
+    assert.deepEqual(bannedIn(htmlText(html.replace(tierLine, ""))), [], `${p.label}(tier ${p.grade.tier}) 금지어`);
     const total = Number(/총 잠재력[\s\S]{0,400}?(\d{2})<\/strong>/.exec(html)?.[1] ?? /총 잠재력\n*(\d{2})/.exec(text)?.[1]);
     assert.ok(total >= 90 && total <= 98, `${p.label} 총 잠재력 ${total}`);
     if (p.grade.rarity) {

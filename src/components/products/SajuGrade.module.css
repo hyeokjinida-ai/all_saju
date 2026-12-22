@@ -671,6 +671,10 @@
 .wtPaperKnot { padding: calc(var(--wt-u) * 100) calc(var(--wt-u) * 40) calc(var(--wt-u) * 54); border-image-source: url(/products/saju-grade/webtoon/paper/knot.webp); border-image-slice: 300 0 140 0 fill; border-image-width: calc(var(--wt-u) * 108.33) 0 calc(var(--wt-u) * 50.56) 0; }
 .wtPaperPotential { min-height: calc(var(--wt-u) * 361.1); padding: calc(var(--wt-u) * 52) calc(var(--wt-u) * 40); border-image-source: url(/products/saju-grade/webtoon/paper/potential.webp); border-image-slice: 120 0 120 0 fill; border-image-width: calc(var(--wt-u) * 43.33) 0 calc(var(--wt-u) * 43.33) 0; color: #8E2318; }
 .wtScoreKicker { margin: 0; font-size: 16px; font-weight: 700; line-height: 1.5; color: #8E2318; }
+/* 12/23 fix/free-result-grade — 등급·상위 % 한 줄(종이 위 먹색 고정) */
+.wtScoreTier { margin: 10px 0 12px; padding: 0 0 12px; border-bottom: 1px solid rgba(91,74,36,.28); font-size: 24px; font-weight: 800; line-height: 1.4; color: #2a1f0e; }
+.wtScoreTier strong { color: #B3261E; font-size: 30px; }
+.wtScoreTier em { display: block; font-style: normal; font-size: 14px; font-weight: 700; color: #5b4a24; }
 .wtScoreTitle { margin: 4px 0 0; font-family: var(--font-myeongjo-nanum), var(--font-myeongjo), serif; font-size: 24px; font-weight: 800; line-height: 1.4; color: #8E2318; }
 .wtScoreNum { display: flex; align-items: baseline; justify-content: center; gap: 2px; margin: 0; color: #8E2318; }
 .wtScoreNum strong { font-size: 84px; font-weight: 800; line-height: 1.15; letter-spacing: -.03em; }
