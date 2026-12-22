@@ -10,8 +10,8 @@
 import type { CSSProperties, ReactNode } from "react";
 import { InkMark } from "@/components/saju/InkMark";
 import { artSrc, CHAPTER_ART, HERO_ART, INTRO_ART, LETTER_ART, SECRETS_ART } from "@/lib/saju-grade/paid/art";
-import { HOWTO_LINES } from "@/lib/saju-grade/paid/outline";
-import type { Bubble, GradeCard, GradeChapter, GradePaidResult as Result } from "@/lib/saju-grade/paid/types";
+import { HOWTO_LINES, isDeep } from "@/lib/saju-grade/paid/outline";
+import type { Bubble, GradeCard, GradeChapter, GradeExtra, GradePaidResult as Result, GradeTodo } from "@/lib/saju-grade/paid/types";
 import { GradeSaveLink } from "./GradeSaveLink";
 
 const C = {
@@ -226,6 +226,78 @@ function DataCard({ card }: { card: GradeCard }) {
   );
 }
 
+// ── W15 덧칸 · 그래서 이렇게 ─────────────────────────────────
+/** ★장 덧칸 — 4장 해마다 할 일 · 5장 멈출 제안 · 15장 달별 순서. 해·나이·길흉은 저장된 계산값. */
+function ExtraBox({ x }: { x: GradeExtra }) {
+  const box: CSSProperties = { marginTop: 12, background: C.card, border: `1px solid ${C.stroke}`, borderRadius: 11, padding: 14 };
+  const head = <div style={{ fontSize: 12, color: C.desc, marginBottom: 8 }}>{x.title}</div>;
+  if (x.kind === "yearPlan") {
+    return (
+      <div data-extra="yearPlan" style={box}>
+        <div style={{ background: C.inset, borderRadius: 9, padding: "12px 14px" }}>
+          {head}
+          {x.items.map((y, i) => (
+            <div key={y.year} style={{ padding: "8px 0", borderBottom: i < x.items.length - 1 ? "1px solid #E4D9C3" : "none" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8 }}>
+                <span style={{ fontFamily: SERIF, fontWeight: 700, fontSize: 15 }}>{y.year}년{y.age != null ? <span style={{ fontSize: 11, color: C.dim, fontFamily: "inherit" }}> · {y.age}세</span> : null}</span>
+                <span style={{ fontSize: 12, fontWeight: 700, color: y.tone === "up" ? "#2f6b4a" : y.tone === "down" ? C.seal : C.desc }}>
+                  {y.tone === "up" ? "▲ " : y.tone === "down" ? "▼ " : "― "}{y.verdict} · {y.tag}
+                </span>
+              </div>
+              {y.act && <div style={{ fontSize: 14, lineHeight: "21px", color: C.text, marginTop: 3, wordBreak: "keep-all" }}>{y.act}</div>}
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+  if (x.kind === "stops") {
+    return (
+      <div data-extra="stops" style={box}>
+        {head}
+        {x.items.map((t, i) => (
+          <div key={i} style={{ display: "flex", gap: 10, alignItems: "flex-start", padding: "7px 0", borderTop: i ? "1px dashed #E4D9C3" : "none" }}>
+            <span style={{ flex: "none", width: 22, height: 22, borderRadius: 999, background: C.seal, color: "#fff", fontSize: 12, fontWeight: 700, display: "flex", alignItems: "center", justifyContent: "center" }}>멈</span>
+            <span style={{ fontSize: 14, lineHeight: "21px", fontWeight: 700, color: C.text, wordBreak: "keep-all" }}>「{t}」</span>
+          </div>
+        ))}
+      </div>
+    );
+  }
+  return (
+    <div data-extra="steps" style={box}>
+      {head}
+      {x.goal && <p style={{ margin: "0 0 10px", fontFamily: SERIF, fontSize: 17, fontWeight: 700, color: C.seal, wordBreak: "keep-all" }}>{x.goal}</p>}
+      {x.items.map((it, i) => (
+        <div key={i} style={{ display: "flex", gap: 12, padding: "7px 0", borderTop: i ? "1px solid #E4D9C3" : "none" }}>
+          <span style={{ width: 24, height: 24, flex: "none", borderRadius: 999, background: C.gold, color: "#fff", fontWeight: 700, fontSize: 12, display: "flex", alignItems: "center", justifyContent: "center" }}>{i + 1}</span>
+          <div>
+            <div style={{ fontSize: 11, color: C.dim }}>{it.when}</div>
+            <div style={{ fontSize: 14, lineHeight: "21px", fontWeight: 700, color: C.text, wordBreak: "keep-all" }}>{it.what}</div>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** 「그래서 이렇게」 세 줄 — 카드 아래 · 한 줄 결론 위 */
+function TodoBox({ t }: { t: GradeTodo }) {
+  const line = (mark: string, color: string, text: string, k: string) => (
+    <div key={k} style={{ display: "flex", gap: 10, alignItems: "flex-start", padding: "5px 0" }}>
+      <span style={{ flex: "none", width: 20, textAlign: "center", fontWeight: 700, fontSize: 15, color }}>{mark}</span>
+      <span style={{ fontSize: 15, lineHeight: "22px", fontWeight: 700, color: C.text, wordBreak: "keep-all" }}>{text}</span>
+    </div>
+  );
+  return (
+    <div data-todo style={{ marginTop: 14, background: "#FFFDF7", border: `1.5px solid ${C.bubbleLine}`, borderRadius: 11, padding: "12px 14px" }}>
+      <div style={{ fontSize: 12, fontWeight: 700, color: C.seal, marginBottom: 4 }}>그래서 이렇게</div>
+      {t.do.map((d, i) => line("✓", "#2f6b4a", d, `d${i}`))}
+      {t.dont && line("✕", C.seal, t.dont, "x")}
+    </div>
+  );
+}
+
 // ── 본문 조각 ───────────────────────────────────────────────
 const BOLD_STYLE: CSSProperties = { color: C.text, background: "rgba(212,160,55,.18)" };
 /**
@@ -287,6 +359,9 @@ function ChapterView({ ch, partTitle, guestName, dosa }: { ch: GradeChapter; par
           {by(3).length > 0 && <Panel src={artSrc(art.scenes[1], dosa)} bubbles={by(3)} guestName={guestName} />}
           <div style={{ background: C.hanji, padding: "22px 20px 30px" }}>
             {ch.card && <DataCard card={ch.card} />}
+            {ch.card2 && <div style={{ marginTop: 12 }}><DataCard card={ch.card2} /></div>}
+            {ch.extra && <ExtraBox x={ch.extra} />}
+            {ch.todo && <TodoBox t={ch.todo} />}
             <div style={{ marginTop: 22 }}>
               <div style={{ fontSize: 12, fontWeight: 700, color: C.seal }}>한 줄 결론</div>
               <p data-one-line style={{ margin: "6px 0 0", fontFamily: SERIF, fontSize: 20, lineHeight: "32px", fontWeight: 700, color: C.text, wordBreak: "keep-all" }}>
@@ -296,7 +371,19 @@ function ChapterView({ ch, partTitle, guestName, dosa }: { ch: GradeChapter; par
                 <span style={{ color: C.seal }}>[도사의 직언]</span> {ch.jikeon}
               </p>
             </div>
-            {ch.detail.length > 0 && (
+            {ch.detail.length > 0 && isDeep(ch.no) && (
+              // ★ 4·5·15장과 9장은 돈 낸 값이 나는 장 — 접지 않고 펼친 채 둔다(W15)
+              <div data-detail="open" style={{ marginTop: 16, background: "#FFFDF7", border: `1px solid ${C.stroke}`, borderRadius: 11, padding: "14px 16px 16px" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
+                  <b style={{ fontSize: 15, color: C.text }}>자세한 풀이</b>
+                  <span style={{ fontSize: 12, color: C.dim }}>{ch.detail.length}문단 · {plainLen(ch.detail)}자</span>
+                </div>
+                {ch.detail.map((d, i) => (
+                  <p key={i} style={{ margin: i ? "12px 0 0" : 0, fontSize: 15, lineHeight: "26px", color: C.text, wordBreak: "keep-all" }}>{withBold(d, ch.bold)}</p>
+                ))}
+              </div>
+            )}
+            {ch.detail.length > 0 && !isDeep(ch.no) && (
               <details data-detail style={{ marginTop: 16, background: "#FFFDF7", border: `1px solid ${C.stroke}`, borderRadius: 11 }}>
                 <summary style={{ listStyle: "none", cursor: "pointer", padding: "14px 16px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                   <b style={{ fontSize: 15, color: C.text }}>자세히 보기</b>
