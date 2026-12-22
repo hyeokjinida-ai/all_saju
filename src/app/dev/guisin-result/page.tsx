@@ -27,5 +27,5 @@ export default async function DevGuisinResult({ searchParams }: { searchParams: 
   if (!myeongsik) return <p>샘플 명식이 없습니다 — 검증 스크립트를 다시 실행하세요.</p>;
   const view = buildResultView({ ...input, myeongsik, rawAnalysis: analysis, showScores: false });
   const reading = buildGuisinReading({ ...input, analysis, view, relationship: parseProfileTags(input.concerns).relationship ?? null });
-  return <div style={{ background: "#0d0c0a", minHeight: "100vh", padding: "30px 12px 64px" }}><div style={{ maxWidth: 420, margin: "0 auto" }}><GuisinResult view={view} markdown={fs.readFileSync(mdPath, "utf8")} reading={reading} name={input.name} chartRows={buildChartRows(analysis)} /></div></div>;
+  return <div style={{ background: "#000", minHeight: "100vh", padding: "30px 12px 64px" }}><div style={{ maxWidth: 420, margin: "0 auto" }}><GuisinResult view={view} markdown={fs.readFileSync(mdPath, "utf8")} reading={reading} name={input.name} chartRows={buildChartRows(analysis)} /></div></div>;
 }

@@ -236,7 +236,7 @@ export default async function ResultPage({
         display: "flex",
         flexDirection: "column",
         alignItems: "center",
-        background: isGuisin ? "radial-gradient(85% 50% at 50% 0%,#1c1308,#0d0c0a 55%,#070605)" : isJiknyeo
+        background: isGuisin ? "#000" : isJiknyeo
           ? "radial-gradient(ellipse 120% 42% at 50% 0%,rgba(36,28,70,.10) 0%,rgba(36,28,70,0) 60%)," +
             "linear-gradient(180deg,#F7F3EA 0%,#FBF8F1 40%,#F4EFE4 100%)"
           : isSangun
@@ -351,7 +351,7 @@ export default async function ResultPage({
           </>
         )}
 
-        <p className="mt-5 text-center" style={{ fontSize: 11, color: isSangun ? "rgba(232,201,106,0.42)" : isJiknyeo ? "rgba(217,199,232,0.45)" : "#9a8cd0" }}>
+        <p className="mt-5 text-center" style={{ fontSize: 11, color: isGuisin ? "#5a5a5a" : isSangun ? "rgba(232,201,106,0.42)" : isJiknyeo ? "rgba(217,199,232,0.45)" : "#9a8cd0" }}>
           적어주신 정보는 사주 계산과 결과지 만드는 데만 사용됩니다.
         </p>
 
@@ -369,7 +369,7 @@ export default async function ResultPage({
               question: (q.question as string) ?? "",
               answer_md: (q.answer_md as string) ?? null,
             }))}
-            tone={isSangun ? "sangun" : "saju"}
+            tone={isSangun || isGuisin ? "sangun" : "saju"}
           />
         )}
 
@@ -379,7 +379,7 @@ export default async function ResultPage({
             input={crossSellInput}
             signal={crossSellSignal}
             email={(order as { guest_email?: string | null } | null)?.guest_email ?? null}
-            tone={isSangun ? "sangun" : "saju"}
+            tone={isSangun || isGuisin ? "sangun" : "saju"}
           />
         )}
       </div>

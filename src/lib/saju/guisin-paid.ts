@@ -63,6 +63,55 @@ export const GUISIN_SCENES: Record<number, GuisinScene> = {
 };
 export const GUISIN_LETTER_SCENE: GuisinScene = { src: "/products/guisin-saju/halmae_scene_threequarter.webp", alt: "반쯤 돌아앉아 웃는 할매", pos: "50% 25%" };
 
+// ── 수정 3(2026-12-22 형님 확정): 원조 입구 + 한밤 옛 메신저 ─────────────────────────
+// 아래 문구는 할매 말이 아니다 — 입구(옮긴 이)·시스템 줄·손님 말이라 검사기의 할매 말투 검사를 걸지 않는다.
+
+/** 입구 타원 영정 — 원래 할매 사진을 흑백·살짝 세피아로(형님 결정: 새 영정 사진은 얼굴이 달라 안 씀). */
+export const GUISIN_PORTRAIT: GuisinScene = { src: "/products/guisin-saju/halmae.webp", alt: "안도순 할매 영정 사진", pos: "50% 25%" };
+
+/** 입구 명조 넉 줄 + 작은 줄 */
+export const GUISIN_GATE = {
+  lines: ["이 대화는", "1990년대 경북 봉화에서", "귀신 붙은 사주를 짚어 내던", "안도순 할매의 생전 풀이를 받아 옮긴 것입니다."],
+  small: "할매는 손님 사주에 붙은 「그놈」을 이름으로 불렀습니다.",
+} as const;
+
+/** 메신저 창 시스템 줄·단추 */
+export const GUISIN_SYS = {
+  windowTitle: "봉화할매 - 대화 (1:1)",
+  halmae: "봉화할매",
+  offline: "상대방이 오프라인이라 쪽지로 전달됩니다.",
+  tenLater: "― 10분 뒤 ―",
+  firstWord: "왔나",
+  typing: "봉화할매 님이 글을 쓰고 있습니다…",
+  reconnect: "연결이 잠시 끊겼습니다. 다시 연결 중…",
+  later: "― 20분 뒤 ―",
+  photo: "봉화할매 님이 사진을 보냈습니다.",
+  chart: "봉화할매 님이 사주표를 보냈습니다.",
+  chartOpen: "사주표 열어 보기 ▽",
+  more: "지난 대화 보기 ▽",
+  left: "봉화할매 님이 대화창을 나갔습니다.",
+  next: "다음 편 보기 ▶",
+  prev: "지난 대화 보기",
+  inbox: "쪽지함",
+} as const;
+
+/** 편 머리 뒤 손님 맞장구 — 편마다 다르게(1~10편) */
+export const GUISIN_ASK: Record<number, string> = {
+  1: "왜요..?",
+  2: "쫓아내면 안 돼요?",
+  3: "진짜요..? 얼마나요?",
+  4: "지금 그만두면 안 돼요?",
+  5: "그 사람 언제 와요?",
+  6: "요즘 솔깃한 얘기가 하나 있긴 해요..",
+  7: "저 왜 자꾸 그래요..?",
+  8: "그게 누군데요?",
+  9: "어디가 아픈데요..?",
+  10: "저 언제 풀려요?",
+};
+
+/** 편 앞에 「사진을 보냈습니다」로 그림을 보내는 편 — 나머지 편 앞에는 시스템 줄을 돌려 쓴다. */
+export const GUISIN_PHOTO_CHAPTERS: readonly number[] = [1, 3, 6, 8, 10];
+
 /** 생성 글 머리 줄의 꼬리표. 순서는 화면 순서와 같다. */
 export const GUISIN_HEAD_TAGS = ["말풍선", "결론", "한마디", "할 일", "하지 마라"] as const;
 type HeadTag = (typeof GUISIN_HEAD_TAGS)[number];

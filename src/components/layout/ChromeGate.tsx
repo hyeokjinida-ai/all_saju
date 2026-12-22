@@ -13,6 +13,8 @@ const isBare = (p: string) =>
   p.startsWith("/funnel") ||
   p.startsWith("/start") ||
   p.startsWith("/results") ||
+  // 귀신사주 결과 미리보기 — 실제 결과(/results)와 같은 맨 화면으로 본다(수정 3 캡처).
+  p.startsWith("/dev/guisin-result") ||
   p.startsWith("/checkout") ||
   // 몰입형 웹툰 랜딩 — 자체 배경·자체 푸터를 가지므로 사이트 크롬 제거
   // 직녀 리타겟 랜딩 — 광고 트래픽에 사이트 헤더(상품·로그인)가 새면 몰입이 깨진다(8/24)
