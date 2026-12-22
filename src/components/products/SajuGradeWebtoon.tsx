@@ -364,7 +364,7 @@ export function SajuGradeWebtoon({
   const yongsinIsExplicit = !!yongsinFromChart;
   const colorDir = yongsinKey ? ELEMENT_COLOR_DIR[yongsinKey] : null;
 
-  // W17 천기문판 — 천 명 중 N명 · 유형 카드 · 符 매듭 · 총 잠재력(등급·상위 %는 무료 화면에 안 쓴다)
+  // W17 천기문판 — 천 명 중 N명 · 유형 카드 · 符 매듭 · 총 잠재력(등급·상위 %는 총 잠재력 카드에만, 12/23)
   const rarity = grade.rarity ?? null;
   const rarityDots = new Set(rarity?.dots ?? []);
   const topFour = [...potential].sort((a, b) => b.score - a.score).slice(0, 4);
@@ -918,13 +918,15 @@ export function SajuGradeWebtoon({
         </div>
       </section>
 
-      {/* 符 총 잠재력 카드(천기문판) — 잠재력 상위 넷 평균을 90~98로 + 메인 CTA. 등급·상위 %·원국 지표·금액은 안 쓴다(W23: 금액은 /pay 에서 처음) */}
+      {/* 符 총 잠재력 카드(천기문판) — 잠재력 상위 넷 평균을 90~98로 + 메인 CTA. 등급·상위 %는 12/23부터 보여 주고, 원국 지표·금액은 안 쓴다(W23: 금액은 /pay 에서 처음) */}
       <section className={styles.wtSection} aria-labelledby="wt-score">
         <div className={`${styles.wtCard} ${styles.wtScoreCard}`} data-wt-card="score">
           <div className={styles.wtScoreSealRow}>
             <span className={`font-myeongjo ${styles.wtScoreSeal}`} aria-hidden="true">符</span>
           </div>
           <p className={styles.wtScoreKicker}>{name ? `${name}님의` : "네"} 타고난 사주팔자</p>
+          {/* 12/23 — 광고·버튼이 「내 사주 등급 확인」이라 무료 결과에서 등급을 꼭 알려 준다 */}
+          <p className={`font-myeongjo ${styles.wtScoreTier}`} data-wt-tier><strong>{grade.tier}등급</strong> {grade.animal}<em>상위 {grade.rankPercent}%</em></p>
           <h3 id="wt-score" className={`font-myeongjo ${styles.wtScoreTitle}`}>총 잠재력</h3>
           <p className={styles.wtScoreNum}><strong>{totalPotential}</strong><span>점</span></p>
           <button type="button" onClick={onBuyClick} className={`${styles.cta} ${styles.wtScoreCta}`} data-webtoon-buy>
