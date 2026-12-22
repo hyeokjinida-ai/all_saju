@@ -8,8 +8,6 @@ import styles from "./SajuGrade.module.css";
 // 천기문의 다섯째 MBTI 단계는 우리 계산에 안 쓰므로 넣지 않는다.
 // 문구는 천기문과 8글자 이상 겹치지 않게 바꿔 썼다(scripts/test-saju-grade-free-cheongimun.ts 가 검사).
 export const GRADE_STEP_COPY = {
-  /** W34·W35 — 단계마다 맨 위 한 줄. 랜딩 「왜 나만 늦는 것 같지」를 받는다(무료에 등급이 안 나오니 「몇 등급」은 약속하지 않는다). */
-  top: "타고난 복이랑 왜 나만 늦는지, 생일로 짚어 드려요",
   close: "입력 창 닫기",
   back: "이전 단계로",
   gender: "성별을 골라 주세요",
@@ -31,7 +29,7 @@ export const GRADE_STEP_COPY = {
   namePlaceholder: "예: 박지수",
   next: "다음",
   submit: "무료로 내 사주 등급 보기",
-  loading: "복 세어 보고, 늦어진 이유 찾는 중…",
+  loading: "만세력으로 사주를 꺼내는 중이에요…",
   privacy: "입력하신 정보는 사주 풀이에만 사용돼요.",
 } as const;
 
@@ -106,7 +104,6 @@ export function SajuGradeStepForm({ gender, calendar, birthDate, birthTime, time
         </div>
         <button type="button" className={styles.stepClose} aria-label={C.close} disabled={loading} onClick={onClose}>✕</button>
       </div>
-      <p className={styles.stepTop} data-grade-step-top>{C.top}</p>
 
       {step === 1 && <div className={styles.stepBody}>
         <p id={titleId} className={`font-myeongjo ${styles.stepTitle}`}>{C.gender}</p>

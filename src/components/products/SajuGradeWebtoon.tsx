@@ -741,10 +741,11 @@ export function SajuGradeWebtoon({
       </section>
       {cutRange(39, 42)}
 
-      {/* W35 돌아서는 말 — 칭찬(컷 42)이 끝나는 자리. 랜딩 「왜 나만 늦는 것 같지」의 답을 여기서 준다 → 符(문제 셋 공개) → 채울 기운 → 잠금. */}
+      {/* W35 돌아서는 말 — 칭찬(컷 42)이 끝나는 자리. 남보다 늦는 것 같은 마음을 여기서 짚는다(랜딩은 천기문처럼 궁금증만, 12/22 형님) → 符(문제 셋 공개) → 채울 기운 → 잠금. */}
       <section className={styles.wtSection} data-wt-turn>
         <div className={styles.wtCaps}>
-          <p className={styles.wtCapsule}>근데 복을 이렇게 쥐고 났는데<br />왜 너만 늦는 것 같았을까?</p>
+          <p className={styles.wtCapsule}>근데 이렇게 타고났는데<br />왜 남들보다 늦는 것 같지?</p>
+          <p className={styles.wtCapsule}>누구는 집 샀다는데<br />넌 작년이랑 똑같고.</p>
           <p className={styles.wtCapsule}>걸린 데가 있어서야. 이거 봐.</p>
         </div>
       </section>
