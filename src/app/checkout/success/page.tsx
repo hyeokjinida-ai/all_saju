@@ -2,6 +2,7 @@ import { createServiceClient } from "@/lib/supabase/server";
 import { worldOfSlug, type World } from "@/lib/world";
 import { SuccessClient, type GradeWaitUpsell } from "./success-client";
 import { GRADE_PAID_SLUG } from "@/lib/saju-grade/shared-flow";
+import { GRADE_WEALTH_SKU } from "@/lib/saju/grade-upsell";
 import { dosaFor } from "@/lib/saju-grade/paid/art";
 import { isEmailConfigured } from "@/lib/email";
 
@@ -60,6 +61,11 @@ async function worldOfOrder(orderId?: string): Promise<OrderLook | null> {
           member,
         };
       }
+    }
+    // 재물운(사주 등급 업셀) 대기 화면 — 「회원님의 사주를…」 대신 이름으로 부른다(W26). 이름이 없으면 그대로 「회원님」.
+    if (slug === GRADE_WEALTH_SKU) {
+      const { data: input } = await service.from("saju_inputs").select("name").eq("order_id", order.id).maybeSingle();
+      name = input?.name?.trim() || null;
     }
     return { world: worldOfSlug(slug), slug, dosa, name, upsell };
   } catch {

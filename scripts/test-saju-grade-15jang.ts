@@ -117,8 +117,9 @@ async function main() {
 
   // 1 + 4 + 15
   assert.ok(r.intro.bubbles.length >= 2 && !r.intro.pending, "들어가며");
-  assert.equal(r.secrets.length, 4);
-  assert.deepEqual(r.secrets.map((s) => s.key), ["ilgan", "ohaeng", "sinsal", "sipseong"]);
+  // W26 — 잠긴 넷은 AI가 따로 쓰지 않는다(화면이 15장 대목으로 보여 준다). 첫 카드 숫자는 무료 「총 잠재력」.
+  assert.equal(r.secrets.length, 0, "잠긴 풀이 AI 생성 0");
+  assert.equal(r.summary.totalPotential, grade.totalPotential, "저장본 총 잠재력 = 무료 값");
   const chapters = r.parts.flatMap((p) => p.chapters);
   assert.equal(chapters.length, 15);
   // 장 제목 = 무료에서 잠겨 보인 목차 그대로
@@ -275,11 +276,40 @@ async function main() {
   assert.ok(html.includes("/products/saju-grade/webtoon/v11/m"), "여자 손님 → 남자 도사 컷");
   const htmlPending = renderToStaticMarkup(React.createElement(GradePaidResult, { result: withPending }));
   assert.equal((htmlPending.match(/data-pending/g) ?? []).length, 1, "pending 장은 「아직 쓰는 중」 한 칸");
-  assert.equal((html.match(/data-todo/g) ?? []).length, TODO_CHAPTERS.length, "그래서 이렇게 7곳");
+  assert.equal((html.match(/data-todo/g) ?? []).length, TODO_CHAPTERS.length, `그래서 이렇게 ${TODO_CHAPTERS.length}곳`);
   assert.equal((html.match(/data-extra="/g) ?? []).length, 3, "★장 덧칸 3곳(4·5·15)");
   assert.equal((html.match(/data-detail="open"/g) ?? []).length, DEEP_CHAPTERS.length, "★·9장은 펼친 채");
   assert.equal((html.match(/<details/g) ?? []).length, 15 - DEEP_CHAPTERS.length, "나머지는 접힘");
   console.log(`7 ✓ 결과 화면 렌더 — 15장 · 굵게 ${strongCount}곳 · 별표 0 · pending 표시 · 세 줄 ${TODO_CHAPTERS.length} · 덧칸 3 · 펼침 ${DEEP_CHAPTERS.length}`);
+  {
+    // W26 — 첫 카드는 무료 「총 잠재력」과 같은 숫자·이름, 잠긴 넷은 무료 결제 직전 칸(= /pay 표) 머리 줄 그대로 + 장 대목
+    const { gradeFreeSide } = await import("../src/lib/saju-grade/paid/free-side");
+    const { gradeLockedHeads, gradeFillTarget } = await import("../src/lib/saju/grade-paywall");
+    const free = gradeFreeSide({ analysis, myeongsik, input: { name: input.name, birthDate: input.birth_date, birthTime: input.birth_time,
+      timeUnknown: input.time_unknown, gender: input.gender, calendar: input.calendar } });
+    assert.ok(free && free.totalPotential === grade.totalPotential, "무료 쪽 값 = 무료 grade.totalPotential");
+    const text = (h: string) => h.replace(/<!-- -->/g, "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+    for (const [label, h] of [["무료 쪽 값 있음", renderToStaticMarkup(React.createElement(GradePaidResult, { result: r, free }))], ["저장값만", html]] as const) {
+      const first = text(/data-first-card[^>]*>([\s\S]*?)<nav data-skim/.exec(h)?.[1] ?? "");
+      assert.ok(first.includes("총 잠재력") && first.includes(`${grade.totalPotential} 점`), `${label}: 첫 카드 총 잠재력 ${grade.totalPotential}점 — ${first.slice(0, 120)}`);
+      assert.ok(!/원국 지표|상위\s?\d/.test(first), `${label}: 첫 카드에 원국 지표·상위 % 없음`);
+      assert.ok(first.includes(grade.typeName) && first.includes(grade.typeLine), `${label}: 유형 이름·한 줄`);
+      assert.equal((h.match(/data-promise="/g) ?? []).length, 4, `${label}: 잠긴 넷 4칸`);
+    }
+    const hFree = renderToStaticMarkup(React.createElement(GradePaidResult, { result: r, free }));
+    const heads = [...hFree.matchAll(/data-promise-head[^>]*>([^<]+)</g)].map((m) => m[1]);
+    const fillTarget = gradeFillTarget(grade, (view.pillars.find((p) => p.isDay)?.gan.element) as never).target;
+    assert.deepEqual(heads, gradeLockedHeads(fillTarget), "잠긴 넷 머리 줄 = 무료·/pay 와 같은 말");
+    for (const no of [4, 10, 11, 13, 15]) assert.ok(hFree.includes(`→ ${no}장 자세히`), `잠긴 넷 → ${no}장 바로가기`);
+    const knotPart = text(/data-promise="knot"[\s\S]*?data-promise="fill"/.exec(hFree)?.[0] ?? "");
+    assert.ok(!knotPart.includes("이 줄은 전체 풀이에서 이어서 푼다"), "매듭 채움 줄은 장 대목으로 연다");
+    assert.ok(/[四五六]/.test(knotPart), "흐려 뒀던 四~六 줄 번호");
+    // 옛 저장본(들어가며가 원국 지표·상위 %를 짚은 판)은 총 잠재력 말로 바꿔 보여 준다
+    const a = JSON.parse(fs.readFileSync("src/app/dev/saju-grade-result/fixtures/a.json", "utf8"));
+    const ha = text(renderToStaticMarkup(React.createElement(GradePaidResult, { result: a })));
+    assert.ok(!/총점 88점|원국 지표 총점|상위 11%/.test(ha), "옛 저장본 화면에 원국 지표·상위 % 없음");
+    console.log(`7d ✓ W26 첫 카드 총 잠재력 ${grade.totalPotential}점(무료와 같음) · 잠긴 넷 머리 줄 = /pay · 장 바로가기 · 매듭 四~六`);
+  }
   {
     // W17 새 컷 — 말풍선 칸·들어가며·잠긴 풀이·편지는 새 컷 D01~D33, 무료 컷은 장 표지(+히어로)만. 2030 길흉·돈 표시 충돌 규칙.
     const { yearPlanMoneyOnly } = await import("../src/components/saju-grade/GradePaidResult");

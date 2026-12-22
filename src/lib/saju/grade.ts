@@ -1,4 +1,4 @@
-import { buildGradePotential, potentialHash, type Potential } from "./grade-potential";
+import { buildGradePotential, gradeTotalPotential, potentialHash, type Potential } from "./grade-potential";
 import { ELEMENT_META, ELEMENT_ORDER, ILGAN_TITLE, type ElementKey, type ResultView } from "./result-view";
 import type { SajuAnalysisResponse } from "./saju-api";
 import type { SajuTeaser } from "./teaser";
@@ -280,8 +280,7 @@ export function buildSajuGrade(args: {
     tags: [elementKey && ELEMENT_META[elementKey] ? RARITY_TAG_ELEMENT[elementKey] : "", RARITY_TAG_GROUP[dominant.key],
       /약/.test(strength) ? "사람 복으로 큼" : /강|왕/.test(strength) ? "밀어붙임" : /중화/.test(strength) ? "치우침 없음" : ""].filter(Boolean),
   } : undefined;
-  const top4 = [...potential].sort((a, b) => b.score - a.score).slice(0, 4);
-  const totalPotential = top4.length ? clamp(top4.reduce((n, p) => n + p.score, 0) / top4.length, 90, 98) : undefined;
+  const totalPotential = gradeTotalPotential(potential);
   const twelveSinsal = [...new Set([
     ...formed.filter(s => s.name === "역마살").map(s => s.name),
     ...formed.filter(s => HARMFUL.has(s.name)).map(s => s.name),

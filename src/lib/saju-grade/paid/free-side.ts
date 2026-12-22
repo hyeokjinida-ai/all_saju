@@ -1,0 +1,71 @@
+// W26 — 유료 결과지가 무료 결과(웹툰판)에서 한 약속을 같은 숫자·같은 말로 받기 위한 「무료 쪽 값」.
+// 결과 화면이 열릴 때 저장된 원국(raw_analysis·myeongsik)과 입력(saju_inputs)으로 무료와 같은 함수를 다시 돌린다.
+//   총 잠재력(grade-potential.ts gradeTotalPotential) · 유형 이름·한 줄 · 잠긴 넷 머리 줄(grade-paywall.ts) · 符 매듭 여섯 줄(grade-knots.ts)
+// 무료 /api/saju/chart 와 유료 save.ts 가 같은 입력(birthTime 앞 다섯 자)으로 buildSajuGrade 를 부르므로 같은 결과면 같은 값이 나온다.
+import { buildSajuGrade } from "@/lib/saju/grade";
+import { buildGradeKnots, chartSipseongCounts, type GradeKnot } from "@/lib/saju/grade-knots";
+import { gradeFillTarget, gradeLockedHeads } from "@/lib/saju/grade-paywall";
+import type { Myeongsik } from "@/lib/saju/manseryeok";
+import { buildResultView, ELEMENT_META } from "@/lib/saju/result-view";
+import type { SajuAnalysisResponse } from "@/lib/saju/saju-api";
+import { buildChartRows } from "@/lib/saju/teaser";
+
+export type GradeFreeInput = {
+  name: string | null;
+  birthDate: string;
+  birthTime: string | null;
+  timeUnknown: boolean;
+  gender: "male" | "female";
+  calendar: "solar" | "lunar";
+};
+
+export type GradeFreeSide = {
+  /** 무료 「총 잠재력」 카드의 숫자 */
+  totalPotential: number | null;
+  typeName: string;
+  typeLine: string;
+  /** 무료 결제 직전 칸 「잠긴 넷」 머리 줄(= /pay 표) */
+  heads: [string, string, string, string];
+  /** ④ 「○ 기운을 어떻게 채우는지」의 ○ · 없는 오행 */
+  fillTarget: string;
+  fillMissing: string;
+  /** 符 「팔자에 걸린 매듭」 여섯 줄 — 무료는 一~三만 보이고 四~六은 흐렸다 */
+  knots: GradeKnot[];
+};
+
+export function gradeFreeSide(args: {
+  analysis: SajuAnalysisResponse | null | undefined;
+  myeongsik: Myeongsik | null | undefined;
+  input: GradeFreeInput;
+  nowYear?: number;
+}): GradeFreeSide | null {
+  const { analysis, myeongsik, input } = args;
+  if (!analysis || !myeongsik) return null;
+  try {
+    const birthTime = input.timeUnknown ? null : (input.birthTime ?? "").slice(0, 5) || null;
+    const view = buildResultView({
+      myeongsik, rawAnalysis: analysis, name: input.name, birthDate: input.birthDate, birthTime,
+      timeUnknown: input.timeUnknown, gender: input.gender, calendar: input.calendar, concerns: [],
+      showScores: true, showDaeun: false,
+    });
+    const grade = buildSajuGrade({ analysis, view, name: input.name, gender: input.gender, birthDate: input.birthDate, birthTime, calendar: input.calendar });
+    const day = view.pillars.filter((p) => p.gan.char !== "?").find((p) => p.isDay);
+    const dayElement = day?.gan?.element;
+    const ilganText = `${grade.ilgan?.hanja || day?.gan?.char || ""}${dayElement ? ELEMENT_META[dayElement]?.ko ?? "" : ""}`;
+    const fill = gradeFillTarget(grade, dayElement);
+    return {
+      totalPotential: grade.totalPotential ?? null,
+      typeName: grade.typeName,
+      typeLine: grade.typeLine,
+      heads: gradeLockedHeads(fill.target),
+      fillTarget: fill.target,
+      fillMissing: fill.missing,
+      knots: buildGradeKnots({
+        grade, dayElement, ilganText, sipseongCounts: chartSipseongCounts(buildChartRows(analysis)),
+        birthDate: input.birthDate, nowYear: args.nowYear,
+      }),
+    };
+  } catch {
+    return null; // 화면은 저장된 값(summary·장 대목)만으로도 그린다
+  }
+}

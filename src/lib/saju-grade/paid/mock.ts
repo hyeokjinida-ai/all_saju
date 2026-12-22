@@ -47,7 +47,6 @@ export function mockGradeLlm() {
       body = {
         skim: ["2030년에 돈이 붙어요. 그 전엔 모아요", "2031년엔 보증·빌려주기를 멈춰요", "2027년엔 할 일 하나만 끝까지 해요"],
         intro: { bubbles: [{ slot: 1, speaker: "dosa", text: "자, 이제 다 풀어 줄게." }, { slot: 1, speaker: "guest", text: "기다렸어요!" }, { slot: 2, speaker: "dosa", text: "바쁘면 위 세 줄만 봐." }] },
-        secrets: ["ilgan", "ohaeng", "sinsal", "sipseong"].map((key) => ({ key, dosa: "이건 무료에선 안 보여 줬지.", body: pad("이 자리는 무료 결과에서 잠가 두었던 이야기예요. 일하는 방식과 사람을 대하는 결에서 그대로 드러나요.", 170) })),
         letter: pad("검수, 여기까지 읽느라 애썼어. 네 사주에서 가장 귀한 건 손으로 만들어 내는 힘이야. 서두르지 말고 하나씩 끝내 가면 돼. 재물운은 따로 더 봐 줄게. 그때까지 오늘 정한 한 가지를 잊지 마. 힘들면 언제든 이 편지를 다시 열어", 240).replace(/요\.$/, "."),
       };
     } else {

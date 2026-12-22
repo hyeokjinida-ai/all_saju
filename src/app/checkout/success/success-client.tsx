@@ -202,7 +202,8 @@ export function SuccessClient({
   if (state === "loading") {
     // 사주 등급 — 도사가 15장 제목을 하나씩 체크하는 대기 화면(생성 실측 54~64초).
     if (isGrade) return gradeShell(<GradeAnalyzingScreen dosa={dosa ?? "m"} name={customerName} />);
-    return <AnalyzingScreen variant="paid" world={world} />;
+    // 이름은 사주 등급·재물운 주문에서만 채워진다(page.tsx worldOfOrder) — 그 밖의 상품은 그대로 「회원님」.
+    return <AnalyzingScreen variant="paid" world={world} name={customerName} />;
   }
 
   // ── 사주 등급 생성 완료 — 결과 주소를 바로 보여 주고 복사 버튼을 준다(비회원은 이 주소가 평생 열쇠) ──

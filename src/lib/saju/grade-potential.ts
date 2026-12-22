@@ -57,3 +57,11 @@ export function buildGradePotential(seed: string, legacy: Record<string, number>
   }
   return values;
 }
+
+/** 무료 「총 잠재력」(W17 천기문판) — 잠재력 상위 넷 평균을 90~98로. 유료 결과지 첫 카드도 이 함수로 센다(W26: 같은 결과면 같은 숫자). */
+export function gradeTotalPotential(potential: readonly Pick<Potential, "score">[]): number | undefined {
+  const top4 = [...potential].sort((a, b) => b.score - a.score).slice(0, 4);
+  if (!top4.length) return undefined;
+  const avg = top4.reduce((n, p) => n + p.score, 0) / top4.length;
+  return Math.round(Math.max(90, Math.min(98, avg)));
+}
