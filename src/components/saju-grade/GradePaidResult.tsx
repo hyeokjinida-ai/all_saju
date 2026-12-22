@@ -229,7 +229,7 @@ function DataCard({ card }: { card: GradeCard }) {
 // ── W15 덧칸 · 그래서 이렇게 ─────────────────────────────────
 /** ★장 덧칸 — 4장 해마다 할 일 · 5장 멈출 제안 · 15장 달별 순서. 해·나이·길흉은 저장된 계산값. */
 function ExtraBox({ x }: { x: GradeExtra }) {
-  const box: CSSProperties = { marginTop: 12, background: C.card, border: `1px solid ${C.stroke}`, borderRadius: 11, padding: 14 };
+  const box: CSSProperties = { marginTop: 12, background: C.card, border: `1px solid ${C.stroke}`, borderRadius: 11, padding: 14, color: C.text }; // 장 바탕이 어두워 글자색이 밝게 물려 옴 — 칸 안은 짙게 고정(12/22 4장 연도 안 보임)
   const head = <div style={{ fontSize: 12, color: C.desc, marginBottom: 8 }}>{x.title}</div>;
   if (x.kind === "yearPlan") {
     return (
@@ -239,7 +239,7 @@ function ExtraBox({ x }: { x: GradeExtra }) {
           {x.items.map((y, i) => (
             <div key={y.year} style={{ padding: "8px 0", borderBottom: i < x.items.length - 1 ? "1px solid #E4D9C3" : "none" }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8 }}>
-                <span style={{ fontFamily: SERIF, fontWeight: 700, fontSize: 15 }}>{y.year}년{y.age != null ? <span style={{ fontSize: 11, color: C.dim, fontFamily: "inherit" }}> · {y.age}세</span> : null}</span>
+                <span style={{ fontFamily: SERIF, fontWeight: 700, fontSize: 15, color: C.text }}>{y.year}년{y.age != null ? <span style={{ fontSize: 11, color: C.dim, fontFamily: "inherit" }}> · {y.age}세</span> : null}</span>
                 <span style={{ fontSize: 12, fontWeight: 700, color: y.tone === "up" ? "#2f6b4a" : y.tone === "down" ? C.seal : C.desc }}>
                   {y.tone === "up" ? "▲ " : y.tone === "down" ? "▼ " : "― "}{y.verdict} · {y.tag}
                 </span>
