@@ -6,7 +6,7 @@ import { preload } from "react-dom";
 import { PillarChart } from "@/components/saju/PillarChart";
 import { ELEMENT_META, type ElementKey, type ResultView } from "@/lib/saju/result-view";
 import type { SajuGrade } from "@/lib/saju/grade";
-import { gradeBand, gradeFillTarget, gradeFocusYear, gradeLockedHeads, gradePart2Asks, gradeTocAsk, gradeTocHeadline } from "@/lib/saju/grade-paywall";
+import { gradeFillTarget, gradeFocusYear, gradeLockedHeads, gradeTocAsk, gradeTocHeadline } from "@/lib/saju/grade-paywall";
 import { buildGradeKnots, chartSipseongCounts, KNOT_NO } from "@/lib/saju/grade-knots";
 import { gradeTotalPotential } from "@/lib/saju/grade-potential";
 import type { ChartRow } from "@/lib/saju/teaser";
@@ -371,15 +371,6 @@ export function SajuGradeWebtoon({
   const totalPotential = grade.totalPotential ?? gradeTotalPotential(potential) ?? 90; // 유료 결과지 첫 카드와 같은 함수
   const knotRows = buildGradeKnots({ grade, dayElement, ilganText, sipseongCounts, birthDate });
   const knotTalk = knotRows[0]?.talk ?? "";
-  // W34 맨 위 한 줄 요약 — 「너는 ○등급 · 상위 ○% — 애매한 이유는 ○○」. 등급·상위 %는 grade.ts 계산값, 이유는 符 매듭 첫 줄(같은 원국 값).
-  //   광고가 등급을 묻는데 무료 첫 화면에 등급이 없어 「낚였다」로 나가던 자리(12/22 점검·페르소나 25명 중 5명).
-  //   등급·상위 %는 이 요약과 잠금 칸 제목에만 쓴다(data-grade-ok — test-saju-grade-free-cheongimun 이 나머지 화면은 계속 막는다).
-  const band = gradeBand(grade.tier);
-  const whyKnot = knotRows.find(r => !r.filler && r.why) ?? null;
-  const whyText = whyKnot?.why ?? `총 잠재력 ${grade.totalPotential ?? gradeTotalPotential(potential) ?? 90}점인데 아직 반도 안 꺼내 써서`;
-  const whyAfter = whyKnot ? (whyKnot.talk ?? `${whyKnot.line}.`) : "";
-  // W34 — 2부 잠긴 질문 세 줄을 「타고난 잠재력」 점수판 바로 밑으로(목차는 4만 px 아래라 못 본다 — 12/22 페르소나 검토).
-  const part2Asks = gradePart2Asks(gradeFocusYear());
 
   const strongestJosa = strongest ? josa(strongest.ko, "은", "는") : "는";
   const missingJosa = missingLast ? josa(missingLast, "은", "는") : "는";
@@ -607,19 +598,6 @@ export function SajuGradeWebtoon({
 
   return (
     <div className={`${styles.wt} ${dosaPrefix === "m" ? styles.wtDosaM : styles.wtDosaF}`} data-grade-webtoon="v11.2" data-wt-cuts="64">
-      {/* W34 맨 위 한 줄 요약 — 웹툰 앞. 등급 · 상위 % · 애매한 이유(결과 데이터 값만) */}
-      <section className={styles.wtGradeLine} aria-label="내 사주 등급" data-wt-verdict data-wt-band={band.band}>
-        <p className={`font-myeongjo ${styles.wtGradeLineGrade}`}>
-          너는 <strong><span data-grade-ok>{grade.gradeLabel}</span></strong>
-          <span className={styles.wtGradeLinePct}> · <span data-grade-ok>상위 {grade.rankPercent}%</span></span>
-        </p>
-        <p className={styles.wtGradeLineBand}>{band.line}</p>
-        <p className={styles.wtGradeLineWhy}>
-          {band.whyLabel} <strong>{whyText}</strong>.
-          {whyAfter && <span className={styles.wtGradeLineTalk}>{whyAfter}</span>}
-        </p>
-      </section>
-
       {/* ① 오프닝 — 컷 1~6 (1컷은 header · sticky 기준점) */}
       <header ref={heroRef} className={styles.wtOpening}>{cutEl(1)}</header>
       {cutRange(2, 6)}
@@ -763,6 +741,14 @@ export function SajuGradeWebtoon({
       </section>
       {cutRange(39, 42)}
 
+      {/* W35 돌아서는 말 — 칭찬(컷 42)이 끝나는 자리. 랜딩 「왜 제자리일까」의 답을 여기서 준다 → 符(문제 셋 공개) → 채울 기운 → 잠금. */}
+      <section className={styles.wtSection} data-wt-turn>
+        <div className={styles.wtCaps}>
+          <p className={styles.wtCapsule}>근데 복을 이렇게 쥐고 났는데<br />왜 여태 제자리였을까?</p>
+          <p className={styles.wtCapsule}>걸린 데가 있어서야. 이거 봐.</p>
+        </div>
+      </section>
+
       {/* 符 「팔자에 걸린 매듭」 — 천기문판: 여섯 줄 중 셋만 보이고 넷째 줄부터 흐림 */}
       <section className={styles.wtSection} aria-labelledby="wt-knot">
         <div className={`${styles.wtCard} ${styles.wtScoreCard} ${styles.wtKnotCard}`} data-wt-card="knot">
@@ -878,19 +864,6 @@ export function SajuGradeWebtoon({
           </div>
           <p className={styles.wtCardNote}>점수는 원국 기운으로 본 성향 지표야. 실제 통계나 성공 확률은 아니야.</p>
         </div>
-        {part2Asks.length > 0 && (
-          <div className={styles.wtAsks} data-wt-part2-asks>
-            <p className={`font-myeongjo ${styles.wtAsksHead}`}>이 점수, 언제 꺼내 쓰는지는 2부에 있어</p>
-            <ul className={styles.wtAsksList}>
-              {part2Asks.map(ask => (
-                <li key={ask}><span className={styles.wtAsksLock} aria-hidden="true">🔒</span>{ask}</li>
-              ))}
-            </ul>
-            <button type="button" onClick={onBuyClick} className={styles.wtAsksBtn} data-webtoon-buy data-wt-buy-at="part2">
-              2부 열어 보기 <span aria-hidden="true">→</span>
-            </button>
-          </div>
-        )}
       </section>
       {cutRange(56, 62)}
 
@@ -938,7 +911,7 @@ export function SajuGradeWebtoon({
           <button type="button" onClick={onBuyClick} className={styles.wtLockBar} data-webtoon-buy>
             <span className={styles.wtLockBarLock} aria-hidden="true">🔒</span>
             <span className={styles.wtLockBarText}>
-              <strong>{band.band === "top" ? band.lock : <>왜 <span data-grade-ok>{grade.gradeLabel}</span>에 멈췄는지</>}, 여기부터 잠겨 있어</strong>
+              <strong data-wt-lock-title>그래서 언제 풀리는지, 여기부터 잠겨 있어</strong>
               <em>전체 풀이 열기 <span aria-hidden="true">→</span></em>
             </span>
           </button>

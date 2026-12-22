@@ -519,23 +519,6 @@
 /* ── 웹툰 말풍선형 무료 결과 (?v=webtoon · v11.2) — 먹빛 컷 · 한지 데이터 카드 · 꼬리 말풍선/캡슐 ── */
 .wt { width: 100%; background: #0F0F12; container-type: inline-size; --wt-u: calc(100cqw / 390); }
 .wtOpening { position: relative; background: #0F0F12; }
-/* W34 맨 위 한 줄 요약 — 웹툰 앞(등급 · 상위 % · 애매한 이유). 어두운 바탕에 금빛, 꾸밈 없이 세 줄. */
-.wtGradeLine { padding: 22px 20px 20px; background: linear-gradient(180deg, #17151B 0%, #0F0F12 100%); border-bottom: 1px solid rgba(var(--gold-rgb), .22); text-align: center; word-break: keep-all; }
-.wtGradeLineGrade { margin: 0; font-size: 21px; font-weight: 700; line-height: 1.45; letter-spacing: -.01em; color: #F7F2E7; }
-.wtGradeLineGrade strong { font-size: 27px; font-weight: 800; color: var(--grade-gold-bright); }
-.wtGradeLinePct { font-size: 17px; color: #E9DCC0; }
-.wtGradeLineBand { margin: 6px 0 0; font-size: 14px; line-height: 1.6; color: #C9BFA9; }
-.wtGradeLineWhy { max-width: 350px; margin: 12px auto 0; padding: 10px 14px 11px; border: 1px solid rgba(var(--gold-rgb), .38); border-radius: 10px; background: rgba(var(--gold-rgb), .07); font-size: 14.5px; line-height: 1.65; color: #EFE5D2; }
-.wtGradeLineWhy strong { font-weight: 800; color: var(--grade-gold-bright); }
-.wtGradeLineTalk { display: block; margin-top: 2px; font-size: 13.5px; color: #C9BFA9; }
-/* W34 — 「타고난 잠재력」 점수판 바로 밑 2부 잠긴 질문 세 줄 */
-.wtAsks { margin: 14px 0 28px; padding: 16px 16px 14px; border: 1px solid rgba(var(--gold-rgb), .42); border-radius: 10px; background: linear-gradient(180deg, #1C2234 0%, #141A28 100%); color: #F7F2E7; word-break: keep-all; box-shadow: 0 10px 24px rgba(0,0,0,.32); }
-.wtAsksHead { margin: 0; text-align: center; font-size: 15.5px; font-weight: 700; line-height: 1.5; color: #FFF3D2; }
-.wtAsksList { display: grid; gap: 7px; margin: 12px 0 0; padding: 0; list-style: none; }
-.wtAsksList li { display: flex; gap: 8px; align-items: baseline; padding: 9px 11px; border-radius: 8px; background: rgba(255,255,255,.05); font-size: 14px; line-height: 1.5; color: #EFE5D2; }
-.wtAsksLock { flex-shrink: 0; font-size: 13px; }
-.wtAsksBtn { display: block; width: 100%; margin-top: 12px; padding: 11px 12px; border: 1px solid rgba(var(--gold-rgb), .6); border-radius: 8px; background: rgba(var(--gold-rgb), .12); color: var(--grade-gold-bright); font-size: 14.5px; font-weight: 800; cursor: pointer; }
-.wtAsksBtn:focus-visible { outline: 2px solid var(--grade-gold-bright); outline-offset: 3px; }
 .wtScene { position: relative; background: #0F0F12; }
 .wtCut { position: relative; isolation: isolate; overflow: hidden; background: #17161A; }
 .wtCut45 { aspect-ratio: 4 / 5; }

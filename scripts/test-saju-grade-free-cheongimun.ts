@@ -1,5 +1,5 @@
 // W17 무료 결과(웹툰판) 천기문판 검사 — 무료 화면에만 건다(유료·업셀·기본 v6 결과지는 대상 아님).
-//  1) 등급·상위 %·원국 지표 총점이 화면에 남으면 실패 — W34: 맨 위 한 줄 요약·잠금 칸 제목(data-grade-ok)만 등급·상위 %를 쓴다(그 밖은 그대로 금지)
+//  1) 등급·상위 %·원국 지표 총점이 화면에 남으면 실패(W35: W34 맨 위 요약을 빼고 다시 무료 화면 전체에서 막는다)
 //  2) 「귀한 팔자」·「귀하다」(정정 3)·「흔한 팔자가 아니」(점수와 어긋나는 칭찬)가 남으면 실패
 //  3) 「천 명 중 N명」(2~7) · 점 N개 · 「총 잠재력 N점」(90~98) · 符 매듭 여섯 줄(넷째부터 흐림)이 있어야 통과
 //  4) 천기문 실측 글(D:\saju_funnel_1222\천기문_무료결과_1222\*.txt)과 띄어쓰기·문장부호 빼고 8글자 이상 같은 말이 없어야 통과(폴더가 있을 때만)
@@ -90,19 +90,14 @@ async function main() {
       grade: p.grade, name: "검수", birthDate: p.birthDate, gender: p.gender, pillars: p.view.pillars, chartRows: [],
       person: "검수", onBuyClick: () => {}, ctaLabel: "", offerPrice: 34900, offerRegular: 59000, offerDiscount: 40,
     }));
-    // W34 맨 위 한 줄 요약 — 등급·상위 %는 grade 계산값 그대로, 애매한 이유 한 줄
-    const verdict = /data-wt-verdict[\s\S]*?<\/section>/.exec(html)?.[0] ?? "";
-    assert.ok(verdict, `${p.label} 맨 위 요약 없음`);
-    assert.ok(html.indexOf("data-wt-verdict") < html.indexOf("wtOpening"), `${p.label} 요약이 웹툰 앞에 있어야 함`);
-    const vText = htmlText(verdict);
-    assert.ok(vText.includes(`${p.grade.tier}등급`) && vText.includes(`상위 ${p.grade.rankPercent}%`), `${p.label} 요약에 등급·상위 %: ${vText}`);
-    assert.ok(/(애매한|덜 풀린|막힌) 이유는 /.test(vText), `${p.label} 요약에 이유 줄: ${vText}`);
-    const asks = /data-wt-part2-asks[\s\S]*?<\/ul>/.exec(html)?.[0] ?? "";
-    assert.equal((asks.match(/<li/g) ?? []).length, 3, `${p.label} 점수판 밑 2부 질문 세 줄`);
-    assert.ok(html.indexOf("data-wt-part2-asks") > html.indexOf('data-wt-card="potential"') && html.indexOf("data-wt-part2-asks") < html.indexOf('data-wt-card="summary"'), `${p.label} 2부 질문은 점수판 바로 밑`);
-    const text = htmlText(html.replace(/<span data-grade-ok(?:="[^"]*")?>[^<]*<\/span>/g, ""));
+    // W35 — 맨 위 요약·점수판 밑 2부 카드는 뺐다(천기문처럼 도사 첫 컷부터). 칭찬 끝 → 돌아서는 말 → 符 → 채울 기운 → 잠금 순서.
+    assert.ok(!html.includes("data-wt-verdict") && !html.includes("data-wt-part2-asks"), `${p.label} W34 요약·2부 카드가 남음`);
+    const turn = html.indexOf("data-wt-turn"), knotAt = html.indexOf('data-wt-card="knot"'), fill = html.indexOf('data-wt-card="yongsin"'), lock = html.indexOf("data-wt-lock-title");
+    assert.ok(turn > 0 && turn < knotAt && knotAt < fill && fill < lock, `${p.label} 돌아서는 말 → 符 → 채울 기운 → 잠금 순서: ${[turn, knotAt, fill, lock].join(",")}`);
+    assert.ok(htmlText(/data-wt-lock-title[\s\S]*?<\/strong>/.exec(html)?.[0] ?? "").includes("언제 풀리는지"), `${p.label} 잠금 칸 제목`);
+    const text = htmlText(html);
     tiers.add(p.grade.tier);
-    assert.deepEqual(bannedIn(text), [], `${p.label}(tier ${p.grade.tier}) 금지어(요약·잠금 칸 밖)`);
+    assert.deepEqual(bannedIn(text), [], `${p.label}(tier ${p.grade.tier}) 금지어`);
     const total = Number(/총 잠재력[\s\S]{0,400}?(\d{2})<\/strong>/.exec(html)?.[1] ?? /총 잠재력\n*(\d{2})/.exec(text)?.[1]);
     assert.ok(total >= 90 && total <= 98, `${p.label} 총 잠재력 ${total}`);
     if (p.grade.rarity) {
@@ -121,7 +116,7 @@ async function main() {
   // 같은 원국이면 늘 같은 N·점 자리
   const again = buildSajuGrade({ ...potentialSamples()[0] });
   assert.deepEqual(again.rarity, people[1].grade.rarity, "희소 N·점 자리는 결정적");
-  console.log(`1 ✓ 무료 화면 ${people.length}명(등급 ${[...tiers].sort().join("·")}) — 맨 위 요약(등급·상위 %·이유) · 점수판 밑 2부 질문 셋 · 그 밖 금지어 0 · 천 명 중 N명 2~7 · 총 잠재력 90~98 · 符 여섯 줄(셋 흐림)`);
+  console.log(`1 ✓ 무료 화면 ${people.length}명(등급 ${[...tiers].sort().join("·")}) — 등급·상위 % 금지어 0 · 돌아서는 말 → 符 → 채울 기운 → 「언제 풀리는지」 잠금 · 천 명 중 N명 2~7 · 총 잠재력 90~98 · 符 여섯 줄(셋 흐림)`);
 
   // 캡처 텍스트(인자로 준 파일)도 같은 금지어 검사
   for (const file of process.argv.slice(2)) {

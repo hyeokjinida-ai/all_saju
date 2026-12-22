@@ -9,7 +9,8 @@
 
 .card { margin-top: 12px; padding: 22px 18px 20px; border: 1px solid #EADFC9; border-radius: 18px; background: #FFFDF8; box-shadow: 0 2px 10px rgba(70, 50, 20, .06); }
 .heroTitle { margin: 2px 0 0; font-size: 27px; font-weight: 700; line-height: 1.35; letter-spacing: -.02em; color: #1D1812; word-break: keep-all; }
-.heroAsk { margin: 10px 0 0; font-size: 18px; font-weight: 700; line-height: 1.45; letter-spacing: -.02em; color: #9E3B2E; word-break: keep-all; }
+.heroAsk { margin: 10px 0 0; font-size: 17px; font-weight: 700; line-height: 1.45; letter-spacing: -.02em; color: #9E3B2E; word-break: keep-all; }
+.heroAskNext { margin-top: 4px; }
 .heroSub { margin: 8px 0 0; font-size: 12.5px; line-height: 1.5; color: #6B6152; }
 
 /* Screen 1 — 항목별 구성표 */

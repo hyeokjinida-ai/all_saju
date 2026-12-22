@@ -8,8 +8,8 @@ import styles from "./SajuGrade.module.css";
 // 천기문의 다섯째 MBTI 단계는 우리 계산에 안 쓰므로 넣지 않는다.
 // 문구는 천기문과 8글자 이상 겹치지 않게 바꿔 썼다(scripts/test-saju-grade-free-cheongimun.ts 가 검사).
 export const GRADE_STEP_COPY = {
-  /** W34 — 단계마다 맨 위 한 줄. 랜딩 「왜 제자리일까」를 받는다. */
-  top: "몇 등급인지, 왜 제자리인지 생일로 짚어 드려요",
+  /** W34·W35 — 단계마다 맨 위 한 줄. 랜딩 「왜 제자리일까」를 받는다(무료에 등급이 안 나오니 「몇 등급」은 약속하지 않는다). */
+  top: "타고난 복이랑 왜 제자리인지, 생일로 짚어 드려요",
   close: "입력 창 닫기",
   back: "이전 단계로",
   gender: "성별을 골라 주세요",
@@ -31,7 +31,7 @@ export const GRADE_STEP_COPY = {
   namePlaceholder: "예: 박지수",
   next: "다음",
   submit: "무료로 내 사주 등급 보기",
-  loading: "등급 매기고, 제자리인 이유 찾는 중…",
+  loading: "복 세어 보고, 제자리인 이유 찾는 중…",
   privacy: "입력하신 정보는 사주 풀이에만 사용돼요.",
 } as const;
 
