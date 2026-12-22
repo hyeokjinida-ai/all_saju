@@ -741,10 +741,10 @@ export function SajuGradeWebtoon({
       </section>
       {cutRange(39, 42)}
 
-      {/* W35 돌아서는 말 — 칭찬(컷 42)이 끝나는 자리. 랜딩 「왜 제자리일까」의 답을 여기서 준다 → 符(문제 셋 공개) → 채울 기운 → 잠금. */}
+      {/* W35 돌아서는 말 — 칭찬(컷 42)이 끝나는 자리. 랜딩 「왜 나만 늦는 것 같지」의 답을 여기서 준다 → 符(문제 셋 공개) → 채울 기운 → 잠금. */}
       <section className={styles.wtSection} data-wt-turn>
         <div className={styles.wtCaps}>
-          <p className={styles.wtCapsule}>근데 복을 이렇게 쥐고 났는데<br />왜 여태 제자리였을까?</p>
+          <p className={styles.wtCapsule}>근데 복을 이렇게 쥐고 났는데<br />왜 너만 늦는 것 같았을까?</p>
           <p className={styles.wtCapsule}>걸린 데가 있어서야. 이거 봐.</p>
         </div>
       </section>

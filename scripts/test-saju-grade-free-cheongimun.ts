@@ -149,7 +149,7 @@ async function main() {
       React.createElement(SajuGradeLiveBoard), React.createElement(SajuGradeLandingFooter)));
     const text = htmlText(html);
     // W34 — 제목·작은 줄을 「제자리」 장면으로(구조·4.2% 그대로)
-    const order = ["命", "망한 것도 아닌데", "승진도 퇴사도", "3~5등급", "상위 4.2%", "내 사주 등급 바로 확인하기", "지금 열람 중", "오늘 열람", "누적 열람", "지금 등급을 확인하고 있는 분들", "천 명 중", "사업자 정보"];
+    const order = ["命", "남들만큼은 했는데", "누구는 집 샀다는데", "3~5등급", "상위 4.2%", "내 사주 등급 바로 확인하기", "지금 열람 중", "오늘 열람", "누적 열람", "지금 등급을 확인하고 있는 분들", "천 명 중", "사업자 정보"];
     const at = order.map(k => text.replace(/<[^>]+>/g, "").indexOf(k));
     assert.ok(at.every(i => i >= 0), `랜딩에 빠진 칸: ${order.filter((_, i) => at[i] < 0).join(", ")}`);
     assert.deepEqual([...at].sort((a, b) => a - b), at, "랜딩 순서가 천기문과 다름");
