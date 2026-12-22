@@ -42,6 +42,16 @@ async function worldOfOrder(orderId?: string): Promise<OrderLook | null> {
     let dosa: "m" | "f" | null = null;
     let name: string | null = null;
     let upsell: GradeWaitUpsell | null = null;
+    // 재물운(사주 등급 추가 상품) — 대기 화면도 도사 컷과 손님 이름을 쓴다(W28). 재물운 카드는 없다.
+    if (slug === GRADE_WEALTH_SKU) {
+      const { data: input } = await service
+        .from("saju_inputs")
+        .select("name, gender")
+        .eq("order_id", order.id)
+        .maybeSingle();
+      dosa = dosaFor(input?.gender);
+      name = input?.name?.trim() || null;
+    }
     if (slug === GRADE_PAID_SLUG) {
       const { data: input } = await service
         .from("saju_inputs")
@@ -61,11 +71,6 @@ async function worldOfOrder(orderId?: string): Promise<OrderLook | null> {
           member,
         };
       }
-    }
-    // 재물운(사주 등급 업셀) 대기 화면 — 「회원님의 사주를…」 대신 이름으로 부른다(W26). 이름이 없으면 그대로 「회원님」.
-    if (slug === GRADE_WEALTH_SKU) {
-      const { data: input } = await service.from("saju_inputs").select("name").eq("order_id", order.id).maybeSingle();
-      name = input?.name?.trim() || null;
     }
     return { world: worldOfSlug(slug), slug, dosa, name, upsell };
   } catch {

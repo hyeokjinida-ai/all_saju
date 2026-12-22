@@ -9,7 +9,7 @@ import { track, trackConfirmedPurchase } from "@/lib/analytics";
 import { trackGuisinGhostPaid } from "@/lib/guisin-track";
 import { startPurchaseReceiptPolling } from "@/lib/purchase-receipt-poller";
 import type { PurchaseReceipt } from "@/lib/purchase-event";
-import { AnalyzingScreen } from "@/components/saju/AnalyzingScreen";
+import { PaidWaitScreen } from "@/components/checkout/PaidWaitScreen";
 import { GradeAnalyzingScreen } from "@/components/saju-grade/GradeAnalyzingScreen";
 import { GRADE_PAID_SLUG } from "@/lib/saju-grade/shared-flow";
 import { LAST_ORDER_SLUG_KEY } from "@/components/checkout/TossWidget";
@@ -40,9 +40,9 @@ export function SuccessClient({
   amount,
 }: {
   world: World | null;
-  /** 서버가 주문번호로 읽은 상품 slug — 사주 등급(공용 주문 흐름)만 화면이 갈린다. 다른 상품은 쓰지 않는다. */
+  /** 서버가 주문번호로 읽은 상품 slug — 대기 화면을 고른다(사주 등급·재물운·귀신사주는 전용 화면, W28). */
   productSlug?: string | null;
-  /** 사주 등급 대기 화면의 도사 성별(손님 성별의 반대). */
+  /** 사주 등급·재물운 대기 화면의 도사 성별(손님 성별의 반대). */
   dosa?: "m" | "f" | null;
   customerName?: string | null;
   /** 사주 등급 주문일 때만 서버가 채운다 — 대기·완료 화면 아래 재물운 카드. */
@@ -71,14 +71,18 @@ export function SuccessClient({
   // (결제 시작점 TossWidget 이 심어 둔다. 시크릿 모드 등에선 읽기가 막혀 null 이 되고,
   //  그때는 기본 화면으로 내려앉아 흐름은 안 깨진다.)
   const [world, setWorld] = useState<World | null>(serverWorld);
+  // 상품 slug 도 같은 규칙 — 서버가 준 값이 정본, 서버 조회가 실패했을 때만 sessionStorage(W28: 귀신사주·재물운 대기 화면).
+  const [slug, setSlug] = useState<string | null>(productSlug);
   useEffect(() => {
-    if (serverWorld) return;
+    if (serverWorld && productSlug) return;
     try {
-      setWorld(worldOfSlug(sessionStorage.getItem(LAST_ORDER_SLUG_KEY)));
+      const stored = sessionStorage.getItem(LAST_ORDER_SLUG_KEY);
+      if (!serverWorld) setWorld(worldOfSlug(stored));
+      if (!productSlug && stored) setSlug(stored);
     } catch {
       // 접근 불가 환경 — 기본 화면
     }
-  }, [serverWorld]);
+  }, [serverWorld, productSlug]);
 
   // Browser fallback uses the server receipt's canonical amount and event ID.
   // The server ledger is independent of this tab. Direct CAPI remains separately gated.
@@ -202,8 +206,8 @@ export function SuccessClient({
   if (state === "loading") {
     // 사주 등급 — 도사가 15장 제목을 하나씩 체크하는 대기 화면(생성 실측 54~64초).
     if (isGrade) return gradeShell(<GradeAnalyzingScreen dosa={dosa ?? "m"} name={customerName} />);
-    // 이름은 사주 등급·재물운 주문에서만 채워진다(page.tsx worldOfOrder) — 그 밖의 상품은 그대로 「회원님」.
-    return <AnalyzingScreen variant="paid" world={world} name={customerName} />;
+    // 그 밖은 상품마다 따로(W28) — 귀신사주는 할매 장부, 재물운은 도사·금, 나머지는 공용 화면.
+    return <PaidWaitScreen slug={slug} world={world} dosa={dosa} name={customerName} />;
   }
 
   // ── 사주 등급 생성 완료 — 결과 주소를 바로 보여 주고 복사 버튼을 준다(비회원은 이 주소가 평생 열쇠) ──
