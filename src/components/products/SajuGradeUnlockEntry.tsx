@@ -2,6 +2,7 @@
 
 import { useRef, useState, type ComponentProps } from "react";
 import { SajuGradeTeaser } from "./SajuGradeTeaser";
+import { SajuGradeRevisitGift } from "./SajuGradeHiddenCoupons";
 import { SAJU_GRADE_PRICE } from "@/config/saju-grade-checkout";
 import { useGradeCoupon } from "@/lib/saju-grade/coupon-client";
 import { useGradeResultVariant } from "@/lib/saju-grade/result-variant";
@@ -59,5 +60,7 @@ export function SajuGradeUnlockEntry(props: Props) {
   return <>
     {message && <p role="status" className="fixed left-1/2 top-4 z-50 w-[calc(100%-32px)] max-w-sm -translate-x-1/2 rounded-lg border border-[#E5C16C] bg-[#0D0C0A] p-4 text-sm text-[#F7F2E7]">{message}</p>}
     <SajuGradeTeaser {...props} variant={variant} gender={props.gender} price={price} compareAtPrice={compareAtPrice} payInView={false} onBuyClick={() => void openUnlock()} />
+    {/* 숨은 쿠폰 ② — 결과를 본 시각을 남기고, 30분 넘게 비웠다 다시 온 기기면 봉투 + 하단 선물 바(천기문 그대로, W23g). */}
+    {props.grade && <SajuGradeRevisitGift surface="result" markResult onPay={() => void openUnlock()} />}
   </>;
 }

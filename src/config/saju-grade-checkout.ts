@@ -10,6 +10,26 @@ export const SAJU_GRADE_COUPON_PRICE = SAJU_GRADE_PRICE - SAJU_GRADE_COUPON_DISC
 // 서버 쿠폰 발급·검증, 주문·결제 금액, 구매 신호는 그대로 둔다 — 이미 받은 쿠폰 토큰은 계속 24,900원으로 통한다.
 // 되돌리려면 true 한 줄.
 export const SAJU_GRADE_COUPON_UI = false;
+
+// 숨은 쿠폰 두 가지 — 천기문 v9 실측·번들 코드 그대로(2026-12-22 형님 「쿠폰 따라해」, W23g).
+//  - exit:    결제 단계(/pay)에서 머뭇거림(아무 입력 없이 2분 · 다른 앱 갔다 3초~30분 안에 돌아옴 · 입력한 뒤 뒤로 가기)
+//             → 15,000원 쿠폰(34,900 → 19,900), 3시간. 천기문 exp_pay_exit_return.
+//  - revisit: 무료 결과를 본 기기가 30분 넘게 비웠다가 다시 옴 → 10,000원 선물(24,900), 3시간 + 마감 뒤 다시 오면 마지막 한 번.
+//             천기문 exp_revisit_deadline_offer.
+//  - landing: 예전 랜딩 쿠폰(10,000원, 30일). 화면은 꺼져 있고(SAJU_GRADE_COUPON_UI) 이미 받은 토큰만 계속 통한다.
+// 금액은 서버가 서명 토큰의 종류로만 정한다(손님이 금액을 못 바꾼다). 둘 이상이면 할인이 큰 하나만.
+// false = 두 숨은 쿠폰의 화면·발급을 끈다(이미 받은 토큰은 만료까지 통한다).
+export const SAJU_GRADE_HIDDEN_COUPONS = true;
+export const GRADE_HIDDEN_COUPON_MS = 3 * 60 * 60 * 1000;
+export const GRADE_COUPON_KINDS = {
+  landing: { code: SAJU_GRADE_COUPON_CODE, discount: SAJU_GRADE_COUPON_DISCOUNT, ttlMs: 30 * 24 * 60 * 60 * 1000 },
+  exit: { code: "MYEONGUNROK-PAY15000", discount: 15_000, ttlMs: GRADE_HIDDEN_COUPON_MS },
+  revisit: { code: "MYEONGUNROK-AGAIN10000", discount: 10_000, ttlMs: GRADE_HIDDEN_COUPON_MS },
+} as const;
+export type GradeCouponKind = keyof typeof GRADE_COUPON_KINDS;
+export const GRADE_COUPON_KIND_LIST = Object.keys(GRADE_COUPON_KINDS) as GradeCouponKind[];
+export const gradeCouponPrice = (kind: GradeCouponKind) => SAJU_GRADE_PRICE - GRADE_COUPON_KINDS[kind].discount;
+
 export const CHECKOUT_MODE: "manual" | "live" = "manual";
 export function gradeCheckoutMode(): "manual" | "live" {
   const mode = process.env.SAJU_GRADE_CHECKOUT_MODE;

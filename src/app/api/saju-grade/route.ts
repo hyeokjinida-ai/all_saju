@@ -1,13 +1,13 @@
 import { after, NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { gradeCheckoutMode, SAJU_GRADE_PRICE } from "@/config/saju-grade-checkout";
+import { gradeCheckoutMode, SAJU_GRADE_HIDDEN_COUPONS, SAJU_GRADE_PRICE } from "@/config/saju-grade-checkout";
 import { resultInput } from "@/lib/saju-grade/schema";
 import { REMOTE, createGradeOrder, createDirectGradeOrder, createGradeResult, readGradeRecord, reportGradeDeposit, confirmGradeCard, saveGradeInput, type GradeRecord } from "@/lib/saju-grade/store";
 import { buildPaidGradeReport } from "@/lib/saju-grade/report";
 import { manualBank } from "@/lib/saju-grade/settings";
 import { liveReady, tossPayUi } from "@/lib/toss/keys";
 import { approveGradePayment, lookupGradePayment, remoteOrder, remoteOrderDirect } from "@/lib/saju-grade/payment";
-import { gradePriceFor, issueGradeCoupon } from "@/lib/saju-grade/coupon";
+import { gradeCouponTokenField, gradePriceFor, issueGradeCoupon } from "@/lib/saju-grade/coupon";
 import { gradePurchaseContext, gradePurchaseReceipt, sendGradePurchase } from "@/lib/saju-grade/purchase-signal";
 
 export const runtime = "nodejs";
@@ -33,7 +33,7 @@ function sameOrigin(request: NextRequest) {
 function capability(request: NextRequest) {
   return z.string().uuid().safeParse(request.headers.get("authorization")?.replace(/^Bearer /, ""));
 }
-const couponToken = z.string().max(600).optional();
+const couponToken = gradeCouponTokenField;
 const depositorField = z.string().trim().max(60).optional();
 
 function localSnapshot(record: GradeRecord, price: { amount: number; listPrice: number; discount: number; couponApplied: boolean }) {
@@ -66,7 +66,8 @@ export async function GET(request: NextRequest) {
   } catch { return reply({ error: "주문을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요." }, 503); }
 }
 const action = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("coupon") }),
+  // kind 없음 = 예전 랜딩 쿠폰(10,000원·30일). exit = 결제 단계 머뭇거림 15,000원 · revisit = 다시 온 손님 10,000원(둘 다 3시간).
+  z.object({ action: z.literal("coupon"), kind: z.enum(["landing", "exit", "revisit"]).optional() }),
   z.object({ action: z.literal("result"), input: resultInput }),
   z.object({ action: z.literal("order"), depositor: depositorField, consent: z.literal(true), input: resultInput.optional(), couponToken }),
   z.object({ action: z.literal("status"), input: resultInput.optional(), depositor: depositorField, paymentKey: z.string().min(1).max(300).optional(), orderId: z.string().max(100).optional(), couponToken }),
@@ -86,7 +87,11 @@ export async function POST(request: NextRequest) {
   if (!parsed.success) return reply({ error: "입력 정보를 확인해 주세요." }, 400);
   const data = parsed.data;
   try {
-    if (data.action === "coupon") return reply({ coupon: issueGradeCoupon() });
+    if (data.action === "coupon") {
+      const kind = data.kind ?? "landing";
+      if (kind !== "landing" && !SAJU_GRADE_HIDDEN_COUPONS) return reply({ error: "지금은 받을 수 없는 쿠폰이에요." }, 404);
+      return reply({ coupon: issueGradeCoupon(kind) });
+    }
     if (data.action === "result") return reply({ resultId: await createGradeResult(data.input) });
     const id = capability(request);
     if (!id.success) return reply({ error: "결과 접근 정보가 없습니다." }, 401);
@@ -94,7 +99,8 @@ export async function POST(request: NextRequest) {
 
     if (REMOTE) {
       if (data.action === "deposit") return reply({ error: "입력 정보를 확인해 주세요." }, 400);
-      const price = gradePriceFor(data.couponToken);
+      // 3시간 쿠폰은 결제창에 머무는 사이 만료될 수 있다 — 새 주문(order)은 만료 그대로, 승인·조회는 1시간 여유를 둔다.
+      const price = gradePriceFor(data.couponToken, { graceMs: data.action === "order" ? 0 : 60 * 60 * 1000 });
       if (!price.ok) return reply({ error: price.error, code: "COUPON_INVALID" }, 403);
       const priceFields = { price: price.amount, listPrice: price.listPrice, discount: price.discount, couponApplied: price.couponApplied };
       if (data.action === "status") {
