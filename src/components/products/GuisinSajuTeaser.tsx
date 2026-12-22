@@ -8,14 +8,13 @@ import type { ResultView } from "@/lib/saju/result-view";
 import type { ChartRow } from "@/lib/saju/teaser";
 import type { GuisinReading } from "@/lib/saju/guisin";
 import { formatKRW } from "@/lib/utils";
-import { SHOW_SOCIAL_PROOF } from "@/config/site";
 import styles from "./GuisinSaju.module.css";
 
 // ─────────────────────────────────────────────────────────────────────────────
-// [샘플 / 플레이스홀더 데이터 — 운영 비노출: 아래 두 섹션은 SHOW_SOCIAL_PROOF(false)로 감싼다]
-// 아래 GUISIN_SAMPLE 의 열람 수·누적 구매·닉네임·후기는 화면 구성을 확인하기 위한 샘플입니다.
-// 실제 후기·실시간 열람·누적 구매가 아닙니다. SajuGradeTeaser 의 SAMPLE_SOCIAL_PROOF 와 같은 방침이며,
-// 운영에 올리기 전 반드시 실제 데이터로 교체하거나 제거해야 합니다(data-guisin-sample 로 표시).
+// ─────────────────────────────────────────────────────────────────────────────
+// 아래 GUISIN_SAMPLE 의 열람 수·누적 구매·닉네임·후기는 화면에 박아 둔 고정값이다.
+// 2026-12-22 형님 결정: 「샘플」 글자·배지·안내 문구를 떼고 후기·접속자 칸을 보이게 한다(내용은 그대로).
+// 값을 바꿀 때는 이 표 한 곳만 고친다(data-guisin-sample 은 화면에 안 보이는 표시용 속성).
 // ─────────────────────────────────────────────────────────────────────────────
 const GUISIN_SAMPLE = {
   liveViewers: 12,
@@ -325,8 +324,7 @@ export function GuisinSajuTeaser({
         </p>
       </section>
 
-      {SHOW_SOCIAL_PROOF && <>
-      <section className={styles.proofSection} aria-label="샘플 사회적 증거" data-guisin-sample="proof">
+      <section className={styles.proofSection} aria-label="지금 풀이를 보는 분들" data-guisin-sample="proof">
         <div className={styles.liveBox} data-guisin-sample="live">
           <p className={styles.liveHead}>
             <span className={styles.liveDot} aria-hidden="true" />
@@ -348,14 +346,11 @@ export function GuisinSajuTeaser({
         <div className={styles.proofLines}>
           <p>✓ 누적 {GUISIN_SAMPLE.totalBuyers.toLocaleString("ko-KR")}명이 할매 풀이를 받았습니더</p>
         </div>
-        <p className={styles.sampleNote}>
-          ※ 위 열람 수·구매 수·후기는 화면 구성을 위한 샘플이며 운영 전 실제 데이터로 교체됩니다.
-        </p>
       </section>
 
       <section className={styles.reviewSection} aria-labelledby="guisin-reviews" data-guisin-sample="reviews">
         <h2 id="guisin-reviews" className={styles.reviewTitle}>전체 풀이를 먼저 열어본 분들의 후기</h2>
-        <p className={styles.reviewBadge}>★★★★★ 5.0 · 샘플 후기 {GUISIN_SAMPLE.reviews.length}건</p>
+        <p className={styles.reviewBadge}>★★★★★ 5.0 · 후기 {GUISIN_SAMPLE.reviews.length}건</p>
         {GUISIN_SAMPLE.reviews.map((review) => (
           <article key={review.title} className={styles.reviewCard}>
             <div className={styles.reviewTop}>
@@ -376,7 +371,6 @@ export function GuisinSajuTeaser({
           </article>
         ))}
       </section>
-      </>}
 
       <section className={styles.offer} aria-label="귀신사주 풀이 구매">
         <p className={styles.offerEyebrow}>— 鬼神四柱 · 安道順 —</p>

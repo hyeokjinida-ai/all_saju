@@ -46,6 +46,14 @@ const TONE = {
     badgeBg: "#7a2317", badgeText: "#f3e6cf",
     btn: "linear-gradient(180deg,#f0d98c,#d3b055)", btnText: "#2a1a08",
   },
+  // 귀신사주 — 결과지(GuisinResult)와 같은 먹·황동(12/22 형님)
+  guisin: {
+    hanja: "#E5C16C", title: "#F7F2E7", sub: "rgba(229,193,108,0.62)", body: "#e2d8c4", small: "#a99b80",
+    card: "linear-gradient(160deg, rgba(229,193,108,.08), #1c160f 70%)",
+    border: "1px solid rgba(229,193,108,0.45)", shadow: "0 14px 34px rgba(0,0,0,.45)",
+    badgeBg: "#B84333", badgeText: "#F7F2E7",
+    btn: "linear-gradient(180deg,#f0d98c,#E5C16C)", btnText: "#1c160f",
+  },
 } as const;
 
 // 결제 후 업셀 — 같은 명식 재사용 "원클릭 재구매". 지금은 인생 프리미엄 풀이만 노출.

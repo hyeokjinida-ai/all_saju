@@ -11,6 +11,14 @@ export type AnsweredQuestion = {
   answer_md: string | null;
 };
 
+// 결과지 세계관별 색. 귀신사주는 결과지(GuisinResult)와 같은 먹·황동으로 — 공용 보라가
+// 먹빛 결과지 맨 끝에서 튀었다(12/22 형님). 말투는 공용 「사주」 그대로.
+const PALETTE = {
+  saju: { accent: "#c9a8ff", faint: "#9a8cd0", border: "rgba(150,90,255,0.28)", panel: "rgba(150,90,255,0.07)" },
+  sangun: { accent: "var(--gold-bright, #e8c96a)", faint: "rgba(232,201,106,0.55)", border: "rgba(232,201,106,0.22)", panel: "rgba(255,255,255,0.03)" },
+  guisin: { accent: "#E5C16C", faint: "rgba(229,193,108,0.62)", border: "rgba(229,193,108,0.32)", panel: "#1c160f" },
+} as const;
+
 // 추가질문권 — 결과지를 다 본 자리에서 하나 더 묻는다.
 // 여기가 결과지의 마지막 화면이라, 타이트가 "리뷰 작성 / 이어보기"를 박아둔 자리와 같다.
 // 다른 상품으로 넘기기 전에 **같은 상담을 이어가는** 업셀을 먼저 둔다 — 문턱이 제일 낮다.
@@ -25,7 +33,7 @@ export function ExtraQuestions({
   /** 유료 값. 상품이 내려가 있으면 null 이고, 그땐 답례 질문권이 있을 때만 이 블록이 선다. */
   price: number | null;
   answered: AnsweredQuestion[];
-  tone: "sangun" | "saju";
+  tone: keyof typeof PALETTE;
   /** 후기 답례로 받아 둔, 아직 안 쓴 질문권이 있는가. 있으면 결제창을 안 거친다. */
   freeCredit?: boolean;
 }) {
@@ -36,10 +44,7 @@ export function ExtraQuestions({
   const [error, setError] = useState<string | null>(null);
 
   const sangun = tone === "sangun";
-  const accent = sangun ? "var(--gold-bright, #e8c96a)" : "#c9a8ff";
-  const faint = sangun ? "rgba(232,201,106,0.55)" : "#9a8cd0";
-  const border = sangun ? "rgba(232,201,106,0.22)" : "rgba(150,90,255,0.28)";
-  const panel = sangun ? "rgba(255,255,255,0.03)" : "rgba(150,90,255,0.07)";
+  const { accent, faint, border, panel } = PALETTE[tone];
 
   // 답례 질문권이 있으면 **값을 말하지 않는다.** 이미 후기로 치른 것이라
   // 여기서 금액을 다시 꺼내면 「공짜라더니 얼마?」로 읽힌다.

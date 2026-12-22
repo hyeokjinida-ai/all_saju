@@ -351,7 +351,7 @@ export default async function ResultPage({
           </>
         )}
 
-        <p className="mt-5 text-center" style={{ fontSize: 11, color: isSangun ? "rgba(232,201,106,0.42)" : isJiknyeo ? "rgba(217,199,232,0.45)" : "#9a8cd0" }}>
+        <p className="mt-5 text-center" style={{ fontSize: 11, color: isSangun ? "rgba(232,201,106,0.42)" : isGuisin ? "rgba(229,193,108,0.45)" : isJiknyeo ? "rgba(217,199,232,0.45)" : "#9a8cd0" }}>
           적어주신 정보는 사주 계산과 결과지 만드는 데만 사용됩니다.
         </p>
 
@@ -369,7 +369,7 @@ export default async function ResultPage({
               question: (q.question as string) ?? "",
               answer_md: (q.answer_md as string) ?? null,
             }))}
-            tone={isSangun ? "sangun" : "saju"}
+            tone={isSangun ? "sangun" : isGuisin ? "guisin" : "saju"}
           />
         )}
 
@@ -379,7 +379,7 @@ export default async function ResultPage({
             input={crossSellInput}
             signal={crossSellSignal}
             email={(order as { guest_email?: string | null } | null)?.guest_email ?? null}
-            tone={isSangun ? "sangun" : "saju"}
+            tone={isSangun ? "sangun" : isGuisin ? "guisin" : "saju"}
           />
         )}
       </div>
