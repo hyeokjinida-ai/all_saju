@@ -119,6 +119,53 @@ const SINSAL_DESC: Record<string, string> = {
   육해살: "인연이든 건강이든 무리하지 말라는 살이야",
 };
 
+// W17 천기문판 符 「팔자에 걸린 매듭」 — 비어 있는 오행이 일간에게 무엇인지(십성 갈래)로 뜻을 가른다.
+const ELEMENT_MAKES: Record<ElementKey, ElementKey> = { wood: "fire", fire: "earth", earth: "metal", metal: "water", water: "wood" };
+const ELEMENT_BEATS: Record<ElementKey, ElementKey> = { wood: "earth", earth: "water", water: "fire", fire: "metal", metal: "wood" };
+type KnotKind = "jae" | "gwan" | "sik" | "in" | "bi";
+const KNOT_KIND_ORDER: KnotKind[] = ["jae", "gwan", "sik", "in", "bi"];
+function knotKind(day: ElementKey, other: ElementKey): KnotKind {
+  if (day === other) return "bi";
+  if (ELEMENT_MAKES[day] === other) return "sik";
+  if (ELEMENT_BEATS[day] === other) return "jae";
+  if (ELEMENT_BEATS[other] === day) return "gwan";
+  return "in";
+}
+const KNOT_MEANING: Record<KnotKind, { line: string; talk: string }> = {
+  jae: { line: "들어온 돈이 손에 붙어 있질 않는다", talk: "번 돈이 다 어디 갔나 싶을 때 있지?" },
+  gwan: { line: "붙잡아 줄 울타리가 없어 마음이 흩어진다", talk: "누가 딱 잡아 주면 좋겠다 싶을 때 있지?" },
+  sik: { line: "속에 든 걸 밖으로 꺼내 보이기가 어렵다", talk: "할 말 삼키고 넘어간 적 많지?" },
+  in: { line: "기댈 언덕 없이 혼자 버텨 온 자리다", talk: "힘들 때 기댈 데가 마땅치 않았지?" },
+  bi: { line: "내 편 들어 줄 사람이 늘 모자라다", talk: "혼자 다 짊어진 적 많지?" },
+};
+const SINSAL_KNOT: Record<string, string> = {
+  역마살: "한자리에 오래 못 붙고 자꾸 떠돈다",
+  망신살: "믿던 사람 앞에서 체면 구길 일이 생긴다",
+  도화살: "원치 않는 눈길까지 같이 끌려온다",
+  홍염살: "가까운 사이일수록 마음 소모가 크다",
+  화개살: "혼자 파고들다 사람과 멀어진다",
+  겁살: "급하게 움직이다 손해를 본다",
+  재살: "도장 찍는 자리에서 발목이 잡힌다",
+  천살: "뜻밖의 일에 계획이 엎어진다",
+  지살: "사는 곳·일터가 자주 바뀐다",
+  년살: "마음이 먼저 앞서 일을 그르친다",
+  연살: "마음이 먼저 앞서 일을 그르친다",
+  월살: "될 듯하다가 막판에 막힌다",
+  육해살: "몸도 사람도 쉽게 지친다",
+  장성살: "앞장선 만큼 견제가 붙는다",
+  반안살: "자리 욕심이 시비를 부른다",
+};
+const KNOT_NO = ["一", "二", "三", "四", "五", "六"] as const;
+const KNOT_FILLER = { title: "이 줄은 전체 풀이에서 이어서 푼다.", line: "아직 안 드러난 기운이 한 겹 더 있다" };
+/** 세 / 네 / 다섯 — 「편인 세 글자」 */
+function countKo(n: number) {
+  return ["", "한", "두", "세", "네", "다섯", "여섯", "일곱", "여덟"][n] ?? String(n);
+}
+/** 천 명 중 N명 — 「두 명꼴」 */
+function peopleKo(n: number) {
+  return ["", "한", "두", "세", "네", "다섯", "여섯", "일곱"][n] ?? String(n);
+}
+
 /** 피그마 v11.2 컷별 말풍선/캡슐 배치 실측(390px 기준 px) — tree_119_2_v5.json · tree_119_232_v5.json. */
 type WtBubbleGeom = { x: number; y: number; w: number; h: number; horiz: "left" | "right" | "center"; vert: "top" | "bottom"; tailh: "left" | "right" | "center" | "cut64" };
 type WtGapGeom = { h: number; caps: { x: number; w: number; h: number }[] };
@@ -233,7 +280,7 @@ function countWord(n: number) {
   if (n === 4) return "넷이나";
   return `${n}개나`;
 }
-/** 두 자리 / 세 자리 — 귀한 별 개수(컷 38). */
+/** 두 자리 / 세 자리 — 붙은 별 개수(컷 38). */
 function countPlaces(n: number) {
   if (n === 1) return "한 자리";
   if (n === 2) return "두 자리";
@@ -361,6 +408,50 @@ export function SajuGradeWebtoon({
   const yongsinIsExplicit = !!yongsinFromChart;
   const colorDir = yongsinKey ? ELEMENT_COLOR_DIR[yongsinKey] : null;
 
+  // W17 천기문판 — 천 명 중 N명 · 유형 카드 · 符 매듭 · 총 잠재력(등급·상위 %는 무료 화면에 안 쓴다)
+  const rarity = grade.rarity ?? null;
+  const rarityDots = new Set(rarity?.dots ?? []);
+  const topFour = [...potential].sort((a, b) => b.score - a.score).slice(0, 4);
+  const totalPotential = grade.totalPotential ?? (topFour.length ? Math.round(topFour.reduce((n, p) => n + p.score, 0) / topFour.length) : 90);
+  const knotRows: { title: string; line: string; talk?: string }[] = [];
+  if (dayElement && total > 0) {
+    const pick = (list: typeof grade.ohaeng) => list.slice().sort((a, b) =>
+      KNOT_KIND_ORDER.indexOf(knotKind(dayElement, a.key as ElementKey)) - KNOT_KIND_ORDER.indexOf(knotKind(dayElement, b.key as ElementKey)))[0];
+    const empty = pick(missing);
+    const thin = empty ? null : pick(grade.ohaeng.filter(o => o.count === 1));
+    const target = empty ?? thin;
+    if (target) {
+      const meaning = KNOT_MEANING[knotKind(dayElement, target.key as ElementKey)];
+      knotRows.push({
+        title: empty
+          ? `${ilganText} 일간인데 ${target.ko}(${target.hanja}) 기운이 한 글자도 없다.`
+          : `${ilganText} 일간인데 ${target.ko}(${target.hanja}) 기운이 딱 한 글자뿐이다.`,
+        line: meaning.line, talk: meaning.talk,
+      });
+    }
+  }
+  const knotSinsal = (grade.twelveSinsal ?? []).slice(0, 3);
+  if (knotSinsal.length) {
+    const last = knotSinsal[knotSinsal.length - 1];
+    knotRows.push({
+      title: knotSinsal.length === 1
+        ? `${last}${josa(last, "이", "가")} 원국에 들어앉아 있다.`
+        : `${knotSinsal.join(" · ")}${josa(last, "이", "가")} 한 사주에 같이 들었다.`,
+      line: SINSAL_KNOT[knotSinsal[0]] ?? "기운이 한쪽으로 거칠게 몰린다",
+    });
+  }
+  const chung = grade.chungPairs?.[0];
+  if (chung) knotRows.push({ title: `${chung.a}·${chung.b}${josa(chung.b.replace(/\(.*$/, ""), "이", "가")} 맞부딪치는 충이 있다.`, line: "내가 고른 길이 주변 사정과 자꾸 어긋난다" });
+  const crowd = rarity && rarity.sipseongCount >= 3 ? { label: rarity.sipseong, count: rarity.sipseongCount }
+    : topSip && topSip.count >= 3 ? { label: topSip.label, count: topSip.count } : null;
+  if (crowd) knotRows.push({ title: `${crowd.label} ${countKo(crowd.count)} 글자가 한쪽에 뭉쳐 있다.`, line: "쏠린 기운이 나머지 자리를 짓누른다" });
+  const birthYear = Number(/^(\d{4})/.exec(birthDate ?? "")?.[1] ?? 0);
+  const nowYear = new Date().getFullYear();
+  const recentDaeun = birthYear ? (grade.daeunYears ?? []).filter(y => y <= nowYear && y >= nowYear - 4).pop() : undefined;
+  if (recentDaeun) knotRows.push({ title: `${recentDaeun - birthYear + 1}세 무렵 대운 판이 새로 깔렸다.`, line: "판이 바뀐 직후 두세 해가 제일 출렁인다" });
+  while (knotRows.length < KNOT_NO.length) knotRows.push(KNOT_FILLER);
+  const knotTalk = knotRows[0]?.talk ?? "";
+
   const strongestJosa = strongest ? josa(strongest.ko, "은", "는") : "는";
   const missingJosa = missingLast ? josa(missingLast, "은", "는") : "는";
 
@@ -370,10 +461,10 @@ export function SajuGradeWebtoon({
     // ① 오프닝 — 01~06
     1: [
       nameVoc ? <>왔어, <strong className={styles.wtKey}>{nameVoc}</strong>?</> : "잘 왔어.",
-      dosaPrefix === "m" ? "허… 이거\n흔한 팔자가 아닌데?" : "어머… 이거\n흔한 팔자가 아닌데?",
+      "복을 쥐고\n태어난 팔자야.",
     ],
     2: [dateKo ? <><strong className={styles.wtKey}>{dateKo}</strong>생 맞지?{"\n"}하나도 안 빼고 다 봤어.</> : "네 사주 하나도 안 빼고 다 봤어."],
-    5: ["차 마시다 말고 보니까", "좋은 팔자네? 이건 틀림없어."],
+    5: ["차 마시다 말고 보니까", "대충 훑어봐도\n잘 받은 사주야."],
     // ② 원국 — 07~14
     7: [shown.length === 4 ? "해·달·날·시." : "해·달·날.", "네 기둥부터 하나씩 펴 볼게.\n같이 보자."],
     8: [ilganText ? <>가운데 <strong className={styles.wtKey}>{ilganText}</strong>.</> : "가운데 이 글자."],
@@ -392,7 +483,7 @@ export function SajuGradeWebtoon({
     // ③ 일주·납음 — 15~22
     15: [ilju ? <>네 일주는 <strong className={styles.wtKey}>{ilju}</strong>구나?</> : "네 일주는 하늘의 한 글자."],
     18: [dayElement ? ELEMENT_LORE[dayElement].glow : "두루 비추는 기운.", "그게 네 결이야. 알겠지?"],
-    21: ["그래서 네 사주는", <><strong className={styles.wtKey}>{grade.typeName}</strong>이야.</>],
+    21: ["그게 복 쥔\n팔자라는 증거야.", "흔치 않으니까\n복인 거지."],
     // ④ 돈그릇·재물 — 23~32
     23: ["그럼 이제 돈 얘기 해 볼까?"],
     24: ["돈 맡은 자리가 어디 있나…", "돋보기 들고 찾아볼게."],
@@ -408,16 +499,16 @@ export function SajuGradeWebtoon({
     32: ["돈은 네 손끝에서 나와.", "그게 언제 터지는지는…\n아직 안 봤지."],
     // ⑤ 귀인·신살 — 33~42
     33: ["다음은 뭐가 있나…", "귀인 있나 보자."],
-    35: [hasSinsal ? (dosaPrefix === "m" ? "오호." : "어라?") : "어라?", hasSinsal ? "네 사주에 귀한 기운이\n꽤 많이 붙었는데?" : "붙은 별이 하나도 없네? 깨끗하구나."],
+    35: [hasSinsal ? (dosaPrefix === "m" ? "오호." : "어라?") : "어라?", hasSinsal ? "네 사주에 복 되는 기운이\n꽤 많이 모였는데?" : "붙은 별이 하나도 없네? 깨끗하구나."],
     36: [hasSinsal
       ? <><strong className={styles.wtKey}>{sinsalNames}</strong>{sinsalMany ? "가" : "이"} 다 붙어 있네?</>
       : "붙은 살 없이 깨끗한 사주야. 이런 팔자도 드물지."],
     37: ["하나 둘 셋…", hasSinsal ? <><strong className={styles.wtKey}>{sinsal.length}자리</strong>네?</> : "하나도 없네. 빈 자리구나."],
     38: [hasSinsal
-      ? <>귀한 별이 <strong className={styles.wtKey}>{countPlaces(sinsal.length)}</strong> 붙었어.{"\n"}사람 복이야.</>
+      ? <>별이 <strong className={styles.wtKey}>{countPlaces(sinsal.length)}</strong>나 붙었어.{"\n"}사람 복이야.</>
       : "별빛이 머리 위로 내려앉는 팔자야."],
     40: [sinsal1 ? sinsalLine(sinsal1) : "굳이 나쁘게 볼 살이 없어."],
-    42: ["이만큼 붙어 있으면", "이 정도면 귀하다는 소리\n들어도 되지?"],
+    42: ["이만큼 붙어 있으면", "이 정도면 복 많다는 소리\n들어도 되지?"],
     // ⑥ 오행·용신 — 43~52
     45: ["한쪽으로 쏠렸다고", "나쁜 게 아니야.\n한쪽이 그만큼 세다는 거지."],
     46: ["그런데 말이야…",
@@ -456,7 +547,9 @@ export function SajuGradeWebtoon({
     17: [dayElement ? ELEMENT_LORE[dayElement].flame : "하늘에 오른 기운."],
     19: ["그래서 한마디로 뭐냐면…"],
     20: [hook || "네 사주를 한 줄로 말하면…"],
-    22: [<>흔한 팔자가 아니야.{"\n"}상위 <strong className={styles.wtKey}>{grade.rankPercent}%</strong> 안이거든.</>],
+    22: [grade.typeLine && plain(grade.typeLine) !== hook
+      ? <>{plain(grade.typeLine)}.{"\n"}그게 딱 너야.</>
+      : "겉으론 티가 안 나도\n속은 그 이름 그대로야."],
     26: jaeseongCount === 0
       ? ["없다고 돈 못 버는 거 아니야.", "오히려 다른 길로 들어오는 팔자잖아."]
       : jaeseongCount != null
@@ -579,7 +672,6 @@ export function SajuGradeWebtoon({
           </h3>
           <div className={styles.wtBadges}>
             <span className={`${styles.wtBadge} ${styles.wtBadgePrimary}`}>{grade.typeName}</span>
-            <span className={styles.wtBadge}>상위 {grade.rankPercent}%</span>
             {dayPillar && <span className={styles.wtBadge}>{dayPillar}</span>}
           </div>
           <p className={styles.wtCardLead}>
@@ -606,8 +698,44 @@ export function SajuGradeWebtoon({
       </section>
       {cutRange(8, 14)}
 
-      {/* ③ 일주·납음 — 컷 15~22 */}
-      {cutRange(15, 22)}
+      {/* ③ 일주·납음 — 컷 15~21 → 천 명 중 N명(점 1,000개) → 유형 카드 → 컷 22 (W17 천기문판) */}
+      {cutRange(15, 21)}
+      {rarity && (
+        <section className={styles.wtSection} aria-labelledby="wt-rarity">
+          <div className={styles.wtCaps}>
+            <p className={styles.wtCapsule}>이런 조합이 얼마나 드문지 내가 직접 세어 봤어.</p>
+            <p className={styles.wtCapsule}>천 명 가운데 {peopleKo(rarity.perThousand)} 명꼴, 그게 네 조합이야.</p>
+          </div>
+          <div className={`${styles.wtCard} ${styles.wtRareCard}`} data-wt-card="rarity">
+            <p className={styles.wtRareKicker}>너와 같은 조합으로 태어난 사람</p>
+            <h3 id="wt-rarity" className={`font-myeongjo ${styles.wtRareNum}`}>천 명 중 {rarity.perThousand}명</h3>
+            <div className={styles.wtRareGrid} role="img" aria-label={`점 1,000개 가운데 ${rarity.perThousand}개만 붉은 점`}>
+              {[...rarityDots].map(d => (
+                <i key={d} className={styles.wtRareDot} style={{ left: `${((d % 40) + 0.5) * 2.5}%`, top: `${(Math.floor(d / 40) + 0.5) * 4}%` }} />
+              ))}
+            </div>
+            <p className={styles.wtRareNote}>점 하나가 한 사람 · 일주와 제일 많은 십성 무리로 셈</p>
+          </div>
+        </section>
+      )}
+      {rarity && (
+        <section className={styles.wtSection} aria-labelledby="wt-type">
+          <div className={styles.wtCaps}>
+            <p className={styles.wtCapsule}>{rarity.ilju} 일주, 거기에 {rarity.sipseong} {countKo(rarity.sipseongCount)} 글자.</p>
+            <p className={styles.wtCapsule}>이런 팔자를 난 <strong className={styles.wtKey}>{grade.typeName}</strong>이라 불러.</p>
+          </div>
+          <div className={`${styles.wtCard} ${styles.wtTypeCard}`} data-wt-card="type">
+            <p className={styles.wtTypeCombo}>{rarity.ilju} 일주 × {rarity.sipseong} {rarity.sipseongCount}</p>
+            <h3 id="wt-type" className={`font-myeongjo ${styles.wtTypeName}`}>{grade.typeName}</h3>
+            {rarity.tags.length > 0 && (
+              <ul className={styles.wtChips} aria-label="유형 특징">
+                {rarity.tags.map(t => <li key={t} className={styles.wtChip}>{t}</li>)}
+              </ul>
+            )}
+          </div>
+        </section>
+      )}
+      {cutEl(22)}
 
       {/* ④ 돈그릇·재물 — 컷 23~25 → 한지 카드 02 十神 → 컷 26~32 */}
       {cutRange(23, 25)}
@@ -669,10 +797,38 @@ export function SajuGradeWebtoon({
               </li>
             ))}
           </ol>
-          {grade.verdict && <p className={styles.wtVerdict}>{grade.verdict}</p>}
         </div>
       </section>
       {cutRange(39, 42)}
+
+      {/* 符 「팔자에 걸린 매듭」 — 천기문판: 여섯 줄 중 셋만 보이고 넷째 줄부터 흐림 */}
+      <section className={styles.wtSection} aria-labelledby="wt-knot">
+        <div className={`${styles.wtCard} ${styles.wtScoreCard} ${styles.wtKnotCard}`} data-wt-card="knot">
+          <div className={styles.wtScoreSealRow}>
+            <span className={`font-myeongjo ${styles.wtScoreSeal}`} aria-hidden="true">符</span>
+          </div>
+          <h3 id="wt-knot" className={`font-myeongjo ${styles.wtKnotTitle}`}>{name ? `${name}님` : "네"} 팔자에 걸린 매듭</h3>
+          <ol className={styles.wtKnotList}>
+            {knotRows.slice(0, KNOT_NO.length).map((row, i) => (
+              <li key={i} className={`${styles.wtKnotRow} ${i >= 3 ? styles.wtKnotRowLocked : ""}`}>
+                <span className={`font-myeongjo ${styles.wtKnotNo}`}>{KNOT_NO[i]}</span>
+                <div className={styles.wtKnotBody} aria-hidden={i >= 3 ? true : undefined}>
+                  <p className={styles.wtKnotHead}>{row.title}</p>
+                  <p className={styles.wtKnotLine}>{row.line}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
+          <p className={styles.wtKnotFoot}>남은 매듭은 전체 풀이에서 푼다</p>
+        </div>
+      </section>
+      <section className={styles.wtSection}>
+        <div className={styles.wtCaps}>
+          <p className={styles.wtCapsule}>부적 첫 줄부터 풀어 줄게.</p>
+          {knotTalk && <p className={styles.wtCapsule}>{knotTalk}</p>}
+          <p className={styles.wtCapsule}>나머지 두 줄도 그냥 넘길 게 아니야.</p>
+        </div>
+      </section>
 
       {/* ⑥ 오행·용신 — 컷 43~44 → 한지 카드 04 五行 → 컷 45~49 → 한지 카드 05 用神 → 컷 50~52 */}
       {cutRange(43, 44)}
@@ -749,7 +905,6 @@ export function SajuGradeWebtoon({
                   <div className={styles.wtPotentialHead}>
                     <span>{p.label}</span>
                     <strong>{p.score}</strong>
-                    {p.percent !== null && <em>상위 {p.percent}%</em>}
                     {isTop && <em className={styles.wtTopTag}>최고</em>}
                   </div>
                   <div className={styles.wtBar}>
@@ -759,7 +914,7 @@ export function SajuGradeWebtoon({
               );
             })}
           </div>
-          <p className={styles.wtCardNote}>점수와 상위 %는 원국 기운으로 본 성향 지표야. 실제 통계나 성공 확률은 아니야.</p>
+          <p className={styles.wtCardNote}>점수는 원국 기운으로 본 성향 지표야. 실제 통계나 성공 확률은 아니야.</p>
         </div>
       </section>
       {cutRange(56, 62)}
@@ -772,24 +927,20 @@ export function SajuGradeWebtoon({
         <div className={`${styles.wtCard} ${styles.wtSummary}`} data-wt-card="summary">
           <p className={styles.wtCardEyebrow}>— 總 評 —</p>
           <h3 id="wt-summary" className={`font-myeongjo ${styles.wtSummaryType}`}>{grade.typeName}</h3>
-          <p className={styles.wtSummaryHeadline}>{grade.headline}</p>
           <p className={styles.wtSummaryLine}>{grade.typeLine}</p>
-          {grade.verdict && <p className={styles.wtSummaryVerdict}>{grade.verdict}</p>}
-          <div className={styles.wtSummaryMetrics} aria-label="타고난 잠재력 지표">
-            {potential.slice(0, 4).map(p => {
-              const isTop = !!topPotential && p.key === topPotential.key;
-              return (
-                <div key={p.key} className={`${styles.wtMetric} ${isTop ? styles.wtMetricTop : ""}`}>
-                  <div className={styles.wtMetricHead}>
-                    <span className={styles.wtMetricLabel}>{p.label}</span>
-                    <strong className={styles.wtMetricScore}>{p.score}</strong>
-                  </div>
-                  {p.percent !== null && <em className={styles.wtMetricPct}>상위 {p.percent}%</em>}
-                  <div className={styles.wtMetricBar}><div style={{ width: `${p.score}%` }} /></div>
-                </div>
-              );
-            })}
-          </div>
+          {topFour.length > 0 && (
+            <p className={styles.wtSummaryVerdict} data-wt-summary-potential>
+              그러니까 넌 잠재력을 남보다 훨씬 크게 타고났어.{"\n"}
+              {topFour.map((p, i) => (
+                <Fragment key={p.key}>
+                  {i === topFour.length - 1 && topFour.length > 1 ? "그리고 " : ""}
+                  <strong className={styles.wtKey}>{p.label}({p.score}점)</strong>
+                  {i < topFour.length - 1 ? ",\n" : "."}
+                </Fragment>
+              ))}
+              {"\n"}이 넷이 한 명식 안에 같이 들어 있어.
+            </p>
+          )}
           <ul className={styles.wtSummarySecrets} aria-label="잠긴 네 가지 비밀 미리보기">
             {secrets.slice(0, 4).map((secret, i) => (
               <li key={secret}>
@@ -802,23 +953,22 @@ export function SajuGradeWebtoon({
           <button type="button" onClick={onBuyClick} className={styles.wtLockBar} data-webtoon-buy>
             <span className={styles.wtLockBarLock} aria-hidden="true">🔒</span>
             <span className={styles.wtLockBarText}>
-              <strong>정통사주 유료풀이 잠금</strong>
+              <strong>유료 전체 풀이는 잠겨 있어</strong>
               <em>전체 풀이 열기 <span aria-hidden="true">→</span></em>
             </span>
           </button>
         </div>
       </section>
 
-      {/* 符 스타일 총점 카드 — grade.score를 "원국 지표 ○○점"으로 정직하게 표기 + 메인 CTA */}
+      {/* 符 총 잠재력 카드(천기문판) — 잠재력 상위 넷 평균을 90~98로 + 메인 CTA. 등급·상위 %·원국 지표는 안 쓴다 */}
       <section className={styles.wtSection} aria-labelledby="wt-score">
         <div className={`${styles.wtCard} ${styles.wtScoreCard}`} data-wt-card="score">
           <div className={styles.wtScoreSealRow}>
             <span className={`font-myeongjo ${styles.wtScoreSeal}`} aria-hidden="true">符</span>
           </div>
           <p className={styles.wtScoreKicker}>{name ? `${name}님의` : "네"} 타고난 사주팔자</p>
-          <h3 id="wt-score" className={`font-myeongjo ${styles.wtScoreTitle}`}>원국 지표 총점</h3>
-          <p className={styles.wtScoreNum}><strong>{grade.score}</strong><span>점</span></p>
-          <p className={styles.wtScoreLabel}>원국 지표 {grade.score}점 · {grade.typeName} · 상위 {grade.rankPercent}%</p>
+          <h3 id="wt-score" className={`font-myeongjo ${styles.wtScoreTitle}`}>총 잠재력</h3>
+          <p className={styles.wtScoreNum}><strong>{totalPotential}</strong><span>점</span></p>
           <p className={styles.wtScorePrice}>
             {offerRegular != null && offerRegular > offerPrice && <del>{formatKRW(offerRegular)}</del>}
             <strong>{formatKRW(offerPrice)}</strong>
@@ -878,8 +1028,8 @@ export function SajuGradeWebtoon({
         <p className={styles.wtRevEyebrow}>— 利 用 後 記 —</p>
         <h3 id="wt-reviews" className={`font-myeongjo ${styles.wtRevTitle}`}>이용 후기</h3>
         <p className={styles.wtRevLead}>
-          명운록 사주 등급을 먼저 본 분들의 후기입니다.<br />
-          추상적인 위로가 아니라, &apos;맞다&apos;는 반응이 다릅니다.
+          명운록 사주 등급을 먼저 받아 본 분들이 남긴 글이에요.<br />
+          좋은 말 늘어놓기보다 &apos;딱 내 얘기&apos;라는 말이 먼저 나와요.
         </p>
         <ul className={styles.wtRevList}>
           {SAJU_GRADE_WEBTOON_REVIEWS.map(r => (

@@ -1,4 +1,4 @@
-import { buildGradePotential, type Potential } from "./grade-potential";
+import { buildGradePotential, potentialHash, type Potential } from "./grade-potential";
 import { ELEMENT_META, ELEMENT_ORDER, ILGAN_TITLE, type ElementKey, type ResultView } from "./result-view";
 import type { SajuAnalysisResponse } from "./saju-api";
 import type { SajuTeaser } from "./teaser";
@@ -40,6 +40,15 @@ export type SajuGrade = {
   jaeseongCount?: number;
   /** 격국에서 잡힌 용신 오행. 없으면 null (웹툰 v11 64컷 {용신} 자리표시자용). */
   yongsinKey?: ElementKey | null;
+  /** W17 천기문판 희소 장면 — 「천 명 중 N명」. N 은 일주 × 가장 많은 십성 무리(그 무리에서 가장 많은 낱개 십성과 개수)로만 정한다.
+   *  이름·생일 숫자는 쓰지 않는다. 같은 원국이면 늘 같은 N(2~7). 일주를 모르면 없음. */
+  rarity?: { perThousand: number; dots: number[]; ilju: string; sipseong: string; sipseongCount: number; tags: string[] };
+  /** W17 「총 잠재력」 — 잠재력 지표 상위 넷의 평균을 90~98 안으로. */
+  totalPotential?: number;
+  /** W17 符 「팔자에 걸린 매듭」 재료 — 원국의 살 이름(역마살·흉살 먼저) */
+  twelveSinsal?: string[];
+  /** W17 符 재료 — 원국 지지끼리 충(한글 글자 → 화면에서 한자 병기) */
+  chungPairs?: { a: string; b: string }[];
 };
 
 const TIERS = [
@@ -101,6 +110,17 @@ function formedSinsal(value: unknown): { name: string; count: number }[] {
     name: text(r.name), count: Math.max(1, count(r.occurrenceCount)),
   }));
 }
+
+// W17 천기문판 — 「천 명 중 N명」(실측 2·7·2·2명) 계단. 낮은 수가 더 자주 나온다.
+const RARITY_STEPS = [2, 2, 2, 3, 3, 4, 4, 5, 6, 7] as const;
+// 무리 안 낱개 십성 — 같은 수면 앞쪽(편 먼저)을 고른다.
+const GROUP_MEMBERS = {
+  bigyeop: ["비견", "겁재"], siksang: ["식신", "상관"], jaeseong: ["편재", "정재"], gwanseong: ["편관", "정관"], inseong: ["편인", "정인"],
+} as const;
+// 유형 카드 딱지 세 개(일간 오행 · 가장 많은 십성 무리 · 강약)
+const RARITY_TAG_ELEMENT: Record<ElementKey, string> = { wood: "곧게 뻗음", fire: "환히 드러남", earth: "묵직한 뚝심", metal: "끊고 맺음", water: "깊이 스밈" };
+const RARITY_TAG_GROUP = { bigyeop: "내 판은 내가", siksang: "손이 먼저 감", jaeseong: "셈이 빠름", gwanseong: "약속은 지킴", inseong: "알고 나서 감" } as const;
+const JI_HANJA: Record<string, string> = { 자: "子", 축: "丑", 인: "寅", 묘: "卯", 진: "辰", 사: "巳", 오: "午", 미: "未", 신: "申", 유: "酉", 술: "戌", 해: "亥" };
 
 export function buildSajuGrade(args: {
   analysis: SajuAnalysisResponse;
@@ -240,6 +260,39 @@ export function buildSajuGrade(args: {
     : null;
   const sinsal = [...new Set([...presentLucky.map(([name]) => name), ...formed.map(s => s.name)])];
   const strongestElement = knownOhaeng.reduce<(typeof ohaeng)[number] | null>((a, b) => !a || b.count > a.count ? b : a, null);
+  // W17 희소 — 일주 × 가장 많은 십성 무리. 무리 안에서 가장 많은 낱개 십성과 그 개수(낱개 표가 없으면 무리 이름·개수).
+  const dayJi = text(day?.ji?.char);
+  const members = GROUP_MEMBERS[dominant.key];
+  const member = members.reduce<string>((a, b) => (detailedCounts.get(b) ?? 0) > (detailedCounts.get(a) ?? 0) ? b : a, members[0]);
+  const memberCount = detailedCounts.get(member) ?? 0;
+  const rarityLabel = memberCount > 0 ? member : dominant.label;
+  const rarityCount = memberCount > 0 ? memberCount : sp[dominant.key];
+  const rarityKey = `${hanja}${dayJi}|${rarityLabel}|${rarityCount}`;
+  const perThousand = RARITY_STEPS[potentialHash(`myeongun-rarity-v1|${rarityKey}`) % RARITY_STEPS.length];
+  const rarityDots: number[] = [];
+  for (let i = 0; rarityDots.length < perThousand && i < 60; i++) {
+    const dot = potentialHash(`myeongun-rarity-dot-v1|${rarityKey}|${i}`) % 1000;
+    if (!rarityDots.includes(dot)) rarityDots.push(dot);
+  }
+  const rarity = hanja && dayJi && dayJi !== "?" && rarityCount > 0 ? {
+    perThousand, dots: rarityDots,
+    ilju: `${hanja}${dayJi}`, sipseong: rarityLabel, sipseongCount: rarityCount,
+    tags: [elementKey && ELEMENT_META[elementKey] ? RARITY_TAG_ELEMENT[elementKey] : "", RARITY_TAG_GROUP[dominant.key],
+      /약/.test(strength) ? "사람 복으로 큼" : /강|왕/.test(strength) ? "밀어붙임" : /중화/.test(strength) ? "치우침 없음" : ""].filter(Boolean),
+  } : undefined;
+  const top4 = [...potential].sort((a, b) => b.score - a.score).slice(0, 4);
+  const totalPotential = top4.length ? clamp(top4.reduce((n, p) => n + p.score, 0) / top4.length, 90, 98) : undefined;
+  const twelveSinsal = [...new Set([
+    ...formed.filter(s => s.name === "역마살").map(s => s.name),
+    ...formed.filter(s => HARMFUL.has(s.name)).map(s => s.name),
+    ...formed.map(s => s.name),
+    ...sinsal.filter(name => /살$/.test(name)),
+  ])];
+  const chungPairs = relations.filter(r => /^(지지충|충)(\(|$)/.test(text(r.type)))
+    .map(r => ({ a: text(r.source), b: text(r.target) }))
+    .filter(r => JI_HANJA[r.a] && JI_HANJA[r.b])
+    .filter((r, i, all) => all.findIndex(x => x.a === r.a && x.b === r.b) === i)
+    .map(r => ({ a: `${r.a}(${JI_HANJA[r.a]})`, b: `${r.b}(${JI_HANJA[r.b]})` }));
   const secrets = [
     hanja ? `일간 ${hanja}${element}의 의미` : "일간에 담긴 나의 기질",
     strongestElement && strongestElement.count > 0 ? `${strongestElement.ko}(${strongestElement.hanja}) 오행 ${strongestElement.count}글자의 작용` : "오행의 균형과 보완할 자리",
@@ -255,6 +308,7 @@ export function buildSajuGrade(args: {
     dayPillar, knownCharacterCount, secrets, daeunYears,
     jaeseongCount: typeof summary.jaeseong === "number" && Number.isFinite(summary.jaeseong) && summary.jaeseong >= 0 ? sp.jaeseong : undefined,
     yongsinKey: yongsinKey ?? null,
+    rarity, totalPotential, twelveSinsal, chungPairs,
     freeReadings: narrative?.freeReadings ?? [],
     variables: narrative?.variables ?? [],
     pivots: narrative?.pivots ?? [],

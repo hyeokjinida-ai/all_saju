@@ -664,6 +664,27 @@
 .wtScoreCta { margin-top: 12px; min-height: 58px; border-color: #8E2F22; border-radius: 8px; background: linear-gradient(110deg, #C64A3A 0%, #B84333 55%, #8E2F22 100%); color: #FFF6E8; font-size: 16.5px; box-shadow: 0 10px 24px rgba(var(--seal-rgb), .34), inset 0 1px 0 rgba(255,255,255,.2); }
 .wtScoreCta:hover { filter: brightness(1.07); }
 .wtScoreNote { margin: 10px 0 0; font-size: 11.5px; line-height: 1.6; color: #6b5a35; }
+/* W17 천기문판 — 천 명 중 N명(점 1,000개) · 유형 카드 · 符 팔자에 걸린 매듭 */
+.wtRareCard { padding: 22px 16px 16px; text-align: center; }
+.wtRareKicker { margin: 0; font-family: var(--font-myeongjo), "Gowun Batang", serif; font-size: 15px; font-weight: 700; line-height: 1.6; color: var(--paper-ink); }
+.wtRareNum { margin: 2px 0 0; font-size: 34px; font-weight: 800; line-height: 1.35; letter-spacing: .04em; color: #B3261E; }
+.wtRareGrid { position: relative; width: 100%; aspect-ratio: 40 / 25; margin: 12px 0 0; background-image: radial-gradient(circle at center, #D9C8A4 0 33%, transparent 37%); background-size: 2.5% 4%; background-position: 0 0; }
+.wtRareDot { position: absolute; width: 2.7%; aspect-ratio: 1; border-radius: 50%; background: #B3261E; transform: translate(-50%, -50%); box-shadow: 0 0 0 2px rgba(179,38,30,.16); }
+.wtRareNote { margin: 12px 0 0; font-size: 12px; line-height: 1.6; color: var(--paper-muted); }
+.wtTypeCard { padding: 18px 16px 18px; text-align: center; }
+.wtTypeCombo { margin: 0; font-size: 12.5px; line-height: 1.6; color: var(--paper-muted); }
+.wtTypeName { margin: 4px 0 0; font-size: 24px; font-weight: 700; line-height: 1.45; color: var(--paper-ink); }
+.wtKnotCard { padding: 22px 18px 18px; border-color: #A8271C; }
+.wtKnotTitle { margin: 2px 0 0; padding-bottom: 14px; border-bottom: 1px solid rgba(122,30,18,.55); font-size: 19px; font-weight: 700; line-height: 1.5; color: #8E2318; }
+.wtKnotList { margin: 4px 0 0; padding: 0; list-style: none; text-align: left; }
+.wtKnotRow { display: flex; gap: 12px; padding: 13px 2px; border-bottom: 1px dashed rgba(122,30,18,.35); }
+.wtKnotNo { flex-shrink: 0; width: 22px; font-size: 18px; font-weight: 700; line-height: 1.45; color: #A8271C; }
+.wtKnotBody { min-width: 0; }
+.wtKnotHead { margin: 0; font-size: 15.5px; font-weight: 800; line-height: 1.5; color: #3A1D12; }
+.wtKnotLine { margin: 3px 0 0; font-size: 13.5px; line-height: 1.55; color: #7A2A1C; }
+.wtKnotRowLocked .wtKnotBody { filter: blur(5px); user-select: none; }
+.wtKnotFoot { margin: 14px 0 0; font-size: 12.5px; line-height: 1.6; color: #7A2A1C; }
+.wtSummaryVerdict { white-space: pre-line; }
 .wtTocCard { padding: 22px 16px 20px; }
 .wtTocHead { display: flex; align-items: center; gap: 12px; }
 .wtTocAvatar { flex-shrink: 0; display: inline-flex; width: 46px; height: 46px; align-items: center; justify-content: center; border: 1.5px solid var(--seal); border-radius: 50%; background: var(--hanji-deep); color: var(--seal-deep); font-size: 24px; line-height: 1; box-shadow: inset 0 0 0 3px rgba(255,255,255,.5); }
