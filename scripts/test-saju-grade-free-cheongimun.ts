@@ -217,7 +217,9 @@ async function main() {
       assert.equal(htmlText(html.slice(PRAISE_END, html.lastIndexOf("<", turn))).trim(), "", `${p.label} 칭찬 끝 바로 뒤가 돌아서는 말이 아님`);
     }
     if (p.label === "siksang78") assert.ok(mangaAt > 0, "식상 여자 손님(1978-08-14)에게 만화가 안 나옴");
-    if (p.label === "siksang78m" || p.label === "full15" || p.label === "demo") assert.ok(mangaAt < 0, `${p.label} 만화가 나오면 안 됨`);
+    if (p.label === "siksang78m") assert.ok(mangaAt < 0, `${p.label} 만화가 나오면 안 됨`);
+    // W41 비겁 편 켬 — 1993-04-17 여(비겁 갈래, full15 는 실제 원국 표까지)는 비겁 만화
+    if (p.label === "full15" || p.label === "demo") assert.ok(/data-grade-manga="bigyeop"/.test(html), `${p.label}(비겁 갈래 여자 손님)에게 비겁 만화가 안 나옴`);
     // W36 A2 — 符 一~三: 원국(오행)이 있는 사람은 셋 다 실제 내용 + 줄마다 장면 한 마디. 「나머지 두 줄도…」는 뺐다.
     const knotRowsHtml = (/data-wt-card="knot"[\s\S]*?<\/ol>/.exec(html)?.[0] ?? "").split("<li").slice(1);
     const talkHtml = /<section[^>]*data-wt-knot-talk[\s\S]*?<\/section>/.exec(html)?.[0] ?? "";
@@ -303,7 +305,7 @@ async function main() {
   assert.ok(pickGradeManga({ gender: "female", group: "siksang", groundMember: "식신", chartRows: sikRows }), "여자 · 식상 → 만화");
   assert.equal(pickGradeManga({ gender: "male", group: "siksang", groundMember: "식신", chartRows: sikRows }), null, "남자 손님(여자 도사) → 만화 없음");
   assert.equal(pickGradeManga({ gender: "", group: "siksang", groundMember: "식신", chartRows: sikRows }), null, "성별 모름 → 만화 없음");
-  assert.deepEqual(GRADE_MANGA_GROUPS, ["siksang", "jaeseong"], "지금 켜진 편은 식상·재성(나머지 세 편은 그림이 오면 켠다)");
+  assert.deepEqual(GRADE_MANGA_GROUPS, ["siksang", "bigyeop", "jaeseong"], "지금 켜진 편은 식상·비겁·재성(관성·인성은 그림이 오면 켠다)");
   for (const [group, member] of [["bigyeop", "비견"], ["jaeseong", "정재"], ["gwanseong", "정관"], ["inseong", "편인"]] as const)
     assert.equal(!!pickGradeManga({ gender: "female", group, groundMember: member, chartRows: rows([member, member, "비견", "식신"]) }),
       GRADE_MANGA_GROUPS.includes(group), `${group} 여자 손님 — 그림이 다 온 편만 만화(아니면 지금 화면)`);
