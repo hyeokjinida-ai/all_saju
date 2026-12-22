@@ -10,8 +10,14 @@ const ORDER = "11111111-1111-4111-8111-111111111111";
 const PRODUCT = "22222222-2222-4222-8222-222222222222";
 const RESULT = "33333333-3333-4333-8333-333333333333";
 // 견본 손님(W18): 「검수」 1994-06-01 여자 — 이름은 GUISIN_SAMPLE_NAME 으로 바꿀 수 있다.
-const input = { name: process.env.GUISIN_SAMPLE_NAME || "검수", birthDate: "1994-06-01", birthTime: null, timeUnknown: true,
-  gender: "female", calendar: "solar", concerns: ["[프로필] 연애 상태: 솔로"] };
+// W32: 다른 손님으로 뽑을 때 — GUISIN_SAMPLE_BIRTH(YYYY-MM-DD) · _TIME(HH:MM, 없으면 시 모름) · _GENDER(female|male)
+//      · _REL(연애 상태) · _TAG(남길 파일 꼬리표: guisin-sample-result.<TAG>.md · guisin-sample-analysis.<TAG>.json)
+const env = process.env;
+const TAG = /^[\w가-힣-]{1,40}$/.test(env.GUISIN_SAMPLE_TAG ?? "") ? `.${env.GUISIN_SAMPLE_TAG}` : "";
+const input = { name: env.GUISIN_SAMPLE_NAME || "검수", birthDate: env.GUISIN_SAMPLE_BIRTH || "1994-06-01",
+  birthTime: env.GUISIN_SAMPLE_TIME || null, timeUnknown: !env.GUISIN_SAMPLE_TIME,
+  gender: env.GUISIN_SAMPLE_GENDER === "male" ? "male" : "female", calendar: "solar",
+  concerns: [`[프로필] 연애 상태: ${env.GUISIN_SAMPLE_REL || "솔로"}`] };
 type Row = Record<string, unknown>;
 type Reply = { data: unknown; error: null };
 let saved: Row | undefined;
@@ -66,6 +72,9 @@ async function main() {
     if (url.hostname.endsWith("supabase.co") && url.pathname.startsWith("/rest/v1/")) {
       const table = url.pathname.slice("/rest/v1/".length).split("/")[0];
       if (!["saju_analysis_cache", "saju_api_calls"].includes(table)) throw new Error(`business DB 네트워크 금지: ${table}`);
+      // W32: 운영 DB에는 읽기만 — 명식 캐시 저장·호출 기록 insert 도 막는다(두 곳 다 try/catch 라 결과지 생성은 그대로 간다).
+      const method = (init?.method ?? (request instanceof Request ? request.method : "GET")).toUpperCase();
+      if (method !== "GET" && method !== "HEAD") throw new Error(`운영 DB 쓰기 금지: ${method} ${table}`);
     }
     return originalFetch(request, init);
   }) as typeof fetch;
@@ -107,15 +116,15 @@ async function main() {
   for (const w of review.warn) console.log(`  warn ${w}`);
   check("W18 검사기 hard 0", review.hard.length === 0);
   check("공백 빼고 1만 자 이상", review.stats.charsNoSpace >= 10000);
-  fs.writeFileSync(path.join(os.tmpdir(), "guisin-sample-result.md"), md);
-  fs.writeFileSync(path.join(os.tmpdir(), "guisin-sample-analysis.json"), JSON.stringify({ input, analysis: saved?.raw_analysis }, null, 2));
+  fs.writeFileSync(path.join(os.tmpdir(), `guisin-sample-result${TAG}.md`), md);
+  fs.writeFileSync(path.join(os.tmpdir(), `guisin-sample-analysis${TAG}.json`), JSON.stringify({ input, analysis: saved?.raw_analysis }, null, 2));
   const usage = { prompt: Number(usageRow?.prompt_tokens ?? 0), cached: Number(usageRow?.cached_tokens ?? 0), completion: Number(usageRow?.completion_tokens ?? 0) };
   const model = String(saved?.llm_model ?? "");
   const costKrw = Math.round(llmCostKrw(model, usage) * 10) / 10;
   console.log(`토큰 ${JSON.stringify(usage)} · 모델 ${model} · 원가 약 ₩${costKrw}`);
-  fs.writeFileSync(path.join(os.tmpdir(), "guisin-sample-check.json"), JSON.stringify(review, null, 2));
+  fs.writeFileSync(path.join(os.tmpdir(), `guisin-sample-check${TAG}.json`), JSON.stringify(review, null, 2));
   const summary = { checks, rows, totalChars: md.length, dialect, forbidden, calls, usage, model, costKrw, stats: review.stats, hard: review.hard, warn: review.warn };
-  fs.writeFileSync(path.join(os.tmpdir(), "guisin-flow-summary.json"), JSON.stringify(summary, null, 2));
+  fs.writeFileSync(path.join(os.tmpdir(), `guisin-flow-summary${TAG}.json`), JSON.stringify(summary, null, 2));
   console.log(JSON.stringify(summary, null, 2));
   const failures = checks.filter(c => !c.pass).length;
   console.log(failures ? `__FLOW_FAIL__ ${failures}` : "__FLOW_OK__");
