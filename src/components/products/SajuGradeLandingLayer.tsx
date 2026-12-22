@@ -7,6 +7,7 @@ import { claimGradeCoupon, useGradeCoupon } from "@/lib/saju-grade/coupon-client
 import { track } from "@/lib/analytics";
 import { gradeSharedFlowEnabled } from "@/lib/saju-grade/shared-flow";
 import { SAJU_GRADE_COUPON_UI } from "@/config/saju-grade-checkout";
+import { SajuGradeRevisitGift } from "./SajuGradeHiddenCoupons";
 
 // 스위치(NEXT_PUBLIC_SAJU_GRADE_15JANG=1) 켜짐: /pay?direct=1 — 생년월일 입력 → 공용 주문 → 15장 저장 결과.
 // 꺼짐: 지금 그대로(선결제 → 생년월일 → 5장 즉석 풀이).
@@ -19,9 +20,23 @@ const AUTOSHOW_KEY = "saju-grade-coupon-sheet-seen";
  *  - 하단 고정 '바로 결제하기' 바: 쿠폰을 받으면 24,900원이 그대로 적용되고,
  *    누르면 무료 결과지를 건너뛰고 선결제 화면(/products/saju-grade/unlock?direct=1)으로 간다.
  *  - SAJU_GRADE_COUPON_UI 가 false 면 통째로 그리지 않는다(천기문 v9 랜딩엔 둘 다 없음, 2026-12-22).
+ *  - 숨은 쿠폰 ② 다시 온 손님 선물은 스위치와 상관없이 얹는다(천기문 입구도 같은 봉투·바, W23g).
  */
 export function SajuGradeLandingLayer() {
-  return SAJU_GRADE_COUPON_UI ? <SajuGradeCouponLayer /> : null;
+  return <>
+    {SAJU_GRADE_COUPON_UI && <SajuGradeCouponLayer />}
+    <SajuGradeRevisitGift surface="entry" onPay={goPayFromEntry} />
+  </>;
+}
+
+/** 입구 선물 바 「결제」 — 이 기기의 마지막 무료 결과가 남아 있으면 그 결과의 /pay, 없으면 생년월일을 받는 바로결제. */
+function goPayFromEntry() {
+  let latest = "";
+  try {
+    const id = localStorage.getItem("saju-grade-latest") ?? "";
+    if (/^[0-9a-f-]{36}$/i.test(id) && localStorage.getItem(`saju-grade-result:${id}`)) latest = id;
+  } catch { /* 저장소가 막히면 바로결제 */ }
+  window.location.assign(latest ? `/products/saju-grade/pay#${latest}` : DIRECT_CHECKOUT_URL);
 }
 
 function SajuGradeCouponLayer() {

@@ -1,17 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import type { TossPaymentsWidgets } from "@tosspayments/tosspayments-sdk";
 import type { GradeResultInput } from "@/lib/saju-grade/schema";
 import type { SajuGrade } from "@/lib/saju/grade";
 import { gradeFillTarget, gradeLockedHeads, gradeTocAsk, gradeTocHeadline } from "@/lib/saju/grade-paywall";
-import { SAJU_GRADE_COUPON_UI, SAJU_GRADE_PRICE } from "@/config/saju-grade-checkout";
+import { SAJU_GRADE_HIDDEN_COUPONS, SAJU_GRADE_PRICE, type GradeCouponKind } from "@/config/saju-grade-checkout";
 import { SAJU_GRADE_WEBTOON_REVIEWS } from "./SajuGradeWebtoonReviews";
 import { readGradeCoupon } from "@/lib/saju-grade/coupon-client";
 import { track } from "@/lib/analytics";
 import { gradeSharedFlowEnabled } from "@/lib/saju-grade/shared-flow";
 import { LAST_ORDER_SLUG_KEY } from "@/components/checkout/TossWidget";
+import { PayExitPill, PayExitSheet, SajuGradeRevisitGift, usePayExitCoupon } from "./SajuGradeHiddenCoupons";
 import styles from "./SajuGradePay.module.css";
 
 // 「사주 등급」 v11.2 /pay 결제 페이지 — 피그마 10_사주등급_v11_상페_디자인 › v11.2_결제페이지_pay_390(146:2) 정본.
@@ -114,9 +115,14 @@ export function SajuGradePay({ emailReady = false }: { emailReady?: boolean } = 
   const [direct, setDirect] = useState(false);
   const [birthRaw, setBirthRaw] = useState("");
   const birthRef = useRef<HTMLInputElement | null>(null);
+  // 천기문 v9 결제 단계처럼: 받을 곳·생일이 비었는데 결제를 누르면 그 칸으로 내려가 칸 아래에 빨간 글로 알린다.
+  const [fieldErr, setFieldErr] = useState<{ email?: string; birth?: string }>({});
+  // 값에 들어간 쿠폰 종류 — 결제 바 할인 줄 글(천기문: 결제 쿠폰은 「…쿠폰 적용」 줄, 재방문 선물은 맨 위 띠만).
+  const [couponKind, setCouponKind] = useState<GradeCouponKind | null>(null);
 
   const refresh = useCallback(async (resultId: string, input?: GradeResultInput) => {
-    const token = readGradeCoupon()?.token;
+    const coupon = readGradeCoupon();
+    const token = coupon?.token;
     const response = await fetch("/api/saju-grade", {
       method: "POST", cache: "no-store",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${resultId}` },
@@ -125,8 +131,28 @@ export function SajuGradePay({ emailReady = false }: { emailReady?: boolean } = 
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || "결제 정보를 불러오지 못했어요.");
     setSnapshot(data as Snapshot);
+    setCouponKind(coupon?.kind ?? (coupon ? "landing" : null));
     return data as Snapshot;
   }, []);
+
+  // 숨은 쿠폰 ① — 무료 결과를 본 손님이 결제 단계에서 머뭇거리면 15,000원 쿠폰(천기문 exp_pay_exit_return 그대로, W23g).
+  // 값은 쿠폰을 넣은 뒤 서버(status)가 서명 토큰으로 다시 정한다.
+  const exit = usePayExitCoupon({
+    enabled: SAJU_GRADE_HIDDEN_COUPONS && ready && !!id && !direct,
+    reprice: async () => {
+      try { await refresh(id, savedInput(id, saved)); return true; } catch { return false; }
+    },
+  });
+  const { markAction } = exit;
+  // 토스 결제수단 칸(iframe)을 누르면 「결제수단을 건드림」으로 본다(천기문 pay_method).
+  useEffect(() => {
+    const onBlur = () => window.setTimeout(() => {
+      const el = document.activeElement;
+      if (el?.tagName === "IFRAME" && el.closest("#saju-grade-pay-methods")) markAction("pay_method");
+    }, 0);
+    window.addEventListener("blur", onBlur);
+    return () => window.removeEventListener("blur", onBlur);
+  }, [markAction]);
 
   useEffect(() => {
     if (gradeSharedFlowEnabled() && new URLSearchParams(window.location.search).get("direct") === "1") {
@@ -206,7 +232,8 @@ export function SajuGradePay({ emailReady = false }: { emailReady?: boolean } = 
 
   async function payNow() {
     if (busy || !id) return;
-    setBusy(true); setError("");
+    markAction("pay_button");
+    setBusy(true); setError(""); setFieldErr({});
     track("grade_checkout", { slug: "saju-grade" });
     track("pay_view", { slug: "saju-grade", via: "pay-page" });
     try {
@@ -252,15 +279,15 @@ export function SajuGradePay({ emailReady = false }: { emailReady?: boolean } = 
     const input = direct ? directInput(saved) : savedInput(id, saved);
     if (!input) {
       if (!direct) throw new Error("먼저 사주 등급 무료 풀이를 본 뒤 결제해 주세요.");
-      birthRef.current?.focus();
+      setFieldErr({ birth: "생년월일과 성별을 적어 주세요." });
       birthRef.current?.scrollIntoView({ block: "center", behavior: "smooth" });
-      throw new Error("생년월일과 성별을 적어 주세요.");
+      return;
     }
     const mail = email.trim();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)) {
-      emailRef.current?.focus();
+      setFieldErr({ email: "결과 링크를 받을 이메일을 적어 주세요." });
       emailRef.current?.scrollIntoView({ block: "center", behavior: "smooth" });
-      throw new Error("결과 링크를 받을 이메일을 적어 주세요.");
+      return;
     }
     if (!snapshot?.liveReady || snapshot.mode === "manual") throw new Error("카드결제 준비 중이에요. 잠시 후 다시 시도해 주세요.");
     const response = await fetch("/api/saju-grade/order", {
@@ -302,8 +329,8 @@ export function SajuGradePay({ emailReady = false }: { emailReady?: boolean } = 
 
   return (
     <div className={styles.page} data-grade-pay="v11.2">
-      {error && <p role="alert" className={styles.error}>{error}</p>}
-
+      {/* 숨은 쿠폰 ② — 다시 온 손님 선물이 살아 있으면 맨 위 붉은 띠(천기문 결제 단계 그대로). */}
+      <SajuGradeRevisitGift surface="pay" />
       {/* Screen 1 — 항목별 구성표 */}
       <section className={styles.card} aria-labelledby="pay-s1">
         <h1 id="pay-s1" className={`font-myeongjo ${styles.heroTitle}`}>무료는 여기까지,<br />사주 등급은 여기부터</h1>
@@ -340,7 +367,6 @@ export function SajuGradePay({ emailReady = false }: { emailReady?: boolean } = 
         </table>
         <p className={styles.tableNote}>{tocHeadline} · 한 번 결제로 평생 다시 열어 봐요</p>
       </section>
-      <PayBar price={price} busy={busy} onPay={() => void payNow()} />
 
       {/* Screen 2 — 실시간 열람 + 환불 안내 */}
       <section className={styles.liveRow} aria-label="지금 보는 사람">
@@ -367,7 +393,6 @@ export function SajuGradePay({ emailReady = false }: { emailReady?: boolean } = 
           </li>
         </ol>
       </section>
-      <PayBar price={price} busy={busy} onPay={() => void payNow()} />
 
       {/* Screen 3 — 후기 캐러셀 + 분석 정보 + 결과 받을 휴대번호 */}
       <section className={styles.card} aria-label="이용 후기">
@@ -378,13 +403,13 @@ export function SajuGradePay({ emailReady = false }: { emailReady?: boolean } = 
               <span className={styles.reviewVia}>네이버페이 결제</span>
             </div>
             <blockquote className={styles.reviewQuote}>
-              모진 세월 버티느라 가슴에 맺힌 게 많았는데...{' '}
-              <mark>누가 내 속을 대신 풀어 준 것 같아</mark> 후련했어요. 큰 위로 받았습니다.
+              애들 키우면서 진 빚은 지금도 남편만 알아요. 그런데{' '}
+              <mark>돈이 새던 해가 그 해 그대로 찍혀 있어서</mark> 한참을 멈춰 있었어요. 이제 갚는 순서부터 정했습니다.
             </blockquote>
             <p className={styles.reviewWho}>정OO · 50대</p>
           </>
         ) : (
-          // 2~30번째 = 무료 웹툰 이용 후기(피그마 09_이용후기 정본) 1~29번 그대로
+          // 2~30번째 = 이용 후기 1~29번(SajuGradeWebtoonReviews.ts) — 긴 글은 pay 줄(두세 줄)로 보여 준다(천기문 결제 단계 후기 길이)
           <ReviewSlide review={SAJU_GRADE_WEBTOON_REVIEWS[reviewAt - 1]} />
         )}
         <div className={styles.carousel} aria-label={`후기 ${reviewAt + 1} / ${REVIEW_COUNT}`}>
@@ -411,8 +436,10 @@ export function SajuGradePay({ emailReady = false }: { emailReady?: boolean } = 
             ))}
           </div>
           <div style={{ display: "flex", gap: 8 }}>
-            <input ref={birthRef} className={styles.phoneInput} style={{ flex: 1 }} inputMode="numeric" placeholder="생년월일 8자리 (예: 19900315)" aria-label="생년월일"
+            <input ref={birthRef} className={`${styles.phoneInput} ${fieldErr.birth ? styles.inputErr : ""}`} style={{ flex: 1 }} inputMode="numeric" placeholder="생년월일 8자리 (예: 19900315)" aria-label="생년월일"
+              aria-invalid={!!fieldErr.birth} aria-describedby={fieldErr.birth ? "pay-birth-err" : undefined}
               value={fmtBirth(birthRaw)} onChange={e => {
+                if (fieldErr.birth) setFieldErr({});
                 const digits = e.target.value.replace(/\D/g, "").slice(0, 8);
                 setBirthRaw(digits);
                 setSaved(cur => ({ ...(cur ?? { birthDate: "" }), birthDate: birthFromDigits(digits) }));
@@ -432,12 +459,13 @@ export function SajuGradePay({ emailReady = false }: { emailReady?: boolean } = 
             </label>
           </div>
         </div>
+        {fieldErr.birth && <p id="pay-birth-err" className={styles.fieldErr} data-field-err>{fieldErr.birth}</p>}
       </section>
       ) : (
       <section className={styles.card} aria-labelledby="pay-info">
         <div className={styles.infoHead}>
           <h2 id="pay-info" className={`font-myeongjo ${styles.sectionTitleLeft}`}>분석 정보</h2>
-          <Link href="/products/saju-grade" className={styles.editPill}>✎ 수정</Link>
+          <Link href="/products/saju-grade" className={styles.editPill} onClick={() => markAction("saju_info")}>✎ 수정</Link>
         </div>
         <dl className={styles.infoList}>
           <div><dt>이름</dt><dd>{displayName || "-"}</dd></div>
@@ -459,12 +487,15 @@ export function SajuGradePay({ emailReady = false }: { emailReady?: boolean } = 
             ? "결제 직후 결과가 바로 열리고, 같은 결과 링크를 이 이메일로도 보내드려요"
             : "결제 직후 결과가 바로 열려요. 결과 주소 복사 버튼으로 언제든 다시 열 수 있어요"}
         </p>
-        <input ref={emailRef} className={styles.phoneInput} type="email" inputMode="email" autoComplete="email" placeholder="you@example.com"
-          aria-label="결과를 받을 이메일" value={email} onChange={e => {
+        <input ref={emailRef} className={`${styles.phoneInput} ${fieldErr.email ? styles.inputErr : ""}`} type="email" inputMode="email" autoComplete="email" placeholder="you@example.com"
+          aria-label="결과를 받을 이메일" aria-invalid={!!fieldErr.email} aria-describedby={fieldErr.email ? "pay-email-err" : undefined} value={email} onChange={e => {
+            if (fieldErr.email) setFieldErr({});
+            markAction("phone");
             const value = e.target.value.slice(0, 200);
             setEmail(value);
             try { localStorage.setItem("saju-grade-pay-email", value); } catch { /* noop */ }
           }} />
+        {fieldErr.email && <p id="pay-email-err" className={styles.fieldErr} data-field-err>{fieldErr.email}</p>}
       </section>
       ) : (
       <section className={styles.card} aria-labelledby="pay-phone">
@@ -472,6 +503,7 @@ export function SajuGradePay({ emailReady = false }: { emailReady?: boolean } = 
         <p className={styles.phoneLead}>평생 언제든 다시 열어 볼 주소를 보내 드려요</p>
         <input className={styles.phoneInput} type="tel" inputMode="numeric" placeholder="010-0000-0000" aria-label="풀이 링크 받을 번호"
           value={phone} onChange={e => {
+            markAction("phone");
             const digits = e.target.value.replace(/\D/g, "").slice(0, 11);
             const fmt = digits.length <= 3 ? digits : digits.length <= 7 ? `${digits.slice(0, 3)}-${digits.slice(3)}` : `${digits.slice(0, 3)}-${digits.slice(3, 7)}-${digits.slice(7)}`;
             setPhone(fmt);
@@ -479,7 +511,6 @@ export function SajuGradePay({ emailReady = false }: { emailReady?: boolean } = 
           }} />
       </section>
       )}
-      <PayBar price={price} busy={busy} onPay={() => void payNow()} />
 
       {/* Screen 4 — 결제수단 */}
       <section className={styles.card} aria-labelledby="pay-s4">
@@ -488,7 +519,7 @@ export function SajuGradePay({ emailReady = false }: { emailReady?: boolean } = 
         <div className={styles.methodGrid} role="group" aria-label="결제 방법 선택">
           {PAY_METHODS.map(m => (
             <button key={m.id} type="button" className={`${styles.methodBtn} ${styles[`method_${m.id}`]} ${method === m.id ? styles.methodOn : ""}`}
-              aria-pressed={method === m.id} onClick={() => setMethod(m.id)}>
+              aria-pressed={method === m.id} onClick={() => { markAction("pay_method"); setMethod(m.id); }}>
               {"badge" in m && <span className={styles.methodBadge}>{m.badge}</span>}
               {m.id === "tosspay" ? <span className={styles.tossWord}>toss <b>pay</b></span> : m.id === "kakaopay" ? <span className={styles.kakaoWord}>pay</span> : m.label}
             </button>
@@ -503,14 +534,13 @@ export function SajuGradePay({ emailReady = false }: { emailReady?: boolean } = 
         )}
       </section>
 
-      <section className={styles.card} aria-label="주문 금액">
-        <h2 className={styles.summaryTitle}>사주 등급 전체 풀이</h2>
-        <p className={styles.summarySub}>{tocHeadline}</p>
-        {/* 쿠폰 화면이 꺼지면(천기문 v9) 할인이 없는 손님에겐 「정상가」 줄을 안 그린다. 이미 받은 쿠폰 토큰이면 그대로 보인다. */}
-        {(SAJU_GRADE_COUPON_UI || listPrice > price) && <div className={styles.summaryRow}><span>정상가</span><span className={styles.summaryRegular}>{won(listPrice)}</span></div>}
-        <div className={styles.summaryRow}><span>결제 금액</span><strong className={styles.summaryPrice}>{won(price)}</strong></div>
-      </section>
-      <PayBar price={price} busy={busy} onPay={() => void payNow()} />
+      {/* 천기문 v9 결제 단계 그대로: 결제 버튼은 화면 맨 아래에 붙은 하나뿐(본문 안 버튼·요약 칸 없음). 쿠폰을 쓴 손님만 버튼 위에 할인 줄. */}
+      <PayBar price={price} listPrice={listPrice} couponKind={couponKind} busy={busy} error={error} onPay={() => void payNow()}
+        pill={exit.phase === "mini" && exit.coupon ? <PayExitPill coupon={exit.coupon} onOpen={exit.open} /> : null} />
+      {exit.phase === "sheet" && exit.coupon && (
+        <PayExitSheet coupon={exit.coupon} applying={exit.applying} onClose={exit.close}
+          onApply={() => void exit.apply().then(ok => { if (!ok) setError("쿠폰을 넣지 못했어요. 원래 값으로는 그대로 결제할 수 있어요."); })} />
+      )}
     </div>
   );
 }
@@ -526,17 +556,27 @@ function ReviewSlide({ review }: { review: (typeof SAJU_GRADE_WEBTOON_REVIEWS)[n
         <span className={styles.reviewStars} aria-label={`별점 5점 만점에 ${review.rating}점`}>{stars}</span>
         <span className={styles.reviewVia}>{review.ilju} · {review.time}</span>
       </div>
-      <blockquote className={styles.reviewQuote}>{review.text}</blockquote>
+      <blockquote className={styles.reviewQuote}>{review.pay ?? review.text}</blockquote>
       <p className={styles.reviewWho}>{review.email}</p>
     </>
   );
 }
 
-function PayBar({ price, busy, onPay }: { price: number; busy: boolean; onPay: () => void }) {
+function PayBar({ price, listPrice, couponKind, busy, error, onPay, pill }: {
+  price: number; listPrice: number; couponKind: GradeCouponKind | null; busy: boolean; error: string; onPay: () => void; pill?: ReactNode;
+}) {
   return (
-    <div className={styles.payBar}>
+    <div className={styles.payBar} data-grade-paybar>
+      {pill}
+      {listPrice > price && couponKind !== "revisit" && (
+        <div role="status" className={styles.couponRow} data-grade-coupon-row>
+          <span>{couponKind === "exit" ? "연말 감사 쿠폰 사용 중" : "쿠폰 사용 중"}</span>
+          <span><s className={styles.couponWas}>{won(listPrice)}</s> <b className={styles.couponOff}>−{won(listPrice - price)}</b></span>
+        </div>
+      )}
+      {error && <p role="alert" className={styles.payErr}>{error}</p>}
       <button type="button" className={styles.payBtn} disabled={busy} onClick={onPay} data-grade-pay-btn>
-        {busy ? "결제를 준비하고 있어요…" : `${won(price)} 결제하기`}
+        {busy ? "처리 중..." : `${won(price)} 결제하기`}
       </button>
       <p className={styles.terms}>
         결제 진행 시 <Link href="/legal/privacy" className={styles.termsLink}>개인정보 처리방침</Link> 및 결제 필수 약관에 동의합니다.<br />

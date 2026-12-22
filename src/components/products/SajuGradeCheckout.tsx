@@ -7,7 +7,7 @@ import type { GradeResultInput } from "@/lib/saju-grade/schema";
 import type { SajuGrade } from "@/lib/saju/grade";
 import { businessInfo } from "@/config/site";
 import {
-  SAJU_GRADE_COUPON_PRICE, SAJU_GRADE_PRICE, GRADE_CHAPTERS,
+  SAJU_GRADE_PRICE, GRADE_CHAPTERS,
 } from "@/config/saju-grade-checkout";
 import { readGradeCoupon, useGradeCoupon } from "@/lib/saju-grade/coupon-client";
 import type { GradeOrder } from "@/lib/saju-grade/store";
@@ -315,7 +315,7 @@ export function SajuGradeCheckout({ remote = false }: { remote?: boolean }) {
   const paid = order?.status === "paid";
   const reported = order?.status === "deposit_reported";
   const live = snapshot?.mode === "live";
-  const price = snapshot?.price ?? (coupon ? SAJU_GRADE_COUPON_PRICE : SAJU_GRADE_PRICE);
+  const price = snapshot?.price ?? (coupon ? coupon.amount : SAJU_GRADE_PRICE);
   const listPrice = snapshot?.listPrice ?? SAJU_GRADE_PRICE;
   const couponApplied = snapshot?.couponApplied ?? !!coupon;
   const ready = live
@@ -405,7 +405,7 @@ export function SajuGradeCheckout({ remote = false }: { remote?: boolean }) {
           <p>다섯 장 모두 결제 뒤 입력하는 생년월일시로 계산한 원국을 바탕으로 씁니다.</p>
         </section>
         <section className={styles.card}><h2>가격과 제공 방식</h2>
-          {couponApplied && <p className={styles.couponLine} data-grade-coupon-line><span>10,000원 쿠폰 적용</span><del>{won(listPrice)}</del><strong>{won(price)}</strong></p>}
+          {couponApplied && <p className={styles.couponLine} data-grade-coupon-line><span>{won(listPrice - price)} 쿠폰 사용 중</span><del>{won(listPrice)}</del><strong>{won(price)}</strong></p>}
           <div className={styles.price}>{won(price)}</div><p>부가세 포함 · 1회 구매 · 정기 결제 없음<br />{live ? "카드 승인 후 결과지 다섯 장을 바로 엽니다." : "결제 확인 후 결과지 다섯 장을 엽니다."}</p>
           <label className={styles.label} htmlFor="grade-depositor">{live ? "주문자명" : "입금자명"} <span className={styles.optional}>(선택)</span><input className={styles.input} id="grade-depositor" autoComplete="name" maxLength={60} placeholder="비워도 됩니다" value={depositor} onChange={e => { setDepositor(e.target.value); depositorRef.current = e.target.value; }} /></label>
           <label className={styles.consent}><input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} /><span>상품 내용, {live ? "카드결제" : "무통장 입금"} 방식, <Link href="/legal/refund-policy" className="underline" target="_blank">환불정책</Link>을 확인했으며, 결제 확인 후 콘텐츠 제공에 동의합니다.</span></label>
@@ -427,7 +427,7 @@ export function SajuGradeCheckout({ remote = false }: { remote?: boolean }) {
           </tbody></table>
         </section>
         <section className={styles.card}><h2>가격과 제공 방식</h2>
-          {couponApplied && <p className={styles.couponLine} data-grade-coupon-line><span>10,000원 쿠폰 적용</span><del>{won(listPrice)}</del><strong>{won(price)}</strong></p>}
+          {couponApplied && <p className={styles.couponLine} data-grade-coupon-line><span>{won(listPrice - price)} 쿠폰 사용 중</span><del>{won(listPrice)}</del><strong>{won(price)}</strong></p>}
           <div className={styles.price}>{won(price)}</div><p>부가세 포함 · 1회 구매 · 정기 결제 없음<br />{live ? "카드 승인 후 현재 결과의 다섯 장을 바로 열람합니다." : "결제 확인 후 현재 결과의 다섯 장을 열람합니다."}</p>
           <label className={styles.label} htmlFor="grade-depositor">{live ? "주문자명" : "입금자명"}<input className={styles.input} id="grade-depositor" autoComplete="name" maxLength={60} value={depositor} onChange={e => { setDepositor(e.target.value); depositorRef.current = e.target.value; }} /></label>
           <label className={styles.consent}><input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} /><span>상품 내용, {live ? "카드결제" : "무통장 입금"} 방식, <Link href="/legal/refund-policy" className="underline" target="_blank">환불정책</Link>을 확인했으며, 결제 확인 후 콘텐츠 제공에 동의합니다.</span></label>

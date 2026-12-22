@@ -3,7 +3,7 @@ import { nanoid } from "nanoid";
 import { z } from "zod";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { capturePurchaseContext } from "@/lib/purchase-tracking";
-import { gradePriceFor } from "@/lib/saju-grade/coupon";
+import { gradeCouponTokenField, gradePriceFor } from "@/lib/saju-grade/coupon";
 import { resultInput } from "@/lib/saju-grade/schema";
 import { GRADE_PAID_SLUG, gradeSharedFlowEnabled } from "@/lib/saju-grade/shared-flow";
 
@@ -24,7 +24,8 @@ const birthInput = resultInput.pick({ name: true, birthDate: true, birthTime: tr
 const body = z.object({
   input: birthInput,
   email: z.string().trim().email().max(200),
-  couponToken: z.string().max(600).optional(),
+  // 토큰 하나 또는 여러 개 — 서버가 서명·종류·만료를 보고 할인이 가장 큰 하나로 값을 정한다.
+  couponToken: gradeCouponTokenField,
 });
 
 const noStore = { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" };
@@ -47,7 +48,7 @@ export async function POST(request: NextRequest) {
   if (!parsed.success) return reply({ error: "입력 정보를 확인해 주세요." }, 400);
   const { input, email, couponToken } = parsed.data;
 
-  // 금액은 서버에서만 — 쿠폰 토큰이 유효하면 24,900, 아니면 34,900(기존 /api/saju-grade 와 같은 함수).
+  // 금액은 서버에서만 — 유효한 쿠폰 토큰이면 그 종류의 값(19,900·24,900), 아니면 34,900(기존 /api/saju-grade 와 같은 함수).
   const price = gradePriceFor(couponToken);
   if (!price.ok) return reply({ error: price.error, code: "COUPON_INVALID" }, 403);
 
