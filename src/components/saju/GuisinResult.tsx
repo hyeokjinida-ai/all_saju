@@ -14,7 +14,7 @@ import { splitChapters, isPendingChapter } from "@/lib/saju/chapters";
 import { GUISIN_CHAPTERS, splitGuisinChapterPages, type GuisinReading } from "@/lib/saju/guisin";
 import {
   GUISIN_ASK, GUISIN_COPY, GUISIN_GATE, GUISIN_NEXT, GUISIN_PHOTO_CHAPTERS, GUISIN_PORTRAIT, GUISIN_SCENES,
-  GUISIN_STAR_CHAPTERS, GUISIN_SYS, guisinBusyLines, guisinGo, parseGuisinChapter, type GuisinChapterParts,
+  GUISIN_STAR_CHAPTERS, GUISIN_SYS, guisinBusyLines, guisinGhostLabel, guisinGo, parseGuisinChapter, type GuisinChapterParts,
 } from "@/lib/saju/guisin-paid";
 import type { ResultView } from "@/lib/saju/result-view";
 import type { ChartRow } from "@/lib/saju/teaser";
@@ -47,6 +47,7 @@ const CSS = `
 .gm .g-pin h2{color:#c9473a;font-family:Gulim,'굴림',Dotum,sans-serif;font-size:14px;font-weight:700;margin:0 0 2px}
 .gm .g-pin ol{list-style:none;margin:0;padding:0}
 .gm .g-pin li{margin:2px 0}
+.gm .g-pin .g-ghost{color:#c9473a;font-weight:700;margin:0 0 4px}
 .gm a.g-go{color:#b89a5a;text-decoration:none;white-space:nowrap}
 .gm .g-photo{display:block;margin:2px 0 10px 8px;width:150px;height:112px;object-fit:cover;filter:grayscale(1) contrast(1.08) brightness(.8);border:1px solid #2e2e2e}
 .gm details.g-more>summary{list-style:none;cursor:pointer;color:#8b8b8b;font-size:11.5px;margin:2px 0 6px 8px;display:inline-block;border-bottom:1px solid #444}
@@ -203,6 +204,8 @@ export function GuisinResult({ view, markdown, reading, name, chartRows = [], re
   const { chapters } = splitChapters(markdown);
   const parsed = chapters.map((c) => (isPendingChapter(c.body) ? null : parseGuisinChapter(c.body)));
   const busy = guisinBusyLines(parsed.map((p) => p?.head ?? null));
+  // W24: 1편 결론에 사전 귀신 이름이 있으면 핀 맨 위에 「▶ {이름} : {버릇}」(옛 결과지는 줄 없음)
+  const named = guisinGhostLabel(parsed[0]?.head?.conclusion, reading?.ghost?.id);
   const title = markdown.match(/^##[ \t]+(.+)$/m)?.[1]?.trim() || "귀신사주 풀이";
   const guestName = name || reading?.name || null;
   const guest = guestName ?? "손님";
@@ -268,6 +271,7 @@ export function GuisinResult({ view, markdown, reading, name, chartRows = [], re
 
         {busy.length > 0 && <section className="g-pin g-my" aria-label={GUISIN_COPY.busyTitle} data-guisin-busy>
           <h2>{GUISIN_COPY.busyTitle}</h2>
+          {named && <p className="g-ghost" data-guisin-ghost>▶ {named.name} : {named.habit}</p>}
           <ol>{busy.map((line, i) => <li key={i}>{["一", "二", "三"][i]}. {line.text} <a className="g-go" href={`#guisin-ch-${line.no}`}>→ {line.no}편</a></li>)}</ol>
         </section>}
 

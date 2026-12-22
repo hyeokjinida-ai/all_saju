@@ -36,6 +36,7 @@ import { WealthPreviewPay } from "@/components/products/WealthPreviewPay";
 import gradeStyles from "@/components/products/SajuGrade.module.css";
 import { GuisinSajuTeaser } from "@/components/products/GuisinSajuTeaser";
 import type { GuisinReading } from "@/lib/saju/guisin";
+import type { GuisinGv } from "@/lib/saju/guisin-ab";
 import guisinStyles from "@/components/products/GuisinSaju.module.css";
 import type { PartnerFace } from "@/lib/saju/partner-face";
 import type { ResultView } from "@/lib/saju/result-view";
@@ -523,6 +524,8 @@ export function SajuWizard({
   const [grade, setGrade] = useState<SajuGrade | null>(null);
   // 귀신사주 — 무료 「魂 니 넋에 박힌 결」 풀이(/api/saju/chart 가 manseyeok 으로 조립해 내려준다)
   const [guisin, setGuisin] = useState<GuisinReading | null>(null);
+  // 무료 결과 끝 A/B 판(W24) — 서버가 결과 열쇠로 정해 준다. ?gv= 덮어쓰기는 화면(GuisinSajuTeaser)이 읽는다.
+  const [guisinGv, setGuisinGv] = useState<GuisinGv | null>(null);
   const [pillars, setPillars] = useState<Pillar[] | null>(null);
   const [tokens, setTokens] = useState<Record<string, string>>({}); // 웹툰 말풍선에 꽂을 손님 값
   const [teaserLoading, setTeaserLoading] = useState(false);
@@ -744,6 +747,7 @@ export function SajuWizard({
       if (json?.ok && json.tokens) setTokens(json.tokens as Record<string, string>);
       if (productSlug === "saju-grade" && json?.ok && json.grade) setGrade(json.grade as SajuGrade);
       if (productSlug === "guisin-saju" && json?.ok && json.guisin) setGuisin(json.guisin as GuisinReading);
+      if (productSlug === "guisin-saju" && json?.ok) setGuisinGv(json.guisinGv === "b" ? "b" : json.guisinGv === "a" ? "a" : null);
       if (json?.ok && json.personal) setPersonalData(json.personal as SangunPersonalData);
       if (json?.ok && json.teaser) {
         outcome = "ok";
@@ -1224,7 +1228,7 @@ export function SajuWizard({
     const valid = isValidBirth(birthRaw) && !!form.birthDate && !!form.gender && !!form.calendar && !!form.relationship;
     const GUISIN_REL = ["솔로", "연애 중", "기혼", "돌싱"] as const;
     return <div className={`world-sangun ${resultReady || demo ? guisinStyles.resultRoot : guisinStyles.formRoot}`}>
-      {resultReady ? <GuisinSajuTeaser reading={guisin} loading={false} name={form.name.trim()}
+      {resultReady ? <GuisinSajuTeaser reading={guisin} loading={false} name={form.name.trim()} gv={guisinGv}
         price={price} compareAtPrice={compareAtPrice}
         onBuyClick={openPaySheet} payInView={payActionInView} pillars={pillars} />
       : demo ? <p role="status" className={guisinStyles.demoLoading}>할매가 사주를 꺼내 보고 있습니더…</p>

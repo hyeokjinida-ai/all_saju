@@ -7,6 +7,8 @@ import { PillarChart } from "@/components/saju/PillarChart";
 import type { ResultView } from "@/lib/saju/result-view";
 import type { ChartRow } from "@/lib/saju/teaser";
 import type { GuisinReading } from "@/lib/saju/guisin";
+import { finalGuisinGv, readGuisinGvOverride, type GuisinGv } from "@/lib/saju/guisin-ab";
+import { trackGuisinGhostPay, trackGuisinGhostView, type GuisinGvContext } from "@/lib/guisin-track";
 import { formatKRW } from "@/lib/utils";
 import styles from "./GuisinSaju.module.css";
 
@@ -114,6 +116,36 @@ function EmphasisText({ text }: { text: string }) {
   );
 }
 
+/**
+ * 무료 결과 끝 귀신 칸 — A(원조식): 「그 정체가 뭐냐면—」 + 손님 귀신 그림을 어둡게 깔고 가운데 큰 「?」.
+ * 이름·한 줄·버릇은 하나도 안 보인다(그림 alt 에도 안 넣는다). 그림이 없으면 예전 그림 한 장으로 내려앉는다.
+ * B(천기문식 장면 넷)는 2차에서 GhostRevealB 로 이 자리에 끼운다(lib/saju/guisin-ab.ts GUISIN_GV_READY).
+ */
+function GhostRevealA({ image }: { image: string | null }) {
+  return (
+    <>
+      <p className={styles.revealEyebrow}>— 할매가 본 그놈 —</p>
+      <h2 id="guisin-reveal" className={styles.revealTitle}>그 정체가 뭐냐면—</h2>
+      <figure className={styles.revealFigure}>
+        <div className={`${styles.revealFrame} ${styles.ghostFrame}`} data-guisin-ghost-frame>
+          <Image
+            src={image ?? "/products/guisin-saju/guisin_reveal.webp"}
+            alt="할매 눈에 걸린 그놈 — 정체는 아직 가려 뒀다"
+            fill
+            sizes="(max-width: 560px) 78vw, 312px"
+            className={`${styles.revealImg} ${styles.ghostDim}`}
+          />
+          <span className={styles.ghostShade} aria-hidden="true" />
+          <span className={styles.ghostQ} aria-hidden="true">?</span>
+        </div>
+        <figcaption className={styles.revealCaption}>
+          니 기운을 막고 선 그놈이다. 이름을 알면 쫓을 것도, 무서울 것도 없제.
+        </figcaption>
+      </figure>
+    </>
+  );
+}
+
 export function GuisinSajuTeaser({
   reading,
   loading,
@@ -124,6 +156,7 @@ export function GuisinSajuTeaser({
   payInView,
   pillars,
   chartRows = [],
+  gv = null,
 }: {
   reading: GuisinReading | null;
   loading: boolean;
@@ -134,8 +167,33 @@ export function GuisinSajuTeaser({
   payInView: boolean;
   pillars?: ResultView["pillars"] | null;
   chartRows?: ChartRow[];
+  /** 서버가 결과 열쇠로 정한 판(W24). ?gv= 덮어쓰기는 여기서 읽는다. */
+  gv?: GuisinGv | null;
 }) {
   const [mounted, setMounted] = useState(false);
+  const [override] = useState<GuisinGv | null>(() => (typeof window === "undefined" ? null : readGuisinGvOverride(window.location.search)));
+  const board = finalGuisinGv(gv, override);
+  const ghostId = reading?.ghost?.id ?? "none";
+  const abCtx: GuisinGvContext = { gv: board.gv, ghost: ghostId, forced: board.forced };
+  const ghostRef = useRef<HTMLElement>(null);
+  const ghostSeen = useRef(false);
+  useEffect(() => {
+    const el = ghostRef.current;
+    if (!el || ghostSeen.current) return;
+    const io = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting || ghostSeen.current) return;
+      ghostSeen.current = true;
+      trackGuisinGhostView({ gv: board.gv, ghost: ghostId, forced: board.forced });
+      io.disconnect();
+    }, { threshold: 0.35 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [loading, reading, board.gv, board.forced, ghostId]);
+  /** 결제로 가는 단추 — 어느 자리에서 눌렀는지 판 값과 같이 남긴다 */
+  const buy = (at: string, via: "button" | "mosaic" = "button") => () => {
+    trackGuisinGhostPay(abCtx, via, at);
+    onBuyClick?.();
+  };
   const [barH, setBarH] = useState(0);
   const [showBar, setShowBar] = useState(false);
   const articleRef = useRef<HTMLElement>(null);
@@ -217,24 +275,9 @@ export function GuisinSajuTeaser({
         <p className={styles.spiritArrow} aria-hidden="true">↓</p>
       </section>
 
-      <section className={styles.revealSection} aria-labelledby="guisin-reveal">
-        <p className={styles.revealEyebrow}>— 할매가 본 그놈 —</p>
-        <h2 id="guisin-reveal" className={styles.revealTitle}>니 어깨 뒤에<br />붙어 있는 것</h2>
-        <figure className={styles.revealFigure}>
-          <div className={styles.revealFrame}>
-            <Image
-              src="/products/guisin-saju/guisin_reveal.webp"
-              alt="오래된 한지에 먹과 주사로 그린 민화풍 그림 — 한 사람의 어깨 뒤에 웅크린 검은 기운의 형상"
-              width={1122}
-              height={1402}
-              sizes="(max-width: 560px) 78vw, 440px"
-              className={styles.revealImg}
-            />
-          </div>
-          <figcaption className={styles.revealCaption}>
-            니 기운을 막고 선 그놈이다. 이름을 알면 쫓을 것도, 무서울 것도 없제.
-          </figcaption>
-        </figure>
+      <section ref={ghostRef} className={styles.revealSection} aria-labelledby="guisin-reveal" data-guisin-ghost-slot data-gv={board.gv}>
+        {/* 2차: board.gv === "b" 이면 여기에 <GhostRevealB …/>(천기문식 장면 넷). 지금은 GUISIN_GV_READY 가 A뿐이다. */}
+        <GhostRevealA image={reading.ghost?.image ?? null} />
       </section>
 
       <section className={styles.lockSection} aria-labelledby="guisin-locks">
@@ -315,7 +358,7 @@ export function GuisinSajuTeaser({
           귀신사주 풀이 · <strong>열 편 쉰 두 장</strong><br />
           {person ? `${person}님, ` : ""}여기서 멈추지 말고 이어서 볼까요?
         </p>
-        <button type="button" onClick={onBuyClick} className={styles.cta} data-guisin-buy data-pay-visible={payInView}>
+        <button type="button" onClick={buy("offer")} className={styles.cta} data-guisin-buy data-pay-visible={payInView}>
           이어서 보기 · {formatKRW(price)} <span aria-hidden="true">→</span>
         </button>
         <p className={styles.offerNote}>
@@ -383,7 +426,7 @@ export function GuisinSajuTeaser({
           {person ? `${person}님, ` : ""}할매가 적어 둔 열 편 쉰 두 장<br />
           <strong>이어서 보기</strong>를 누르면 결제 화면이 열립니다.
         </p>
-        <button type="button" onClick={onBuyClick} className={styles.cta} data-guisin-buy>
+        <button type="button" onClick={buy("offer2")} className={styles.cta} data-guisin-buy>
           이어서 보기 · {formatKRW(price)} <span aria-hidden="true">→</span>
         </button>
         <p className={styles.offerNote}>※ 무료로 보신 ‘니 넋에 박힌 결’까지는 여기서 끝입니다.</p>
@@ -407,7 +450,7 @@ export function GuisinSajuTeaser({
                 <strong>{formatKRW(price)}</strong>
                 {discount > 0 && <em>{discount}%↓ · 귀신사주 풀이</em>}
               </div>
-              <button type="button" onClick={onBuyClick} className={styles.stickyBtn}>
+              <button type="button" onClick={buy("sticky")} className={styles.stickyBtn}>
                 이어서 보기 <span aria-hidden="true">→</span>
               </button>
             </div>

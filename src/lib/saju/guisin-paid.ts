@@ -11,6 +11,7 @@
 // 검사기(guisin-check.ts)가 이 파일의 고정 문구에도 표준어 끝맺음과 글말 「~다.」 검사를 건다.
 
 import { GUISIN_CHAPTERS } from "./guisin";
+import { GUISIN_GHOST_LIST, GUISIN_GHOSTS, type GhostId } from "./guisin-ghosts";
 
 /** 화면 고정 문구 — 딱지·버튼·제목. 표준어(~요·~니다)도, 글말 「~다.」도 안 된다. */
 export const GUISIN_COPY = {
@@ -227,6 +228,18 @@ export const GUISIN_HP = {
   chartOpen: "사주표 열어 보기 ▽",
   footer: "이 페이지는 800×600에 맞춰져 있습니다 · 무단 복제 금지",
 } as const;
+
+/** W24 귀신 열두 종 — 1편 결론에 사전 귀신 이름이 들어 있으면 「▶ {이름} : {버릇}」 줄로 쓴다.
+ *  명식으로 고른 귀신(knownId)이 결론에 있으면 그것, 없으면 결론에 든 이름을 사전에서 찾는다.
+ *  사전 이전에 생성된 옛 결과지(이름이 없는 결론)는 null → 화면이 예전 「▶ 그놈 : …」 줄을 그대로 쓴다. */
+export function guisinGhostLabel(conclusion: string | null | undefined, knownId?: GhostId | null): { name: string; habit: string } | null {
+  const c = (conclusion ?? "").trim();
+  if (!c) return null;
+  const known = knownId ? GUISIN_GHOSTS[knownId] : null;
+  if (known && c.includes(known.name)) return { name: known.name, habit: known.habit };
+  const hit = [...GUISIN_GHOST_LIST].sort((a, b) => b.name.length - a.name.length).find((g) => c.includes(g.name));
+  return hit ? { name: hit.name, habit: hit.habit } : null;
+}
 
 /** 1편 결론 「니 사주에 붙은 놈은 끝난 걸 못 끊는 버릇이데이.」 → 「끝난 걸 못 끊는 버릇」(홈페이지 판 「▶ 그놈 :」 줄) */
 export function guisinGhostName(conclusion: string | null | undefined): string {

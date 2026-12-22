@@ -11,6 +11,8 @@
 
 import type { SajuAnalysisResponse } from "./saju-api";
 import type { ResultView, ElementKey } from "./result-view";
+import { pickGhostFromPillars, pillarsFromAnalysisGanji, SIP_PLAIN, type GhostPick } from "./guisin-ghost-rule";
+import { GUISIN_GHOSTS, type GuisinGhost, type GuisinGhostPublic } from "./guisin-ghosts";
 
 /** 명운록 고유 가상 캐릭터 — 광고·신년사주로 확장할 때도 이 값 하나만 바꾸면 된다. */
 export const GUISIN_CHARACTER = {
@@ -53,7 +55,31 @@ export type GuisinReading = {
   locks: GuisinLock[];
   chapters: GuisinChapter[];
   totalPages: number;
+  /** 손님한테 붙은 귀신(W24) — 무료 화면에 내려보내는 값만. 이름·버릇은 유료에서 GUISIN_GHOSTS 로 찾는다. */
+  ghost: GuisinGhostPublic | null;
 };
+
+/** 사주 여덟 글자로 귀신 하나 — 같은 생일이면 늘 같은 귀신(guisin-ghost-rule.ts). 명식이 없으면 null. */
+export function guisinGhostOf(analysis: SajuAnalysisResponse, gender?: "male" | "female" | null): { ghost: GuisinGhost; pick: GhostPick } | null {
+  const pillars = pillarsFromAnalysisGanji(obj(analysis as unknown).ganji);
+  const pick = pillars ? pickGhostFromPillars(pillars, gender) : null;
+  return pick ? { ghost: GUISIN_GHOSTS[pick.id], pick } : null;
+}
+
+export function guisinGhostPublic(analysis: SajuAnalysisResponse, gender?: "male" | "female" | null): GuisinGhostPublic | null {
+  const found = guisinGhostOf(analysis, gender);
+  if (!found) return null;
+  const { ghost, pick } = found;
+  return {
+    id: ghost.id,
+    image: ghost.image,
+    line: ghost.line,
+    particle: ghost.particle,
+    nameLength: ghost.name.length,
+    young: SIP_PLAIN[pick.features.youngSip],
+    near: SIP_PLAIN[pick.features.nearSip],
+  };
+}
 
 type Row = Record<string, unknown>;
 const obj = (v: unknown): Row => (v !== null && typeof v === "object" && !Array.isArray(v) ? (v as Row) : {});
@@ -258,6 +284,7 @@ export function buildGuisinReading(args: {
     locks,
     chapters: GUISIN_CHAPTERS,
     totalPages,
+    ghost: (() => { try { return guisinGhostPublic(args.analysis, args.gender); } catch { return null; } })(),
   };
 }
 

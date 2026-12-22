@@ -10,7 +10,9 @@ import { REUNION_SLUG, hasPartnerChart, parseReunionTags, partnerBirthInfo } fro
 import { publicEnv } from "@/lib/env";
 import { buildSangunPersonalPreview } from "@/lib/saju/sangun-personal-preview";
 import { buildSajuGrade, type SajuGrade } from "@/lib/saju/grade";
+import { createHash } from "node:crypto";
 import { buildGuisinReading, type GuisinReading } from "@/lib/saju/guisin";
+import { assignGuisinGv, guisinGvFromMd5Hex, guisinResultKey, type GuisinGv } from "@/lib/saju/guisin-ab";
 import { savePreviewChart } from "@/lib/saju/wealth-preview-store";
 
 // 무료 분석(⑥)용 — 명식 + 오행 + 영역별 점수까지(LLM 없이). 결제 후 상세 풀이는 별도.
@@ -179,6 +181,8 @@ export async function POST(request: NextRequest) {
     }
     // 귀신사주 — 무료 「魂 니 넋에 박힌 결」 풀이. 연애 상태는 프로필 태그([프로필] 연애 상태: …)로 받는다.
     let guisin: GuisinReading | null = null;
+    // 무료 결과 끝 A/B 판(W24) — 결과 열쇠(생일·시·성별·양음력)의 md5 로 정하고, 판 끄기 상수를 씌운다(lib/saju/guisin-ab.ts).
+    let guisinGv: GuisinGv | null = null;
     if (body.slug === "guisin-saju") {
       try {
         guisin = buildGuisinReading({ analysis, view, name: body.nickname ?? null,
@@ -187,6 +191,9 @@ export async function POST(request: NextRequest) {
       } catch {
         // 풀이 조립 실패가 기존 명식·결제 응답을 막지 않게 한다.
       }
+      const key = guisinResultKey({ birthDate: body.birthDate, birthTime: body.birthTime ?? null,
+        timeUnknown: body.timeUnknown ?? false, gender: body.gender, calendar: body.calendar });
+      guisinGv = assignGuisinGv(guisinGvFromMd5Hex(createHash("md5").update(key).digest("hex")));
     }
     if (body.slug === "saju-grade" || body.slug === "saju-grade-wealth") {
       await savePreviewChart({ input: { birthDate: body.birthDate, birthTime: body.timeUnknown ? null : body.birthTime,
@@ -194,7 +201,7 @@ export async function POST(request: NextRequest) {
     }
     return NextResponse.json({ ok: true, view, teaser, tokens, personal,
       ...(body.slug === "saju-grade" ? { grade } : {}),
-      ...(body.slug === "guisin-saju" ? { guisin } : {}) });
+      ...(body.slug === "guisin-saju" ? { guisin, guisinGv } : {}) });
   } catch (e) {
     return NextResponse.json({ ok: false, reason: "api_error", detail: e instanceof Error ? e.message : String(e) });
   }

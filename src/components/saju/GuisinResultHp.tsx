@@ -12,7 +12,7 @@ import { splitChapters, isPendingChapter } from "@/lib/saju/chapters";
 import { GUISIN_CHAPTERS, splitGuisinChapterPages, type GuisinReading } from "@/lib/saju/guisin";
 import {
   GUISIN_COPY, GUISIN_HP, GUISIN_NEXT, GUISIN_PORTRAIT, GUISIN_STAR_CHAPTERS,
-  guisinBusyLines, guisinGhostName, parseGuisinChapter, type GuisinChapterParts,
+  guisinBusyLines, guisinGhostLabel, guisinGhostName, parseGuisinChapter, type GuisinChapterParts,
 } from "@/lib/saju/guisin-paid";
 import type { ResultView } from "@/lib/saju/result-view";
 import type { ChartRow } from "@/lib/saju/teaser";
@@ -135,7 +135,10 @@ export function GuisinResultHp({ view, markdown, reading, name, chartRows = [], 
   const busy = guisinBusyLines(parsed.map((p) => p?.head ?? null));
   const title = markdown.match(/^##[ \t]+(.+)$/m)?.[1]?.trim() || "귀신사주 풀이";
   const guest = name || reading?.name || "손님";
-  const ghost = guisinGhostName(parsed[0]?.head?.conclusion);
+  const conclusion = parsed[0]?.head?.conclusion;
+  // W24: 사전 귀신 이름이 결론에 있으면 「▶ {이름} : {버릇}」, 옛 결과지는 예전 「▶ 그놈 : …」 그대로
+  const named = guisinGhostLabel(conclusion, reading?.ghost?.id);
+  const ghost = named ? `▶ ${named.name} : ${named.habit}` : (() => { const g = guisinGhostName(conclusion); return g ? `${GUISIN_HP.ghost}${g}` : ""; })();
   const birth = birthLine(reading);
   return <article className="gh" data-guisin-hp>
     <style>{CSS}</style>
@@ -152,7 +155,7 @@ export function GuisinResultHp({ view, markdown, reading, name, chartRows = [], 
         <span className="wht">{guest}</span> {GUISIN_HP.ledger}<br />
         {birth && <>{birth}<br /></>}
         <br />
-        {ghost && <><span className="red" data-guisin-ghost>{GUISIN_HP.ghost}{ghost}</span><br /><br /></>}
+        {ghost && <><span className="red" data-guisin-ghost>{ghost}</span><br /><br /></>}
         <span className="h-upd">{GUISIN_HP.updated} {updatedAt(recordedAt)}</span>
       </td>
     </tr></tbody></table>

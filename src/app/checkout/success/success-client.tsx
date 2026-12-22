@@ -6,6 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { track, trackConfirmedPurchase } from "@/lib/analytics";
+import { trackGuisinGhostPaid } from "@/lib/guisin-track";
 import { startPurchaseReceiptPolling } from "@/lib/purchase-receipt-poller";
 import type { PurchaseReceipt } from "@/lib/purchase-event";
 import { AnalyzingScreen } from "@/components/saju/AnalyzingScreen";
@@ -85,6 +86,8 @@ export function SuccessClient({
   const sendPurchase = useCallback((purchase: PurchaseReceipt | null | undefined) => {
     if (purchaseSent.current) return true;
     if (!purchase) return false;
+    // 귀신사주 무료 결과 끝 A/B(W24) — 결제 완료에 판 값을 붙여 한 번 더 남긴다(주문당 한 번).
+    if (purchase.slug === "guisin-saju") trackGuisinGhostPaid(purchase.orderId);
     purchaseSent.current = trackConfirmedPurchase(purchase);
     return purchaseSent.current;
   }, []);
