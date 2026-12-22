@@ -28,7 +28,8 @@ function HeroVideo() {
     autoPlay muted loop playsInline preload="metadata" aria-hidden="true" className={styles.heroMedia} />;
 }
 
-/** 첫 화면 — 천기문 랜딩 첫 화면 순서(한자 로고 → 한 줄 → 희소성 질문 → 상위 % → 버튼). 문구·4.2%는 원래 것 그대로. */
+/** 첫 화면 — 천기문 랜딩 첫 화면 순서(한자 로고 → 한 줄 → 희소성 질문 → 상위 % → 버튼). 4.2%는 그대로,
+ *  제목은 「귀한」을 뺐다(12/22 형님 「귀한 팔자」 말 틀기). */
 export function SajuGradeHero({ onStart }: { onStart: () => void }) {
   return <header id="grade-hero" className={styles.hero}>
     <HeroVideo />
@@ -37,7 +38,7 @@ export function SajuGradeHero({ onStart }: { onStart: () => void }) {
     </p>
     <div className={styles.heroSpace} aria-hidden="true" />
     <div className={styles.heroCenter}>
-      <h1 className={`font-myeongjo ${styles.heroTitle}`}>하늘이 점지한<br />귀한 사주를 찾습니다</h1>
+      <h1 className={`font-myeongjo ${styles.heroTitle}`}>하늘이 점지한<br />사주를 찾습니다</h1>
       <p className={styles.heroSub}>내 사주는 몇 % 안에 들까요?</p>
     </div>
     <div className={styles.heroSpace} aria-hidden="true" />
@@ -52,8 +53,8 @@ export function SajuGradeHero({ onStart }: { onStart: () => void }) {
 }
 
 // 첫 화면 아래 「열람 숫자 + 지금 보는 분들」 — 천기문 랜딩(saju-v9)의 소셜 프루프 자리(2026-12-22 형님 지시).
-// 숫자 처리는 지금 코드의 방식(귀신사주 GUISIN_SAMPLE · 결제 화면 「지금 10명」)을 그대로 따른다:
-// 화면에 박아 둔 고정값이고, 천기문처럼 몇 초마다 올라가게 만들지 않았다. 값은 이 표 한 곳에서만 바꾼다.
+// 숫자는 화면에 박아 둔 시작값(GRADE_LIVE)에서 출발해 천기문처럼 몇 초마다 조금씩 오른다(12/22 형님 결정).
+// 새로고침해도 크게 안 튀게 마지막 값을 이 브라우저(localStorage)에 두고 거기서 이어 간다.
 export const GRADE_LIVE = {
   now: 37,
   today: 612,
@@ -75,13 +76,52 @@ export const GRADE_LIVE = {
 } as const;
 
 const count = (n: number) => n.toLocaleString("ko-KR");
+const LIVE_KEY = "saju-grade-live-v1";
+const kstDay = (t: number) => new Date(t + 9 * 3600_000).toISOString().slice(0, 10);
+const between = (a: number, b: number) => a + Math.floor(Math.random() * (b - a + 1));
+
+type LiveCounts = { now: number; today: number; total: number };
+
+/** 오늘·누적은 6~14초마다 1씩 오르고, 지금 열람 중은 33~42 안에서 1씩 오르내린다.
+ *  다시 들어오면 저장해 둔 값에서 이어 가되, 떠나 있던 시간만큼은 최대 20까지만 따라잡는다. */
+function useLiveCounts(): LiveCounts {
+  const [c, setC] = useState<LiveCounts>({ now: GRADE_LIVE.now, today: GRADE_LIVE.today, total: GRADE_LIVE.total });
+  useEffect(() => {
+    let cur: LiveCounts = { now: GRADE_LIVE.now, today: GRADE_LIVE.today, total: GRADE_LIVE.total };
+    const at = Date.now();
+    try {
+      const saved = JSON.parse(localStorage.getItem(LIVE_KEY) ?? "null") as (LiveCounts & { at: number }) | null;
+      if (saved && saved.total >= GRADE_LIVE.total && saved.at <= at) {
+        const gain = Math.min(20, Math.floor((at - saved.at) / 30_000));
+        cur = {
+          now: Math.min(42, Math.max(33, saved.now)),
+          today: (kstDay(saved.at) === kstDay(at) ? saved.today : GRADE_LIVE.today) + gain,
+          total: saved.total + gain,
+        };
+      }
+    } catch { /* 저장소가 막혀 있으면 시작값에서 */ }
+    const save = () => { try { localStorage.setItem(LIVE_KEY, JSON.stringify({ ...cur, at: Date.now() })); } catch { /* noop */ } };
+    setC(cur); save();
+    let timer = 0;
+    const tick = () => {
+      const wobble = Math.random() < 0.5 ? between(-1, 1) : 0;
+      cur = { now: Math.min(42, Math.max(33, cur.now + wobble)), today: cur.today + 1, total: cur.total + 1 };
+      setC(cur); save();
+      timer = window.setTimeout(tick, between(6, 14) * 1000);
+    };
+    timer = window.setTimeout(tick, between(6, 14) * 1000);
+    return () => window.clearTimeout(timer);
+  }, []);
+  return c;
+}
 
 export function SajuGradeLiveBoard() {
+  const live = useLiveCounts();
   return <section className={styles.liveBoard} aria-label="지금 등급을 확인하고 있는 분들" data-grade-live>
     <div className={styles.liveStats}>
-      {([[GRADE_LIVE.now, "지금 열람 중", true], [GRADE_LIVE.today, "오늘 열람", false], [GRADE_LIVE.total, "누적 열람", false]] as const).map(([n, label, live]) =>
+      {([[live.now, "지금 열람 중", true], [live.today, "오늘 열람", false], [live.total, "누적 열람", false]] as const).map(([n, label, isNow]) =>
         <div key={label} className={styles.liveStat}>
-          <strong className={live ? styles.liveStatNow : undefined}>{count(n)}</strong>
+          <strong className={isNow ? styles.liveStatNow : undefined}>{count(n)}</strong>
           <span>{label}</span>
         </div>)}
     </div>

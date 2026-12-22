@@ -24,6 +24,10 @@ const isBare = (p: string) =>
   p === "/products/reunion-saju" ||
   p === "/products/sangun-sinjeom";
 
+// 사주 등급 — 천기문처럼 랜딩·결과 모두 머리줄(명운록·상품·로그인) 없이(2026-12-22 형님).
+// 푸터는 그대로 둔다: 랜딩은 자체 하단(사업자 정보)을 쓰고 사이트 푸터를 CSS로 숨기며, 결과 화면엔 사이트 푸터가 남는다.
+const isHeaderless = (p: string) => p === "/products/saju-grade";
+
 export function ChromeGate({
   header,
   footer,
@@ -37,7 +41,7 @@ export function ChromeGate({
   const bare = isBare(pathname);
   const body = (
     <>
-      {!bare && header}
+      {!bare && !isHeaderless(pathname) && header}
       {children}
       {!bare && footer}
     </>

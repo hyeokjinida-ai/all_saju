@@ -148,6 +148,8 @@ async function main() {
     assert.ok(at.every(i => i >= 0), `랜딩에 빠진 칸: ${order.filter((_, i) => at[i] < 0).join(", ")}`);
     assert.deepEqual([...at].sort((a, b) => a - b), at, "랜딩 순서가 천기문과 다름");
     assert.ok(GRADE_LIVE.rows.every(r => r.perThousand >= 2 && r.perThousand <= 7), "목록의 천 명 중 N명은 2~7");
+    assert.ok(!/귀한|귀하다/.test(text), "랜딩 제목에 「귀한」 없음(12/22 형님)");
+    assert.ok(text.includes(`${GRADE_LIVE.total.toLocaleString("ko-KR")}`), "열람 숫자는 시작값 48,215 에서 출발");
     assert.ok(!/MBTI/i.test(Object.values(GRADE_STEP_COPY).join(" ")), "입력 창에 MBTI 단계 없음");
     const V9 = "D:/saju_funnel_1222/천기문_무료결과_1222/v9.txt";
     if (fs.existsSync(V9)) {
@@ -155,7 +157,7 @@ async function main() {
       const hits = overlaps(ours, fs.readFileSync(V9, "utf8"));
       if (hits.length) console.log(hits.map(h => `  · ${h.line}  ⇐ ${h.piece}`).join("\n"));
       assert.deepEqual(hits, [], `천기문 랜딩과 8글자 이상 같은 말 ${hits.length}곳`);
-      console.log(`3 ✓ 랜딩 순서 ${order.length}칸 · 상위 4.2% 유지 · MBTI 없음 · 천기문 랜딩 글과 8글자 겹침 0 (${ours.length}줄)`);
+      console.log(`3 ✓ 랜딩 순서 ${order.length}칸 · 상위 4.2% 유지 · 「귀한」 없음 · MBTI 없음 · 천기문 랜딩 글과 8글자 겹침 0 (${ours.length}줄)`);
     } else console.log("3 ✓ 랜딩 순서·4.2% 유지 (천기문 v9.txt 없음 → 겹침 검사 건너뜀)");
   }
   console.log("PASS test-saju-grade-free-cheongimun");
