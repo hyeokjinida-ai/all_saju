@@ -204,3 +204,33 @@ export function guisinBusyLines(heads: (GuisinHead | null)[]): { text: string; n
 
 /** 편 제목 — 화면·검사기가 같이 쓴다 */
 export const guisinChapterTitle = (no: number) => GUISIN_CHAPTERS[no - 1]?.title ?? "";
+
+// ── 수정 4(2026-12-22 형님 「이걸로도」): 2000년대 음침한 개인 홈페이지 판(?look=hp) ─────────────
+// 메신저 판과 같은 글을 다른 껍데기로 보여 준다. 아래는 홈페이지 꾸밈 문구라 할매 말투 검사 밖이다.
+export type GuisinLook = "messenger" | "hp";
+export const guisinLook = (v: string | string[] | undefined | null): GuisinLook => (v === "hp" ? "hp" : "messenger");
+
+export const GUISIN_HP = {
+  marquee: "◆◆ 함부로 남한테 보여주지 마라 ◆◆ 이 장부는 니 하나만 보는 기라 ",
+  title: "鬼 神 帳 簿",
+  site: "봉화 안도순 할매 귀신장부",
+  visitors: "다녀간 사람",
+  counter: "0004441",
+  ledger: "님 장부",
+  ghost: "▶ 그놈 : ",
+  updated: "최종 수정",
+  by: "- 할매",
+  when: "언제",
+  doIt: "해라",
+  dont: "마라",
+  index: "목차",
+  chartOpen: "사주표 열어 보기 ▽",
+  footer: "이 페이지는 800×600에 맞춰져 있습니다 · 무단 복제 금지",
+} as const;
+
+/** 1편 결론 「니 사주에 붙은 놈은 끝난 걸 못 끊는 버릇이데이.」 → 「끝난 걸 못 끊는 버릇」(홈페이지 판 「▶ 그놈 :」 줄) */
+export function guisinGhostName(conclusion: string | null | undefined): string {
+  const c = (conclusion ?? "").trim().replace(/[.!。]+$/, "");
+  const m = c.match(/놈은\s*(.+?)(?:이데이|데이|이다|이제|인 기라|기라|다)?$/);
+  return (m?.[1] ?? c).trim();
+}

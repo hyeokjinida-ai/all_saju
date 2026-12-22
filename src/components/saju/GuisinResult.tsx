@@ -113,8 +113,8 @@ function inline(text: string, key: string): ReactNode[] {
   return out;
 }
 
-/** 본문 한 덩이 — 빈 줄로 문단, 줄마다 한 문장, 굵은 소제목은 누런 금 */
-function Talk({ text }: { text: string }) {
+/** 본문 한 덩이 — 빈 줄로 문단, 줄마다 한 문장, 굵은 소제목(g-sub)·붉은 표시(g-hl). 홈페이지 판(GuisinResultHp)도 같이 쓴다. */
+export function Talk({ text }: { text: string }) {
   const paras = text.replace(/\r/g, "").split(/\n\s*\n/).map((p) => p.trim()).filter((p) => p && !/^-{3,}$/.test(p));
   return <>{paras.map((p, i) => {
     const sub = p.match(/^\*\*([^*\n]+)\*\*$/) ?? p.match(/^#{1,6}\s+(.+)$/);

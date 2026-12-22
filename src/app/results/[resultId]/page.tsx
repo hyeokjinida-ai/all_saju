@@ -1,4 +1,6 @@
 import { GuisinResult } from "@/components/saju/GuisinResult";
+import { GuisinResultHp } from "@/components/saju/GuisinResultHp";
+import { guisinLook } from "@/lib/saju/guisin-paid";
 import { buildGuisinReading } from "@/lib/saju/guisin";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -36,10 +38,14 @@ export const metadata = { title: "결과지" };
 
 export default async function ResultPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ resultId: string }>;
+  searchParams?: Promise<{ look?: string | string[] }>;
 }) {
   const { resultId } = await params;
+  // 귀신사주 결과지 판 — ?look=hp 면 홈페이지 판, 없으면 메신저 판(수정 4)
+  const guisinLookParam = guisinLook((await searchParams)?.look);
   const service = createServiceClient();
 
   const { data: result } = await service
@@ -280,9 +286,15 @@ export default async function ResultPage({
         )}
 
         {isGuisin ? (
-          <GuisinResult view={view} markdown={result.interpretation_md} reading={guisinReading}
-            name={savedInput?.name ?? null} chartRows={rawAnalysis ? buildChartRows(rawAnalysis) : []}
-            recordedAt={result.created_at as string | null} />
+          guisinLookParam === "hp" ? (
+            <GuisinResultHp view={view} markdown={result.interpretation_md} reading={guisinReading}
+              name={savedInput?.name ?? null} chartRows={rawAnalysis ? buildChartRows(rawAnalysis) : []}
+              recordedAt={result.created_at as string | null} />
+          ) : (
+            <GuisinResult view={view} markdown={result.interpretation_md} reading={guisinReading}
+              name={savedInput?.name ?? null} chartRows={rawAnalysis ? buildChartRows(rawAnalysis) : []}
+              recordedAt={result.created_at as string | null} />
+          )
         ) : isJiknyeo ? (
           /* 직녀 전용 조판 — 티저에서 잠근 12칸 달력을 여기서 전부 연다.
              등급은 gradeMonths 한 곳에서만 나와 티저와 절대 어긋나지 않는다. */
