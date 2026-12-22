@@ -505,7 +505,8 @@ async function main() {
   db.table("saju_inputs").push({ order_id: gradeOrderId, name: BUYER.name, birth_date: BUYER.birthDate, birth_time: `${BUYER.birthTime}:00`,
     time_unknown: false, gender: BUYER.gender, calendar: BUYER.calendar });
   db.table("saju_results").push({ id: gradeResultId, order_id: gradeOrderId, product_slug: "saju-grade", interpretation_md: serializeGradeResult(gradeFixture),
-    myeongsik: row.myeongsik, raw_analysis: null, llm_provider: "anthropic", llm_model: "fixture", created_at: new Date().toISOString() });
+    // 운영처럼 만세력 응답을 같이 저장한다(W29 미리보기 한 줄이 이 값으로 계산된다 — 같은 손님의 재물운 분석값)
+    myeongsik: row.myeongsik, raw_analysis: row.raw_analysis, llm_provider: "anthropic", llm_model: "fixture", created_at: new Date().toISOString() });
   const gradeEl = (await inRequest("/results/[resultId]", () => resultPage({ params: Promise.resolve({ resultId: gradeResultId }) }))) as ReactNS.ReactElement;
   const fakeRouter = { push: () => {}, replace: () => {}, prefetch: () => {}, back: () => {}, forward: () => {}, refresh: () => {} };
   const gradeHtml = renderToStaticMarkup(ReactNS.createElement(AppRouterContext.Provider, { value: fakeRouter as never }, gradeEl));
@@ -513,9 +514,35 @@ async function main() {
   const cardAt = gradeHtml.indexOf('data-wealth-upsell="grade-result-end"');
   check("사주 등급 결과지: 15장 + 편지 「재물운은 따로 더 봐 줄게」 바로 다음에 업셀 카드", (gradeHtml.match(/data-chapter="/g) ?? []).length === 15 &&
     letterEnd > 0 && cardAt > letterEnd && gradeHtml.indexOf("<footer", letterEnd) > cardAt, { letterEnd, cardAt });
-  check("업셀 카드: 주문 이메일이 있으니 입력칸 0 · 버튼 1 · 14,900원", !gradeHtml.includes("data-wealth-email") &&
-    (gradeHtml.match(/data-wealth-buy/g) ?? []).length === 1 && gradeHtml.replace(/<[^>]+>/g, " ").includes("14,900"));
+  check("업셀 카드: 주문 이메일이 있으니 입력칸 0 · 버튼 2(5장 뒤 · 끝) · 14,900원", !gradeHtml.includes("data-wealth-email") &&
+    (gradeHtml.match(/data-wealth-buy/g) ?? []).length === 2 && gradeHtml.replace(/<[^>]+>/g, " ").includes("14,900"));
+  // W29 — 돈 장(4·5장) 바로 뒤 가운데 카드 · 첫 줄 손님 해 · 1부 한 줄 미리보기 = 결제 뒤 결과지 1부 한 줄과 같은 글 · 흐린 줄엔 손님 달 없음
+  const ch5At = gradeHtml.indexOf('data-chapter="5"');
+  const ch6At = gradeHtml.indexOf('data-chapter="6"');
+  const midAt = gradeHtml.indexOf('data-wealth-upsell="grade-result-mid"');
+  check("W29 가운데 카드: 5장 뒤 · 6장 앞에 1개(mid)", ch5At > 0 && midAt > ch5At && midAt < ch6At &&
+    (gradeHtml.match(/data-wealth-upsell="grade-result-mid"/g) ?? []).length === 1 && gradeHtml.includes('data-wealth-variant="mid"'), { ch5At, midAt, ch6At });
+  const { gradeMoneyYear } = await import("../src/lib/saju-grade/paid/money-year");
+  const moneyYear = gradeMoneyYear(gradeFixture);
+  const gradePlain = gradeHtml.replace(/<[^>]+>/g, "");
+  check("W29 첫 줄: 4장 「돈이 크게 붙는 해」(저장값)로 시작 — 두 카드 모두", moneyYear != null && (gradeHtml.match(/data-wealth-hook="year"/g) ?? []).length === 2 &&
+    gradePlain.includes(`4장에서 ${moneyYear}년에 돈이 크게 붙는다 했지.`) && gradePlain.includes(`${moneyYear}년에 돈 붙는 건 방금 봤지.`), { moneyYear });
+  const peeks = [...gradeHtml.matchAll(/data-wealth-peek[^>]*>(?:<mark[^>]*>)?([^<]+)</g)].map((m) => m[1]);
+  check("W29 미리보기 1부 한 줄 = 재물운 결과지 1부 한 줄 결론(같은 글) · 두 카드", peeks.length === 2 && peeks.every((p) => p === oneLiners[0]), { peeks, first: oneLiners[0] });
+  const blurs = [...gradeHtml.matchAll(/data-wealth-blur[^>]*>([^<]+)</g)].map((m) => m[1]);
+  check("W29 흐린 줄: 달은 ○로 가림(손님 달·숫자 0)", blurs.length === 3 && blurs.every((b) => b.includes("○월") && !/\d/.test(b)), blurs);
+  const cardTexts = [...gradeHtml.matchAll(/data-wealth-upsell="[^"]+"[\s\S]*?<\/section>/g)].map((m) => m[0].replace(/<[^>]+>/g, " "));
+  check("W29 카드 글: 할인율·마감 시각 없음 · 14,900원 그대로", cardTexts.length === 2 && cardTexts.every((t) => !/\d+\s*%|마감|남은 시간|오늘만|\d{1,2}:\d{2}/.test(t) && t.includes("14,900원")), cardTexts.map((t) => t.slice(0, 80)));
   if (SERVE_PORT) console.log(`__W13B_GRADE__ result=${gradeResultId}`);
+
+  // W29 — 만세력 응답이 없는 옛 결과(raw_analysis null): 카드는 그대로 두 자리, 1부도 잠금(미리보기 0)
+  const oldResultId = randomUUID();
+  db.table("saju_results").push({ id: oldResultId, order_id: gradeOrderId, product_slug: "saju-grade", interpretation_md: serializeGradeResult(gradeFixture),
+    myeongsik: row.myeongsik, raw_analysis: null, llm_provider: "anthropic", llm_model: "fixture", created_at: new Date().toISOString() });
+  const oldHtml = renderToStaticMarkup(ReactNS.createElement(AppRouterContext.Provider, { value: fakeRouter as never },
+    (await inRequest("/results/[resultId]", () => resultPage({ params: Promise.resolve({ resultId: oldResultId }) }))) as ReactNS.ReactElement));
+  check("W29 옛 결과(분석값 없음): 카드 두 자리 · 미리보기 0 · 1부 잠금", (oldHtml.match(/data-wealth-buy/g) ?? []).length === 2 &&
+    !oldHtml.includes("data-wealth-peek") && (oldHtml.match(/data-wealth-row="open"/g) ?? []).length === 0);
 
   // 3-12. 결제 대기 화면(/checkout/success) — 사주 등급 주문이면 15장 진행 표시 아래 재물운 카드(W13c)
   //       서버 렌더 = 대기(loading) 상태. 15장 결과 주소가 나오기 전이라 버튼은 잠겨 있어야 한다.

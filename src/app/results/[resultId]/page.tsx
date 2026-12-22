@@ -33,6 +33,8 @@ import { GRADE_PAID_SLUG } from "@/lib/saju-grade/shared-flow";
 import { WealthUpsellCard } from "@/components/products/WealthUpsellCard";
 import { WealthResultScreen } from "@/components/saju/WealthResultScreen";
 import { WEALTH_RESULT_SLUG } from "@/lib/saju/wealth-result";
+import { wealthTeaserFor } from "@/lib/saju/wealth-teaser";
+import { gradeMoneyYear } from "@/lib/saju-grade/paid/money-year";
 
 export const metadata = { title: "결과지" };
 
@@ -76,7 +78,7 @@ export default async function ResultPage({
   }
 
   // 사주 등급 유료 결과지(v3 웹툰형) — 전용 조판. 저장 JSON 을 못 읽으면(손상·옛 형식) 아래 공용 화면이 마크다운으로 보여 준다.
-  // 무료에서 이어진 손님이라 다른 상품 목록·추가질문권은 붙이지 않는다 — 업셀은 편지 다음 W13 자리 하나.
+  // 무료에서 이어진 손님이라 다른 상품 목록·추가질문권은 붙이지 않는다 — 업셀은 같은 재물운 카드 하나를 편지 다음(W13)과 5장 뒤(W29) 두 자리에.
   if ((result as { product_slug?: string | null }).product_slug === GRADE_PAID_SLUG) {
     const grade = parseGradeResult(result.interpretation_md);
     if (grade) {
@@ -92,6 +94,9 @@ export default async function ResultPage({
             timeUnknown: gradeInput.time_unknown, gender: gradeInput.gender as "male" | "female", calendar: gradeInput.calendar as "solar" | "lunar" }}
           email={(order as { guest_email?: string | null }).guest_email ?? memberEmail}
           member={!!ownerId}
+          // W29 첫 줄 = 이 손님 4장 「돈이 크게 붙는 해」 · 미리보기 = 저장된 원국으로 만든 재물운 1부 한 줄(결제 뒤 같은 글). 5장 뒤 가운데 카드도 이 값을 그대로 쓴다.
+          hook={{ year: gradeMoneyYear(grade), typeName: grade.summary.typeName }}
+          teaser={wealthTeaserFor(gradeInput, (result as { raw_analysis?: unknown }).raw_analysis, result.myeongsik)}
           placement="grade-result-end"
         />
       ) : null;
