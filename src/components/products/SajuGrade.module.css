@@ -862,13 +862,35 @@
 .wtMoneyShown .wtMoneyLead, .wtMoneyShown .wtMoneyYear, .wtMoneyShown .wtMoneyLine { opacity: 1; transform: none; }
 @media (prefers-reduced-motion: reduce) { .wtMoney .wtMoneyLead, .wtMoney .wtMoneyYear, .wtMoney .wtMoneyLine { opacity: 1; transform: none; transition: none; } }
 
-/* W49 잠긴 네 줄 — 시안 `D:\saju_funnel_1222\W49\잠긴네줄_시안.py` 왼쪽 A(390 기준 px → --wt-u). 글은 왼쪽(폭 196), 가림 막대는 밧줄과 같은 진홍.
-   폭에 맞춰 같은 비율로 줄어서 360 에서도 글과 밧줄 자리가 390 과 같다. 바탕(L1)은 .wtLock4Bg — 형님이 안을 고르면 깐다. */
-.wtLock4 { position: relative; overflow: hidden; aspect-ratio: 390 / 997; margin: calc(var(--wt-u) * 6) 0; border-radius: 8px; background: radial-gradient(120% 60% at 70% 40%, #1a1626 0%, #090b16 60%, #05070f 100%); color: #F6ECD8; word-break: keep-all; font-family: var(--font-myeongjo-nanum), var(--font-myeongjo), serif; font-weight: 800; }
-.wtLock4Bg { position: absolute; left: 0; top: 0; width: 100%; height: auto; }
-.wtLock4Head { position: absolute; z-index: 2; left: calc(var(--wt-u) * 22); top: calc(var(--wt-u) * 26); margin: 0; font-size: calc(var(--wt-u) * 27); font-weight: 800; line-height: 1.35; text-shadow: 0 0 10px #050814, 0 0 4px #050814; }
-.wtLock4Row { position: absolute; z-index: 2; left: calc(var(--wt-u) * 22); width: calc(var(--wt-u) * 196); margin: 0; font-size: calc(var(--wt-u) * 19); line-height: 1.5; text-shadow: 0 0 10px #050814, 0 0 4px #050814; }
-.wtLock4Row small { display: block; margin-bottom: calc(var(--wt-u) * 4); font-size: calc(var(--wt-u) * 13); font-weight: 700; color: #D9A441; }
-.wtLock4Mask { display: inline-block; height: .95em; margin: 0 1px; border-radius: 3px; background: #A3121A; vertical-align: -.12em; box-shadow: inset 0 0 0 1px #D8474D66; }
-.wtLock4Cta { position: absolute; z-index: 2; left: calc(var(--wt-u) * 18); right: calc(var(--wt-u) * 18); bottom: calc(var(--wt-u) * 22); min-height: max(52px, calc(var(--wt-u) * 58)); padding: 0; border: 0; border-radius: 12px; background: #A3121A; color: #fff; text-align: center; font-family: 'Pretendard Variable', 'Pretendard', -apple-system, 'Apple SD Gothic Neo', sans-serif; font-size: calc(var(--wt-u) * 19); font-weight: 800; cursor: pointer; }
-.wtLock4Cta:focus-visible { outline: 2px solid #F0CF86; outline-offset: 3px; }
+/* W50 「네 앞을 막은 사람」 장면(시안 pick52 「고친 것」) — 여백은 위아래 넉넉히, 4번 칸은 풍선 없이 큰 글자(10.5cqw) · 가림은 검붉은 고정 폭 */
+.wtBlockerGap { padding: calc(var(--wt-u) * 50) calc(var(--wt-u) * 16); }
+.wtBlockerGap .wtGapCapsule { text-align: center; }
+.wtBlockerSay { position: relative; padding: calc(var(--wt-u) * 58) calc(var(--wt-u) * 16) calc(var(--wt-u) * 66); background: #0F0F12; color: #F3EAD8; text-align: center; font-family: var(--font-myeongjo-nanum), var(--font-myeongjo), serif; word-break: keep-all; }
+.wtBlockerSayArtWrap { background: #0F0F12; }
+.wtBlockerSayArt { padding: 0; overflow: hidden; background: #0F0F12; }
+.wtBlockerSayText { position: absolute; z-index: 2; left: calc(var(--wt-u) * 12); right: calc(var(--wt-u) * 12); display: flex; flex-direction: column; align-items: center; justify-content: flex-start; text-shadow: 0 0 14px #05070F, 0 0 5px #05070F; }
+.wtBlockerSayLead { margin: 0 0 calc(var(--wt-u) * 18); font-size: calc(var(--wt-u) * 19.5); font-weight: 700; line-height: 1.4; color: #CDBF9F; }
+.wtBlockerSayBig { margin: 0; font-size: calc(var(--wt-u) * 41); font-weight: 800; line-height: 1.35; color: #F3EAD8; }
+/* W50 아직 안 푼 네 가지 — 가: 한지 P1(.wtPaperKnot 종이) 위에 제목·네 줄(가림은 먹색 고정 폭) · 버튼은 종이 아래. 「줄·묶여·쥔」 말은 없다 */
+.wtLockSection { padding-bottom: 0; }
+.wtLockPaper { color: #2A1A10; text-align: left; font-family: var(--font-myeongjo-nanum), var(--font-myeongjo), serif; word-break: keep-all; }
+.wtLockHead { margin: 0 0 calc(var(--wt-u) * 10); font-family: var(--font-myeongjo-nanum), var(--font-myeongjo), serif; font-size: calc(var(--wt-u) * 27); font-weight: 800; line-height: 1.35; color: #2A1A10; text-align: center; }
+.wtLockRows { margin: 0; padding: 0; list-style: none; }
+.wtLockRows li { padding: calc(var(--wt-u) * 18) 0; border-bottom: 1px solid rgba(107, 74, 45, .33); font-size: calc(var(--wt-u) * 21); font-weight: 800; line-height: 1.65; }
+.wtLockRows li:last-child { border-bottom: 0; }
+.wtLockCtaWrap { padding: calc(var(--wt-u) * 14) calc(var(--wt-u) * 18) calc(var(--wt-u) * 24); background: #0F0F12; }
+.wtLockCta { display: block; width: 100%; min-height: max(52px, calc(var(--wt-u) * 58)); padding: 0; border: 0; border-radius: 12px; background: #A3121A; color: #FFFFFF; text-align: center; font-family: 'Pretendard Variable', Pretendard, sans-serif; font-size: calc(var(--wt-u) * 19); font-weight: 800; cursor: pointer; }
+.wtLockCta:focus-visible { outline: 2px solid #F0CF86; outline-offset: 3px; }
+/* 나·다 — 바탕 통그림(1080 폭 좌표의 칸에 글을 얹는다, W50_SETS). 그림이 오기 전엔 같은 비율 자리에 한지색만 깐다 */
+.wtLockArtSection { margin: 0; background: #0F0F12; }
+.wtLockArtTitleOut { margin: 0; padding: calc(var(--wt-u) * 54) calc(var(--wt-u) * 16) calc(var(--wt-u) * 18); font-family: var(--font-myeongjo-nanum), var(--font-myeongjo), serif; font-size: calc(var(--wt-u) * 30); font-weight: 800; line-height: 1.35; color: #F3EAD8; text-align: center; word-break: keep-all; }
+.wtLockArt { position: relative; overflow: hidden; margin: 0; background: #0F0F12; color: #2A1A10; font-family: var(--font-myeongjo-nanum), var(--font-myeongjo), serif; word-break: keep-all; }
+.wtLockArtSlot { background: linear-gradient(#EFE3C8, #EFE3C8) center / calc(100% - var(--wt-u) * 30) 100% no-repeat, #0F0F12; }
+.wtLockArtBox { position: absolute; z-index: 2; left: calc(var(--wt-u) * 40); right: calc(var(--wt-u) * 40); display: grid; align-content: center; margin: 0; }
+.wtLockArtRow { align-content: start; font-weight: 800; line-height: 1.5; text-align: center; }
+.wtLockArtNo { display: block; margin-bottom: calc(var(--wt-u) * 6); font-weight: 800; letter-spacing: .12em; line-height: 1.3; }
+.wtLockArtCta { left: calc(var(--wt-u) * 18); right: calc(var(--wt-u) * 18); }
+/* W50 — 점수 아래 물음(4등급 아래 · 총 잠재력 80 넘는 손님만). 답은 유료 첫 카드 */
+.wtScoreAsk { margin: 4px 0 6px; font-size: 18px; font-weight: 800; line-height: 1.45; color: #2A1A10; text-align: center; word-break: keep-all; }
+/* W50 — N1·N2b 위아래 48px 를 바탕(#0F0F12)으로 스며들게 */
+.wtBlockerSayImg { -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 calc(var(--wt-u) * 48), #000 calc(100% - var(--wt-u) * 48), transparent 100%); mask-image: linear-gradient(to bottom, transparent 0, #000 calc(var(--wt-u) * 48), #000 calc(100% - var(--wt-u) * 48), transparent 100%); }

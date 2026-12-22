@@ -52,6 +52,9 @@ export type SajuGrade = {
   rarity?: { perThousand: number; dots: number[]; ilju: string; sipseong: string; sipseongCount: number; tags: string[] };
   /** W17 「총 잠재력」 — 잠재력 지표 상위 넷의 평균을 90~98 안으로. */
   totalPotential?: number;
+  /** W50 — 4등급 아래인데 총 잠재력이 80 넘고, 등급을 깎은 자리를 코드로 댈 수 있을 때만 true → 무료 점수 아래 「이만큼 타고났는데 왜 N등급일까?」.
+   *  답(어느 기운이 막았는지)은 유료 첫 카드에만(gradeTierDrags → paid/tier-why.ts). */
+  tierAsk?: boolean;
   /** W17 符 「팔자에 걸린 매듭」 재료 — 원국의 살 이름(역마살·흉살 먼저) */
   twelveSinsal?: string[];
   /** W17 符 재료 — 원국 지지끼리 충(한글 글자 → 화면에서 한자 병기) */
@@ -129,17 +132,9 @@ const RARITY_TAG_ELEMENT: Record<ElementKey, string> = { wood: "곧게 뻗음", 
 const RARITY_TAG_GROUP = { bigyeop: "내 판은 내가", siksang: "손이 먼저 감", jaeseong: "셈이 빠름", gwanseong: "약속은 지킴", inseong: "알고 나서 감" } as const;
 const JI_HANJA: Record<string, string> = { 자: "子", 축: "丑", 인: "寅", 묘: "卯", 진: "辰", 사: "巳", 오: "午", 미: "未", 신: "申", 유: "酉", 술: "戌", 해: "亥" };
 
-export function buildSajuGrade(args: {
-  analysis: SajuAnalysisResponse;
-  view: ResultView;
-  teaser?: SajuTeaser | null;
-  name?: string | null;
-  gender?: "male" | "female";
-  birthDate?: string | null;
-  birthTime?: string | null;
-  calendar?: "solar" | "lunar";
-}): SajuGrade {
-  const raw = obj(args.analysis);
+/** 등급 점수 재료 — buildSajuGrade 와 「왜 N등급」(gradeTierDrags)이 같은 값을 쓴다 */
+function gradeInputs(analysis: SajuAnalysisResponse, view: ResultView) {
+  const raw = obj(analysis);
   const summary = obj(obj(raw.sipseong).summary);
   const sp = {
     bigyeop: count(summary.bigyeop), siksang: count(summary.siksang), jaeseong: count(summary.jaeseong),
@@ -153,7 +148,7 @@ export function buildSajuGrade(args: {
   const hwagae = occurrences(raw.hwagae, "hwagae") || formed.filter(s => s.name === "화개살").reduce((n, s) => n + s.count, 0);
   const dohwa = occurrences(raw.dohwa, "dohwa");
   const hongyeom = occurrences(raw.hongyeom, "hongyeom");
-  const availableOhaeng = Array.isArray(args.view?.ohaeng) ? args.view.ohaeng : [];
+  const availableOhaeng = Array.isArray(view?.ohaeng) ? view.ohaeng : [];
   const ohaeng = ELEMENT_ORDER.map(key => ({ key, ko: ELEMENT_META[key].ko, hanja: ELEMENT_META[key].hanja,
     count: count(availableOhaeng.find(o => o.key === key)?.count) }));
   const knownOhaeng = ohaeng.filter(o => availableOhaeng.some(a => a.key === o.key && typeof a.count === "number" && Number.isFinite(a.count)));
@@ -163,6 +158,47 @@ export function buildSajuGrade(args: {
   const relations = rows(raw.hapchung).filter(r => text(r.source) && text(r.target) && r.formed !== false);
   const hapCount = relations.filter(r => /^(천간합|지지합|육합|삼합|방합|반합|반방합|합)(\(|$)/.test(text(r.type))).length;
   const chungCount = relations.filter(r => /^(천간충|지지충|충)(\(|$)/.test(text(r.type))).length;
+  return { raw, summary, sp, strength, formed, guiin, cheoneul, geumyeo, hwagae, dohwa, hongyeom, availableOhaeng, ohaeng, knownOhaeng, missing, gk, relations, hapCount, chungCount };
+}
+
+/** W50 — 「이만큼 타고났는데 왜 N등급일까?」(무료 총 잠재력 아래 물음)의 답 재료. 등급 점수에서 깎이거나 못 받은 자리만, 무게 큰 순.
+ *  글(쉬운 말 두 문장)은 유료 앞머리(saju-grade/paid/tier-why.ts)에서 만든다. 무료 grade 값엔 tierAsk(물을지) 하나만 실린다. */
+export type GradeTierDrag =
+  | { kind: "missing"; els: string[]; pts: number }
+  | { kind: "harm"; names: string[]; pts: number }
+  | { kind: "crowd"; pts: number }
+  | { kind: "chung"; n: number; pts: number }
+  | { kind: "weak"; pts: number }
+  | { kind: "noGuiin"; pts: number };
+function tierDragsOf(x: ReturnType<typeof gradeInputs>): GradeTierDrag[] {
+  const out: GradeTierDrag[] = [];
+  if (x.missing.length) out.push({ kind: "missing", els: x.missing.map(o => o.ko), pts: x.missing.length * 3 });
+  const harm = x.formed.filter(s => HARMFUL.has(s.name));
+  if (harm.length) out.push({ kind: "harm", names: [...new Set(harm.map(s => s.name))], pts: harm.reduce((n, s) => n + s.count * 3, 0) });
+  const crowd = Object.values(x.sp).filter(n => n >= 5).length;
+  if (crowd) out.push({ kind: "crowd", pts: crowd * 4 });
+  const chungNet = Math.min(4, x.chungCount * 2) - Math.min(4, x.hapCount * 2);
+  if (x.chungCount > 0 && chungNet > 0) out.push({ kind: "chung", n: x.chungCount, pts: chungNet });
+  if (/약/.test(x.strength)) out.push({ kind: "weak", pts: 2.5 });
+  if (!x.cheoneul && !x.geumyeo) out.push({ kind: "noGuiin", pts: 2 });
+  return out.sort((a, b) => b.pts - a.pts);
+}
+export function gradeTierDrags(args: { analysis: SajuAnalysisResponse; view: ResultView }): GradeTierDrag[] {
+  return tierDragsOf(gradeInputs(args.analysis, args.view));
+}
+
+export function buildSajuGrade(args: {
+  analysis: SajuAnalysisResponse;
+  view: ResultView;
+  teaser?: SajuTeaser | null;
+  name?: string | null;
+  gender?: "male" | "female";
+  birthDate?: string | null;
+  birthTime?: string | null;
+  calendar?: "solar" | "lunar";
+}): SajuGrade {
+  const inputs = gradeInputs(args.analysis, args.view);
+  const { raw, summary, sp, strength, formed, cheoneul, geumyeo, hwagae, dohwa, hongyeom, ohaeng, knownOhaeng, missing, gk, relations, hapCount, chungCount } = inputs;
   let score = 50;
   score += /약/.test(strength) ? 3 : /강|왕/.test(strength) ? 8 : /중화/.test(strength) ? 12 : 0;
   score += Object.values(sp).filter(n => n >= 1).length * 3;
@@ -316,6 +352,7 @@ export function buildSajuGrade(args: {
     jaeseongCount: typeof summary.jaeseong === "number" && Number.isFinite(summary.jaeseong) && summary.jaeseong >= 0 ? sp.jaeseong : undefined,
     yongsinKey: yongsinKey ?? null,
     rarity, totalPotential, twelveSinsal, chungPairs,
+    tierAsk: tier >= 4 && (totalPotential ?? 0) > 80 && tierDragsOf(inputs).length > 0,
     freeReadings: narrative?.freeReadings ?? [],
     variables: narrative?.variables ?? [],
     pivots: narrative?.pivots ?? [],

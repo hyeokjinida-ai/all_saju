@@ -2,6 +2,7 @@
 // 사실 묶음 → (앞부분 1콜 + 부별 5콜, 병렬) → 검사 → 걸린 장만 부별로 모아 다시 쓰기(최대 2바퀴, 호출 한도 안에서)
 // → 끝내 숫자·금지어가 걸린 장은 「도사가 아직 이 장을 쓰고 있어요」(pending) — 복구 크론이 다시 채운다.
 // DB 를 모른다. 저장은 store.ts, 주문 연결은 generate-result.ts 가 한다.
+import { GRADE_BLOCKER_TITLE } from "@/lib/saju/grade-blocker-scene";
 import { generateInterpretation, type LlmRequest, type LlmResponse, type LlmUsage } from "@/lib/saju/llm";
 import { dosaFor } from "./art";
 import { calendarCard, cardFor } from "./cards";
@@ -101,14 +102,14 @@ function buildExtra(no: number, o: Record<string, unknown>, f: GradeFacts): Grad
   return undefined;
 }
 
-/** W49 — 「네 줄을 쥔 사람」 칸에 쓰면 안 되는 말: 특정 인물(가족·연인 호칭·생김새)과 관계 끊기. 코드 표 검사용. */
+/** W49·W50 — 「네 앞을 막은 사람」 칸에 쓰면 안 되는 말: 특정 인물(가족·연인 호칭·생김새)과 관계 끊기. 코드 표 검사용. */
 export const BINDER_BANNED = /엄마|아빠|어머니|어머님|아버지|아버님|부모|남편|아내|와이프|남친|여친|남자친구|여자친구|언니|오빠|누나|형님|동생|시어머니|시댁|장모|처가|사촌|삼촌|이모|고모|친척|얼굴|생김|안경|키가|끊|손절|차단|멀리해|멀리하|떠나|헤어/;
 
-/** 10장 덧칸 — 칸 글은 전부 코드 표 그대로(유형·어떤 사람·어디서·자주 하는 말·줄 푸는 법).
+/** 10장 덧칸 — 칸 글은 전부 코드 표 그대로(유형·어떤 사람·어디서·자주 하는 말·비켜서게 하는 법).
  *  12/23 진짜 AI 3명 시험에서 칸 글을 AI가 다듬게 하니 「응」의 꺾쇠가 빠지고 손님 이름(○○님)이 반말 칸에 섞였다 → AI는 10장 말풍선·한 줄·직언·자세히만 이 유형에 맞춰 쓴다. */
 export function binderExtra(f: GradeFacts): GradeExtra {
   const b = f.binder;
-  return { kind: "binder", title: "네 줄을 쥔 사람", type: b.key, who: b.who, where: b.where, says: [...b.says], first: b.first, dont: b.dont, front: b.front };
+  return { kind: "binder", title: GRADE_BLOCKER_TITLE, type: b.key, who: b.who, where: b.where, says: [...b.says], first: b.first, dont: b.dont, front: b.front };
 }
 
 /** AI가 준 장 하나 → GradeChapter. 카드·제목·★ 는 코드 값. 굵게는 본문에 실제로 있는 것만 남긴다. */

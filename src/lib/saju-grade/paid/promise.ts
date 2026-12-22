@@ -1,7 +1,7 @@
 // W26 — 유료 결과지 「잠겨 있던 네 가지」. 무료 결제 직전 칸의 잠긴 넷(= /pay 표, grade-paywall.ts)을 같은 말로 받고,
 // 답은 새로 쓰지 않고 15장에서 그 질문에 답하는 대목을 골라 짧게 보여 준다(AI 호출 0 · 옛 저장본도 같은 화면).
 //   ① 네 손끝 돈, 언제 터지는지      → 4장 한 줄 결론·직언 + 「앞으로 5년, 해마다 할 일」
-//   ② 그 사람이 누군지              → (W49) 맨 위에 10장 「네 줄을 쥔 사람」 + 10장 한 줄 결론·직언·인연의 결 + 11장(만나는 해) 한 줄 결론·때
+//   ② 그 사람이 누군지              → (W49·W50) 맨 위에 10장 「네 앞을 막은 사람」 + 10장 한 줄 결론·직언·인연의 결 + 11장(만나는 해) 한 줄 결론·때
 //   ③ 남은 매듭 세 줄, 푸는 순서     → 무료 符 카드에서 흐려 뒀던 四~六. 계산된 매듭이 모자라 채움 줄이던 자리는
 //                                   5장(돈이 새는 해) · 12장(되풀이되는 갈등) · 14장(살이 움직일 때) 결론으로 열고,
 //                                   푸는 순서 = 15장 「○년에 할 한 가지」 세 단계 + 10년 로드맵
@@ -27,9 +27,9 @@ export type GradePromise = {
   knots?: GradePromiseKnot[];
   todo?: GradeTodo;
   extra?: GradeExtra;
-  /** W49 ② 맨 위에 크게 — 10장 「네 줄을 쥔 사람」. 옛 저장본엔 없다(그때는 예전 화면 그대로). */
+  /** W49·W50 ② 맨 위에 크게 — 10장 「네 앞을 막은 사람」. 옛 저장본엔 없다(그때는 예전 화면 그대로). */
   binder?: GradeBinderExtra;
-  /** W49 머리 줄 자리에 무료·/pay 와 같은 「잠긴 네 줄」(앞은 읽히고 핵심만 가림). 10장에 binder 가 있는 새 결과만 — 옛 저장본은 head 그대로 */
+  /** W49·W50 머리 줄 자리에 무료·/pay 와 같은 「아직 안 푼 네 가지」(앞은 읽히고 핵심만 가림). 10장에 binder 가 있는 새 결과만 — 옛 저장본은 head 그대로 */
   lock?: GradeLockLine;
   cards: GradeCard[];
   /** 「→ N장」 바로가기 */
@@ -67,7 +67,7 @@ export function buildGradePromises(result: GradePaidResult, free: GradeFreeSide 
   const binder = c10?.extra?.kind === "binder" ? c10.extra : undefined;
   const person: GradePromise = {
     key: "person", head: heads[1],
-    dosa: binder ? "이런 말 하는 사람이 네 줄을 쥐고 있어. 풀어 줄 사람이 오는 해도 알려 줄게." : "곁에 둘 사람, 만나는 해까지 알려 줄게.",
+    dosa: binder ? "이 말 하는 사람이 네 앞을 막고 있어. 비켜서게 하는 법이랑, 길 터 줄 사람이 오는 해도 알려 줄게." : "곁에 둘 사람, 만나는 해까지 알려 줄게.",
     ...(binder ? { binder } : {}),
     lines: [...line(c10, "한 줄 결론", true), ...line(c10, "도사의 직언"), ...line(c11, "한 줄 결론", true)],
     cards: cards(c10?.card, c11?.card),
@@ -117,10 +117,10 @@ export function buildGradePromises(result: GradePaidResult, free: GradeFreeSide 
     chapters: [13], pending: !c13,
   };
 
-  // W49 — 새 결과(10장에 「네 줄을 쥔 사람」)는 머리 줄을 무료·/pay 와 같은 잠긴 네 줄로. 셋째 줄 해는 15장 「○년에 할 한 가지」의 해.
+  // W49·W50 — 새 결과(10장에 「네 앞을 막은 사람」)는 머리 줄을 무료·/pay 와 같은 「아직 안 푼 네 가지」로. 셋째 줄 해는 15장 「○년에 할 한 가지」의 해.
   if (c10?.extra?.kind === "binder") {
     const y15 = c15?.extra?.kind === "steps" ? Number(/(20\d\d)년/.exec(c15.extra.title)?.[1]) : NaN;
-    const lines = gradeLockLines({ binderFront: free?.binderFront ?? c10.extra.front, focusYear: Number.isFinite(y15) ? y15 : gradeFocusYear(), fillTarget });
+    const lines = gradeLockLines({ focusYear: Number.isFinite(y15) ? y15 : gradeFocusYear(), fillTarget });
     [money, person, knot, fill].forEach((p, i) => { p.lock = lines[i]; });
   }
   return [money, person, knot, fill];

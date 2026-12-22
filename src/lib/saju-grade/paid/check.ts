@@ -124,6 +124,12 @@ export function extraTexts(c: Pick<GradeChapter, "todo" | "extra">): string[] {
   return out.filter(Boolean);
 }
 
+/** W50 — 밧줄 그림을 안 쓰기로 해서 10·11장에 남으면 안 되는 줄·밧줄 비유(「한 줄」「줄이다」 같은 말은 안 걸리게) */
+export const ROPE_WORDS = /밧줄|동아줄|줄을\s?(?:쥔|쥐|잡|당기|당긴|풀)|줄\s?(?:푸는|풀어|풀리|풀면)|(?<![가-힣])묶(?:여|인|어|었|는)|쥔\s?사람|옭아/;
+/** 장 하나에서 AI가 쓴 글 전부(말풍선·한 줄·직언·자세히·예고·덧칸) */
+export const chapterText = (c: Pick<GradeChapter, "bubbles" | "one_line" | "jikeon" | "detail" | "next"> & Partial<Pick<GradeChapter, "todo" | "extra">>) =>
+  [...c.bubbles.map((b) => b.text), c.one_line, c.jikeon, ...c.detail, c.next, ...extraTexts(c)].join("\n");
+
 /** 장 하나의 글자 수 — 말풍선 + 한 줄 + 직언 + 세 줄·덧칸 + 자세히 보기 + 예고(카드·제목·해·달 이름은 코드 글이라 빼고 센다) */
 export const chapterChars = (c: Pick<GradeChapter, "bubbles" | "one_line" | "jikeon" | "detail" | "next"> & Partial<Pick<GradeChapter, "todo" | "extra">>) =>
   sum(c.bubbles.map((b) => b.text)) + c.one_line.length + c.jikeon.length + sum(c.detail) + c.next.length + sum(extraTexts(c));
@@ -339,12 +345,15 @@ export function checkChapter(c: GradeChapter, f: GradeFacts, book: NumberBook): 
   if (c.no === 4 && c.extra?.kind !== "yearPlan" && f.years.length) hard.push(`${where} 해마다 할 일 빠짐`);
   if (c.no === 5 && (c.extra?.kind !== "stops" || c.extra.items.length < 3)) hard.push(`${where} 멈출 제안 3가지 빠짐`);
   if (c.no === 15 && (c.extra?.kind !== "steps" || !c.extra.goal || c.extra.items.length < 3)) hard.push(`${where} 달별 순서 3단계 빠짐`);
-  // W49 — 10장 「네 줄을 쥔 사람」(코드 유형) · 5장 멈출 제안이 그 사람이 자주 하는 말과 겹치면 다시 쓴다
-  if (c.no === 10 && c.extra?.kind !== "binder") hard.push(`${where} 네 줄을 쥔 사람 빠짐`);
+  // W49·W50 — 10장 「네 앞을 막은 사람」(코드 유형) · 5장 멈출 제안이 그 사람이 자주 하는 말과 겹치면 다시 쓴다
+  if (c.no === 10 && c.extra?.kind !== "binder") hard.push(`${where} 네 앞을 막은 사람 빠짐`);
   if (c.no === 5 && c.extra?.kind === "stops") {
     const hit = c.extra.items.map((t) => [t, binderOverlap(t, f.binder)] as const).find(([, h]) => h);
-    if (hit) hard.push(`${where} 멈출 제안이 10장 「네 줄을 쥔 사람」 말과 겹침(「${hit[1]}」): ${hit[0].slice(0, 20)}`);
+    if (hit) hard.push(`${where} 멈출 제안이 10장 「네 앞을 막은 사람」 말과 겹침(「${hit[1]}」): ${hit[0].slice(0, 20)}`);
   }
+  // W50 — 밧줄 그림을 안 쓰기로 해서 10·11장 글에 줄·밧줄 비유가 남으면 다시 쓴다
+  const rope = c.no === 10 || c.no === 11 ? ROPE_WORDS.exec(chapterText(c)) : null;
+  if (rope) hard.push(`${where} 줄·밧줄 비유(「${rope[0]}」) — 「네 앞을 막은 사람」 말로`);
   if ((DATED_ONE_LINE as readonly number[]).includes(c.no) && c.one_line && !/\d/.test(c.one_line)) hard.push(`${where} 한 줄 결론에 해·달 숫자 빠짐`);
   if (c.jikeon && !/\d/.test(c.jikeon)) warn.push(`${where} 직언에 해·달 없음`);
   if (!c.one_line) hard.push(`${where} 한 줄 결론 없음`);

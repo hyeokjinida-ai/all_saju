@@ -5,6 +5,7 @@
 //  2) 그 아래 사람이 읽는 마크다운(### n. 제목) — 공용 복구 장치(countPendingChapters·hasRealInterpretation)가
 //     이 부분으로 「아직 준비 중인 장」을 센다. 그래서 pending 장은 공용 자리표시(PENDING_CHAPTER_NOTE)를 그대로 쓴다.
 // 새 컬럼·마이그레이션이 필요 없다.
+import { GRADE_BLOCKER_FIX, GRADE_BLOCKER_TITLE } from "@/lib/saju/grade-blocker-scene";
 import { PENDING_CHAPTER_NOTE } from "@/lib/saju/chapters";
 import type { GradeCard, GradeChapter, GradePaidResult } from "./types";
 
@@ -62,8 +63,10 @@ function extraLines(c: GradeChapter): string[] {
   if (x?.kind === "stops") { L.push(`> **${x.title}**`); x.items.forEach((t) => L.push(`> ✋ ${t}`)); }
   if (x?.kind === "steps") { L.push(`> **${x.title}** ${x.goal}`); x.items.forEach((i, k) => L.push(`> ${k + 1}. ${i.when} — ${i.what}`)); }
   if (x?.kind === "binder") {
-    L.push(`> **${x.title}** ${x.who}`, `> 어디서: ${x.where}`, `> 자주 하는 말: ${x.says.map((t) => `「${t}」`).join(" ")}`);
-    L.push(`> 줄 푸는 법: 먼저 「${x.first}」 · ✕ ${x.dont}`);
+    // W50 — 무료 장면(말버릇 앞 토막 ██) · 잠긴 둘째 줄(██ 쪽 사람)의 답을 맨 앞에. 제목은 저장값이 아니라 지금 이름(옛 「네 줄을 쥔 사람」 저장본도 같은 이름으로)
+    L.push(`> **${GRADE_BLOCKER_TITLE}** 이 말을 자주 해: 「${x.says[0]}」`, `> 어디 사람: ${x.where} 사람이야`, `> 어떤 사람: ${x.who}`);
+    if (x.says.length > 1) L.push(`> 이런 말도 해: ${x.says.slice(1).map((t) => `「${t}」`).join(" ")}`);
+    L.push(`> ${GRADE_BLOCKER_FIX}: 먼저 「${x.first}」 · ✕ ${x.dont}`);
   }
   if (c.todo) {
     if (L.length) L.push("");

@@ -165,12 +165,12 @@ async function main() {
   assert.ok(ch15.extra?.kind === "steps" && ch15.extra.items.length === 3, "15장 달별 3단계");
   assert.ok(ch15.card2?.kind === "months12" && ch15.card2.title === `${facts.person.focusYear}년 달력`, "15장 올해 달력 카드");
   {
-    // W49 — 10장 「네 줄을 쥔 사람」: 유형도 칸 글도 코드 표 그대로(같은 사주 = 같은 유형·같은 글). AI는 장 글만 쓴다
+    // W49·W50 — 10장 「네 앞을 막은 사람」: 유형도 칸 글도 코드 표 그대로(같은 사주 = 같은 유형·같은 글). AI는 장 글만 쓴다
     const { GRADE_BINDER_TYPES, pickGradeBinder, gradeBinderBasis, gradeBinderType, binderOverlap } = await import("../src/lib/saju/grade-binder");
     const { binderExtra, BINDER_BANNED } = await import("../src/lib/saju-grade/paid/generate");
     const ch10 = chapters.find((c) => c.no === 10)!;
     const want = gradeBinderType(analysis, input.gender);
-    assert.ok(ch10.extra?.kind === "binder", "10장 덧칸 = 네 줄을 쥔 사람");
+    assert.ok(ch10.extra?.kind === "binder", "10장 덧칸 = 네 앞을 막은 사람");
     if (ch10.extra?.kind === "binder") {
       assert.equal(ch10.extra.type, want.key, "10장 유형 = 코드 표");
       assert.deepEqual(ch10.extra.says, [...want.says], "자주 하는 말 = 코드 글 그대로");
@@ -210,8 +210,12 @@ async function main() {
     assert.ok(ch5.extra?.kind === "stops" && ch5.extra.items.every((t) => !binderOverlap(t, facts.binder)), "5장 멈출 제안 ↔ 10장 자주 하는 말 겹침 0");
     const { checkChapter: cc } = await import("../src/lib/saju-grade/paid/check");
     const clash = cc({ ...ch5, extra: { kind: "stops", title: "이런 제안이 오면 멈춰", items: [`${facts.binder.says[0]} 부탁해`, "b", "c"] } }, facts, book);
-    assert.ok(clash.hard.some((h) => h.includes("네 줄을 쥔 사람")), "겹치면 다시 쓰기");
-    console.log(`2b ✓ W49 10장 네 줄을 쥔 사람 — 유형 ${want.key}(코드 표) · 칸 글 코드 그대로 · 일곱 갈래 앞 토막 · 5장 겹침 0`);
+    assert.ok(clash.hard.some((h) => h.includes("네 앞을 막은 사람")), "겹치면 다시 쓰기");
+    // W50 — 10·11장 글에 줄·밧줄 비유가 남으면 다시 쓰기(「한 줄」 같은 말은 통과)
+    const rope = cc({ ...ch10, jikeon: "그 사람이 네 줄을 쥐고 있어, 먼저 줄을 풀어." }, facts, book);
+    assert.ok(rope.hard.some((h) => h.includes("줄·밧줄 비유")), "10장 밧줄 비유 → 다시 쓰기");
+    assert.ok(!cc(ch10, facts, book).hard.some((h) => h.includes("줄·밧줄 비유")), "지금 10장 글엔 밧줄 비유 없음");
+    console.log(`2b ✓ W50 10장 네 앞을 막은 사람 — 유형 ${want.key}(코드 표) · 칸 글 코드 그대로 · 일곱 갈래 앞 토막 · 5장 겹침 0`);
   }
 
   // 같은 주문을 다시 만들어도 행은 하나(upsert)
@@ -327,7 +331,26 @@ async function main() {
   assert.equal((htmlPending.match(/data-pending/g) ?? []).length, 1, "pending 장은 「아직 쓰는 중」 한 칸");
   assert.equal((html.match(/data-todo/g) ?? []).length, TODO_CHAPTERS.length, `그래서 이렇게 ${TODO_CHAPTERS.length}곳`);
   assert.equal((html.match(/data-extra="/g) ?? []).length, 4, "덧칸 4곳(★4·5·15 + W49 10장)");
-  assert.equal((html.match(/data-extra="binder"/g) ?? []).length, 1, "10장 네 줄을 쥔 사람");
+  assert.equal((html.match(/data-extra="binder"/g) ?? []).length, 1, "10장 네 앞을 막은 사람");
+  {
+    // W50 — 10장은 무료 장면이 가린 답을 장 맨 앞(표지 컷 바로 아래)에서 먼저: 말버릇 전체 · 어디 사람 · 비켜서게 하는 법. 줄·밧줄 말은 없다
+    const { GRADE_BLOCKER_TITLE, GRADE_BLOCKER_FIX } = await import("../src/lib/saju/grade-blocker-scene");
+    const ch10Html = /<section id="ch-10"[\s\S]*?<\/section>/.exec(html)?.[0] ?? "";
+    const front = ch10Html.indexOf("data-binder-front"), boxAt = ch10Html.indexOf('data-extra="binder"'), firstScene = ch10Html.indexOf("<img", ch10Html.indexOf("<img") + 1), oneLine = ch10Html.indexOf("data-one-line");
+    assert.ok(front > 0 && front < boxAt && boxAt < oneLine && (firstScene < 0 || boxAt < firstScene), `10장 답 칸 = 표지 컷 바로 아래: ${[front, boxAt, firstScene, oneLine].join(",")}`);
+    const box = ch10Html.slice(boxAt);
+    const say0 = /data-binder-say0[^>]*>([\s\S]*?)<\/p>/.exec(box)?.[1] ?? "", where = /data-binder-where[^>]*>([\s\S]*?)<\/p>/.exec(box)?.[1] ?? "";
+    const plain = (h: string) => h.replace(/<!-- -->/g, "").replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
+    assert.equal(plain(say0), `“${facts.binder.says[0]}”`, "말버릇 전체");
+    assert.equal(plain(where), `${facts.binder.where} 사람이야.`, "어디 사람");
+    assert.ok(box.includes(GRADE_BLOCKER_TITLE) && box.includes(GRADE_BLOCKER_FIX), "제목·비켜서게 하는 법");
+    assert.ok(!/줄 푸는 법|네 줄을 쥔|밧줄/.test(html), "결과 화면에 줄·밧줄 말");
+    // W49 저장본(제목 「네 줄을 쥔 사람」)도 지금 이름으로
+    const old = { ...r, parts: r.parts.map((pt) => ({ ...pt, chapters: pt.chapters.map((c) => (c.no === 10 && c.extra?.kind === "binder" ? { ...c, extra: { ...c.extra, title: "네 줄을 쥔 사람" } } : c)) })) };
+    const hOld10 = renderToStaticMarkup(React.createElement(GradePaidResult, { result: old }));
+    assert.ok(!hOld10.includes("네 줄을 쥔 사람") && hOld10.includes(GRADE_BLOCKER_TITLE), "W49 저장본 제목도 「네 앞을 막은 사람」");
+    console.log("W50 ✓ 10장 맨 앞 답 칸(말버릇 전체·어디 사람·비켜서게 하는 법) · 줄 말 0 · W49 저장본 제목");
+  }
   assert.equal((html.match(/data-detail="open"/g) ?? []).length, DEEP_CHAPTERS.length, "★·9장은 펼친 채");
   assert.equal((html.match(/<details/g) ?? []).length, 15 - DEEP_CHAPTERS.length, "나머지는 접힘");
   console.log(`7 ✓ 결과 화면 렌더 — 15장 · 굵게 ${strongCount}곳 · 별표 0 · pending 표시 · 세 줄 ${TODO_CHAPTERS.length} · 덧칸 4(10장 포함) · 펼침 ${DEEP_CHAPTERS.length}`);
@@ -350,15 +373,31 @@ async function main() {
     const fillTarget = gradeFillTarget(grade, (view.pillars.find((p) => p.isDay)?.gan.element) as never).target;
     // W49 — 새 결과(10장 binder)는 머리 줄 = 무료 카드·/pay 와 같은 「잠긴 네 줄」(가림 ██ · 둘째 줄 앞 토막 = 10장 첫 말 머리 · 셋째 줄 해 = 15장 해)
     const { gradeLockLines } = await import("../src/lib/saju/grade-lock-lines");
-    const lockText = (h: string) => text(h.replace(/<i[^>]*aria-label="가림"[^>]*><\/i>/g, "██")).trim();
+    const lockText = (h: string) => text(h.replace(/<span[^>]*data-lock-mask="\w+"[^>]*><\/span>/g, "██")).trim();
     const lockHeads = [...hFree.matchAll(/data-promise-lock="\d"[^>]*>([\s\S]*?)<\/h3>/g)].map((m) => lockText(m[1]));
     const c15x = chapters.find((c) => c.no === 15)?.extra;
     const y15 = c15x?.kind === "steps" ? Number(/(20\d\d)년/.exec(c15x.title)?.[1]) : NaN;
-    const wantLock = gradeLockLines({ binderFront: free!.binderFront, focusYear: Number.isFinite(y15) ? y15 : (await import("../src/lib/saju/grade-paywall")).gradeFocusYear(), fillTarget })
+    const wantLock = gradeLockLines({ focusYear: Number.isFinite(y15) ? y15 : (await import("../src/lib/saju/grade-paywall")).gradeFocusYear(), fillTarget })
       .map((l) => l.parts.map((x) => (typeof x === "string" ? (x === "\n" ? " " : x) : "██")).join("").replace(/\s+/g, " ").trim());
     assert.deepEqual(lockHeads, wantLock, "잠긴 넷 머리 줄 = 무료·/pay 와 같은 잠긴 네 줄");
-    assert.equal(free!.binderFront, facts.binder.front, "둘째 줄 앞 토막 = 10장 유형");
-    assert.ok(facts.binder.says[0].startsWith(`${free!.binderFront} `), "앞 토막이 10장 첫 말로 그대로 이어진다");
+    const { gradeBinderType: gbt } = await import("../src/lib/saju/grade-binder");
+    assert.equal(gbt(analysis, input.gender).front, facts.binder.front, "무료 장면 앞 토막(route 와 같은 함수) = 10장 유형");
+    assert.ok(facts.binder.says[0].startsWith(`${facts.binder.front} `), "앞 토막이 10장 첫 말로 그대로 이어진다");
+    assert.equal(wantLock[1], "네 앞 막은 사람은 ██ 쪽 사람이야.", "둘째 줄 = 어디 사람(10장 where)을 가린다");
+    // W50 — 「왜 N등급일까?」 답: 무료 쪽 값과 같은 등급 · 물음이 뜨는 손님만 맨 위 카드에
+    assert.equal(free!.tier, grade.tier, "무료 쪽 등급 = 무료 grade.tier");
+    assert.equal(!!free!.tierWhy, !!grade.tierAsk, "답이 있는 손님 = 무료에서 물음이 뜬 손님");
+    {
+      const { gradeFreeSide: gfs } = await import("../src/lib/saju-grade/paid/free-side");
+      const ana4 = JSON.parse(fs.readFileSync("scripts/fixtures/grade-siksang-1978-analysis.json", "utf8"));
+      const f4 = gfs({ analysis: ana4, myeongsik: ganjiToMyeongsik(ana4), input: { name: "검수", birthDate: "1978-08-14", birthTime: null, timeUnknown: true, gender: "female", calendar: "solar" } });
+      assert.ok(f4 && f4.tier >= 4 && /^네 팔자엔 .+\. \d+점짜리 힘이 여기서 막혀서 \d등급에 머문 거야\.$/.test(f4.tierWhy) && f4.tierWhy.includes(`${f4.tier}등급`), `4등급 손님 답 두 문장: ${f4?.tierWhy}`);
+      const h4 = renderToStaticMarkup(React.createElement(GradePaidResult, { result: r, free: f4 }));
+      const first4 = /data-first-card[\s\S]*?<nav data-skim/.exec(h4)?.[0] ?? "";
+      assert.ok(first4.includes("data-tier-why") && text(first4).includes(`왜 ${f4!.tier}등급이냐면`) && text(first4).includes(f4!.tierWhy), "맨 위 카드에 「왜 N등급이냐면」");
+      assert.ok(!hFree.includes("data-tier-why") || !!free!.tierWhy, "물음이 없던 손님은 답 칸도 없다");
+      console.log(`W50 ✓ 왜 ${f4!.tier}등급 — ${f4!.tierWhy}`);
+    }
     assert.ok(Number.isFinite(y15) && wantLock[2].includes(`${y15}년에 풀려`), `셋째 줄 해 = 15장 해(${y15})`);
     // 무료 쪽 값이 없어도(저장값만) 10장 binder 의 앞 토막으로 같은 줄
     const lockHeadsSaved = [...html.matchAll(/data-promise-lock="\d"[^>]*>([\s\S]*?)<\/h3>/g)].map((m) => lockText(m[1]));
@@ -388,14 +427,14 @@ async function main() {
     const a = JSON.parse(fs.readFileSync("src/app/dev/saju-grade-result/fixtures/a.json", "utf8"));
     const ha = text(renderToStaticMarkup(React.createElement(GradePaidResult, { result: a })));
     assert.ok(!/총점 88점|원국 지표 총점|상위 11%/.test(ha), "옛 저장본 화면에 원국 지표·상위 % 없음");
-    // W49 — 새 결과: ② 칸 맨 위(머리 줄 바로 아래)에 네 줄을 쥔 사람. 옛 저장본(binder 없음): ② 는 예전 그대로
+    // W49·W50 — 새 결과: ② 칸 맨 위(머리 줄 바로 아래)에 네 앞을 막은 사람. 옛 저장본(binder 없음): ② 는 예전 그대로
     const personPart = /data-promise="person"[\s\S]*?data-promise="knot"/.exec(hFree)?.[0] ?? "";
     const bAt = personPart.indexOf("data-promise-binder="), headAt = personPart.indexOf("data-promise-head"), lineAt = personPart.indexOf("data-promise-line");
-    assert.ok(bAt > headAt && (lineAt < 0 || bAt < lineAt) && !personPart.slice(headAt, bAt).includes("곁에 둘 사람"), "② 머리 줄 바로 아래 네 줄을 쥔 사람");
+    assert.ok(bAt > headAt && (lineAt < 0 || bAt < lineAt) && !personPart.slice(headAt, bAt).includes("곁에 둘 사람"), "② 머리 줄 바로 아래 네 앞을 막은 사람");
     for (const say of facts.binder.says) assert.ok(text(personPart).includes(say), `② 자주 하는 말 「${say}」`);
     const aPerson = /data-promise="person"[\s\S]*?data-promise="knot"/.exec(renderToStaticMarkup(React.createElement(GradePaidResult, { result: a })))?.[0] ?? "";
     assert.ok(aPerson && !aPerson.includes("data-promise-binder") && text(aPerson).includes("곁에 둘 사람, 만나는 해까지 알려 줄게."), "옛 저장본 ② = 예전 화면(네 줄 칸 없음 · 예전 도사 말)");
-    assert.ok(!ha.includes("네 줄을 쥔 사람"), "옛 저장본 10장에도 새 칸 없음");
+    assert.ok(!ha.includes("네 앞을 막은 사람") && !ha.includes("네 줄을 쥔 사람"), "옛 저장본 10장에도 새 칸 없음");
     // 「인연이 움직이는 때」 해는 앞에서부터 오름차순 — 옛 저장본(a.json 은 「지금 2029 2028」로 저장됨)도 화면에서 바로잡는다
     const yearRuns = [...ha.matchAll(/인연이 움직이는 때([\s\S]{0,400})/g)]
       .map((m) => [...m[1].matchAll(/(20\d\d) 인연이 크게 움직이는 해/g)].map((y) => Number(y[1])));

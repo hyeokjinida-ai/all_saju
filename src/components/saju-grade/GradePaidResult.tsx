@@ -18,6 +18,7 @@ import { gradeTotalPotential } from "@/lib/saju/grade-potential";
 import type { Bubble, GradeCard, GradeChapter, GradeExtra, GradePaidResult as Result, GradeTodo } from "@/lib/saju-grade/paid/types";
 import { GradeSaveLink } from "./GradeSaveLink";
 import { GradeLockText } from "@/components/products/GradeLockText";
+import { GRADE_BLOCKER_FIX, GRADE_BLOCKER_TITLE } from "@/lib/saju/grade-blocker-scene";
 import { GradeMidUpsell, MID_UPSELL_AFTER_CHAPTER } from "./GradeMidUpsell";
 
 const C = {
@@ -304,24 +305,36 @@ function ExtraBox({ x, copy }: { x: GradeExtra; copy?: boolean }) {
   );
 }
 
-/** W49 10장 「네 줄을 쥔 사람」 — 어떤 사람 · 어디서 · 자주 하는 말(카톡 말풍선) · 줄 푸는 법.
- *  top: 「잠겨 있던 네 가지」 ② 맨 위에 크게 보여 주는 사본(장 안 덧칸과 표시를 나눈다). */
+/** W49·W50 10장 「네 앞을 막은 사람」 — 무료 장면에서 가린 답부터: 자주 하는 첫 말 전체(가린 뒷부분 형광) → 어디 사람(가린 곳 형광)
+ *  → 어떤 사람 → 다른 말버릇 → 비켜서게 하는 법. 제목은 저장값이 아니라 지금 이름(W49 저장본 「네 줄을 쥔 사람」도 같은 이름으로 보인다).
+ *  top: 「잠겨 있던 네 가지」 ② 맨 위에 크게 보여 주는 사본(장 안 칸과 표시를 나눈다). */
 function BinderBox({ x, top }: { x: GradeBinderExtra; top?: boolean }) {
+  const say0 = x.says[0] ?? "";
+  const front = x.front && say0.startsWith(x.front) ? x.front : "";
+  const whereHead = x.where.replace(/\s*쪽$/, "");
   return (
     <div data-extra={top ? undefined : "binder"} data-promise-binder={top ? x.type : undefined}
-      style={{ marginTop: top ? 4 : 12, background: C.card, border: `1.5px solid ${C.seal}`, borderRadius: 11, padding: top ? "16px 16px 14px" : 14, color: C.text }}>
-      <div style={{ fontSize: 12, fontWeight: 700, color: C.seal, letterSpacing: 1 }}>{x.title}</div>
-      <p data-binder-who style={{ margin: "6px 0 0", fontFamily: SERIF, fontSize: top ? 21 : 18, lineHeight: top ? "31px" : "27px", fontWeight: 700, wordBreak: "keep-all" }}>{x.who}</p>
-      <p data-binder-where style={{ margin: "6px 0 0", fontSize: 13, lineHeight: "20px", color: C.desc, wordBreak: "keep-all" }}>어디서 만난 쪽 · {x.where}</p>
-      <div style={{ marginTop: 12, background: C.inset, borderRadius: 9, padding: "12px 12px 8px" }}>
-        <div style={{ fontSize: 12, color: C.desc, marginBottom: 8 }}>이런 말을 자주 해</div>
-        {x.says.map((t, i) => (
-          <div key={i} data-binder-say style={{ display: "table", maxWidth: "88%", marginBottom: 6, background: "#fff", border: `1px solid ${C.stroke}`,
-            borderRadius: "4px 14px 14px 14px", padding: "7px 12px", fontSize: top ? 16 : 15, lineHeight: "22px", fontWeight: 700, color: C.bubbleText, wordBreak: "keep-all" }}>{t}</div>
-        ))}
-      </div>
+      style={{ marginTop: top ? 4 : 0, background: C.card, border: `1.5px solid ${C.seal}`, borderRadius: 11, padding: "16px 16px 14px", color: C.text }}>
+      <div data-binder-title style={{ fontSize: 12, fontWeight: 700, color: C.seal, letterSpacing: 1 }}>{GRADE_BLOCKER_TITLE}</div>
+      <div style={{ marginTop: 8, fontSize: 13, color: C.desc }}>이 말을 자주 해</div>
+      <p data-binder-say0 style={{ margin: "4px 0 0", fontFamily: SERIF, fontSize: top ? 23 : 22, lineHeight: top ? "34px" : "33px", fontWeight: 800, wordBreak: "keep-all" }}>
+        “{front}{front && /^\s/.test(say0.slice(front.length)) ? " " : ""}<InkMark style={HL}>{say0.slice(front.length).trimStart()}</InkMark>”
+      </p>
+      <p data-binder-where style={{ margin: "12px 0 0", fontSize: 16, lineHeight: "25px", fontWeight: 700, wordBreak: "keep-all" }}>
+        <InkMark style={HL}>{whereHead}</InkMark> 쪽 사람이야.
+      </p>
+      <p data-binder-who style={{ margin: "8px 0 0", fontSize: 15, lineHeight: "23px", color: C.desc, wordBreak: "keep-all" }}>{x.who}</p>
+      {x.says.length > 1 && (
+        <div style={{ marginTop: 12, background: C.inset, borderRadius: 9, padding: "12px 12px 8px" }}>
+          <div style={{ fontSize: 12, color: C.desc, marginBottom: 8 }}>이런 말도 해</div>
+          {x.says.slice(1).map((t, i) => (
+            <div key={i} data-binder-say style={{ display: "table", maxWidth: "88%", marginBottom: 6, background: "#fff", border: `1px solid ${C.stroke}`,
+              borderRadius: "4px 14px 14px 14px", padding: "7px 12px", fontSize: 15, lineHeight: "22px", fontWeight: 700, color: C.bubbleText, wordBreak: "keep-all" }}>{t}</div>
+          ))}
+        </div>
+      )}
       <div style={{ marginTop: 12 }}>
-        <div style={{ fontSize: 12, fontWeight: 700, color: C.seal }}>줄 푸는 법</div>
+        <div style={{ fontSize: 12, fontWeight: 700, color: C.seal }}>{GRADE_BLOCKER_FIX}</div>
         <div data-binder-first style={{ display: "flex", gap: 10, alignItems: "flex-start", padding: "6px 0 3px" }}>
           <span style={{ flex: "none", fontSize: 12, fontWeight: 700, color: "#2f6b4a", lineHeight: "22px" }}>먼저</span>
           <span style={{ fontSize: 15, lineHeight: "22px", fontWeight: 700, wordBreak: "keep-all" }}>「{x.first}」</span>
@@ -392,6 +405,7 @@ function StarBadge() {
 function ChapterView({ ch, partTitle, guestName, dosa }: { ch: GradeChapter; partTitle: string; guestName: string; dosa: "m" | "f" }) {
   const art = CHAPTER_ART[ch.no];
   const by = (slot: number) => ch.bubbles.filter((b) => b.slot === slot);
+  const binder = ch.extra?.kind === "binder" ? ch.extra : null;
   const head = (
     <div style={{ position: "absolute", top: 0, left: 0, right: 0, padding: "26px 20px 60px", textAlign: "center",
       background: "linear-gradient(180deg, rgba(15,15,18,.92) 0%, rgba(15,15,18,.7) 60%, rgba(15,15,18,0) 100%)" }}>
@@ -405,6 +419,8 @@ function ChapterView({ ch, partTitle, guestName, dosa }: { ch: GradeChapter; par
   return (
     <section id={`ch-${ch.no}`} data-chapter={ch.no} style={{ scrollMarginTop: 8 }}>
       <Panel src={artSrc(art.cover, dosa)} bubbles={ch.pending ? [] : by(1)} guestName={guestName} top={head} />
+      {/* W50 — 10장은 무료 장면이 가린 답(말버릇 전체·어디 사람)을 장 맨 앞에서 먼저 */}
+      {!ch.pending && binder && <div data-binder-front style={{ background: C.hanji, padding: "20px 20px 4px" }}><BinderBox x={binder} /></div>}
       {ch.pending ? (
         <div style={{ background: C.hanji, padding: "28px 20px", textAlign: "center", color: C.desc, fontSize: 14 }} data-pending>{PENDING_LINE}</div>
       ) : (
@@ -414,7 +430,7 @@ function ChapterView({ ch, partTitle, guestName, dosa }: { ch: GradeChapter; par
           <div style={{ background: C.hanji, padding: "22px 20px 30px" }}>
             {ch.card && <DataCard card={ch.card} />}
             {ch.card2 && <div style={{ marginTop: 12 }}><DataCard card={ch.card2} /></div>}
-            {ch.extra && <ExtraBox x={ch.extra} />}
+            {ch.extra && !binder && <ExtraBox x={ch.extra} />}
             {ch.todo && <TodoBox t={ch.todo} />}
             <div style={{ marginTop: 22 }}>
               <div style={{ fontSize: 12, fontWeight: 700, color: C.seal }}>한 줄 결론</div>
@@ -468,7 +484,7 @@ function PromiseCard({ p, i, guestName }: { p: GradePromise; i: number; guestNam
   return (
     <div data-promise={p.key} style={{ background: C.card, border: `1px solid ${C.stroke}`, borderRadius: 11, padding: 16, marginBottom: 16 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 11, color: C.desc }}>
-        <span><b style={{ color: C.seal, fontFamily: SERIF, fontSize: 14 }}>0{i + 1}</b> 무료에서 잠가 둔 줄</span>
+        <span><b style={{ color: C.seal, fontFamily: SERIF, fontSize: 14 }}>0{i + 1}</b> 무료에서 잠가 둔 것</span>
         <span style={{ color: C.seal, fontWeight: 700 }}>풀림</span>
       </div>
       {p.lock ? (
@@ -577,6 +593,13 @@ export function GradePaidResult({ result, upsell, free }: { result: Result; upse
         <div style={{ fontFamily: SERIF, fontSize: 20, fontWeight: 700, marginTop: 4 }}>총 잠재력</div>
         {totalPotential != null && <div data-total-potential style={{ fontFamily: SERIF, fontSize: 56, lineHeight: "64px", fontWeight: 700 }}>{totalPotential}<span style={{ fontSize: 18 }}> 점</span></div>}
         <div style={{ fontSize: 12, fontWeight: 700, color: C.desc }}>{typeName}</div>
+        {/* W50 — 무료 점수 아래 물음 「이만큼 타고났는데 왜 N등급일까?」의 답(코드가 고른 근거 두 개, 두 문장) */}
+        {free?.tierWhy && (
+          <div data-tier-why style={{ margin: "14px 0 2px", padding: "12px 14px", background: "#FFFDF7", border: `1px solid ${C.stroke}`, borderRadius: 10, textAlign: "left" }}>
+            <div style={{ fontSize: 12, fontWeight: 700, color: C.seal }}>왜 {free.tier}등급이냐면</div>
+            <p style={{ margin: "4px 0 0", fontSize: 15, lineHeight: "24px", fontWeight: 700, color: C.text, wordBreak: "keep-all" }}>{free.tierWhy}</p>
+          </div>
+        )}
         {bars.length > 0 && (
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px 18px", marginTop: 14, textAlign: "left" }}>
             {bars.map(([label, score]) => (

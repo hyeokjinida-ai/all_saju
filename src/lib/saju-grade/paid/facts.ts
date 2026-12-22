@@ -65,7 +65,7 @@ export type GradeFacts = {
   secrets: string[];
   lockedLines: string[];
   hasHarmfulSinsal: boolean;
-  /** W49 10장 「네 줄을 쥔 사람」 — 코드 표에서 고른 유형(grade-binder.ts). 무료 잠긴 줄 앞 토막과 같은 함수. */
+  /** W49·W50 10장 「네 앞을 막은 사람」 — 코드 표에서 고른 유형(grade-binder.ts). 무료 장면 큰 글자 앞 토막과 같은 함수. */
   binder: GradeBinderType;
 };
 
@@ -317,13 +317,13 @@ export function factsBlock(f: GradeFacts): string {
   if (f.inyeon.pattern) L.push(`- 관계에서 되풀이되는 버릇(판정): ${f.inyeon.pattern}`);
   {
     const b = f.binder;
-    L.push(`- 네 줄을 쥔 사람(코드가 고른 유형 — 바꾸거나 다른 유형을 지어내지 않는다): ${b.name} — ${b.who} · 어디서 만난 쪽: ${b.where} · 자주 하는 말: ${b.says.map((x) => `「${x}」`).join(" ")} · 줄 푸는 법: 먼저 할 말 「${b.first}」 / 하지 말 것: ${b.dont} · 근거: ${b.basis}`);
+    L.push(`- 네 앞을 막은 사람(코드가 고른 유형 — 바꾸거나 다른 유형을 지어내지 않는다): ${b.name} — ${b.who} · 어디서 만난 쪽: ${b.where} · 자주 하는 말: ${b.says.map((x) => `「${x}」`).join(" ")}(무료 장면은 첫 말을 「${b.front} ██」로 가렸다) · 비켜서게 하는 법: 먼저 할 말 「${b.first}」 / 하지 말 것: ${b.dont} · 근거: ${b.basis}`);
   }
   L.push(`- 사업이냐 조직이냐(판정): ${f.workLean.side} — ${f.workLean.reason}`);
   L.push(`- 재능 지표(100점 만점): ${f.potential.map((x) => `${x.label} ${x.score}점${x.percent ? `(상위 ${x.percent}%)` : ""}`).join(" · ")}`);
   // W26 — 유료 첫머리 「잠겨 있던 네 가지」는 이 네 줄을 아래 장의 한 줄 결론·직언으로 다시 보여 준다(그 장이 이 물음에 바로 답해야 한다).
   const [h1, h2, h3, h4] = f.promise.heads;
-  L.push(`- 무료 결과가 잠가 둔 네 줄과 답하는 장: 「${h1}」→ 가장 크게 오르는 대운과 세운 / 「${h2}」→ 끌리는 상대의 유형과 피할 유형·만남과 결혼에 좋은 시기 / 「${h3}」→ 돈이 새는 해와 조심할 선택·관계에서 반복되는 갈등 패턴·흉살이 움직이는 해의 대처법·10년 단위 로드맵과 올해의 한 가지 / 「${h4}」→ 지금 채워야 할 오행과 생활 습관`);
+  L.push(`- 무료 결과가 잠가 둔 네 가지와 답하는 장: 「${h1}」→ 가장 크게 오르는 대운과 세운 / 「${h2}」→ 끌리는 상대의 유형과 피할 유형·만남과 결혼에 좋은 시기 / 「${h3}」→ 돈이 새는 해와 조심할 선택·관계에서 반복되는 갈등 패턴·흉살이 움직이는 해의 대처법·10년 단위 로드맵과 올해의 한 가지 / 「${h4}」→ 지금 채워야 할 오행과 생활 습관`);
   if (f.promise.fillTarget) L.push(`- 지금 채워야 할 기운(무료 결과가 약속한 값): ${f.promise.fillTarget}${f.promise.fillMissing && f.promise.fillMissing !== f.promise.fillTarget ? ` · 원국에 없는 기운 ${f.promise.fillMissing}` : ""}`);
   if (f.lockedLines.length) L.push(`- 무료 결과가 ███로 가려 둔 문장(이번에 채운다): ${f.lockedLines.map((s) => `「${s}」`).join(" ")}`);
   L.push("");
