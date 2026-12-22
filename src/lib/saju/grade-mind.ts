@@ -150,10 +150,11 @@ export type GradeMind = {
   group: MindGroup;
   /** 근거 줄 — member(십성 이름)만 굵게 그린다 */
   ground: { member: string; rest: string; after: string };
-  /** 근거 다음 캡슐 셋: 속마음 · 버릇 ① · 버릇 ② */
+  /** 근거 다음 캡슐: 속마음 · 버릇 ① · 버릇 ② · 어릴 때(일간 오행을 알 때) */
   lead: string[];
   card: { title: string; rows: [string, string][] };
-  /** 카드 다음 캡슐: 들은 말 · 속마음 · 듣고 싶었던 말 · 어릴 때 · (아이 자리) */
+  /** 카드 다음 캡슐: (아이 자리 — 태어난 시를 알 때만) · 자주 듣는 말 · 그때 속마음 · 듣고 싶던 한마디.
+   *  W36 대장: 제일 뭉클한 「듣고 싶던 한마디」가 마지막이고, 바로 「근데 이렇게 타고났는데」로 돌아선다. */
   tail: string[];
 };
 
@@ -183,10 +184,12 @@ export function buildGradeMind(args: {
     : { member: "", rest: "", after: copy.ground };
   const sinsalHabit = SINSAL_HABIT.find(([name]) => args.sinsal.includes(name))?.[1];
   const lead = [copy.inner, copy.habit, sinsalHabit ?? STRENGTH_HABIT[kind || "balanced"]];
+  if (args.dayElement) lead.push(CHILDHOOD[args.dayElement]);
   const stem = STEM_FACE[args.dayStem] ? args.dayStem : args.dayElement ? ELEMENT_STEM[args.dayElement] : "";
   const rows: [string, string][] = [copy.face, stem ? STEM_FACE[stem] : STRENGTH_FACE[""], STRENGTH_FACE[kind || "balanced"]];
-  const tail = [...copy.heard];
-  if (args.dayElement) tail.push(CHILDHOOD[args.dayElement]);
-  if (args.dayElement && args.hourStemElement) tail.push(`태어난 시도 받았으니 하나 더.\n${CHILD_SEAT[groupOf(args.dayElement, args.hourStemElement)]}`);
+  const tail: string[] = [];
+  // 카드 바로 뒤라 「하나 더」가 카드 넷째 줄처럼 읽혀서, 시 자리를 따로 봤다는 말로 연다
+  if (args.dayElement && args.hourStemElement) tail.push(`태어난 시 자리도 봤어.\n${CHILD_SEAT[groupOf(args.dayElement, args.hourStemElement)]}`);
+  tail.push(...copy.heard);
   return { group, ground, lead, card: { title: "겉 다르고 속 다른 세 가지", rows }, tail };
 }

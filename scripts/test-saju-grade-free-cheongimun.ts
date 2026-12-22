@@ -159,6 +159,18 @@ async function main() {
     const hourKnown = p.view.pillars.some(x => x.label === "태어난 시" && x.gan.char !== "?");
     assert.equal(mindText.includes("아이가 있다면"), hourKnown, `${p.label} 아이 자리는 태어난 시를 알 때만`);
     assert.ok(!/자녀가|자식이 (있|없)|이혼|사별|빚이/.test(mindText), `${p.label} 단정 금지 낱말`);
+    // W36 대장 순서: 근거 → 속마음 → 버릇 → 어릴 때 → 카드(겉·속) → 아이(시를 알 때만) → 자주 듣는 말 → 그때 속마음 → 듣고 싶던 한마디 → 바로 돌아서는 말
+    const blocks = [...mindHtml.matchAll(/<p class="wtCapsule"[^>]*>([\s\S]*?)<\/p>|data-wt-card="mind"/g)].map(m => (m[1] === undefined ? "#card" : htmlText(m[1]).trim()));
+    const cardAt = blocks.indexOf("#card"), heardAt = blocks.length - 3;
+    const childhoodAt = blocks.findIndex(b => b.startsWith("어릴 때")), childAt = blocks.findIndex(b => b.includes("아이가 있다면"));
+    assert.ok(blocks[0].startsWith("네 사주엔") && cardAt >= 4, `${p.label} 근거 → 속마음 → 버릇 → 카드: ${blocks.slice(0, cardAt + 1).join(" | ")}`);
+    if (p.view.pillars.length) assert.equal(childhoodAt, cardAt - 1, `${p.label} 어릴 때 한 줄은 카드 바로 앞`);
+    assert.equal(childAt === -1 ? -1 : childAt, hourKnown ? cardAt + 1 : -1, `${p.label} 아이 한 줄은 카드 바로 뒤(시를 알 때만)`);
+    assert.equal(heardAt, cardAt + 1 + (hourKnown ? 1 : 0), `${p.label} 카드(·아이) 뒤 캡슐은 자주 듣는 말 셋뿐: ${blocks.slice(cardAt + 1).join(" | ")}`);
+    assert.ok(blocks[heardAt].startsWith("“"), `${p.label} 자주 듣는 말이 따옴표로 시작: ${blocks[heardAt]}`);
+    assert.ok(!/태어난 시도 받았으니|하나 더/.test(mindText), `${p.label} 순서가 바뀌어 어색해진 「하나 더」가 남음`);
+    const afterMind = html.slice(html.indexOf("</section>", html.indexOf("data-wt-mind")), html.indexOf("data-wt-turn"));
+    assert.ok(!/wtCapsule|wtCard|data-wt-cut/.test(afterMind), `${p.label} 듣고 싶던 한마디 바로 뒤가 돌아서는 말이 아님`);
     mindTexts.push({ label: p.label, text: mindText });
     // W36 E — 돌아서는 말은 형님 문장 그대로
     const turnText = htmlText(/<section[^>]*data-wt-turn[\s\S]*?<\/section>/.exec(html)?.[0] ?? "");
@@ -237,7 +249,7 @@ async function main() {
     assert.equal(new Set(crowdRows.map(r => r?.talk)).size, 5, "뭉친 십성 매듭 다섯 갈래 풀이");
     console.log(`3c ✓ 符 줄·풀이 ${pairs}짝 되풀이 0 · 뭉친 십성 매듭 비겁·식상·재성·관성·인성 다섯 갈래 모두 다름`);
   }
-  console.log(`3b ✓ 마음 구간 ${mindTexts.length}명 — 칭찬 → 마음 → 돌아서는 말(형님 문장) → 符 一~三 실제(원국 있는 ${realKnotPeople}명) · 캡슐 8~11 · 질문 ≤2 · 서로 다른 글 ${byText.size}가지, 똑같은 쌍 ${samePairs}쌍${groups.length ? ` (${groups.join(", ")})` : ""}`);
+  console.log(`3b ✓ 마음 구간 ${mindTexts.length}명 — 칭찬 → 마음(근거 → 속마음 → 버릇 → 어릴 때 → 겉·속 카드 → 아이 → 자주 듣는 말 셋) → 돌아서는 말(형님 문장) → 符 一~三 실제(원국 있는 ${realKnotPeople}명) · 캡슐 8~11 · 질문 ≤2 · 서로 다른 글 ${byText.size}가지, 똑같은 쌍 ${samePairs}쌍${groups.length ? ` (${groups.join(", ")})` : ""}`);
   console.log(`1 ✓ 무료 화면 ${people.length}명(등급 ${[...tiers].sort().join("·")}) — 등급·상위 % 금지어 0 · 칭찬 → 마음 → 돌아서는 말 → 符 → 채울 기운 → 「언제 풀리는지」 잠금 · 천 명 중 N명 2~7 · 총 잠재력 90~98 · 符 여섯 줄(셋 흐림)`);
 
   // 캡처 텍스트(인자로 준 파일)도 같은 금지어 검사
