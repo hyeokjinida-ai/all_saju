@@ -29,7 +29,7 @@ export const LIMITS = {
   skim: { max: 48 },
   secret: { min: 130, target: [150, 200] as const, max: 240 },
   letter: { min: 180, target: [200, 300] as const, max: 340 },
-  total: [9500, 11000] as const,
+  total: [10000, 11000] as const, // 12/22 형님: 한 사람당 1만 자 이상(산군 수준) — 미만이면 hard
 };
 
 export const BANNED = ["반드시", "100%", "무조건", "틀림없", "명이 봤", "명이 선택", "판매량", "후기", "만 명", "천 명", "보장합", "확실히 됩"];
@@ -117,6 +117,14 @@ export function totalChars(r: Pick<GradePaidResult, "skim" | "intro" | "secrets"
     + r.secrets.reduce((n, s) => n + s.dosa.length + s.body.length, 0)
     + r.parts.reduce((n, p) => n + p.chapters.reduce((m, c) => m + chapterChars(c), 0), 0)
     + r.letter.body.length;
+}
+
+/** 전체 분량 검사 — 1만 자 미만은 hard(12/22 형님 결정), 상한 넘침은 경고. */
+export function checkTotal(chars: number): CheckResult {
+  return {
+    hard: chars < LIMITS.total[0] ? [`전체 ${chars}자 < 하한 ${LIMITS.total[0]}자`] : [],
+    warn: chars > LIMITS.total[1] ? [`전체 ${chars}자 > 목표 상한 ${LIMITS.total[1]}자`] : [],
+  };
 }
 
 // ── 숫자 ──────────────────────────────────────────────

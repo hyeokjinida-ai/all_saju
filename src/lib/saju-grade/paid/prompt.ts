@@ -6,7 +6,7 @@ import { factsBlock, type GradeFacts } from "./facts";
 import { CHAPTER_PLANS, PART_TITLES, SKIM_LINES, hasTodo, isDeep, type ChapterPlan } from "./outline";
 import { yongsinIsStrongest } from "./plain";
 
-/** 분량 — 전체 9,500~11,000자(W15). check.ts 와 같은 값. */
+/** 분량 — 전체 10,000~11,000자(12/22 형님 「1만 자 이상」). check.ts 와 같은 값. */
 export const V3_LEN = {
   bubble: 40, // 하나에 40자 이내
   detail: [260, 320] as const, // 보통 장 자세히 보기 2문단 합계(검사 하한 220·상한 380)
@@ -14,7 +14,7 @@ export const V3_LEN = {
   todo: [14, 30] as const, // 「그래서 이렇게」 한 줄
   secret: [150, 200] as const,
   letter: [200, 300] as const,
-  total: [9500, 11000] as const,
+  total: [10000, 11000] as const,
 };
 
 /** AI가 쓰지 말아야 할 사주 용어(말풍선·본문·직언·세 줄·편지) — check.ts 의 JARGON 과 같은 목록 */
@@ -59,6 +59,7 @@ export function systemPrompt(f: GradeFacts): string {
 - 생활 숫자(10분, 3번 같은 것)는 30 이하로만. 금액(원)·인원수(명)·배수는 쓰지 않는다.
 - 다른 사람의 사례·통계·후기 금지.
 [금지] 반드시·100%·무조건·틀림없·보장·후기·판매량·당신. 결혼·자녀·배우자의 있고 없음을 단정하지 않는다(「곁에 사람이 있다면」처럼 조건형). 병명·진단·투자 종목 추천 금지. 겁주기 금지 — 짚을 건 짚되 할 일로 맺는다.${f.person.timeUnknown ? " 태어난 시간을 모르는 사주라 태어난 시 이야기는 하지 않는다." : ""}${yongsinIsStrongest(f) ? ` 이 손님은 채우면 좋은 기운과 가장 많은 기운이 같은 ${f.yongsin?.ko}다 — 「타고난 큰 힘을 그대로 쓰는 쪽이 맞는 사주」로만 쓰고, 「너무 많아 굳는다」와 「더 채워라」를 같이 쓰지 않는다.` : ""}
+[분량] 결과지 전체(말풍선·한 줄·직언·세 줄·자세히 보기·예고·잠긴 풀이·편지)가 ${V3_LEN.total[0].toLocaleString("ko-KR")}~${V3_LEN.total[1].toLocaleString("ko-KR")}자다. 장마다 정한 글자 범위의 아래쪽에 멈추지 말고 위쪽까지 채운다 — 늘릴 때는 같은 말 반복 말고 이 손님 생활 장면을 하나 더 쓴다.
 [범위] 각 장은 자기 제목의 범위만. 같은 말·같은 직언을 여러 장에 되풀이하지 않는다.
 [출력] JSON 한 덩어리만 낸다. 설명·마크다운·코드펜스 금지.
 

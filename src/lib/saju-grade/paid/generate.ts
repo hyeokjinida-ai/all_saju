@@ -5,12 +5,12 @@
 import { generateInterpretation, type LlmRequest, type LlmResponse, type LlmUsage } from "@/lib/saju/llm";
 import { dosaFor } from "./art";
 import { calendarCard, cardFor, secretCard } from "./cards";
-import { checkChapter, checkFront, isReask, jargonIn, numberBook, repeatedPhrases, textIssues, totalChars, LIMITS, type CheckResult } from "./check";
+import { chapterChars, checkChapter, checkFront, checkTotal, isReask, jargonIn, numberBook, repeatedPhrases, textIssues, totalChars, LIMITS, type CheckResult } from "./check";
 import { factsBlock, type GradeFacts } from "./facts";
 import { CHAPTER_PLANS, HOWTO_LINES, PART_HANJA, PART_SUB, PART_TITLES, SECRET_LABELS, SKIM_LINES, type ChapterPlan } from "./outline";
 import { chaptersPrompt, frontPrompt, frontRewritePrompt, partPrompt, rewritePrompt, systemPrompt } from "./prompt";
 import type { Bubble, GradeChapter, GradeExtra, GradeLetter, GradePaidResult, GradeSecret, GradeSkimLine, GradeTodo } from "./types";
-import { hasTodo } from "./outline";
+import { hasTodo, isDeep } from "./outline";
 import { plainCopies, plainPhrases } from "./plain";
 
 export type LlmFn = (req: LlmRequest) => Promise<LlmResponse>;
@@ -316,6 +316,48 @@ export async function generateGradePaidResult(opts: {
     await Promise.all(jobs);
   }
 
+  // 2b. 분량 채우기(12/22 형님 「한 사람당 1만 자 이상」) — 다시 쓰기 뒤에도 전체가 1만 자에 못 미치면
+  //     남은 호출 안에서 자세히 보기가 짧은 장만 부별로 다시 써 늘린다. 더 길고 hard 가 늘지 않은 판만 받는다.
+  const frontChars = () => totalChars({ skim: front.skim, intro: { bubbles: front.intro, howto: [] }, secrets: front.secrets, parts: [], letter: front.letter });
+  const estimate = () => [...chapters.values()].reduce((n, x) => n + chapterChars(x.ch), 0) + frontChars();
+  const before = estimate();
+  if (before < LIMITS.total[0] && calls < maxCalls) {
+    const roomOf = (no: number, len: number) => (isDeep(no) ? LIMITS.deep.target[1] : LIMITS.detail.target[1]) - len;
+    const short = CHAPTER_PLANS.flatMap((plan) => {
+      const got = chapters.get(plan.no);
+      if (!got || got.check.hard.some(isSevere)) return [];
+      const len = got.ch.detail.join("").length;
+      return roomOf(plan.no, len) > 40 ? [{ plan, got, len, room: roomOf(plan.no, len) }] : [];
+    }).sort((a, b) => b.room - a.room);
+    const pick: typeof short = [];
+    for (const x of short) { if (pick.reduce((n, y) => n + y.room, 0) >= LIMITS.total[0] - before + 200) break; pick.push(x); }
+    const byPart = new Map<number, typeof pick>();
+    for (const x of pick) byPart.set(x.plan.part, [...(byPart.get(x.plan.part) ?? []), x]);
+    const jobs: Promise<void>[] = [];
+    for (const [part, xs] of byPart) {
+      rewrites += xs.length;
+      xs.forEach((x) => rewritten.add(`${x.plan.no}장(분량)`));
+      const items = xs.map((x) => ({
+        plan: x.plan,
+        problems: [`결과지 전체가 ${before}자로 1만 자에 못 미친다 — 이 장 자세히 보기를 ${x.len}자에서 ${x.len + x.room}자 가까이로 늘린다(같은 말 되풀이 말고 이 손님 생활 장면 하나 더). 숫자와 다른 칸은 지난 원고 그대로`],
+        previous: x.got.raw,
+      }));
+      jobs.push(ask(`${part}부(${xs.map((x) => x.plan.no).join("·")}장 분량)`, maxRounds + 1, rewritePrompt(f, items)).then((json) => {
+        const list = rawChaptersOf(json);
+        xs.forEach((x, k) => {
+          const raw = list.find((r) => Number(r.no) === x.plan.no) ?? (xs.length === list.length ? list[k] : undefined);
+          if (!raw) return;
+          const ch = buildChapter(x.plan, raw, f);
+          const check = checkChapter(ch, f, book);
+          const prev = chapters.get(x.plan.no)!;
+          if (chapterChars(ch) > chapterChars(prev.ch) && !check.hard.some(isSevere) && check.hard.length <= prev.check.hard.length) chapters.set(x.plan.no, { ch, check, raw });
+        });
+      }));
+    }
+    await Promise.all(jobs);
+    log(`[분량] ${before}자 → ${estimate()}자`);
+  }
+
   // 3. 마감 — 틀린 글은 pending, 길이·말투만 남은 건 경고
   const warn: string[] = [];
   const finalChapters: GradeChapter[] = CHAPTER_PLANS.map((plan) => {
@@ -348,7 +390,8 @@ export async function generateGradePaidResult(opts: {
     letter: settled.front.letter,
   };
   const chars = totalChars(result);
-  if (chars < LIMITS.total[0] || chars > LIMITS.total[1]) warn.push(`전체 ${chars}자(목표 ${LIMITS.total[0]}~${LIMITS.total[1]})`);
+  const totalCheck = checkTotal(chars);
+  warn.push(...totalCheck.hard.map((h) => `(hard) ${h}`), ...totalCheck.warn);
   const rep = repeatedPhrases(finalChapters.flatMap((c) => [...c.detail, ...c.bubbles.map((b) => b.text), c.jikeon]));
   if (rep.length) warn.push(`말버릇 반복: ${rep.slice(0, 4).join(" ")}`);
   const reasks = finalChapters.flatMap((c) => c.bubbles).filter((b) => b.speaker === "guest" && isReask(b.text)).length;
@@ -373,6 +416,7 @@ export async function generateGradePaidResult(opts: {
   const finalHard: string[] = [];
   for (const c of finalChapters) if (!c.pending) finalHard.push(...checkChapter(c, f, book).hard);
   finalHard.push(...checkFront(result, f, book).hard.filter((h) => !/비어 있음/.test(h)));
+  finalHard.push(...totalCheck.hard);
   const finalWarn = warn;
 
   return {

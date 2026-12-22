@@ -319,6 +319,32 @@ async function main() {
   assert.ok(old9.some((x) => x.includes("사주 용어")), "옛 9장: 재성·비겁");
   console.log(`8 ✓ W15 검사기 — 옛 4장 hard ${old4.length}개 · 옛 9장 hard ${old9.length}개 · 용어 오탐 0`);
 
+  // ── 9. 분량 1만 자(12/22 형님 결정) — 1만 자 미만은 hard, 짧으면 남은 호출로 짧은 장을 늘린다 ──
+  {
+    const { checkTotal, totalChars } = await import("../src/lib/saju-grade/paid/check");
+    assert.equal(LIMITS.total[0], 10000, "전체 하한 1만 자");
+    assert.equal(checkTotal(9999).hard.length, 1, "9,999자 → hard");
+    assert.equal(checkTotal(10000).hard.length, 0, "10,000자 → 통과");
+    // 가짜 AI 판은 짧다 → qa 에 hard 표시가 남는다
+    const qaChars = r.qa?.chars ?? 0;
+    if (qaChars < 10000) assert.ok((r.qa?.warnings ?? []).some((w) => w.startsWith("(hard) 전체")), `짧은 판(${qaChars}자)에 1만 자 hard 표시`);
+    // 실제 AI 최종판(12/22 W17 A·B, 사람당 6회) — 1만 자 이상
+    const finals: [string, number][] = [];
+    for (const k of ["a4", "b4"]) {
+      const fx = JSON.parse(fs.readFileSync(`src/app/dev/saju-grade-result/fixtures/${k}.json`, "utf8")) as import("../src/lib/saju-grade/paid/types").GradePaidResult;
+      const n = totalChars(fx);
+      assert.equal(checkTotal(n).hard.length, 0, `${k} ${n}자 ≥ 1만`);
+      finals.push([k, n]);
+    }
+    // 분량 채우기: 짧게만 쓰는 가짜 AI → 처음 6회 뒤 남은 호출로 「분량」 다시 쓰기가 돈다(한도 12회 안)
+    let n2 = 0;
+    const short2: LlmFn = async (req) => { n2++; return base(req); };
+    const g2 = await generateGradePaidResult({ facts, llm: short2, maxCalls: 12 });
+    assert.ok(n2 <= 12, `분량 채우기 호출 ${n2}회 ≤ 12`);
+    assert.ok(g2.stats.rewrittenUnits.some((u) => u.includes("(분량)")) || g2.stats.chars >= 10000, "1만 자 미만이면 분량 다시 쓰기");
+    console.log(`9 ✓ 분량 1만 자 — 하한 hard · 최종판 ${finals.map(([k, n]) => `${k} ${n}자`).join(" · ")} · 가짜 AI ${qaChars}자 → hard 표시 · 분량 다시 쓰기 ${g2.stats.rewrittenUnits.filter((u) => u.includes("(분량)")).length}장`);
+  }
+
   console.log("\nPASS test-saju-grade-15jang");
 }
 
