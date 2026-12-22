@@ -4,8 +4,7 @@
 // 함수 이름·인자·기본값·셈(반올림까지)이 manga2.py 와 같다.
 //   cut 비스듬한 칸 · bub 말풍선(운영 wtBubble) · sfx 효과음 · caps 여백 글(운영 wtGapCapsule) · focus 집중선
 // 한 편 = 이 펜으로 그린 데이터(episodes/*.ts) + 그리는 컴포넌트 하나(SajuGradeManga.tsx).
-// 새 갈래를 더할 때: episodes/<갈래>.ts 에 그림 크기표와 그리기 순서를 쓰고, 효과음 글자선을 다시 뽑는다
-//   (python scripts/gen-grade-manga-sfx.py <YeonSung-Regular.ttf>).
+// 편을 고치거나 더한 뒤에는 효과음 글자선을 다시 뽑는다(python scripts/gen-grade-manga-sfx.py <YeonSung-Regular.ttf>).
 
 export const MANGA_W = 360;
 
@@ -13,7 +12,10 @@ export const MANGA_W = 360;
 export type MangaText = string | { slot: "ground" };
 
 export type MangaCut = {
-  k: "cut"; name: string; top: number; left: number; w: number; h: number;
+  k: "cut"; name: string;
+  /** 그림 주소(public 아래) — 편 폴더 또는 여러 편이 같이 쓰는 컷 폴더 */
+  src: string;
+  top: number; left: number; w: number; h: number;
   /** 칸 모양(비스듬한 네모)의 y값 — 왼쪽 위 · 오른쪽 위 · 오른쪽 아래 · 왼쪽 아래 */
   poly: [number, number, number, number];
   /** 그림 전체를 칸 안에 그린 자리(잘라 낸 위쪽만큼 위로 올라간다) */
@@ -35,7 +37,7 @@ export type MangaEl = MangaCut | MangaBubble | MangaSfx | MangaCaps | MangaFocus
 
 export type MangaEpisode = {
   key: string;
-  /** 그림 폴더 — public 아래 주소 */
+  /** 이 편의 그림·효과음 폴더 — public 아래 주소 */
   dir: string;
   height: number;
   els: MangaEl[];
@@ -59,15 +61,21 @@ type BubOpts = { l?: number; r?: number; tail?: "b" | "t" | null; th?: "l" | "r"
 
 const breaks = (t: MangaText) => (typeof t === "string" ? t.split("\n").length - 1 : 0);
 
+/** 여러 편이 같이 쓰는 컷(크기표와 폴더) */
+export type MangaShared = { dir: string; sizes: MangaImageSizes };
+
 export class MangaPen {
   Y = 0;
   private readonly els: MangaEl[] = [];
-  constructor(private readonly sizes: MangaImageSizes) {}
+  /** sizes·dir = 이 편의 그림, shared = 같이 쓰는 컷(편 크기표에 없는 이름은 여기서 찾는다) */
+  constructor(private readonly sizes: MangaImageSizes, private readonly dir: string, private readonly shared?: MangaShared) {}
 
   /** 비스듬한 칸. sl=(위 기울기, 아래 기울기) — 양수면 오른쪽이 내려가고 음수면 왼쪽이 내려간다. 칸 높이를 돌려준다. */
   cut(name: string, { x = 0, w = MANGA_W, sl = [0, 0], crop = [0, 0, 1, 1], sat = 1 }: CutOpts = {}): number {
-    const size = this.sizes[name];
+    const own = this.sizes[name];
+    const size = own ?? this.shared?.sizes[name];
     if (!size) throw new Error(`만화 그림 크기표에 ${name} 이 없다`);
+    const src = `${own ? this.dir : this.shared!.dir}/${name}.webp`;
     const [W, H] = size;
     const cx0 = Math.trunc(crop[0] * W), cy0 = Math.trunc(crop[1] * H), cx1 = Math.trunc(crop[2] * W), cy1 = Math.trunc(crop[3] * H);
     const cw = cx1 - cx0, ch = cy1 - cy0;
@@ -75,7 +83,7 @@ export class MangaPen {
     const [a, b] = sl;
     const tl = Math.max(a, 0), tr = Math.max(-a, 0), bl = h - Math.max(b, 0), brr = h - Math.max(-b, 0);
     const s = w / cw;
-    this.els.push({ k: "cut", name, top: this.Y, left: x, w, h, poly: [tl, tr, brr, bl],
+    this.els.push({ k: "cut", name, src, top: this.Y, left: x, w, h, poly: [tl, tr, brr, bl],
       img: { left: -cx0 * s, top: -cy0 * s, w: W * s, h: H * s }, filter: sat !== 1 ? `saturate(${sat})` : undefined });
     return h;
   }
@@ -102,7 +110,7 @@ export class MangaPen {
     this.els.push({ k: "focus", top: this.Y + y, h, x, o });
   }
 
-  done(key: string, dir: string): MangaEpisode {
-    return { key, dir, height: this.Y, els: [...this.els] };
+  done(key: string): MangaEpisode {
+    return { key, dir: this.dir, height: this.Y, els: [...this.els] };
   }
 }

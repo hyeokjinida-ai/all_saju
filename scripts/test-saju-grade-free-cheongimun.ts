@@ -144,7 +144,8 @@ async function main() {
   const lines = new Set<string>();
   const tiers = new Set<number>();
   const mangaPeople: string[] = [];
-  const { mangaGroundLine, mangaMemberCounts, pickGradeManga } = await import("../src/lib/saju/grade-manga");
+  const { mangaGroundLine, mangaMemberCounts, pickGradeManga, allMangaEpisodes, GRADE_MANGA_GROUPS, MANGA_SCRIPTS } = await import("../src/lib/saju/grade-manga");
+  const { MANGA_SFX, sfxKey } = await import("../src/lib/saju/grade-manga/sfx-manifest");
   let realKnotPeople = 0;
   for (const p of people) {
     const html = renderToStaticMarkup(React.createElement(SajuGradeWebtoon, {
@@ -256,7 +257,38 @@ async function main() {
   assert.ok(pickGradeManga({ gender: "female", group: "siksang", groundMember: "식신", chartRows: sikRows }), "여자 · 식상 → 만화");
   assert.equal(pickGradeManga({ gender: "male", group: "siksang", groundMember: "식신", chartRows: sikRows }), null, "남자 손님(여자 도사) → 만화 없음");
   assert.equal(pickGradeManga({ gender: "", group: "siksang", groundMember: "식신", chartRows: sikRows }), null, "성별 모름 → 만화 없음");
-  assert.equal(pickGradeManga({ gender: "female", group: "bigyeop", groundMember: "비견", chartRows: sikRows }), null, "식상 아닌 갈래 → 만화 없음(아직 편이 없음)");
+  assert.deepEqual(GRADE_MANGA_GROUPS, ["siksang"], "지금 켜진 편은 식상 하나(네 편은 그림이 오면 켠다)");
+  for (const [group, member] of [["bigyeop", "비견"], ["jaeseong", "정재"], ["gwanseong", "정관"], ["inseong", "편인"]] as const)
+    assert.equal(!!pickGradeManga({ gender: "female", group, groundMember: member, chartRows: rows([member, member, "비견", "식신"]) }),
+      GRADE_MANGA_GROUPS.includes(group), `${group} 여자 손님 — 그림이 다 온 편만 만화(아니면 지금 화면)`);
+  // W41 대장 — 다섯 편(꺼진 편 포함): 그림·효과음이 다 있어야 켤 수 있고, 네 편 글은 콘티 W42 그대로
+  const CONTI = "D:/saju_paid_1222/콘티_W42_네갈래.md";
+  const conti = fs.existsSync(CONTI) ? fs.readFileSync(CONTI, "utf8") : "";
+  for (const { group, ready, episode } of allMangaEpisodes()) {
+    const cuts = episode.els.filter(e => e.k === "cut");
+    for (const el of episode.els) if (el.k === "sfx") {
+      const art = MANGA_SFX[sfxKey(episode.key, el.text, el.fs)];
+      assert.ok(art && fs.existsSync(path.join("public", art.src)), `${group} 효과음 「${el.text}」 글자선 없음 — gen-grade-manga-sfx.py 다시`);
+    }
+    const missing = cuts.filter(c => c.k === "cut" && !fs.existsSync(path.join("public", c.src))).map(c => c.k === "cut" ? c.name : "");
+    if (ready) assert.deepEqual(missing, [], `${group} 켜졌는데 그림 없음`);
+    assert.ok(episode.els.some(e => e.k === "caps" && e.lines.some(t => typeof t !== "string")), `${group} 여백 글에 사주값 자리 없음`);
+    const script = MANGA_SCRIPTS.find(x => x.key === group);
+    if (script && conti) {
+      const sec = conti.slice(conti.indexOf(`「${script.title}」`), conti.indexOf("\n## ", conti.indexOf(`「${script.title}」`)));
+      assert.ok(sec.length > 100, `${group} 콘티 칸 못 찾음`);
+      const quoted = [...sec.matchAll(/「([^」]+)」/g)].map(m => m[1]);
+      const contiFlat = quoted.map(q => q.replace(/ \/ /g, " ")).join(" | ");
+      const t1 = episode.els.findIndex(e => e.k === "cut" && e.name === "T1"); // T1 부터는 다섯 편이 같은 형님 말
+      const ours = episode.els.slice(0, t1).flatMap(e => e.k === "bub" ? [e.lines.join(" ")] : e.k === "sfx" ? [e.text]
+        : e.k === "caps" ? [e.lines.filter((t): t is string => typeof t === "string").join(" ")] : []).map(t => t.replace(/\n/g, " "));
+      for (const t of ours) assert.ok(contiFlat.includes(t), `${group} 콘티에 없는 글 「${t}」`);
+      const parts = quoted.flatMap(q => q.split(" / ")).filter(q => !q.startsWith("네 사주엔") && q !== script.title); // 제목·사주값 줄은 빼고
+      for (const q of parts) assert.ok(ours.some(t => t.includes(q)), `${group} 콘티 글 「${q}」 이 만화에 없음`);
+      assert.deepEqual(cuts.filter(c => c.k === "cut" && !["H1", "T1", "T2"].includes(c.name)).length, 9, `${group} 컷 여덟 + 매듭`);
+    }
+  }
+  console.log(`3d ✓ 만화 다섯 편 — 켜진 편 ${GRADE_MANGA_GROUPS.join("·")} · 꺼진 편(그림 대기) ${allMangaEpisodes().filter(e => !e.ready).map(e => e.group).join("·")} · 효과음 글자선 다 있음 · 네 편 글 = 콘티 W42${conti ? "" : "(콘티 파일 없음 → 건너뜀)"}`);
   assert.equal(pickGradeManga({ gender: "female", group: "siksang", groundMember: "", chartRows: sikRows }), null, "신강약으로 넘겨짚은 갈래 → 만화 없음");
   // 같은 원국이면 같은 만화
   const sikP = people.find(x => x.label === "siksang78")!;
@@ -309,7 +341,8 @@ async function main() {
 
     // W36 C — 시험 사람에게 나온 글만 보면, 그 사람에게 안 나온 갈래 줄(예: 「기댈 언덕 없이 혼자 버텨 온 자리다」)이 샌다.
     //   매듭 표·마음 구간 표·웹툰 대사 표의 한글 문자열 전체를 천기문 원문과 6글자로 대조한다. 업계 낱말·라벨은 빼고 본다.
-    const TABLE_FILES = ["src/lib/saju/grade-knots.ts", "src/lib/saju/grade-mind.ts", "src/components/products/SajuGradeWebtoon.tsx", "src/lib/saju/grade-manga/episodes/siksang.ts", "src/lib/saju/grade-manga/index.ts"].filter(f => fs.existsSync(f));
+    const TABLE_FILES = ["src/lib/saju/grade-knots.ts", "src/lib/saju/grade-mind.ts", "src/components/products/SajuGradeWebtoon.tsx", "src/lib/saju/grade-manga/index.ts",
+      ...["common", "siksang", "bigyeop", "jaeseong", "gwanseong", "inseong"].map(f => `src/lib/saju/grade-manga/episodes/${f}.ts`)].filter(f => fs.existsSync(f));
     const tableHits = tableOverlaps(TABLE_FILES.map(f => fs.readFileSync(f, "utf8")), theirs);
     if (tableHits.length) console.log(tableHits.map(h => `  · ${h.line}  ⇐ ${h.piece}`).join("\n"));
     assert.deepEqual(tableHits, [], `표 문자열이 천기문과 6글자 겹침 ${tableHits.length}곳`);

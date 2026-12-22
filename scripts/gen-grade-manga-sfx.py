@@ -3,15 +3,16 @@
 #
 # 사용: python scripts/gen-grade-manga-sfx.py <YeonSung-Regular.ttf>
 #   글꼴: https://github.com/google/fonts/tree/main/ofl/yeonsung (저장소에는 넣지 않는다)
-#   episodes/*.ts 의 m.sfx("글자", x, y, s, r, o) 를 읽어(글자 크기 = s, manga2.py 와 같다. 기울기·투명도는 화면에서)
-#   <편 폴더>/sfx-NN.svg 와 src/lib/saju/grade-manga/sfx-manifest.ts 를 다시 쓴다.
+#   다섯 편(꺼진 편 포함)의 효과음 목록을 scripts/grade-manga-sfx-list.ts 로 받아(글자 크기 = s, manga2.py 와 같다.
+#   기울기·투명도는 화면에서) <편 폴더>/sfx-NN.svg 와 src/lib/saju/grade-manga/sfx-manifest.ts 를 다시 쓴다. node 와 tsx 가 필요하다.
 #
 # manga2.py 의 효과음은 HTML 글자(line-height 1.2, 상아색 #F3E9D3, -webkit-text-stroke 5px rgba(12,12,20,.82), paint-order stroke fill)다.
 # 같은 모양이 되도록: 상자 = 글자 폭 × 1.2em, 기준선 = Chrome 이 줄 상자 안에 두는 자리(어센트·디센트를 따로 반올림, 반 행간은 버림),
 # 어두운 테두리 5px 를 바깥에 깔고 그 위에 글자를 채운다.
+import json
 import math
 import pathlib
-import re
+import subprocess
 import sys
 
 from fontTools.pens.boundsPen import BoundsPen
@@ -20,7 +21,6 @@ from fontTools.pens.transformPen import TransformPen
 from fontTools.ttLib import TTFont
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-EP_DIR = ROOT / "src/lib/saju/grade-manga/episodes"
 MANIFEST = ROOT / "src/lib/saju/grade-manga/sfx-manifest.ts"
 STROKE = 5.0
 LINE = 1.2
@@ -46,19 +46,15 @@ def main():
     upm = font["head"].unitsPerEm
     asc, desc = font["OS/2"].sTypoAscender / upm, -font["OS/2"].sTypoDescender / upm
     cmap, hmtx, glyphs = font.getBestCmap(), font["hmtx"], font.getGlyphSet()
+    listed = json.loads(subprocess.run(["node", "--import", "tsx", "scripts/grade-manga-sfx-list.ts"], cwd=ROOT,
+                                       capture_output=True, text=True, encoding="utf-8", check=True).stdout)
+    by_ep = {}
+    for it in listed:
+        by_ep.setdefault((it["ep"], it["dir"]), []).append((it["text"], it["fs"]))
     entries = []
-    for ep in sorted(EP_DIR.glob("*.ts")):
-        src = ep.read_text(encoding="utf-8")
-        m_dir = re.search(r'_DIR\s*=\s*"([^"]+)"', src)
-        if not m_dir:
-            continue
-        pub = ROOT / "public" / m_dir.group(1).lstrip("/")
-        seen = []
-        for m in re.finditer(r'\.sfx\(\s*"([^"]+)"\s*,\s*[^,]+,\s*[^,]+?(?:,\s*([0-9.]+))?(?:,\s*-?[0-9.]+)?(?:,\s*[0-9.]+)?\s*\)', src):
-            text, s = m.group(1), float(m.group(2) or 44)
-            fs = round(s)
-            if (text, fs) not in seen:
-                seen.append((text, fs))
+    for (ep_key, ep_dir), seen in by_ep.items():
+        pub = ROOT / "public" / ep_dir.lstrip("/")
+        pub.mkdir(parents=True, exist_ok=True)
         for f in pub.glob("sfx-*.svg"):
             f.unlink()
         for i, (text, fs) in enumerate(seen, 1):
@@ -86,7 +82,7 @@ def main():
                    f'<!-- {text} · Yeon Sung (BM YEONSUNG, SIL OFL 1.1) 글자선 -->'
                    f'<path d="{pen.getCommands()}" fill="{FILL}" stroke="{INK}" stroke-opacity="{num(INK_OPACITY)}" stroke-width="{num(STROKE)}" stroke-miterlimit="4" paint-order="stroke"/></svg>\n')
             (pub / name).write_text(svg, encoding="utf-8")
-            entries.append((ep.stem, text, fs, f"{m_dir.group(1)}/{name}", w, h, px, py, len(svg)))
+            entries.append((ep_key, text, fs, f"{ep_dir}/{name}", w, h, px, py, len(svg)))
     lines = [
         "// 자동 생성 — python scripts/gen-grade-manga-sfx.py <YeonSung-Regular.ttf> (손으로 고치지 않는다)",
         "// 효과음 글자선 SVG 목록. 글꼴: Yeon Sung — Copyright 2018 The BM YEONSUNG Project Authors, SIL Open Font License 1.1.",

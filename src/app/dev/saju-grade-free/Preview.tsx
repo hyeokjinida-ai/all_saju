@@ -1,6 +1,8 @@
 "use client";
 
+import { SajuGradeManga } from "@/components/products/SajuGradeManga";
 import { SajuGradeWebtoon } from "@/components/products/SajuGradeWebtoon";
+import type { MangaEpisode } from "@/lib/saju/grade-manga";
 import gradeStyles from "@/components/products/SajuGrade.module.css";
 import type { SajuGrade } from "@/lib/saju/grade";
 import type { ResultView } from "@/lib/saju/result-view";
@@ -14,6 +16,15 @@ export function Preview(props: { grade: SajuGrade; birthDate: string; gender: "m
         <SajuGradeWebtoon grade={props.grade} name="검수" birthDate={props.birthDate} gender={props.gender} pillars={props.pillars}
           chartRows={props.chartRows} person="검수" onBuyClick={() => {}} ctaLabel="" />
       </article>
+    </div>
+  );
+}
+
+/** 만화 한 편만 — 운영 웹툰 틀(.wt) 안에 그린다(풍선 글자 크기 = 운영) */
+export function MangaOnly({ episode, ground }: { episode: MangaEpisode; ground: string }) {
+  return (
+    <div className={`world-sangun ${gradeStyles.gradeResult}`} style={{ margin: "0 auto" }}>
+      <div className={gradeStyles.wt}><SajuGradeManga episode={episode} ground={ground} /></div>
     </div>
   );
 }

@@ -68,7 +68,7 @@ export function SajuGradeManga({ episode, ground }: { episode: MangaEpisode; gro
             style={{ top: u(el.top), left: u(el.left), width: u(el.w), height: u(el.h),
               clipPath: `polygon(0 ${u(tl)}, 100% ${u(tr)}, 100% ${u(br)}, 0 ${u(bl)})` }}>
             <div className={styles.cutImg} style={{ left: u(el.img.left), top: u(el.img.top), width: u(el.img.w), height: u(el.img.h) }}>
-              <Image src={`${episode.dir}/${el.name}.webp`} alt="" fill sizes={`(max-width: 560px) ${vw}vw, ${Math.ceil(vw * 5.6)}px`}
+              <Image src={el.src} alt="" fill sizes={`(max-width: 560px) ${vw}vw, ${Math.ceil(vw * 5.6)}px`}
                 loading={first ? "eager" : "lazy"} style={el.filter ? { filter: el.filter } : undefined} />
             </div>
           </div>

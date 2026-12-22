@@ -1,27 +1,25 @@
 // 식상 갈래 · 여자 손님(남자 도사) — 「웃고 온 날」(W38 콘티 → 조판 2 manga2.py, 12/23 형님 「ㄱㄱ」 · 대장 「판 바뀜」).
-// manga2.py 를 한 줄씩 그대로 옮겼다. 대사·순서는 한 글자도 바꾸지 않는다(형님 말 세 줄 포함).
+// manga2.py 를 한 줄씩 그대로 옮겼다(같이 쓰는 ①·⑧ 은 common.ts). 대사·순서는 한 글자도 바꾸지 않는다(형님 말 세 줄 포함).
 // 바꾼 것: ⑥ 여백 글 첫 줄은 손님 사주값(ground 자리 — 「네 사주엔 식신이 셋이야.」),
 //          맨 앞 컷 42(m42)와 맨 뒤 컷 43(m43)·「▼ 여기에 부적(符) 카드」 표시는 이음매를 보려고 붙인 것이라 뺀다 —
 //          실제 화면에선 컷 42 → 「겉 다르고 속 다른 세 가지」 카드 → 이 만화 → 바로 符 매듭 카드.
-// 그림: public/products/saju-grade/webtoon/mind/siksang/<이름>.webp(가로 780) = 마음컷_W43/webp 열다섯 장(대장 12/23 확정).
+// 그림: public/products/saju-grade/webtoon/mind/siksang/<이름>.webp(가로 780) = 마음컷_W43/webp(대장 12/23 그림체 확정).
 //   H4 만 채도 0.8(여기 sat), 나머지는 원래 색. 다시 그린 그림은 같은 이름·같은 원본 크기로 갈아 끼우면 풍선 자리·크기는 그대로.
 import { MangaPen, type MangaImageSizes } from "../layout";
+import { opening, SHARED, turn } from "./common";
 
 export const SIKSANG_DIR = "/products/saju-grade/webtoon/mind/siksang";
 
 /** 원본 크기(1170 폭) — manga2.py 가 칸 높이를 잰 PNG 와 같다 */
 export const SIKSANG_SIZES: MangaImageSizes = {
-  H1: [1170, 1463], N1: [1170, 780], H2: [1170, 1755], H3b: [1170, 780], N2: [1170, 780], N3: [1170, 1170],
+  N1: [1170, 780], H2: [1170, 1755], H3b: [1170, 780], N2: [1170, 780], N3: [1170, 1170],
   H4: [1170, 1755], H5: [1170, 1755], H6: [1170, 780], N5: [1170, 780], N6: [1170, 780], H7b: [1170, 1755],
-  T1: [1170, 1755], T2: [1170, 780], T3: [1170, 1463],
 };
 
 function draw(m: MangaPen) {
   let h: number;
   // ① 찌르는 첫마디
-  h = m.cut("H1", { sl: [0, 22] }); m.bub(["근데 너,"], 18, { l: 16 });
-  m.bub(["웃고 온 날이", "더 힘들지?"], h - 58, { r: 16, tail: "t", th: "l" }); m.Y += h + 56;
-  m.caps(["그날도 그랬잖아."], 116);
+  opening(m, "웃고 온 날이\n더 힘들지?", "그날도 그랬잖아.");
   // ② 그 밤
   h = m.cut("N1", { sl: [18, -14] }); m.sfx("짠—", 20, 20, 56, -12); m.sfx("하하하!", 216, h - 70, 46, 8); m.Y += h - 8;
   h = m.cut("H2", { sl: [-14, 20], crop: [0, 0.1, 1, 0.84] }); m.sfx("왁자지껄", 14, 20, 34, -8);
@@ -48,18 +46,11 @@ function draw(m: MangaPen) {
   h = m.cut("H7b", { sl: [-16, 18] }); m.bub(["앉아 봐."], 10, { l: 18, th: "r" });
   m.bub(["이제 네 얘기 하자."], h - 46, { r: 16, tail: "t", th: "l" }); m.Y += h + 110;
   // ⑧ 돌아서는 말 (형님 말 그대로)
-  h = m.cut("T1", { sl: [14, -12], crop: [0, 0.05, 1, 0.95] }); m.sfx("저벅", 20, 250, 34, -8, 0.85); m.sfx("저벅", 38, 212, 24, -8, 0.6);
-  m.bub(["근데 이렇게", "타고났는데"], -10, { l: 14, th: "r" });
-  m.bub(["왜 남들보다", "뒤처지는 것 같지?"], h - 60, { r: 14, tail: "t", th: "l" }); m.Y += h + 64;
-  h = m.cut("T2", { sl: [-12, 14] }); m.bub(["누구는 집 샀다는데"], -14, { l: 14, th: "r" });
-  m.bub(["넌 작년이랑 똑같고."], h - 26, { r: 16, tail: "t", th: "l" }); m.Y += h + 78;
-  h = m.cut("T3", { sl: [16, 0] }); m.sfx("꽈악—", 18, h - 112, 58, -10);
-  m.bub(["꽉 막힌 데가", "있어서야."], -6, { l: 14, th: "r" }); m.bub(["이거 봐."], h - 58, { r: 20, tail: "t", th: "l" }); m.Y += h + 40;
-  // (manga2.py: 「▼ 여기에 부적(符) 카드」 + 60 → m43 — 실제 화면에선 이 자리에 바로 符 매듭 카드가 온다)
+  turn(m);
 }
 
 export function siksangEpisode() {
-  const m = new MangaPen(SIKSANG_SIZES);
+  const m = new MangaPen(SIKSANG_SIZES, SIKSANG_DIR, SHARED);
   draw(m);
-  return m.done("siksang", SIKSANG_DIR);
+  return m.done("siksang");
 }

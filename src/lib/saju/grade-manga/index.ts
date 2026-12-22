@@ -1,24 +1,40 @@
 // 사주 등급 무료 결과 — 마음 구간 만화(W41). 칭찬 끝(컷 42) → 「겉 다르고 속 다른 세 가지」 카드 → 만화 → 符 매듭 카드.
-// 지금은 식상 갈래 · 여자 손님(남자 도사) 한 편뿐이다. 다른 손님은 만화 없이 돌아서는 말 세 줄(형님 말) → 符 로 간다.
-// 나머지 네 갈래(비겁·재성·관성·인성)는 episodes/<갈래>.ts(그림 크기표 + 그리기 순서)와 그림만 더하고 EPISODES 에 올리면 된다.
+// 여자 손님(남자 도사) 다섯 편: 식상 「웃고 온 날」(manga2.py 조판) + 콘티 W42 네 편(여덟 컷 틀 eight.ts + 편마다 데이터).
+// 그림이 다 온 편(ready)만 손님에게 나온다. 그 밖의 손님은 만화 없이 돌아서는 말 세 줄(형님 말) → 符 로 간다(지금 화면 그대로).
+// 네 편 켜는 법: mind/<갈래>/ 에 그림 여덟 장 → episodes/<갈래>.ts 의 ready: true → 효과음 다시 뽑기 → 테스트.
 import type { MindGroup } from "../grade-mind";
+import { BIGYEOP } from "./episodes/bigyeop";
+import { eightEpisode, type MangaScript } from "./episodes/eight";
+import { GWANSEONG } from "./episodes/gwanseong";
+import { INSEONG } from "./episodes/inseong";
+import { JAESEONG } from "./episodes/jaeseong";
 import { siksangEpisode } from "./episodes/siksang";
 import type { MangaEpisode } from "./layout";
 
 export type { MangaEpisode } from "./layout";
 
-/** 갈래별 한 편 — 여자 손님(남자 도사 그림)용 */
-const EPISODES: Partial<Record<MindGroup, () => MangaEpisode>> = {
-  siksang: siksangEpisode,
+/** 갈래별 한 편 — 여자 손님(남자 도사 그림)용. ready = 그림이 다 왔는가 */
+const eight = (s: MangaScript) => ({ make: () => eightEpisode(s), ready: s.ready });
+const EPISODES: Record<MindGroup, { make: () => MangaEpisode; ready: boolean }> = {
+  siksang: { make: siksangEpisode, ready: true },
+  bigyeop: eight(BIGYEOP), jaeseong: eight(JAESEONG), gwanseong: eight(GWANSEONG), inseong: eight(INSEONG),
 };
+export const MANGA_SCRIPTS: readonly MangaScript[] = [BIGYEOP, JAESEONG, GWANSEONG, INSEONG];
 const built = new Map<MindGroup, MangaEpisode>();
-export function gradeMangaEpisode(group: MindGroup): MangaEpisode | null {
-  const make = EPISODES[group];
-  if (!make) return null;
-  if (!built.has(group)) built.set(group, make());
+function build(group: MindGroup): MangaEpisode {
+  if (!built.has(group)) built.set(group, EPISODES[group].make());
   return built.get(group)!;
 }
-export const GRADE_MANGA_GROUPS = Object.keys(EPISODES) as MindGroup[];
+/** 손님에게 보일 편 — 그림이 아직 없는 편은 null */
+export function gradeMangaEpisode(group: MindGroup): MangaEpisode | null {
+  return EPISODES[group]?.ready ? build(group) : null;
+}
+/** 켜진 편의 갈래 */
+export const GRADE_MANGA_GROUPS = (Object.keys(EPISODES) as MindGroup[]).filter(g => EPISODES[g].ready);
+/** 다섯 편 모두(꺼진 편 포함) — 효과음 글자선 뽑기·검사용 */
+export function allMangaEpisodes(): { group: MindGroup; ready: boolean; episode: MangaEpisode }[] {
+  return (Object.keys(EPISODES) as MindGroup[]).map(group => ({ group, ready: EPISODES[group].ready, episode: build(group) }));
+}
 
 /** 갈래 안의 두 십성 — 여백 글 첫 줄 「네 사주엔 ○○이 N이야.」를 실제 개수로 */
 export const MANGA_MEMBERS: Record<MindGroup, readonly [string, string]> = {
@@ -60,7 +76,7 @@ export function mangaMemberCounts(group: MindGroup, args: {
 }
 
 /** 이 손님에게 만화가 나오는가 — 여자 손님(남자 도사)이고, 많은 십성 갈래가 원국 값으로 정해졌고(신강약으로 넘겨짚은 갈래가 아니고),
- *  그 갈래 편이 있고, 여백 글 첫 줄을 실제 개수로 쓸 수 있을 때만. 아니면 null. */
+ *  그 갈래 편의 그림이 다 왔고(ready), 여백 글 첫 줄을 실제 개수로 쓸 수 있을 때만. 아니면 null. */
 export function pickGradeManga(args: {
   gender?: string | null;
   group: MindGroup;
