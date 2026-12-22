@@ -134,6 +134,30 @@ async function main() {
   } else {
     console.log("2 - 천기문 실측 폴더 없음 → 겹침 검사 건너뜀");
   }
+
+  // 3. 랜딩(천기문 saju-v9 따라 만든 판) — 순서·4.2% 유지·천기문 랜딩 글과 8글자 겹침 0
+  {
+    const { SajuGradeHero, SajuGradeLiveBoard, SajuGradeLandingFooter, GRADE_LIVE } = await import("../src/components/products/SajuGradeLandingParts");
+    const { GRADE_STEP_COPY } = await import("../src/components/products/SajuGradeStepForm");
+    const html = renderToStaticMarkup(React.createElement(React.Fragment, null,
+      React.createElement(SajuGradeHero, { onStart: () => {} }),
+      React.createElement(SajuGradeLiveBoard), React.createElement(SajuGradeLandingFooter)));
+    const text = htmlText(html);
+    const order = ["命", "하늘이 점지한", "몇 % 안에 들까요", "상위 4.2%", "내 사주 등급 바로 확인하기", "지금 열람 중", "오늘 열람", "누적 열람", "지금 등급을 확인하고 있는 분들", "천 명 중", "사업자 정보"];
+    const at = order.map(k => text.replace(/<[^>]+>/g, "").indexOf(k));
+    assert.ok(at.every(i => i >= 0), `랜딩에 빠진 칸: ${order.filter((_, i) => at[i] < 0).join(", ")}`);
+    assert.deepEqual([...at].sort((a, b) => a - b), at, "랜딩 순서가 천기문과 다름");
+    assert.ok(GRADE_LIVE.rows.every(r => r.perThousand >= 2 && r.perThousand <= 7), "목록의 천 명 중 N명은 2~7");
+    assert.ok(!/MBTI/i.test(Object.values(GRADE_STEP_COPY).join(" ")), "입력 창에 MBTI 단계 없음");
+    const V9 = "D:/saju_funnel_1222/천기문_무료결과_1222/v9.txt";
+    if (fs.existsSync(V9)) {
+      const ours = [...text.split("\n"), ...Object.values(GRADE_STEP_COPY)].map(l => l.trim()).filter(l => l.length >= 8 && !l.includes("@"));
+      const hits = overlaps(ours, fs.readFileSync(V9, "utf8"));
+      if (hits.length) console.log(hits.map(h => `  · ${h.line}  ⇐ ${h.piece}`).join("\n"));
+      assert.deepEqual(hits, [], `천기문 랜딩과 8글자 이상 같은 말 ${hits.length}곳`);
+      console.log(`3 ✓ 랜딩 순서 ${order.length}칸 · 상위 4.2% 유지 · MBTI 없음 · 천기문 랜딩 글과 8글자 겹침 0 (${ours.length}줄)`);
+    } else console.log("3 ✓ 랜딩 순서·4.2% 유지 (천기문 v9.txt 없음 → 겹침 검사 건너뜀)");
+  }
   console.log("PASS test-saju-grade-free-cheongimun");
 }
 

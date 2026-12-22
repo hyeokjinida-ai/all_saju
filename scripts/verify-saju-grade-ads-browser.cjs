@@ -85,9 +85,13 @@ async function makePage(browser, name) {
         if(i===1){
           if(name==='test-pixel')await run.page.screenshot({path:path.join(out,'landing-mobile.png')});
           await run.page.locator('[data-grade-hero-cta]').click();
-          await run.page.locator('#grade-birth').fill('19940615');
-          await run.page.getByRole('button',{name:'여자',exact:true}).click();
+          await run.page.locator('[data-grade-gender="female"]').click();
+          await run.page.locator('#grade-year').selectOption('1994');
+          await run.page.locator('#grade-month').selectOption('6');
+          await run.page.locator('#grade-day').selectOption('15');
+          await run.page.locator('[data-grade-step-next]').click();
           await run.page.locator('#grade-time-unknown').check();
+          await run.page.locator('[data-grade-step-next]').click();
           if(name==='test-pixel')await run.page.screenshot({path:path.join(out,'form-mobile.png')});
           await run.page.getByRole('button',{name:/무료로 내 사주 등급 보기/}).click();
           await run.page.waitForSelector('[data-saju-grade]');

@@ -1,6 +1,7 @@
 "use client";
 
 import { SajuGradeUnlockEntry } from "@/components/products/SajuGradeUnlockEntry";
+import { SajuGradeStepForm } from "@/components/products/SajuGradeStepForm";
 
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
@@ -1317,67 +1318,22 @@ export function SajuWizard({
         onPackChange={value => { setGradePackSelection(value); if (value === "wealth") setPayOpen(false); }}
         pillars={pillars} chartRows={teaser?.chartRows} />
       : demo ? <p role="status" className={gradeStyles.demoLoading}>만세력에서 사주를 꺼내는 중이에요…</p>
-      : <form className={gradeStyles.quickForm} aria-labelledby="grade-form-title" aria-busy={teaserLoading}
-        onSubmit={e => { e.preventDefault(); if (valid && !teaserLoading) {
+      // 천기문 랜딩식 단계형 입력 창(성별 → 생년월일 → 시간 → 이름). 랜딩은 창 뒤에 그대로 깔린다.
+      : <SajuGradeStepForm gender={form.gender} calendar={form.calendar} birthDate={form.birthDate}
+        birthTime={form.birthTime} timeUnknown={form.timeUnknown} name={form.name} loading={teaserLoading}
+        onGender={v => up("gender", v)} onCalendar={v => up("calendar", v)}
+        onBirth={digits => {
+          setBirthRaw(digits);
+          up("birthDate", digits.length === 8 && isValidBirth(digits)
+            ? `${digits.slice(0, 4)}-${digits.slice(4, 6)}-${digits.slice(6, 8)}` : "");
+        }}
+        onTime={(time, unknown) => setForm(f => ({ ...f, birthTime: time, timeUnknown: unknown }))}
+        onName={v => up("name", v)}
+        onSubmit={() => { if (valid && !teaserLoading) {
           track("grade_lead", { slug: productSlug });
           void loadTeaser();
-        } }}>
-        <div className={gradeStyles.formHead}>
-          <button type="button" className={gradeStyles.formBack} aria-label="처음 화면으로 돌아가기"
-            disabled={teaserLoading} onClick={onGradeBack}>‹</button>
-          <p className={gradeStyles.eyebrow}>命 · 사주 등급 확인</p>
-          <h1 id="grade-form-title" className={`font-myeongjo ${gradeStyles.formTitle}`}>사주 등급 확인</h1>
-          <p className={gradeStyles.formSubtitle}>30초면 끝나요. 생일과 태어난 시간만 알려주세요.</p>
-        </div>
-        <fieldset disabled={teaserLoading} className={gradeStyles.formFields}>
-          <div className={gradeStyles.formField}>
-            <label htmlFor="grade-name">이름 <span>(선택)</span></label>
-            <input id="grade-name" type="text" autoComplete="given-name" placeholder="예: 박지수"
-              value={form.name} onChange={e => up("name", e.target.value)} />
-          </div>
-          <fieldset className={gradeStyles.formField}>
-            <legend>성별</legend>
-            <div className={gradeStyles.formToggle}>{([["male", "남자"], ["female", "여자"]] as const).map(([value, label]) =>
-              <button key={value} type="button" aria-pressed={form.gender === value}
-                onClick={() => up("gender", value)}>{label}</button>)}</div>
-          </fieldset>
-          <div className={gradeStyles.formField}>
-            <label htmlFor="grade-birth">생년월일</label>
-            <input id="grade-birth" type="text" inputMode="numeric" placeholder="1994.06.15" maxLength={10}
-              aria-describedby={birthRaw.length > 0 && !isValidBirth(birthRaw) ? "grade-birth-hint" : undefined}
-              aria-invalid={birthRaw.length === 8 && !isValidBirth(birthRaw)} value={fmtBirth(birthRaw)}
-              onChange={e => {
-                const digits = e.target.value.replace(/\D/g, "").slice(0, 8);
-                setBirthRaw(digits);
-                up("birthDate", digits.length === 8 && isValidBirth(digits)
-                  ? `${digits.slice(0, 4)}-${digits.slice(4, 6)}-${digits.slice(6, 8)}` : "");
-              }} />
-            {birthRaw.length > 0 && birthRaw.length < 8 && <p id="grade-birth-hint" className={gradeStyles.formHint}>
-              숫자 여덟 자리(연4 · 월2 · 일2)를 이어서 입력해 주세요</p>}
-            {birthRaw.length === 8 && !isValidBirth(birthRaw) && <p id="grade-birth-hint" className={gradeStyles.formHint}>
-              올바른 날짜가 아니에요</p>}
-            <div className={gradeStyles.formToggle} aria-label="생일 달력">{([["solar", "양력"], ["lunar", "음력"]] as const).map(([value, label]) =>
-              <button key={value} type="button" aria-pressed={form.calendar === value}
-                onClick={() => up("calendar", value)}>{label}</button>)}</div>
-          </div>
-          <div className={gradeStyles.formField}>
-            <label htmlFor="grade-time">태어난 시간</label>
-            <div className={gradeStyles.timeRow}>
-              <input id="grade-time" type="time" value={form.birthTime} disabled={form.timeUnknown || teaserLoading}
-                onChange={e => up("birthTime", e.target.value)} />
-              <label className={gradeStyles.timeUnknown} htmlFor="grade-time-unknown">
-                <input id="grade-time-unknown" type="checkbox" checked={form.timeUnknown}
-                  onChange={e => up("timeUnknown", e.target.checked)} />태어난 시간 몰라요
-              </label>
-            </div>
-          </div>
-        </fieldset>
-        <button type="submit" disabled={!valid || teaserLoading} className={gradeStyles.cta}>
-          {teaserLoading ? <span role="status">만세력으로 사주를 꺼내는 중이에요…</span>
-            : <>무료로 내 사주 등급 보기 <span aria-hidden="true">→</span></>}
-        </button>
-        <p className={gradeStyles.formPrivacy}>입력하신 정보는 사주 풀이에만 사용돼요.</p>
-      </form>}
+        } }}
+        onClose={() => onGradeBack?.()} />}
       <PaySheet open={payOpen} onClose={() => {
         try {
           track("pay_close", { slug: productSlug, email_started: guestEmail.length > 0,

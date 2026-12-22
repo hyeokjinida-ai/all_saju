@@ -29,12 +29,18 @@ try {
   for (const [i, birthDate, gender] of [[0, "1990-05-15", "male"], [1, "1995-11-03", "female"], [2, "2001-02-27", "female"]]) {
     await page.goto(`${base}/products/saju-grade`, { waitUntil: "networkidle" });
     await page.locator("[data-grade-hero-cta]").click();
-    await page.locator("#grade-name").fill(`검수${i + 1}`);
-    await page.getByRole("button", { name: gender === "male" ? "남자" : "여자", exact: true }).click();
-    await page.locator("#grade-birth").fill(birthDate.replaceAll("-", ""));
+    // 단계형 입력 창(천기문식): 성별 → 양력·생년월일 → 시간 → 이름
+    await page.locator(`[data-grade-gender="${gender}"]`).click();
     await page.getByRole("button", { name: "양력", exact: true }).click();
+    const [yy, mo, dd] = birthDate.split("-");
+    await page.locator("#grade-year").selectOption(yy);
+    await page.locator("#grade-month").selectOption(String(+mo));
+    await page.locator("#grade-day").selectOption(String(+dd));
+    await page.locator("[data-grade-step-next]").click();
     await page.locator("#grade-time-unknown").setChecked(i === 2);
-    if (i !== 2) await page.locator("#grade-time").fill(i === 0 ? "14:30" : "21:40");
+    if (i !== 2) { await page.locator("#grade-hour").selectOption(i === 0 ? "14" : "21"); await page.locator("#grade-minute").selectOption(i === 0 ? "30" : "40"); }
+    await page.locator("[data-grade-step-next]").click();
+    await page.locator("#grade-name").fill(`검수${i + 1}`);
     const pending = page.waitForResponse(r => r.url() === `${base}/api/saju/chart`);
     await page.getByRole("button", { name: /무료로 내 사주 등급 보기/ }).click();
     const chart = await (await pending).json(); assert.equal(chart.ok, true, JSON.stringify({ reason: chart.reason }));
