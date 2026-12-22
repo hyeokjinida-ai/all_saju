@@ -3,6 +3,7 @@
 //  2) 「귀한 팔자」·「귀하다」(정정 3)·「흔한 팔자가 아니」(점수와 어긋나는 칭찬)가 남으면 실패
 //  3) 「천 명 중 N명」(2~7) · 점 N개 · 「총 잠재력 N점」(90~98) · 符 매듭 여섯 줄(넷째부터 흐림)이 있어야 통과
 //  4) 천기문 실측 글(D:\saju_funnel_1222\천기문_무료결과_1222\*.txt)과 띄어쓰기·문장부호 빼고 8글자 이상 같은 말이 없어야 통과(폴더가 있을 때만)
+//  4b) W36 C: 화면에 나온 글뿐 아니라 매듭 표·마음 구간 표·웹툰 대사 표의 한글 문자열 전체가 천기문과 6글자 겹침 0(업계 라벨 TABLE_LABELS 제외)
 // 사용: ./node_modules/.bin/tsx scripts/test-saju-grade-free-cheongimun.ts [캡처 텍스트.txt ...]
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -48,6 +49,35 @@ export function overlaps(ours: string[], theirs: string, n = 8): { line: string;
   return out;
 }
 
+/** 천기문에도 쓰는 업계 낱말·카드 라벨 — 표 대조에서 이 조각은 빼고 본다(12/22 대장 「총 잠재력·전체 풀이·채울 기운·용신은 그대로 둬도 된다」). */
+export const TABLE_LABELS = ["전체풀이", "채워야할기운", "채울기운", "타고난잠재력", "총잠재력", "많은십성무리", "사주팔자"];
+const hangulOnly = (s: string) => s.replace(/[^가-힣0-9A-Za-z]/g, "");
+
+/** 소스 파일의 한글 문자열(따옴표·백틱·JSX 글자)을 전부 꺼내 천기문 글과 n글자 겹침을 찾는다. 주석은 뺀다. */
+export function tableOverlaps(sources: string[], theirs: string, n = 6): { line: string; piece: string }[] {
+  const t = hangulOnly(theirs);
+  const grams = new Set<string>();
+  for (let i = 0; i + n <= t.length; i++) grams.add(t.slice(i, i + n));
+  const out: { line: string; piece: string }[] = [];
+  const seen = new Set<string>();
+  for (const raw of sources) {
+    const src = raw.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "").replace(/\s\/\/ .*$/gm, "");
+    const re = /"((?:[^"\\\n]|\\.)*)"|`((?:[^`\\]|\\.)*)`|>([^<>{}\n]*[가-힣][^<>{}\n]*)</g;
+    for (const m of src.matchAll(re)) {
+      const lit = m[1] ?? m[2] ?? m[3] ?? "";
+      if (!/[가-힣]/.test(lit) || seen.has(lit)) continue;
+      seen.add(lit);
+      let s = hangulOnly(lit.replace(/\\n/g, ""));
+      for (const label of TABLE_LABELS) s = s.split(label).join("|");
+      for (let i = 0; i + n <= s.length; i++) {
+        const g = s.slice(i, i + n);
+        if (!g.includes("|") && grams.has(g)) { out.push({ line: lit.trim(), piece: g }); break; }
+      }
+    }
+  }
+  return out;
+}
+
 const htmlText = (html: string) => html
   .replace(/<style[\s\S]*?<\/style>/g, "")
   .replace(/<(br|\/p|\/li|\/h3|\/div|\/section)[^>]*>/g, "\n")
@@ -60,6 +90,9 @@ async function main() {
   for (const ok of ["사주 등급 전체풀이 보기", "천 명 중 4명", "총 잠재력 91점", "귀인 있나 보자", "복을 쥐고 태어난 팔자야."]) assert.deepEqual(bannedIn(ok), [], `잘못 거름: ${ok}`);
   assert.equal(overlaps(["너와 같은 조합으로 태어난 사람"], "같은 조합을 타고난 사람").length, 0);
   assert.equal(overlaps(["庚辰 일주에 비견이 둘이야"], "庚辰 일주에 비견이 둘.").length, 1);
+  // 표 대조 검사기 — 문자열 안 6글자 겹침은 잡고, 라벨(전체 풀이)·주석은 안 잡는다
+  assert.equal(tableOverlaps([`const a = { line: "기댈 언덕 없이 혼자 버텨 온 자리다" };`], "기댈 언덕 없이 혼자 버틴다").length, 1, "표 검사기가 못 거름");
+  assert.equal(tableOverlaps([`// 기댈 언덕 없이 혼자 버틴다\nconst a = "남은 줄은 전체 풀이에서 연다";`], "기댈 언덕 없이 혼자 버틴다. 이 자리는 전체 풀이에서 따로 짚는다.").length, 0, "표 검사기가 주석·라벨을 거름");
   const React = await import("react");
   (globalThis as { React?: unknown }).React = React;
   const { renderToStaticMarkup } = await import("react-dom/server");
@@ -136,6 +169,14 @@ async function main() {
     if (hits.length) console.log(hits.map(h => `  · ${h.line}  ⇐ ${h.piece}`).join("\n"));
     assert.deepEqual(hits, [], `천기문과 8글자 이상 같은 말 ${hits.length}곳`);
     console.log(`2 ✓ 천기문 실측 글과 8글자 이상 같은 말 0 (우리 글 ${lines.size}줄 대조)`);
+
+    // W36 C — 시험 사람에게 나온 글만 보면, 그 사람에게 안 나온 갈래 줄(예: 「기댈 언덕 없이 혼자 버텨 온 자리다」)이 샌다.
+    //   매듭 표·마음 구간 표·웹툰 대사 표의 한글 문자열 전체를 천기문 원문과 6글자로 대조한다. 업계 낱말·라벨은 빼고 본다.
+    const TABLE_FILES = ["src/lib/saju/grade-knots.ts", "src/lib/saju/grade-mind.ts", "src/components/products/SajuGradeWebtoon.tsx"].filter(f => fs.existsSync(f));
+    const tableHits = tableOverlaps(TABLE_FILES.map(f => fs.readFileSync(f, "utf8")), theirs);
+    if (tableHits.length) console.log(tableHits.map(h => `  · ${h.line}  ⇐ ${h.piece}`).join("\n"));
+    assert.deepEqual(tableHits, [], `표 문자열이 천기문과 6글자 겹침 ${tableHits.length}곳`);
+    console.log(`2b ✓ 표 전체(${TABLE_FILES.map(f => path.basename(f)).join(" · ")}) 한글 문자열 — 천기문 6글자 겹침 0 (라벨 ${TABLE_LABELS.length}개 제외)`);
   } else {
     console.log("2 - 천기문 실측 폴더 없음 → 겹침 검사 건너뜀");
   }

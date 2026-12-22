@@ -17,22 +17,23 @@ function knotKind(day: ElementKey, other: ElementKey): KnotKind {
   return "in";
 }
 const KNOT_MEANING: Record<KnotKind, { line: string; talk: string }> = {
-  jae: { line: "들어온 돈이 손에 붙어 있질 않는다", talk: "번 돈이 다 어디 갔나 싶을 때 있지?" },
-  gwan: { line: "붙잡아 줄 울타리가 없어 마음이 흩어진다", talk: "누가 딱 잡아 주면 좋겠다 싶을 때 있지?" },
-  sik: { line: "속에 든 걸 밖으로 꺼내 보이기가 어렵다", talk: "할 말 삼키고 넘어간 적 많지?" },
-  in: { line: "기댈 언덕 없이 혼자 버텨 온 자리다", talk: "힘들 때 기댈 데가 마땅치 않았지?" },
-  bi: { line: "내 편 들어 줄 사람이 늘 모자라다", talk: "혼자 다 짊어진 적 많지?" },
+  // W36 C — 천기문 매듭 줄과 뜻·말이 겹치던 줄(「기댈 언덕 없이 혼자 버틴다」 등)을 다른 장면으로 새로 썼다.
+  jae: { line: "통장에 들어온 돈이 한 달을 못 버틴다", talk: "통장에 돈 들어온 날은 든든한데, 한 달 지나면 남은 게 없지?" },
+  gwan: { line: "정해 줄 사람이 없으면 결정이 자꾸 밀린다", talk: "누가 이거 하라고 딱 정해 주면 차라리 편하겠다 싶은 날 있지?" },
+  sik: { line: "하고 싶은 말이 목까지 와서 멈춘다", talk: "할 말 다 생각해 놓고, 집에 와서야 ‘그 말 할걸’ 하지?" },
+  in: { line: "도와 달라는 말이 제일 늦게 나온다", talk: "힘든 날 휴대폰 연락처를 내리다가 그냥 닫은 적 있지?" },
+  bi: { line: "내 편이 돼 줄 사람이 늘 모자라다", talk: "다 같이 하자던 일, 끝에 남아서 치우는 건 늘 너였지?" },
 };
 const SINSAL_KNOT: Record<string, string> = {
-  역마살: "한자리에 오래 못 붙고 자꾸 떠돈다",
-  망신살: "믿던 사람 앞에서 체면 구길 일이 생긴다",
+  역마살: "짐을 풀 만하면 또 싸게 된다",
+  망신살: "잘해 놓고도 마지막 한마디로 점수를 깎인다",
   도화살: "원치 않는 눈길까지 같이 끌려온다",
   홍염살: "가까운 사이일수록 마음 소모가 크다",
   화개살: "혼자 파고들다 사람과 멀어진다",
   겁살: "급하게 움직이다 손해를 본다",
   재살: "도장 찍는 자리에서 발목이 잡힌다",
   천살: "뜻밖의 일에 계획이 엎어진다",
-  지살: "사는 곳·일터가 자주 바뀐다",
+  지살: "주소를 고쳐 적는 일이 남보다 잦다",
   년살: "마음이 먼저 앞서 일을 그르친다",
   연살: "마음이 먼저 앞서 일을 그르친다",
   월살: "될 듯하다가 막판에 막힌다",
@@ -42,7 +43,7 @@ const SINSAL_KNOT: Record<string, string> = {
 };
 export const KNOT_NO = ["一", "二", "三", "四", "五", "六"] as const;
 /** 계산할 재료가 모자라 채운 줄 — 무료에선 늘 흐린 자리(四~六)에만 들어간다. */
-export const KNOT_FILLER = { title: "이 줄은 전체 풀이에서 이어서 푼다.", line: "아직 안 드러난 기운이 한 겹 더 있다" } as const;
+export const KNOT_FILLER = { title: "이 줄은 전체 풀이에서 연다.", line: "흐려 둔 한 줄이 아직 남았다" } as const;
 
 export type GradeKnot = { title: string; line: string; talk?: string; filler?: true };
 
@@ -112,16 +113,16 @@ export function buildGradeKnots(args: {
     });
   }
   const chung = grade.chungPairs?.[0];
-  if (chung) rows.push({ title: `${chung.a}·${chung.b}${josa(chung.b.replace(/\(.*$/, ""), "이", "가")} 맞부딪치는 충이 있다.`, line: "내가 고른 길이 주변 사정과 자꾸 어긋난다" });
+  if (chung) rows.push({ title: `${chung.a}·${chung.b}${josa(chung.b.replace(/\(.*$/, ""), "이", "가")} 맞부딪치는 충이 있다.`, line: "내가 가겠다는 쪽마다 꼭 반대가 붙는다" });
   const rarity = grade.rarity ?? null;
   const topSip = (args.sipseongCounts ?? []).reduce<{ label: string; count: number } | null>((a, b) => (!a || b.count > a.count ? b : a), null);
   const crowd = rarity && rarity.sipseongCount >= 3 ? { label: rarity.sipseong, count: rarity.sipseongCount }
     : topSip && topSip.count >= 3 ? { label: topSip.label, count: topSip.count } : null;
-  if (crowd) rows.push({ title: `${crowd.label} ${countKo(crowd.count)} 글자가 한쪽에 뭉쳐 있다.`, line: "쏠린 기운이 나머지 자리를 짓누른다" });
+  if (crowd) rows.push({ title: `${crowd.label} ${countKo(crowd.count)} 글자가 한쪽에 뭉쳐 있다.`, line: "잘하는 하나에 기대느라 다른 칸이 빈다" });
   const birthYear = Number(/^(\d{4})/.exec(args.birthDate ?? "")?.[1] ?? 0);
   const nowYear = args.nowYear ?? new Date().getFullYear();
   const recentDaeun = birthYear ? (grade.daeunYears ?? []).filter(y => y <= nowYear && y >= nowYear - 4).pop() : undefined;
-  if (recentDaeun) rows.push({ title: `${recentDaeun - birthYear + 1}세 무렵 대운 판이 새로 깔렸다.`, line: "판이 바뀐 직후 두세 해가 제일 출렁인다" });
+  if (recentDaeun) rows.push({ title: `${recentDaeun - birthYear + 1}세 무렵 대운 판이 새로 깔렸다.`, line: "새 판에 발이 맞기까지 시간이 걸린다" });
   while (rows.length < KNOT_NO.length) rows.push({ ...KNOT_FILLER, filler: true });
   return rows.slice(0, KNOT_NO.length);
 }

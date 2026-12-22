@@ -418,12 +418,13 @@ export function SajuGradeWebtoon({
             ? <><strong className={styles.wtKey}>{strength}</strong> 기운이구나.{"\n"}받쳐 주는 사람 만나면 터져.</>
             : "기운의 세기까지 보면 더 정확할 텐데.",
     ],
-    12: ["여기 이 칸이\n널 받쳐 주는 기둥이야."],
+    12: ["여기 이 칸이\n널 떠받치는 기둥이야."],
     13: ["이 칸은 뿌리야.", "네가 휘청해도\n이게 있으면 다시 서."],
     // ③ 일주·납음 — 15~22
     15: [ilju ? <>네 일주는 <strong className={styles.wtKey}>{ilju}</strong>구나?</> : "네 일주는 하늘의 한 글자."],
     18: [dayElement ? ELEMENT_LORE[dayElement].glow : "두루 비추는 기운.", "그게 네 결이야. 알겠지?"],
-    21: ["그게 복 쥔\n팔자라는 증거야.", "흔치 않으니까\n복인 거지."],
+    // W36 C — 천기문 문장과 뜻·말이 가깝던 컷 글(21·27·28·30·34·51~53·56~59·61·63·64, 갭 4·8)을 새로 썼다. 줄 수·길이는 원래 말풍선 안.
+    21: ["이렇게 짜인 사주,\n자주 못 봐.", "몇이나 되는지\n세어 볼까?"],
     // ④ 돈그릇·재물 — 23~32
     23: ["그럼 이제 돈 얘기 해 볼까?"],
     24: ["돈 맡은 자리가 어디 있나…", "돋보기 들고 찾아볼게."],
@@ -433,9 +434,9 @@ export function SajuGradeWebtoon({
            ? (dosaPrefix === "m" ? "흠… 돈 글자가\n하나도 안 보이네?" : "어라? 돈 글자가\n하나도 안 보이네?")
            : "네 사주 안에 돈 글자가\n제대로 들어 있구나?"]
       : ["네 사주에서", "돈 글자부터 세어 볼게."],
-    27: ["솔직히 말하면 너", "하고 싶은 일이\n돈보다 먼저 보여."],
-    28: ["하고 싶은 거 앞에서는", "통장이 뒤로 밀리는 거 알지?"],
-    30: ["직함보다 실력부터 보고", "남이 공짜로\n얹혀가는 건 못 참아."],
+    27: ["솔직히 말하면 너", "재밌는 일 얘기엔\n눈빛부터 달라져."],
+    28: ["배우는 데 쓰는 돈은", "아깝단 생각이 잘 안 들지?"],
+    30: ["일한 만큼 받는 게 편하고", "남이 공짜로\n얹혀가는 건 못 참아."],
     32: ["돈은 네 손끝에서 나와.", "그게 언제 터지는지는…\n아직 안 봤지."],
     // ⑤ 귀인·신살 — 33~42
     33: ["다음은 뭐가 있나…", "귀인 있나 보자."],
@@ -461,25 +462,25 @@ export function SajuGradeWebtoon({
     50: [yongsinMeta
       ? <><strong className={styles.wtKey}>{yongsinName}</strong> 기운을{"\n"}어떻게 채우는지</>
       : "이 기운을 어떻게 채우는지"],
-    52: ["결국 네 팔자도", "누구를 만나느냐에 달렸어."],
+    52: ["사람 하나 잘 붙으면", "몇 해 걸릴 일이 한 해에 끝나."],
     // ⑦ 재능·잠재력 — 53~60
     54: ["네 재능이 얼마나 되는지", "숫자로 뽑아 봤어.\n한번 볼래?"],
     55: ["제일 길게 솟은 게", topPotential
       ? <><strong className={styles.wtKey}>{topPotential.label} {topPotential.score}점</strong>이야.</>
       : "아직 못 뽑았어."],
-    56: ["남들은 그냥 넘기는 구석인데", "너는 거기가 자꾸 궁금한 거야."],
-    59: ["좋아하는 거 붙잡으면", "시간 가는 줄도 몰라.\n너도 알잖아?"],
+    56: ["설명 듣는 것보다", "직접 해 봐야 알아듣는 편이지?"],
+    59: ["한번 꽂히면", "새벽까지 그것만\n붙잡고 있잖아."],
     // ⑧ 총평 직전 & 마무리 — 61~64
     62: ["여기까지가 네 사주 첫 부분이야.", "나머지는 이 자물쇠 안에 있거든."],
-    63: ["네 사주는 참 특별해서"],
-    64: ["난 뻔한 소리 하려고\n여기 앉은 사람 아니야."],
+    63: ["할 말이 아직 많은 사주야."],
+    64: ["좋은 말만 골라서\n해 줄 생각 없어."],
   };
 
   const gapText: Record<number, ReactNode[]> = {
     3: ["가운데 이 글자 보이지?", "이게 바로 너야."],
-    4: ["이 글자를 가운데 두고", "나머지가 어떻게 받쳐 주는지 볼 거야."],
+    4: ["옆 글자들이 이걸", "밀어주는지 깎는지 볼 거야."],
     6: ["좋은 데는 이유가 있어.\n하나씩 다 풀어 줄게."],
-    8: [ilganText ? "이 글자가 네 기질을\n제일 잘 보여 주거든." : "네 기질을 제일 잘 보여 주는 글자야."],
+    8: [ilganText ? "이 글자 하나에\n네 성미가 반은 들었어." : "네 성미가 반은 이 글자에 들었어."],
     10: ["이제 기운이 센 편인지\n약한 편인지 보자."],
     11: ["월주랑 년주가", "널 얼마나 받쳐 주는지 볼게."],
     14: ["받쳐 주는 게 이만큼이면 든든하지?"],
@@ -497,7 +498,7 @@ export function SajuGradeWebtoon({
         : ["돈 글자가 있든 없든", "그걸로 팔자가 갈리진 않아."],
     29: ["네가 손으로 만들면", "그대로 돈이 돼.\n이게 네 돈그릇이야."],
     31: ["네가 알고 나서 움직이면\n실수는 없어. 진짜야."],
-    34: ["보통은 하나 있으면 다행인데", hasSinsal ? "너는 좀 다르네? 이거 봐." : "네 사주엔 아직 안 보이네."],
+    34: ["귀인 없이 사는 사람도 많은데", hasSinsal ? "너는 좀 다르네? 이거 봐." : "네 사주엔 아직 안 보이네."],
     39: [hasSinsal ? "어떤 살인지 하나씩 짚어 줄게." : "딱히 조심할 살이 없는 사주야."],
     41: [sinsal2 ? sinsalLine(sinsal2) : sinsal1 ? "이 별 하나만 있어도 든든하지?" : "흔들림 없이 제 갈 길 가는 사주야."],
     43: strongest
@@ -513,13 +514,13 @@ export function SajuGradeWebtoon({
           : <>채워 두면 좋은 기운은 <strong className={styles.wtKey}>{yongsinName}</strong>.</>)
       : "채워야 할 기운은 아직 못 짚었어."],
     50: ["그게 사실 제일 중요하거든."],
-    51: ["씨를 잘 뿌려도", "물 주는 사람이 있어야 꽃이 피잖아."],
-    53: ["네 재능 말이지…", "아직 절반도 안 썼잖아."],
-    57: ["작은 틈 하나가", "이상하게 너 눈에만 밟혀."],
-    58: ["평소엔 말수도 적은데", "한번 던지면 다들 조용해지잖아."],
+    51: ["혼자 끌어안고 있으면", "될 일도 늘어지기만 해."],
+    53: ["네 재능 말이지…", "지금 쓰는 건 맛보기야."],
+    57: ["한번 손에 익으면", "남보다 두 배는 빨라."],
+    58: ["단톡방에선 조용해도", "따로 묻는 연락은 너한테 와."],
     60: ["남들이 지나친 자리에서\n네 재주가 빛나."],
-    61: ["그 사람이 누군지…", "그건 지금 말 안 할게."],
-    63: ["여기까지만 보고 덮기엔 아깝네."],
+    61: ["그 사람 얼굴은…", "아직 안 보여 줄 거야."],
+    63: ["여기서 덮으면 반만 본 거야."],
   };
 
   const u = (v: number) => `calc(var(--wt-u) * ${v})`;
@@ -643,7 +644,7 @@ export function SajuGradeWebtoon({
       {rarity && (
         <section className={styles.wtSection} aria-labelledby="wt-rarity">
           <div className={styles.wtCaps}>
-            <p className={styles.wtCapsule}>이런 조합이 얼마나 드문지 내가 직접 세어 봤어.</p>
+            <p className={styles.wtCapsule}>일주랑 제일 많은 십성, 그 짝으로 세어 봤어.</p>
             <p className={styles.wtCapsule}>천 명 가운데 {peopleKo(rarity.perThousand)} 명꼴, 그게 네 조합이야.</p>
           </div>
           <div className={`${styles.wtCard} ${styles.wtRareCard}`} data-wt-card="rarity">
@@ -773,7 +774,7 @@ export function SajuGradeWebtoon({
       </section>
       <section className={styles.wtSection}>
         <div className={styles.wtCaps}>
-          <p className={styles.wtCapsule}>부적 첫 줄부터 풀어 줄게.</p>
+          <p className={styles.wtCapsule}>맨 윗줄부터 풀어 줄게.</p>
           {knotTalk && <p className={styles.wtCapsule}>{knotTalk}</p>}
           <p className={styles.wtCapsule}>나머지 두 줄도 그냥 넘길 게 아니야.</p>
         </div>
@@ -871,7 +872,7 @@ export function SajuGradeWebtoon({
       {/* ⑧ 총평 카드 — 한지 카드 · 유형/총평 · 잠재력 4지표(2×2) · 흐린 4비밀 · 남색 잠금 바 */}
       <section className={styles.wtSection} aria-labelledby="wt-summary">
         <div className={styles.wtCaps}>
-          <p className={styles.wtCapsule}>이제 네 타고난 팔자 정리해 줄게.</p>
+          <p className={styles.wtCapsule}>이제 한 장으로 묶어 줄게.</p>
         </div>
         <div className={`${styles.wtCard} ${styles.wtSummary}`} data-wt-card="summary">
           <p className={styles.wtCardEyebrow}>— 總 評 —</p>
