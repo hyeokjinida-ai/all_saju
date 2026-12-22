@@ -125,6 +125,17 @@ async function main() {
     people.push({ label: "full15", grade: buildSajuGrade({ analysis: full, view, name: "검수", gender: "female", birthDate: "1993-04-17", birthTime: "14:20", calendar: "solar" }),
       view, birthDate: "1993-04-17", gender: "female", chartRows: buildChartRows(full) });
   }
+  {
+    // W41 — 마음 구간 만화가 나오는 손님(여 · 식신 셋 · 시 모름)과 같은 원국의 남자 손님(만화 없음)
+    const sik = JSON.parse(fs.readFileSync("scripts/fixtures/grade-siksang-1978-analysis.json", "utf8")) as Analysis;
+    const myeongsik = ganjiToMyeongsik(sik)!;
+    for (const gender of ["female", "male"] as const) {
+      const view = buildResultView({ myeongsik, rawAnalysis: sik, name: "검수", birthDate: "1978-08-14", birthTime: null, timeUnknown: true,
+        gender, calendar: "solar", concerns: [], showScores: true, showDaeun: false });
+      people.push({ label: gender === "female" ? "siksang78" : "siksang78m", grade: buildSajuGrade({ analysis: sik, view, name: "검수", gender, birthDate: "1978-08-14", birthTime: null, calendar: "solar" }),
+        view, birthDate: "1978-08-14", gender, chartRows: buildChartRows(sik) });
+    }
+  }
   for (const [i, s] of potentialSamples().entries()) {
     if (i % 25) continue; // 625개 중 25개
     people.push({ label: `sample${i}`, grade: buildSajuGrade(s), view: s.view, birthDate: s.birthDate, gender: s.gender });
@@ -132,7 +143,8 @@ async function main() {
 
   const lines = new Set<string>();
   const tiers = new Set<number>();
-  const mindTexts: { label: string; text: string }[] = [];
+  const mangaPeople: string[] = [];
+  const { mangaGroundLine, mangaMemberCounts, pickGradeManga } = await import("../src/lib/saju/grade-manga");
   let realKnotPeople = 0;
   for (const p of people) {
     const html = renderToStaticMarkup(React.createElement(SajuGradeWebtoon, {
@@ -141,41 +153,53 @@ async function main() {
     }));
     // W35 — 맨 위 요약·점수판 밑 2부 카드는 뺐다(천기문처럼 도사 첫 컷부터). 칭찬 끝 → 돌아서는 말 → 符 → 채울 기운 → 잠금 순서.
     assert.ok(!html.includes("data-wt-verdict") && !html.includes("data-wt-part2-asks"), `${p.label} W34 요약·2부 카드가 남음`);
-    const praise = html.indexOf('data-wt-cut="42"'), mindAt = html.indexOf("data-wt-mind");
-    const turn = html.indexOf("data-wt-turn"), knotAt = html.indexOf('data-wt-card="knot"'), fill = html.indexOf('data-wt-card="yongsin"'), lock = html.indexOf("data-wt-lock-title");
-    assert.ok(praise > 0 && praise < mindAt && mindAt < turn && turn < knotAt && knotAt < fill && fill < lock,
-      `${p.label} 칭찬 → 마음 → 돌아서는 말 → 符 → 채울 기운 → 잠금 순서: ${[praise, mindAt, turn, knotAt, fill, lock].join(",")}`);
-    // W36 A1·D — 마음 구간: 캡슐 8~11 + 카드 하나 · 사주 근거로 시작 · 질문 둘까지 · 「기운」 없음 · 아이 자리는 시를 알 때만
-    const mindHtml = /<section[^>]*data-wt-mind[\s\S]*?<\/section>/.exec(html)?.[0] ?? "";
-    const mindText = htmlText(mindHtml).trim();
-    const capsules = (mindHtml.match(/class="wtCapsule"/g) ?? []).length;
-    assert.ok(capsules >= 8 && capsules <= 11, `${p.label} 마음 구간 캡슐 ${capsules}개`);
-    assert.equal((mindHtml.match(/data-wt-card="mind"/g) ?? []).length, 1, `${p.label} 마음 카드 하나`);
-    assert.ok(mindText.includes("겉 다르고 속 다른 세 가지") && (mindHtml.match(/class="wtReason"/g) ?? []).length === 3, `${p.label} 겉·속 카드 세 줄`);
-    assert.ok(/^네 사주엔 \S+[이가] \S+야\./.test(mindText), `${p.label} 마음 구간 첫 줄이 사주 근거가 아님: ${mindText.slice(0, 30)}`);
-    const asks = (mindText.replace(/“[^”]*”/g, "").match(/\?/g) ?? []).length;
-    assert.ok(asks <= 2, `${p.label} 마음 구간 질문 ${asks}개`);
-    assert.ok(!/기운/.test(mindText), `${p.label} 마음 구간에 「기운」`);
-    const hourKnown = p.view.pillars.some(x => x.label === "태어난 시" && x.gan.char !== "?");
-    assert.equal(mindText.includes("아이가 있다면"), hourKnown, `${p.label} 아이 자리는 태어난 시를 알 때만`);
-    assert.ok(!/자녀가|자식이 (있|없)|이혼|사별|빚이/.test(mindText), `${p.label} 단정 금지 낱말`);
-    // W36 대장 순서: 근거 → 속마음 → 버릇 → 어릴 때 → 카드(겉·속) → 아이(시를 알 때만) → 자주 듣는 말 → 그때 속마음 → 듣고 싶던 한마디 → 바로 돌아서는 말
-    const blocks = [...mindHtml.matchAll(/<p class="wtCapsule"[^>]*>([\s\S]*?)<\/p>|data-wt-card="mind"/g)].map(m => (m[1] === undefined ? "#card" : htmlText(m[1]).trim()));
-    const cardAt = blocks.indexOf("#card"), heardAt = blocks.length - 3;
-    const childhoodAt = blocks.findIndex(b => b.startsWith("어릴 때")), childAt = blocks.findIndex(b => b.includes("아이가 있다면"));
-    assert.ok(blocks[0].startsWith("네 사주엔") && cardAt >= 4, `${p.label} 근거 → 속마음 → 버릇 → 카드: ${blocks.slice(0, cardAt + 1).join(" | ")}`);
-    if (p.view.pillars.length) assert.equal(childhoodAt, cardAt - 1, `${p.label} 어릴 때 한 줄은 카드 바로 앞`);
-    assert.equal(childAt === -1 ? -1 : childAt, hourKnown ? cardAt + 1 : -1, `${p.label} 아이 한 줄은 카드 바로 뒤(시를 알 때만)`);
-    assert.equal(heardAt, cardAt + 1 + (hourKnown ? 1 : 0), `${p.label} 카드(·아이) 뒤 캡슐은 자주 듣는 말 셋뿐: ${blocks.slice(cardAt + 1).join(" | ")}`);
-    assert.ok(blocks[heardAt].startsWith("“"), `${p.label} 자주 듣는 말이 따옴표로 시작: ${blocks[heardAt]}`);
-    assert.ok(!/태어난 시도 받았으니|하나 더/.test(mindText), `${p.label} 순서가 바뀌어 어색해진 「하나 더」가 남음`);
-    const afterMind = html.slice(html.indexOf("</section>", html.indexOf("data-wt-mind")), html.indexOf("data-wt-turn"));
-    assert.ok(!/wtCapsule|wtCard|data-wt-cut/.test(afterMind), `${p.label} 듣고 싶던 한마디 바로 뒤가 돌아서는 말이 아님`);
-    mindTexts.push({ label: p.label, text: mindText });
-    // W36 E — 돌아서는 말은 형님 문장 그대로
-    const turnText = htmlText(/<section[^>]*data-wt-turn[\s\S]*?<\/section>/.exec(html)?.[0] ?? "");
-    assert.ok(turnText.includes("근데 이렇게 타고났는데\n왜 남들보다 뒤처지는 것 같지?") && turnText.includes("꽉 막힌 데가 있어서야. 이거 봐."), `${p.label} 돌아서는 말: ${turnText}`);
-    assert.ok(!/늦는 것 같지|걸린 데가 있어서야/.test(turnText), `${p.label} 옛 돌아서는 말이 남음`);
+    // W41 — 마음 구간 글 캡슐(근거·속마음·버릇·어릴 때·아이·자주 듣는 말)은 아무에게도 안 나온다.
+    //   만화 손님(여자 손님 · 식상 갈래): 칭찬(컷 42) → 「겉 다르고 속 다른 세 가지」 카드 → 만화(끝 칸이 형님 말 세 줄) → 符.
+    //   그 밖의 손님: 칭찬 → 돌아서는 말 세 줄(형님 문장 그대로) → 符. 符 → 채울 기운 → 잠금은 모두 같다.
+    assert.ok(!html.includes("data-wt-mind"), `${p.label} W36 마음 구간 글 캡슐이 남음`);
+    const praise = html.indexOf('data-wt-cut="42"'), knotAt = html.indexOf('data-wt-card="knot"'), fill = html.indexOf('data-wt-card="yongsin"'), lock = html.indexOf("data-wt-lock-title");
+    const mangaAt = html.indexOf("data-grade-manga="), faceAt = html.indexOf("data-wt-face"), turn = html.indexOf("data-wt-turn");
+    assert.ok(praise > 0 && praise < knotAt && knotAt < fill && fill < lock, `${p.label} 칭찬 → 符 → 채울 기운 → 잠금 순서: ${[praise, knotAt, fill, lock].join(",")}`);
+    const between = html.slice(praise, knotAt);
+    assert.ok(!/class="wtCapsule"/.test(between.slice(between.indexOf("</section>"))) || turn > 0, `${p.label} 칭찬과 符 사이에 글 캡슐`);
+    assert.ok(!/어릴 때|아이가 있다면/.test(htmlText(between)), `${p.label} 어릴 때·아이 한마디가 남음`);
+    const PRAISE_END = html.indexOf("</section>", praise);
+    if (mangaAt > 0) {
+      mangaPeople.push(p.label);
+      assert.equal(p.gender, "female", `${p.label} 남자 손님에게 만화`);
+      assert.ok(turn < 0, `${p.label} 만화 손님에게 돌아서는 말 캡슐이 또 나옴`);
+      assert.ok(praise < faceAt && faceAt < mangaAt && mangaAt < knotAt, `${p.label} 칭찬 → 겉·속 카드 → 만화 → 符: ${[praise, faceAt, mangaAt, knotAt].join(",")}`);
+      const faceHtml = /<section[^>]*data-wt-face[\s\S]*?<\/section>/.exec(html)?.[0] ?? "";
+      assert.equal((faceHtml.match(/data-wt-card="mind"/g) ?? []).length, 1, `${p.label} 겉·속 카드 하나`);
+      assert.ok(htmlText(faceHtml).includes("겉 다르고 속 다른 세 가지") && (faceHtml.match(/class="wtReason"/g) ?? []).length === 3, `${p.label} 겉·속 카드 세 줄`);
+      assert.equal(htmlText(html.slice(PRAISE_END, html.lastIndexOf("<", faceAt))).trim(), "", `${p.label} 칭찬 끝과 겉·속 카드 사이에 다른 것`);
+      const mangaHtml = html.slice(mangaAt, knotAt);
+      const mangaText = htmlText(mangaHtml);
+      const flat = mangaText.replace(/\s+/g, "");
+      // 형님 말 세 줄(돌아서는 말)은 만화 끝 칸 풍선으로 — 줄바꿈만 다르고 글자는 그대로
+      for (const l of ["근데 이렇게 타고났는데", "왜 남들보다 뒤처지는 것 같지?", "누구는 집 샀다는데", "넌 작년이랑 똑같고.", "꽉 막힌 데가 있어서야.", "이거 봐."])
+        assert.ok(flat.includes(l.replace(/\s+/g, "")), `${p.label} 만화에 형님 말 「${l}」 없음`);
+      assert.ok(flat.indexOf("이거봐.") > flat.indexOf("꽉막힌데가있어서야."), `${p.label} 만화 끝 = 「이거 봐.」`);
+      // 여백 글 첫 줄 = 원국 표에서 센 식신·상관 개수
+      const ground = /data-manga-caps="[^"]*">(네 사주엔[^<]*)<\/p>/.exec(mangaHtml)?.[1] ?? "";
+      const cells = (p.chartRows ?? []).flatMap(r => [r.ganSip, r.jiSip]);
+      const want = mangaGroundLine((["식신", "상관"] as const).map(n => [n, cells.filter(c => c === n).length] as [string, number]));
+      assert.ok(ground && (!p.chartRows?.length || ground === want), `${p.label} 만화 근거 줄 「${ground}」 ≠ 원국 「${want}」`);
+      assert.ok(!/기운/.test(mangaText), `${p.label} 만화에 「기운」`);
+      // 만화 바로 뒤가 符 매듭 카드(끝 표시 같은 다른 글 없음)
+      const afterManga = html.slice(html.indexOf("data-manga-end"), knotAt);
+      assert.ok(!/wtCapsule|data-wt-cut|data-wt-turn/.test(afterManga), `${p.label} 만화 끝과 符 사이에 다른 것`);
+    } else {
+      assert.ok(faceAt < 0 && !html.includes('data-wt-card="mind"'), `${p.label} 만화 없는 손님에게 겉·속 카드`);
+      assert.ok(praise < turn && turn < knotAt, `${p.label} 칭찬 → 돌아서는 말 → 符: ${[praise, turn, knotAt].join(",")}`);
+      // W36 E — 돌아서는 말은 형님 문장 그대로
+      const turnText = htmlText(/<section[^>]*data-wt-turn[\s\S]*?<\/section>/.exec(html)?.[0] ?? "");
+      assert.ok(turnText.includes("근데 이렇게 타고났는데\n왜 남들보다 뒤처지는 것 같지?") && turnText.includes("꽉 막힌 데가 있어서야. 이거 봐."), `${p.label} 돌아서는 말: ${turnText}`);
+      assert.ok(!/늦는 것 같지|걸린 데가 있어서야/.test(turnText), `${p.label} 옛 돌아서는 말이 남음`);
+      assert.equal(htmlText(html.slice(PRAISE_END, html.lastIndexOf("<", turn))).trim(), "", `${p.label} 칭찬 끝 바로 뒤가 돌아서는 말이 아님`);
+    }
+    if (p.label === "siksang78") assert.ok(mangaAt > 0, "식상 여자 손님(1978-08-14)에게 만화가 안 나옴");
+    if (p.label === "siksang78m" || p.label === "full15" || p.label === "demo") assert.ok(mangaAt < 0, `${p.label} 만화가 나오면 안 됨`);
     // W36 A2 — 符 一~三: 원국(오행)이 있는 사람은 셋 다 실제 내용 + 줄마다 장면 한 마디. 「나머지 두 줄도…」는 뺐다.
     const knotRowsHtml = (/data-wt-card="knot"[\s\S]*?<\/ol>/.exec(html)?.[0] ?? "").split("<li").slice(1);
     const talkHtml = /<section[^>]*data-wt-knot-talk[\s\S]*?<\/section>/.exec(html)?.[0] ?? "";
@@ -218,16 +242,28 @@ async function main() {
   // 같은 원국이면 늘 같은 N·점 자리
   const again = buildSajuGrade({ ...potentialSamples()[0] });
   assert.deepEqual(again.rarity, people.find(x => x.label === "sample0")!.grade.rarity, "희소 N·점 자리는 결정적");
-  // W36 A3 — 마음 구간이 똑같은 사람 쌍(같은 원국이면 같은 글이 맞고, 다른 원국끼리 몇 쌍이 겹치는지 센다)
-  const byText = new Map<string, string[]>();
-  for (const m of mindTexts) byText.set(m.text, [...(byText.get(m.text) ?? []), m.label]);
-  const samePairs = [...byText.values()].reduce((n, g) => n + (g.length * (g.length - 1)) / 2, 0);
-  const groups = [...byText.values()].filter(g => g.length > 1).map(g => g.join("="));
-  const mindAgain = renderToStaticMarkup(React.createElement(SajuGradeWebtoon, {
-    grade: people[0].grade, name: "검수", birthDate: people[0].birthDate, gender: people[0].gender, pillars: people[0].view.pillars, chartRows: [],
-    person: "검수", onBuyClick: () => {}, ctaLabel: "",
-  }));
-  assert.equal(htmlText(/<section[^>]*data-wt-mind[\s\S]*?<\/section>/.exec(mindAgain)?.[0] ?? "").trim(), mindTexts[0].text, "같은 원국이면 같은 마음 구간");
+  // W41 — 만화 여백 글 첫 줄 「네 사주엔 ○○이 N이야.」: 식신만 · 상관만 · 둘 다 · 없음
+  assert.equal(mangaGroundLine([["식신", 3], ["상관", 0]]), "네 사주엔 식신이 셋이야.");
+  assert.equal(mangaGroundLine([["식신", 0], ["상관", 2]]), "네 사주엔 상관이 둘이야.");
+  assert.equal(mangaGroundLine([["식신", 0], ["상관", 1]]), "네 사주엔 상관이 하나야.");
+  assert.equal(mangaGroundLine([["식신", 2], ["상관", 1]]), "네 사주엔 식신이 둘, 상관이 하나야.");
+  assert.equal(mangaGroundLine([["식신", 1], ["상관", 3]]), "네 사주엔 식신이 하나, 상관이 셋이야.");
+  assert.equal(mangaGroundLine([["식신", 0], ["상관", 0]]), "");
+  const rows = (cells: string[]) => [{ ganSip: cells[0], jiSip: cells[1] }, { ganSip: cells[2], jiSip: cells[3] }];
+  assert.deepEqual(mangaMemberCounts("siksang", { chartRows: rows(["상관", "식신", "정재", "상관"]) }), [["식신", 1], ["상관", 2]]);
+  assert.deepEqual(mangaMemberCounts("siksang", { chartRows: [], rarity: { sipseong: "상관", sipseongCount: 2 } }), [["상관", 2]], "원국 표가 없으면 희소 카드 값");
+  const sikRows = rows(["식신", "식신", "비견", "정인"]);
+  assert.ok(pickGradeManga({ gender: "female", group: "siksang", groundMember: "식신", chartRows: sikRows }), "여자 · 식상 → 만화");
+  assert.equal(pickGradeManga({ gender: "male", group: "siksang", groundMember: "식신", chartRows: sikRows }), null, "남자 손님(여자 도사) → 만화 없음");
+  assert.equal(pickGradeManga({ gender: "", group: "siksang", groundMember: "식신", chartRows: sikRows }), null, "성별 모름 → 만화 없음");
+  assert.equal(pickGradeManga({ gender: "female", group: "bigyeop", groundMember: "비견", chartRows: sikRows }), null, "식상 아닌 갈래 → 만화 없음(아직 편이 없음)");
+  assert.equal(pickGradeManga({ gender: "female", group: "siksang", groundMember: "", chartRows: sikRows }), null, "신강약으로 넘겨짚은 갈래 → 만화 없음");
+  // 같은 원국이면 같은 만화
+  const sikP = people.find(x => x.label === "siksang78")!;
+  const mangaOf = () => { const h = renderToStaticMarkup(React.createElement(SajuGradeWebtoon, {
+    grade: sikP.grade, name: "검수", birthDate: sikP.birthDate, gender: sikP.gender, pillars: sikP.view.pillars, chartRows: sikP.chartRows ?? [],
+    person: "검수", onBuyClick: () => {}, ctaLabel: "" })); return h.slice(h.indexOf("data-grade-manga="), h.indexOf('data-wt-card="knot"')); };
+  assert.equal(mangaOf(), mangaOf(), "같은 원국이면 같은 만화");
   // W36 대장 2·3 — 符 풀이(talk)는 줄(line)을 되풀이하지 않는다(한글 4글자 조각 공유 0), 뭉친 십성 매듭은 갈래마다 다르다
   {
     const { buildGradeKnots, SIPSEONG_GROUPS } = await import("../src/lib/saju/grade-knots");
@@ -249,8 +285,8 @@ async function main() {
     assert.equal(new Set(crowdRows.map(r => r?.talk)).size, 5, "뭉친 십성 매듭 다섯 갈래 풀이");
     console.log(`3c ✓ 符 줄·풀이 ${pairs}짝 되풀이 0 · 뭉친 십성 매듭 비겁·식상·재성·관성·인성 다섯 갈래 모두 다름`);
   }
-  console.log(`3b ✓ 마음 구간 ${mindTexts.length}명 — 칭찬 → 마음(근거 → 속마음 → 버릇 → 어릴 때 → 겉·속 카드 → 아이 → 자주 듣는 말 셋) → 돌아서는 말(형님 문장) → 符 一~三 실제(원국 있는 ${realKnotPeople}명) · 캡슐 8~11 · 질문 ≤2 · 서로 다른 글 ${byText.size}가지, 똑같은 쌍 ${samePairs}쌍${groups.length ? ` (${groups.join(", ")})` : ""}`);
-  console.log(`1 ✓ 무료 화면 ${people.length}명(등급 ${[...tiers].sort().join("·")}) — 등급·상위 % 금지어 0 · 칭찬 → 마음 → 돌아서는 말 → 符 → 채울 기운 → 「언제 풀리는지」 잠금 · 천 명 중 N명 2~7 · 총 잠재력 90~98 · 符 여섯 줄(셋 흐림)`);
+  console.log(`3b ✓ 마음 구간 ${people.length}명 — 글 캡슐 0 · 만화 ${mangaPeople.length}명(${mangaPeople.join(", ")}: 칭찬 → 겉·속 카드 → 만화(형님 말 세 줄로 끝) → 符, 근거 줄 = 원국 식신·상관 개수) · 나머지 ${people.length - mangaPeople.length}명 칭찬 → 돌아서는 말(형님 문장) → 符 · 符 一~三 실제(원국 있는 ${realKnotPeople}명) · 근거 줄 식신만·상관만·둘 다 · 남자·성별 모름·다른 갈래 만화 없음`);
+  console.log(`1 ✓ 무료 화면 ${people.length}명(등급 ${[...tiers].sort().join("·")}) — 등급·상위 % 금지어 0 · 칭찬 → (겉·속 카드 → 만화 | 돌아서는 말) → 符 → 채울 기운 → 「언제 풀리는지」 잠금 · 천 명 중 N명 2~7 · 총 잠재력 90~98 · 符 여섯 줄(셋 흐림)`);
 
   // 캡처 텍스트(인자로 준 파일)도 같은 금지어 검사
   for (const file of process.argv.slice(2)) {
@@ -273,7 +309,7 @@ async function main() {
 
     // W36 C — 시험 사람에게 나온 글만 보면, 그 사람에게 안 나온 갈래 줄(예: 「기댈 언덕 없이 혼자 버텨 온 자리다」)이 샌다.
     //   매듭 표·마음 구간 표·웹툰 대사 표의 한글 문자열 전체를 천기문 원문과 6글자로 대조한다. 업계 낱말·라벨은 빼고 본다.
-    const TABLE_FILES = ["src/lib/saju/grade-knots.ts", "src/lib/saju/grade-mind.ts", "src/components/products/SajuGradeWebtoon.tsx"].filter(f => fs.existsSync(f));
+    const TABLE_FILES = ["src/lib/saju/grade-knots.ts", "src/lib/saju/grade-mind.ts", "src/components/products/SajuGradeWebtoon.tsx", "src/lib/saju/grade-manga/episodes/siksang.ts", "src/lib/saju/grade-manga/index.ts"].filter(f => fs.existsSync(f));
     const tableHits = tableOverlaps(TABLE_FILES.map(f => fs.readFileSync(f, "utf8")), theirs);
     if (tableHits.length) console.log(tableHits.map(h => `  · ${h.line}  ⇐ ${h.piece}`).join("\n"));
     assert.deepEqual(tableHits, [], `표 문자열이 천기문과 6글자 겹침 ${tableHits.length}곳`);

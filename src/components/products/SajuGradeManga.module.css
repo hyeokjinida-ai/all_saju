@@ -1,0 +1,13 @@
+/* 사주 등급 마음 구간 만화(W41) — manga2.py 의 .p · .c · .s · .g · .f 를 폭 비례(--mg-u = 폭/360)로 옮겼다.
+   말풍선(wtBubble)·여백 글(wtGap · wtGapCapsule)은 운영 웹툰 클래스(SajuGrade.module.css)를 그대로 쓰고 자리만 여기서 잡는다.
+   글꼴은 사이트 본문 글꼴 그대로, 효과음만 글자선 SVG. */
+.mg { --mg-u: calc(100cqw / 360); position: relative; width: 100%; overflow: hidden; background: #0F0F12; }
+.cut { position: absolute; overflow: hidden; }
+.cutImg { position: absolute; }
+.sfx { position: absolute; z-index: 4; display: block; max-width: none; pointer-events: none; user-select: none; }
+.caps { position: absolute; left: 0; width: 100%; }
+.focus { position: absolute; left: 0; width: 100%; display: block; pointer-events: none;
+  background: repeating-conic-gradient(from 0deg at var(--x) 50%, rgba(150, 165, 235, .55) 0 .5deg, transparent .5deg 3.1deg);
+  -webkit-mask-image: radial-gradient(ellipse 60% 62% at var(--x) 50%, transparent 60%, #000 130%);
+  mask-image: radial-gradient(ellipse 60% 62% at var(--x) 50%, transparent 60%, #000 130%); }
+.end { position: absolute; left: 0; bottom: 0; width: 1px; height: 1px; pointer-events: none; }
