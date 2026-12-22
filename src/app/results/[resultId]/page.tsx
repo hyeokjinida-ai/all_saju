@@ -1,4 +1,6 @@
 import { GuisinResult } from "@/components/saju/GuisinResult";
+import { GuisinResultHp } from "@/components/saju/GuisinResultHp";
+import { guisinLook } from "@/lib/saju/guisin-paid";
 import { buildGuisinReading } from "@/lib/saju/guisin";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -36,10 +38,14 @@ export const metadata = { title: "결과지" };
 
 export default async function ResultPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ resultId: string }>;
+  searchParams?: Promise<{ look?: string | string[] }>;
 }) {
   const { resultId } = await params;
+  // 귀신사주 결과지 판 — ?look=hp 면 홈페이지 판, 없으면 메신저 판(수정 4)
+  const guisinLookParam = guisinLook((await searchParams)?.look);
   const service = createServiceClient();
 
   const { data: result } = await service
@@ -236,7 +242,7 @@ export default async function ResultPage({
         display: "flex",
         flexDirection: "column",
         alignItems: "center",
-        background: isGuisin ? "radial-gradient(85% 50% at 50% 0%,#1c1308,#0d0c0a 55%,#070605)" : isJiknyeo
+        background: isGuisin ? "#000" : isJiknyeo
           ? "radial-gradient(ellipse 120% 42% at 50% 0%,rgba(36,28,70,.10) 0%,rgba(36,28,70,0) 60%)," +
             "linear-gradient(180deg,#F7F3EA 0%,#FBF8F1 40%,#F4EFE4 100%)"
           : isSangun
@@ -280,9 +286,15 @@ export default async function ResultPage({
         )}
 
         {isGuisin ? (
-          <GuisinResult view={view} markdown={result.interpretation_md} reading={guisinReading}
-            name={savedInput?.name ?? null} chartRows={rawAnalysis ? buildChartRows(rawAnalysis) : []}
-            recordedAt={result.created_at as string | null} />
+          guisinLookParam === "hp" ? (
+            <GuisinResultHp view={view} markdown={result.interpretation_md} reading={guisinReading}
+              name={savedInput?.name ?? null} chartRows={rawAnalysis ? buildChartRows(rawAnalysis) : []}
+              recordedAt={result.created_at as string | null} />
+          ) : (
+            <GuisinResult view={view} markdown={result.interpretation_md} reading={guisinReading}
+              name={savedInput?.name ?? null} chartRows={rawAnalysis ? buildChartRows(rawAnalysis) : []}
+              recordedAt={result.created_at as string | null} />
+          )
         ) : isJiknyeo ? (
           /* 직녀 전용 조판 — 티저에서 잠근 12칸 달력을 여기서 전부 연다.
              등급은 gradeMonths 한 곳에서만 나와 티저와 절대 어긋나지 않는다. */
@@ -351,7 +363,7 @@ export default async function ResultPage({
           </>
         )}
 
-        <p className="mt-5 text-center" style={{ fontSize: 11, color: isSangun ? "rgba(232,201,106,0.42)" : isGuisin ? "rgba(229,193,108,0.45)" : isJiknyeo ? "rgba(217,199,232,0.45)" : "#9a8cd0" }}>
+        <p className="mt-5 text-center" style={{ fontSize: 11, color: isGuisin ? "#5a5a5a" : isSangun ? "rgba(232,201,106,0.42)" : isJiknyeo ? "rgba(217,199,232,0.45)" : "#9a8cd0" }}>
           적어주신 정보는 사주 계산과 결과지 만드는 데만 사용됩니다.
         </p>
 
@@ -369,7 +381,7 @@ export default async function ResultPage({
               question: (q.question as string) ?? "",
               answer_md: (q.answer_md as string) ?? null,
             }))}
-            tone={isSangun ? "sangun" : isGuisin ? "guisin" : "saju"}
+            tone={isSangun || isGuisin ? "sangun" : "saju"}
           />
         )}
 
@@ -379,7 +391,7 @@ export default async function ResultPage({
             input={crossSellInput}
             signal={crossSellSignal}
             email={(order as { guest_email?: string | null } | null)?.guest_email ?? null}
-            tone={isSangun ? "sangun" : isGuisin ? "guisin" : "saju"}
+            tone={isSangun || isGuisin ? "sangun" : "saju"}
           />
         )}
       </div>

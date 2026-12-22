@@ -148,9 +148,22 @@ async function mapWithLimit<T, R>(items: T[], limit: number, fn: (item: T, i: nu
   return out;
 }
 
+/** 장 하나를 검사해 다시 쓸지 정한다 — null 이면 통과. score 는 문제 개수(작을수록 좋다). */
+export type ChapterReviser = (text: string, i: number) => { note: string; score: number } | null;
+
 export async function generateByChapters(
   title: string,
   chapters: { system: string; user: string; heading?: string }[],
+  opts?: {
+    /** 다 쓴 장을 검사해 문제가 있으면 지시(note)를 붙여 **한 번만** 다시 쓴다. 나아진 쪽을 남긴다. */
+    revise?: ChapterReviser;
+    /** 다시 쓰는 장의 최대 수(원가 상한). 기본 3. */
+    maxRevise?: number;
+    /** 첫 장을 먼저 혼자 보내 프롬프트 캐시를 깐 뒤 나머지를 던진다.
+     *  장마다 앞머리(시스템 + 사실 묶음 + 명식)가 같아서, 캐시가 깔리면 나머지 장의 입력 단가가 1/10이 된다.
+     *  대가는 첫 장 한 번만큼의 시간(20~30초). */
+    warmFirst?: boolean;
+  },
 ): Promise<LlmResponse> {
   // 이 결과지 한 장에 들어간 토큰 전부(실패분·재시도분 포함) — 저장돼 손익 표의 원가가 된다.
   const spent: LlmUsage = { prompt: 0, cached: 0, completion: 0 };
@@ -183,7 +196,9 @@ export async function generateByChapters(
     }
   };
 
-  const parts = await mapWithLimit(chapters, CHAPTER_CONCURRENCY, genOne);
+  const parts = opts?.warmFirst && chapters.length > 1
+    ? [await genOne(chapters[0]), ...(await mapWithLimit(chapters.slice(1), CHAPTER_CONCURRENCY, genOne))]
+    : await mapWithLimit(chapters, CHAPTER_CONCURRENCY, genOne);
 
   // 낙오분 마무리 — 병렬 라운드가 끝난 뒤라 호출이 몰리지 않는다. 여기서 한 장씩 순서대로 집는다.
   // 티저가 약속한 목차를 지키는 마지막 관문이라, 느려지더라도 장 수를 채우는 쪽이 맞다.
@@ -191,6 +206,23 @@ export async function generateByChapters(
     if (parts[i].text.trim()) continue;
     const again = await genOne(chapters[i]);
     if (again.text.trim()) parts[i] = again;
+  }
+
+  // 검사 후 다시 쓰기(귀신사주 W18) — 문제가 큰 장부터, 상한 안에서 한 장씩 순서대로.
+  // 다시 쓴 판이 더 나쁘면 버린다(돈은 나갔어도 손님 글은 나빠지지 않게).
+  if (opts?.revise) {
+    const revise = opts.revise;
+    const todo = parts
+      .map((p, i) => ({ i, r: p.text.trim() ? revise(p.text, i) : null }))
+      .filter((x): x is { i: number; r: { note: string; score: number } } => !!x.r)
+      .sort((a, b) => b.r.score - a.r.score)
+      .slice(0, Math.max(0, opts.maxRevise ?? 3));
+    for (const { i, r } of todo) {
+      const again = await genOne({ system: chapters[i].system, user: chapters[i].user + r.note });
+      if (!again.text.trim()) continue;
+      const after = revise(again.text, i);
+      if (!after || after.score < r.score) parts[i] = again;
+    }
   }
 
   // 끝내 못 채운 장은 **빈칸으로 흘리지 않는다.** 그냥 빼면 결과지가 목차보다 소리 없이

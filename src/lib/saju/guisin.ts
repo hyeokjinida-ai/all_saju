@@ -278,6 +278,20 @@ export function splitGuisinChapterPages(body: string, pages: number): string[] {
     } else if (sections.length) sections[sections.length - 1].push(block);
     else intro.push(block);
   }
+  // 소제목이 장 수보다 많으면(모델이 마무리 소제목을 하나 더 세운 경우) 이웃한 두 장 중 합이 가장 짧은 쌍부터 붙인다 —
+  // 장이 늘 소제목으로 시작하게 한다(문단 단위로 다시 자르면 소제목이 장 끝에 매달린다).
+  if (sections.length > target) {
+    const merged = sections.map(s => [...s]);
+    const len = (s: string[]) => s.reduce((n, b) => n + b.length, 0);
+    while (merged.length > target) {
+      let best = 0;
+      for (let k = 1; k < merged.length - 1; k++) {
+        if (len(merged[k]) + len(merged[k + 1]) < len(merged[best]) + len(merged[best + 1])) best = k;
+      }
+      merged.splice(best, 2, [...merged[best], ...merged[best + 1]]);
+    }
+    return merged.map(s => s.join("\n\n").trim());
+  }
   if (sections.length === target) return sections.map(s => s.join("\n\n").trim());
   const units = blocks.length >= target ? blocks : blocks.flatMap(b => b.split(/(?<=[.!?…])\s+/).map(s => s.trim()).filter(Boolean));
   const count = Math.min(target, units.length);

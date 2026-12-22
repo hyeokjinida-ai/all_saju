@@ -1,5 +1,7 @@
 import { buildGuisinReading } from "./guisin";
 import { buildGuisinFactsBlock, GUISIN_BRANCH_LABELS } from "./guisin-prompt";
+import { buildGuisinPlainBlock } from "./guisin-plain";
+import { guisinChapterRetryNote } from "./guisin-check";
 import { buildResultView } from "./result-view";
 import { saveWealthResult, WEALTH_RESULT_SLUG } from "./wealth-result";
 // =====================================================
@@ -286,6 +288,8 @@ function keyFactsFor(
         relationship: parseProfileTags(input.concerns).relationship ?? null });
       extra.push(buildGuisinFactsBlock(reading));
     } catch { console.warn("[generate] 귀신사주 확정값 조립 실패"); }
+    // 할매 말 표 · 할매 달력(W18) — 사주 용어 대신 쓸 생활 말과, 편끼리 같은 해·달을 말하게 하는 달력
+    try { extra.push(buildGuisinPlainBlock(analysis)); } catch { console.warn("[generate] 귀신사주 말 표 조립 실패"); }
   }
   // "돈 들어오는 달": 점수·좋은/나쁜 달을 확정값으로 주입(챕터 간 모순 방지)
   if (slug === "wealth-saju") extra.push(buildWealthFactsBlock(analysis));
@@ -491,7 +495,14 @@ async function buildAndSaveOne(args: {
     pastBlock: plan.pastBlock,
     prescriptionBlock: plan.prescriptionBlock,
   });
-  const llm = await generateByChapters(title, chapters);
+  // 귀신사주(W18): 편마다 검사기(사주 용어·표준어 끝맺음·굳은 말·긴 문장·머리 줄)를 돌려 걸린 편만 한 번 다시 쓴다.
+  const llm = await generateByChapters(
+    title,
+    chapters,
+    slug === "guisin-saju"
+      ? { revise: (text, i) => guisinChapterRetryNote(text, i + 1), maxRevise: Number(process.env.GUISIN_MAX_REVISE ?? 3), warmFirst: true }
+      : undefined,
+  );
   if (slug === "guisin-saju") {
     // 잠금 해제 표기는 모델이 생략해도 사라지면 안 되는 고정 메타데이터다.
     // 본문 앞 도입 블록이므로 소제목/장수/출고 게이트에는 영향을 주지 않는다.

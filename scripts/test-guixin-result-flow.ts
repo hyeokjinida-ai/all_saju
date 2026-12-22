@@ -9,11 +9,13 @@ for (const file of [".env.local", ".env"]) {
 const ORDER = "11111111-1111-4111-8111-111111111111";
 const PRODUCT = "22222222-2222-4222-8222-222222222222";
 const RESULT = "33333333-3333-4333-8333-333333333333";
-const input = { name: "박지수", birthDate: "1994-06-01", birthTime: null, timeUnknown: true,
+// 견본 손님(W18): 「검수」 1994-06-01 여자 — 이름은 GUISIN_SAMPLE_NAME 으로 바꿀 수 있다.
+const input = { name: process.env.GUISIN_SAMPLE_NAME || "검수", birthDate: "1994-06-01", birthTime: null, timeUnknown: true,
   gender: "female", calendar: "solar", concerns: ["[프로필] 연애 상태: 솔로"] };
 type Row = Record<string, unknown>;
 type Reply = { data: unknown; error: null };
 let saved: Row | undefined;
+let usageRow: Row | undefined;
 const calls: string[] = [];
 class Query implements PromiseLike<Reply> {
   private op = "select";
@@ -32,9 +34,9 @@ class Query implements PromiseLike<Reply> {
     if (this.table !== "saju_results") throw new Error("허용되지 않은 모크 쓰기");
     this.op = "upsert"; saved = row; return this;
   }
-  update(_row: Row) {
+  update(row: Row) {
     if (this.table !== "saju_results") throw new Error("허용되지 않은 모크 쓰기");
-    this.op = "update"; return this;
+    this.op = "update"; usageRow = row; return this;
   }
   private reply(): Reply {
     calls.push(`${this.table}:${this.op}:${this.columns}`);
@@ -71,6 +73,9 @@ async function main() {
   const { splitChapters, countPendingChapters, hasRealInterpretation } = await import("../src/lib/saju/chapters");
   const { GUISIN_CHAPTERS, splitGuisinChapterPages } = await import("../src/lib/saju/guisin");
   const { outlineTitles, coreChapterIndexes } = await import("../src/lib/saju/prompt");
+  const { checkGuisinMarkdown } = await import("../src/lib/saju/guisin-check");
+  const { parseGuisinChapter, guisinBusyLines } = await import("../src/lib/saju/guisin-paid");
+  const { llmCostKrw } = await import("../src/config/pnl");
   const checks: { name: string; pass: boolean }[] = [];
   const check = (name: string, pass: boolean) => { checks.push({ name, pass }); console.log(`${pass ? "PASS" : "FAIL"} ${name}`); };
   check("목차·핵심편 일치", JSON.stringify(outlineTitles("guisin-saju")) === JSON.stringify(GUISIN_CHAPTERS.map(c => c.title)) && JSON.stringify(coreChapterIndexes("guisin-saju")) === "[0,2,4,9]");
@@ -93,9 +98,23 @@ async function main() {
   check("금지 어미·호칭 0개", forbidden === 0 && rows.every(row => row.forbidden === 0));
   check("pending 0·실제 본문", countPendingChapters(md) === 0 && hasRealInterpretation(md));
   check("전체 12000자 이상", md.length >= 12000);
+  // W18 — 편 틀 · 바쁘믄 이것만 봐라 · 검사기
+  const heads = chapters.map((c) => parseGuisinChapter(c.body).head);
+  check("10편 모두 머리 줄(말풍선·결론·한마디·할 일 2·하지 마라)", heads.every((h) => !!h && h.bubbles.length > 0 && !!h.conclusion && !!h.word && h.dos.length >= 2 && h.donts.length >= 1));
+  check("바쁘믄 이것만 봐라 세 줄", guisinBusyLines(heads).length === 3);
+  const review = checkGuisinMarkdown(md);
+  for (const h of review.hard) console.log(`  HARD ${h}`);
+  for (const w of review.warn) console.log(`  warn ${w}`);
+  check("W18 검사기 hard 0", review.hard.length === 0);
+  check("공백 빼고 1만 자 이상", review.stats.charsNoSpace >= 10000);
   fs.writeFileSync(path.join(os.tmpdir(), "guisin-sample-result.md"), md);
   fs.writeFileSync(path.join(os.tmpdir(), "guisin-sample-analysis.json"), JSON.stringify({ input, analysis: saved?.raw_analysis }, null, 2));
-  const summary = { checks, rows, totalChars: md.length, dialect, forbidden, calls };
+  const usage = { prompt: Number(usageRow?.prompt_tokens ?? 0), cached: Number(usageRow?.cached_tokens ?? 0), completion: Number(usageRow?.completion_tokens ?? 0) };
+  const model = String(saved?.llm_model ?? "");
+  const costKrw = Math.round(llmCostKrw(model, usage) * 10) / 10;
+  console.log(`토큰 ${JSON.stringify(usage)} · 모델 ${model} · 원가 약 ₩${costKrw}`);
+  fs.writeFileSync(path.join(os.tmpdir(), "guisin-sample-check.json"), JSON.stringify(review, null, 2));
+  const summary = { checks, rows, totalChars: md.length, dialect, forbidden, calls, usage, model, costKrw, stats: review.stats, hard: review.hard, warn: review.warn };
   fs.writeFileSync(path.join(os.tmpdir(), "guisin-flow-summary.json"), JSON.stringify(summary, null, 2));
   console.log(JSON.stringify(summary, null, 2));
   const failures = checks.filter(c => !c.pass).length;
