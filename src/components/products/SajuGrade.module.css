@@ -80,7 +80,9 @@
 /* Only this funnel uses the wider report sheet; intro/form end at the first viewport. */
 :global(body):has(.page[data-grade-phase]) > :global(.max-w-md) { max-width: 560px; }
 :global(body):has(.page[data-grade-phase="intro"], .page[data-grade-phase="form"]) > :global(.max-w-md) > :global(footer) { display: none; }
-.hero { position: relative; isolation: isolate; display: flex; min-height: 100svh; flex-direction: column; overflow: hidden; padding: 30px 24px calc(132px + env(safe-area-inset-bottom, 0px)); text-align: center; color: var(--hanji); }
+.hero { position: relative; isolation: isolate; display: flex; min-height: 100svh; flex-direction: column; overflow: hidden; padding: 30px 24px calc(28px + env(safe-area-inset-bottom, 0px)); text-align: center; color: var(--hanji); }
+/* 아래 여백 132px 은 하단 「바로 결제」 바(.directBar) 자리다 — 바가 떠 있을 때만 둔다(SAJU_GRADE_COUPON_UI 꺼지면 바가 없다, 2026-12-22). */
+:global(body:has([data-saju-direct-bar])) .hero { padding-bottom: calc(132px + env(safe-area-inset-bottom, 0px)); }
 .heroMedia { position: absolute; z-index: -3; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 28%; }
 .hero::after { position: absolute; z-index: -1; inset: 0; content: ""; background: linear-gradient(180deg, rgba(var(--ink-rgb), .78), rgba(var(--ink-rgb), .64) 24%, rgba(var(--ink-rgb), .22) 40%, rgba(var(--ink-rgb), .48) 52%, rgba(var(--ink-rgb), .82) 65%, rgba(var(--ink-rgb), .94) 81%, var(--ink)); }
 .heroBrand { margin: 0; font-size: 15px; line-height: 1.6; letter-spacing: .35em; color: var(--hanji); opacity: .94; text-shadow: 0 2px 12px #000; }
@@ -318,7 +320,8 @@
 /* 하단 「바로 결제」 바(.directBar)는 높이 114px + 안전 영역이다. 히어로 아래 여백을 바보다 12px 크게 둬서
    버튼·캡션이 바 밑으로 들어가지 않게 한다(예전 110px은 바보다 작아 캡션이 가렸다 — W11 점검). */
 @media (max-height: 740px) {
-  .hero { padding-top: 22px; padding-bottom: calc(126px + env(safe-area-inset-bottom, 0px)); }
+  .hero { padding-top: 22px; }
+  :global(body:has([data-saju-direct-bar])) .hero { padding-bottom: calc(126px + env(safe-area-inset-bottom, 0px)); }
   .heroSpace { min-height: 36px; }
   .heroTitle { font-size: 30px; }
   .heroHook { font-size: 24px; }
@@ -641,10 +644,15 @@
 .wtMetricBar { height: 5px; margin-top: 5px; border-radius: 3px; background: #E2D4BB; overflow: hidden; }
 .wtMetricBar > div { height: 100%; border-radius: 3px; background: var(--seal); }
 .wtSummarySecrets { display: grid; gap: 6px; margin: 16px 0 0; padding: 0; list-style: none; }
-.wtSummarySecrets li { display: flex; align-items: center; gap: 9px; padding: 9px 11px; border-radius: 7px; background: var(--hanji-deep); font-size: 13.5px; line-height: 1.5; color: var(--paper-soft); }
-.wtSecretNo { flex-shrink: 0; font-family: var(--font-myeongjo), serif; font-size: 15px; color: var(--seal-text); }
-.wtSecretBlur { flex: 1; min-width: 0; filter: blur(4px); opacity: .7; user-select: none; }
-.wtSecretState { flex-shrink: 0; padding: 2px 8px; border-radius: 999px; background: var(--seal); color: var(--hanji); font-size: 10.5px; font-weight: 700; line-height: 1.6; }
+.wtSummarySecrets li { display: flex; align-items: flex-start; gap: 9px; padding: 10px 11px; border-radius: 7px; background: var(--hanji-deep); font-size: 13.5px; line-height: 1.5; color: var(--paper-soft); }
+.wtSecretNo { flex-shrink: 0; font-family: var(--font-myeongjo), serif; font-size: 15px; line-height: 1.45; color: var(--seal-text); }
+/* W23 잠긴 넷 — 머리 줄(웹툰 미끼를 받는 말)은 읽히게, 답 자리만 ███ */
+.wtSecretBody { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.wtSecretHead { font-size: 14px; font-weight: 800; line-height: 1.45; color: var(--paper-ink); word-break: keep-all; overflow-wrap: anywhere; }
+.wtSecretSub { font-size: 12px; line-height: 1.55; color: var(--paper-muted); word-break: keep-all; overflow-wrap: anywhere; }
+.wtNoWrap { white-space: nowrap; }
+.wtSummaryBridge { margin: 14px 2px 0; font-size: 14px; line-height: 1.9; color: var(--paper-soft); word-break: keep-all; overflow-wrap: anywhere; }
+.wtSecretState { flex-shrink: 0; margin-top: 1px; padding: 2px 8px; border-radius: 999px; background: var(--seal); color: var(--hanji); font-size: 10.5px; font-weight: 700; line-height: 1.6; }
 .wtLockBar { display: flex; align-items: center; gap: 12px; width: 100%; margin-top: 14px; padding: 14px 16px; border: 1px solid rgba(var(--gold-rgb), .5); border-radius: 10px; background: linear-gradient(180deg, #222E48 0%, #1A2439 55%, #141C2E 100%); color: #F7F2E7; text-align: left; box-shadow: 0 10px 24px rgba(0,0,0,.32), inset 0 1px 0 rgba(255,255,255,.08); cursor: pointer; }
 .wtLockBar:focus-visible { outline: 2px solid var(--gold-bright); outline-offset: 3px; }
 .wtLockBarLock { flex-shrink: 0; font-size: 20px; line-height: 1; filter: drop-shadow(0 0 6px rgba(var(--gold-rgb), .45)); }
@@ -660,10 +668,6 @@
 .wtScoreNum strong { font-family: var(--font-myeongjo), "Gowun Batang", serif; font-size: 64px; font-weight: 800; line-height: 1.1; letter-spacing: -.02em; color: #9E3B2E; text-shadow: 0 2px 0 rgba(255,255,255,.5); }
 .wtScoreNum span { font-family: var(--font-myeongjo), serif; font-size: 22px; font-weight: 700; color: var(--seal); }
 .wtScoreLabel { margin: 2px 0 0; font-size: 12.5px; font-weight: 700; line-height: 1.6; color: #5b4a24; }
-.wtScorePrice { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 6px; margin: 12px 0 0; font-size: 13px; color: #5b4a24; }
-.wtScorePrice del { font-size: 13px; color: #7a6a45; }
-.wtScorePrice strong { font-size: 26px; font-weight: 800; letter-spacing: -.02em; color: var(--paper-ink); }
-.wtScorePrice em { font-style: normal; font-size: 12.5px; font-weight: 800; color: var(--seal); }
 .wtScoreCta { margin-top: 12px; min-height: 58px; border-color: #8E2F22; border-radius: 8px; background: linear-gradient(110deg, #C64A3A 0%, #B84333 55%, #8E2F22 100%); color: #FFF6E8; font-size: 16.5px; box-shadow: 0 10px 24px rgba(var(--seal-rgb), .34), inset 0 1px 0 rgba(255,255,255,.2); }
 .wtScoreCta:hover { filter: brightness(1.07); }
 .wtScoreNote { margin: 10px 0 0; font-size: 11.5px; line-height: 1.6; color: #6b5a35; }
@@ -694,6 +698,7 @@
 .wtTocHeadText { flex: 1; min-width: 0; }
 .wtTocHeadText .wtCardEyebrow { text-align: left; font-size: 11px; letter-spacing: .16em; }
 .wtTocTitle { margin: 2px 0 0; font-size: 25px; font-weight: 700; line-height: 1.4; color: var(--paper-ink); }
+.wtTocTitleAsk { font-size: 21px; line-height: 1.4; white-space: pre-line; word-break: keep-all; }
 .wtTocHint { margin: 10px 0 0; font-size: 13px; line-height: 1.7; color: var(--paper-soft); }
 .wtAccordion { display: grid; gap: 7px; margin-top: 12px; text-align: left; }
 .wtTocPart { border: 1px solid rgba(var(--paper-ink-rgb), .18); border-radius: 8px; background: rgba(255,255,255,.5); overflow: hidden; }
@@ -711,7 +716,7 @@
 .wtTocItemOpen::before { content: "✓"; flex-shrink: 0; color: var(--seal); }
 .wtTocItemLock { color: var(--paper-muted); }
 .wtTocItemLock::before { content: ""; flex-shrink: 0; width: 14px; height: 14px; margin-top: 3px; background: url("/products/saju-grade/lock-brass-96.webp") center / contain no-repeat; }
-.wtTocItemLock > span { filter: blur(2px); opacity: .65; user-select: none; }
+.wtTocItemLock > span { word-break: keep-all; } /* W23: 잠긴 장도 제목은 읽힌다(천기문 목차처럼) — 답만 아래 줄에서 가린다 */
 .wtTocLockedLine { margin: 8px 0 0; font-size: 12px; line-height: 1.7; color: var(--paper-muted); filter: blur(2px); user-select: none; }
 .wtCapsClosing { padding-bottom: 34px; gap: 10px; }
 .wtClosingCta { display: inline-flex; align-items: center; justify-content: center; gap: 8px; margin-top: 6px; min-height: 52px; padding: 13px 30px; border: 1px solid rgba(var(--gold-rgb), .85); border-radius: 999px; background: linear-gradient(110deg, #F4DD9E 0%, #E5C16C 48%, #C49B49 100%); color: #23180A; font-size: 16px; font-weight: 800; line-height: 1.4; letter-spacing: -.01em; box-shadow: 0 10px 28px rgba(var(--gold-rgb), .3), inset 0 1px 0 rgba(255,255,255,.5); cursor: pointer; }
@@ -777,7 +782,8 @@
 .liveRare { color: var(--seal-light); }
 .liveCommon { color: var(--bone-faint); }
 .liveNow { display: inline-flex; flex-shrink: 0; align-items: center; gap: 4px; color: var(--bone-faint); font-size: 10.5px; }
-.landFoot { padding: 22px 20px calc(118px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid rgba(var(--gold-rgb), .18); color: var(--bone-faint); font-size: 11px; line-height: 1.7; text-align: center; }
+.landFoot { padding: 22px 20px calc(28px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid rgba(var(--gold-rgb), .18); color: var(--bone-faint); font-size: 11px; line-height: 1.7; text-align: center; }
+:global(body:has([data-saju-direct-bar])) .landFoot { padding-bottom: calc(118px + env(safe-area-inset-bottom, 0px)); }
 .landFootCopy { color: var(--grade-gold); letter-spacing: .04em; }
 .landFootInfo { margin-top: 10px; }
 .landFootInfo summary { display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; border: 1px solid rgba(var(--gold-rgb), .3); border-radius: 999px; color: var(--bone-soft); list-style: none; cursor: pointer; }

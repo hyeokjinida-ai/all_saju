@@ -5,7 +5,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { TossPaymentsWidgets } from "@tosspayments/tosspayments-sdk";
 import type { GradeResultInput } from "@/lib/saju-grade/schema";
 import type { SajuGrade } from "@/lib/saju/grade";
-import { SAJU_GRADE_PRICE } from "@/config/saju-grade-checkout";
+import { gradeFillTarget, gradeLockedHeads, gradeTocAsk, gradeTocHeadline } from "@/lib/saju/grade-paywall";
+import { SAJU_GRADE_COUPON_UI, SAJU_GRADE_PRICE } from "@/config/saju-grade-checkout";
 import { SAJU_GRADE_WEBTOON_REVIEWS } from "./SajuGradeWebtoonReviews";
 import { readGradeCoupon } from "@/lib/saju-grade/coupon-client";
 import { track } from "@/lib/analytics";
@@ -199,6 +200,9 @@ export function SajuGradePay({ emailReady = false }: { emailReady?: boolean } = 
   const dateText = dateLabel(saved?.birthDate) || dateLabel("");
   const calendarKo = saved?.calendar === "lunar" ? "음력" : "양력";
   const genderKo = saved?.gender === "male" ? "남성" : saved?.gender === "female" ? "여성" : "-";
+  // W23 — 무료 결과 총평의 잠긴 넷과 같은 손님 말(웹툰 미끼를 받는 말, 유료 15장에 실제로 있는 장만). 머리글도 무료 목차와 같은 꼴.
+  const lockedHeads = gradeLockedHeads(saved?.grade ? gradeFillTarget(saved.grade).target : "");
+  const tocHeadline = gradeTocHeadline(15);
 
   async function payNow() {
     if (busy || !id) return;
@@ -303,7 +307,7 @@ export function SajuGradePay({ emailReady = false }: { emailReady?: boolean } = 
       {/* Screen 1 — 항목별 구성표 */}
       <section className={styles.card} aria-labelledby="pay-s1">
         <h1 id="pay-s1" className={`font-myeongjo ${styles.heroTitle}`}>무료는 여기까지,<br />사주 등급은 여기부터</h1>
-        <p className={styles.heroSub}>{direct ? "무료 풀이에서 보이는 것과, 전체 풀이에서 보실 것" : displayName ? `${displayName}님이 방금 보신 것과, 앞으로 보실 것` : "방금 보신 것과, 앞으로 보실 것"}</p>
+        <p className={styles.heroSub}>{direct ? "무료 풀이에서 보이는 것과, 전체 풀이에서 보실 것" : displayName ? `${displayName}님이 지금까지 보신 것과, 이어서 열릴 것` : "지금까지 보신 것과, 이어서 열릴 것"}</p>
         <table className={styles.table}>
           <thead>
             <tr><th>항목</th><th>방금 본 무료</th><th className={styles.thAll}>전체 풀이</th></tr>
@@ -317,42 +321,49 @@ export function SajuGradePay({ emailReady = false }: { emailReady?: boolean } = 
             </tr>
             <tr className={styles.rowSub}><td colSpan={3}>
               <ol>
-                <li>01　맞는 일과 피해야 할 일</li>
-                <li>02　사업이냐 조직이냐 — 어느 쪽이 남는가</li>
-                <li>03　돈이 새는 선택과 거래 습관</li>
+                <li>01　{gradeTocAsk("맞는 일과 피해야 할 일")}</li>
+                <li>02　{gradeTocAsk("사업이냐 조직이냐 — 어느 쪽이 남는가")}</li>
+                <li>03　{gradeTocAsk("돈이 새는 선택과 거래 습관")}</li>
               </ol>
             </td></tr>
             <tr><td>4부 · 관계와 연애</td><td className={styles.muted}>[미공개]</td><td className={styles.tdAll}>3장 <span className={styles.check}>✓</span></td></tr>
             <tr><td>5부 · 실천 전략</td><td className={styles.muted}>[미공개]</td><td className={styles.tdAll}>3장 <span className={styles.check}>✓</span></td></tr>
-            <tr><td>잠긴 풀이 4종</td><td className={styles.muted}>[미공개]</td><td className={`${styles.tdAll} ${styles.tdSmall}`}>일간의 의미 · 오행의 작용<br />신살의 발현 · 십성의 흐름 <span className={styles.check}>✓</span></td></tr>
+            <tr className={styles.rowOpen} data-pay-locked>
+              <td>잠긴 네 가지</td><td className={styles.muted}>[미공개]</td><td className={styles.tdAll}>4가지 <span className={styles.check}>✓</span></td>
+            </tr>
+            <tr className={styles.rowSub}><td colSpan={3}>
+              <ol>
+                {lockedHeads.map((head, i) => <li key={head}>0{i + 1}　{head}</li>)}
+              </ol>
+            </td></tr>
           </tbody>
         </table>
-        <p className={styles.tableNote}>모두 5부 15장 · 잠긴 풀이 4종 · 평생 다시 볼 수 있어요</p>
+        <p className={styles.tableNote}>{tocHeadline} · 한 번 결제로 평생 다시 열어 봐요</p>
       </section>
       <PayBar price={price} busy={busy} onPay={() => void payNow()} />
 
       {/* Screen 2 — 실시간 열람 + 환불 안내 */}
       <section className={styles.liveRow} aria-label="지금 보는 사람">
         <span className={styles.liveDot} aria-hidden="true" />
-        <span className={styles.liveText}>지금 10명이 이 페이지를 함께 보고 있어요</span>
+        <span className={styles.liveText}>지금 10명이 같은 화면을 보는 중이에요</span>
         <span className={styles.liveTime}>방금 전</span>
       </section>
       <section className={styles.card} aria-labelledby="pay-s2">
-        <div className={styles.refundBadge}>100% 환불 보장</div>
-        <h2 id="pay-s2" className={`font-myeongjo ${styles.sectionTitle}`}>풀이가 안 맞으면,<br />100% 환불 보장</h2>
-        <p className={styles.refundSub}><strong>{personLabel}</strong>만을 위한 사주 풀이, 받아보고 결정하세요!</p>
+        <div className={styles.refundBadge}>환불 100% 약속</div>
+        <h2 id="pay-s2" className={`font-myeongjo ${styles.sectionTitle}`}>풀이가 와닿지 않으면,<br />낸 돈 전부 돌려드려요</h2>
+        <p className={styles.refundSub}><strong>{personLabel}</strong> 사주 하나로만 쓴 풀이, 받아 보고 정하셔도 늦지 않아요.</p>
         <ol className={styles.refundList}>
           <li>
             <span className={styles.refundNo}>01</span>
-            <div><h3>7일 이내 100% 환불 보장</h3><p>받아보고 아니다 싶으면, 전액 그대로 돌려드려요.</p></div>
+            <div><h3>받고 7일 안에는 전액 환불</h3><p>읽고 나서 내 얘기 같지 않으면, 한 푼 남김없이 환불해 드려요.</p></div>
           </li>
           <li>
             <span className={styles.refundNo}>02</span>
-            <div><h3>풀이가 어려우면, 무제한으로 다시 물어보세요</h3><p>{personLabel}의 팔자를 토대로 바로 응대해드려요!</p></div>
+            <div><h3>어려운 대목은 몇 번이든 다시 물어보셔도 돼요</h3><p>{personLabel} 사주를 펼쳐 놓고 바로 답해 드려요.</p></div>
           </li>
           <li>
             <span className={styles.refundNo}>03</span>
-            <div><h3>카드 할부도 가능해요</h3><p>한 번에 부담되면, 나눠서 시작하셔도 돼요.</p></div>
+            <div><h3>카드 할부도 받아요</h3><p>한꺼번에 내기 버거우시면, 몇 달로 나눠 내셔도 괜찮아요.</p></div>
           </li>
         </ol>
       </section>
@@ -364,11 +375,11 @@ export function SajuGradePay({ emailReady = false }: { emailReady?: boolean } = 
           <>
             <div className={styles.reviewTop}>
               <span className={styles.reviewStars} aria-label="별점 5점 만점에 5점">★★★★★</span>
-              <span className={styles.reviewVia}>네이버페이로 구매</span>
+              <span className={styles.reviewVia}>네이버페이 결제</span>
             </div>
             <blockquote className={styles.reviewQuote}>
-              저는 한이 참 많고 어렵게 살아온 사람인데...{' '}
-              <mark>속 시원하게 이야기를 들은 기분</mark>이에요. 위로가 됐습니다.
+              모진 세월 버티느라 가슴에 맺힌 게 많았는데...{' '}
+              <mark>누가 내 속을 대신 풀어 준 것 같아</mark> 후련했어요. 큰 위로 받았습니다.
             </blockquote>
             <p className={styles.reviewWho}>정OO · 50대</p>
           </>
@@ -384,7 +395,7 @@ export function SajuGradePay({ emailReady = false }: { emailReady?: boolean } = 
             onClick={() => setReviewAt(i => (i + 1) % REVIEW_COUNT)}>›</button>
         </div>
       </section>
-      <p className={styles.checkNotice}>ⓘ 입력하신 생년월일이 정확한지 한 번 더 확인해 주세요.</p>
+      <p className={styles.checkNotice}>ⓘ 생일·태어난 시간이 맞는지 결제 전에 한 번 더 봐 주세요.</p>
 
       {direct ? (
       <section className={styles.card} aria-labelledby="pay-info" data-grade-direct-form>
@@ -457,9 +468,9 @@ export function SajuGradePay({ emailReady = false }: { emailReady?: boolean } = 
       </section>
       ) : (
       <section className={styles.card} aria-labelledby="pay-phone">
-        <h2 id="pay-phone" className={`font-myeongjo ${styles.sectionTitleLeft}`}>결과를 받을 휴대번호</h2>
-        <p className={styles.phoneLead}>평생 다시 볼 수 있는 링크를 보내드려요</p>
-        <input className={styles.phoneInput} type="tel" inputMode="numeric" placeholder="010-0000-0000" aria-label="결과를 받을 휴대번호"
+        <h2 id="pay-phone" className={`font-myeongjo ${styles.sectionTitleLeft}`}>풀이 링크 받을 번호</h2>
+        <p className={styles.phoneLead}>평생 언제든 다시 열어 볼 주소를 보내 드려요</p>
+        <input className={styles.phoneInput} type="tel" inputMode="numeric" placeholder="010-0000-0000" aria-label="풀이 링크 받을 번호"
           value={phone} onChange={e => {
             const digits = e.target.value.replace(/\D/g, "").slice(0, 11);
             const fmt = digits.length <= 3 ? digits : digits.length <= 7 ? `${digits.slice(0, 3)}-${digits.slice(3)}` : `${digits.slice(0, 3)}-${digits.slice(3, 7)}-${digits.slice(7)}`;
@@ -494,8 +505,9 @@ export function SajuGradePay({ emailReady = false }: { emailReady?: boolean } = 
 
       <section className={styles.card} aria-label="주문 금액">
         <h2 className={styles.summaryTitle}>사주 등급 전체 풀이</h2>
-        <p className={styles.summarySub}>5부 15장 · 잠긴 풀이 4종</p>
-        <div className={styles.summaryRow}><span>정상가</span><span className={styles.summaryRegular}>{won(listPrice)}</span></div>
+        <p className={styles.summarySub}>{tocHeadline}</p>
+        {/* 쿠폰 화면이 꺼지면(천기문 v9) 할인이 없는 손님에겐 「정상가」 줄을 안 그린다. 이미 받은 쿠폰 토큰이면 그대로 보인다. */}
+        {(SAJU_GRADE_COUPON_UI || listPrice > price) && <div className={styles.summaryRow}><span>정상가</span><span className={styles.summaryRegular}>{won(listPrice)}</span></div>}
         <div className={styles.summaryRow}><span>결제 금액</span><strong className={styles.summaryPrice}>{won(price)}</strong></div>
       </section>
       <PayBar price={price} busy={busy} onPay={() => void payNow()} />

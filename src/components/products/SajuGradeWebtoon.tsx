@@ -6,9 +6,9 @@ import { preload } from "react-dom";
 import { PillarChart } from "@/components/saju/PillarChart";
 import { ELEMENT_META, type ElementKey, type ResultView } from "@/lib/saju/result-view";
 import type { SajuGrade } from "@/lib/saju/grade";
+import { gradeFillTarget, gradeFocusYear, gradeLockedHeads, gradeTocAsk, gradeTocHeadline } from "@/lib/saju/grade-paywall";
 import type { ChartRow } from "@/lib/saju/teaser";
-import { formatKRW } from "@/lib/utils";
-import { SAJU_GRADE_WEBTOON_REVIEWS } from "./SajuGradeWebtoonReviews";
+import { SAJU_GRADE_FREE_REVIEWS } from "./SajuGradeWebtoonReviews";
 import styles from "./SajuGrade.module.css";
 
 // 웹툰 말풍선형 무료 결과(v11 → v11.2 64컷) — 천기문 result-v9 구조를 참고해 명운록 톤으로 다시 쓴 판.
@@ -22,7 +22,9 @@ import styles from "./SajuGrade.module.css";
 //          ⑤ 귀인·신살(33~42) ⑥ 오행·용신(43~52) ⑦ 재능·잠재력(53~60) ⑧ 총평·마무리(61~64).
 //  · 한지 데이터 카드: 01 原局(컷 7 뒤) → 02 十神(컷 25 뒤) → 03 貴人·神煞(컷 38 뒤) → 04 五行(컷 44 뒤)
 //    → 05 用神(컷 49 뒤) → 06 才能(컷 55 뒤) → 총평 카드(컷 62 뒤) → 符 총점 → 5부·15장 목차 → 컷 63~64.
-//  · 컷 63 하단 말풍선 · 컷63↔64 여백 캡슐 · 컷 64 하단 금빛 발광 CTA("네 사주 전체 풀이, 열어봐.") → 09_이용후기 30건.
+//  · 컷 63 하단 말풍선 · 컷63↔64 여백 캡슐 · 컷 64 하단 금빛 발광 CTA("네 사주 전체 풀이, 열어봐.") → 이용후기(W23: 미지근한 9건 빼고 결제한 분 말 먼저).
+//  · W23 결제 직전 칸(천기문 그대로): 무료 화면엔 금액이 없다(금액은 /pay 에서 처음) · 총평 끝에 다리 글 한 단락 →
+//    잠긴 넷 = 웹툰 미끼(돈 터지는 때 · 그 사람 · 남은 매듭 · 기운 채우는 법)를 받는 말, 전부 유료 15장에 실제로 있는 장만 약속.
 //  · 자리표시자는 전부 grade.ts·chartRows 계산값에 바인딩하고, 값이 없으면 자연스러운 대체 문장으로 분기한다.
 //  · 컷 1~2만 eager(1컷은 priority + 로딩 화면 동안 미리 받기), 나머지는 lazy.
 
@@ -51,6 +53,7 @@ const REPORT_TOC = [
   ["관계와 연애", "끌리는 인연과 관계의 해법"],
   ["실천 전략", "흉살 대처 · 10년 로드맵"],
 ];
+
 
 const CUT_SIZES = "(max-width: 560px) 100vw, 560px";
 
@@ -342,14 +345,15 @@ export type SajuGradeWebtoonProps = {
   person: string;
   onBuyClick: () => void;
   ctaLabel: string;
-  offerPrice: number;
+  /** W23 — 무료 화면엔 금액을 그리지 않는다(천기문처럼 /pay 에서 처음 본다). 부르는 쪽 호환으로만 남긴다. */
+  offerPrice?: number;
   offerRegular?: number | null;
-  offerDiscount: number;
+  offerDiscount?: number;
 };
 
 export function SajuGradeWebtoon({
   grade, name, birthDate, gender, pillars, chartRows, heroRef,
-  onBuyClick, offerPrice, offerRegular, offerDiscount,
+  onBuyClick,
 }: SajuGradeWebtoonProps) {
   const dosaPrefix = gender === "male" ? "f" : "m";
   const allPillars = (pillars ?? []).slice().reverse();
@@ -378,7 +382,6 @@ export function SajuGradeWebtoon({
   const sinsalLine = (s: string) => (s ? <><strong className={styles.wtKey}>{s}</strong>은 {SINSAL_DESC[s] ?? "네 원국에서 작동하는 살이야"}</> : "");
   const potential = grade.potential ?? [];
   const topPotential = potential.reduce<(typeof potential)[number] | null>((a, b) => (!a || b.score > a.score ? b : a), null);
-  const secrets = grade.secrets?.length ? grade.secrets : ["일간의 의미", "오행의 작용", "신살의 발현", "십성의 흐름"];
   const hook = plain(grade.freeReadings?.[0]?.hook ?? grade.typeLine ?? "");
   const nameVoc = vocative(name);
   const dateKo = koreanDateLabel(birthDate);
@@ -454,6 +457,26 @@ export function SajuGradeWebtoon({
 
   const strongestJosa = strongest ? josa(strongest.ko, "은", "는") : "는";
   const missingJosa = missingLast ? josa(missingLast, "은", "는") : "는";
+
+  // W23 결제 직전 칸 — 다리 글 · 잠긴 넷. 잠긴 넷은 웹툰에 심어 둔 미끼를 그대로 받고(머리 줄은 /pay 표와 같은 말 — grade-paywall.ts),
+  // 약속은 전부 유료 15장(src/lib/saju-grade/paid/outline.ts)에 실제로 있는 장만 한다(아래 장 번호).
+  const focusYear = gradeFocusYear();
+  const iljuKo = /^([가-힣]{2})\(/.exec(dayPillar)?.[1] ?? "";
+  const iljuLabel = iljuKo ? `${iljuKo}일주` : "";
+  const fill = gradeFillTarget(grade, dayElement);
+  const fillTarget = fill.target;
+  const bridgeWho = [grade.typeName, iljuLabel].filter(Boolean).join(" ");
+  const lockedHeads = gradeLockedHeads(fillTarget);
+  const lockedRows: { head: string; sub: ReactNode }[] = [
+    // 4장 — 재물이 크게 오르는 해 + 기준 해부터 다섯 해 세운 표·해마다 할 일
+    { head: lockedHeads[0], sub: <><strong className={styles.wtKey}>{focusYear}년</strong>부터 다섯 해 · <span className={styles.wtNoWrap}>크게 오르는 해 ███년</span></> },
+    // 9장 내 편·손 벌리는 사람 · 10장 끌리는·피할 사람 · 11장 인연이 움직이는 해
+    { head: lockedHeads[1], sub: <>{grade.typeName ? `${grade.typeName} 곁에 ` : "곁에 "}둘 사람·피할 사람 · <span className={styles.wtNoWrap}>만나는 해 ███년</span></> },
+    // 14장 살이 움직이는 해 · 15장 기준 해에 할 한 가지 + 10년 흐름 3단계
+    { head: lockedHeads[2], sub: <><strong className={styles.wtKey}>{focusYear}년</strong>에 먼저 풀 한 가지 · <span className={styles.wtNoWrap}>10년 흐름 ███</span></> },
+    // 13장 지금 채워야 할 오행과 생활 습관(용신이 있으면 그 기운, 없는 오행도 함께 본다)
+    { head: lockedHeads[3], sub: fill.missing && fillTarget !== fill.missing ? <>없는 {fill.missing}까지 · <span className={styles.wtNoWrap}>매일 채우는 습관 ███</span></> : <>색·방향 다음, <span className={styles.wtNoWrap}>매일 채우는 습관 ███</span></> },
+  ];
 
   // ── v11.2 64컷 대사 — 피그마 tree_119_2_v5(남자 도사)·tree_119_232_v5(여자 도사) 정본.
   //    컷 안 말풍선(bubble) · 컷 사이 캡슐(gap)을 나눠 담고, 동적 자리표시자는 위 계산값으로 채운다.
@@ -941,11 +964,21 @@ export function SajuGradeWebtoon({
               {"\n"}이 넷이 한 명식 안에 같이 들어 있어.
             </p>
           )}
-          <ul className={styles.wtSummarySecrets} aria-label="잠긴 네 가지 비밀 미리보기">
-            {secrets.slice(0, 4).map((secret, i) => (
-              <li key={secret}>
+          {/* W23 다리 글 — 천기문 자리 그대로(지금까지 본 것 → 전체 풀이에서 여는 것), 말투는 도사 반말 */}
+          <p className={styles.wtSummaryBridge} data-wt-bridge>
+            {bridgeWho ? <><strong className={styles.wtKey}>{bridgeWho}</strong>, </> : ""}여기까진 네가 뭘 쥐고 태어났는지 본 거야.
+            {" "}그걸 언제 꺼내 쓰고, 누구 옆에서 써야 크게 남는지는 아직 안 봤지.
+            {" "}전체 풀이에선 <strong className={styles.wtKey}>{focusYear}년</strong>부터 다섯 해를 해마다 짚고,
+            {" "}{fillTarget ? `${fillTarget} 기운` : "부족한 기운"} 채우는 법까지 하나씩 일러 줄게.
+          </p>
+          <ul className={styles.wtSummarySecrets} aria-label="전체 풀이에서 여는 네 가지">
+            {lockedRows.map((row, i) => (
+              <li key={row.head} data-wt-locked-row={i + 1}>
                 <span className={styles.wtSecretNo}>0{i + 1}</span>
-                <span className={styles.wtSecretBlur} aria-hidden="true">{secret}</span>
+                <span className={styles.wtSecretBody}>
+                  <strong className={styles.wtSecretHead}>{row.head}</strong>
+                  <span className={styles.wtSecretSub}>{row.sub}</span>
+                </span>
                 <span className={styles.wtSecretState}>잠금</span>
               </li>
             ))}
@@ -960,7 +993,7 @@ export function SajuGradeWebtoon({
         </div>
       </section>
 
-      {/* 符 총 잠재력 카드(천기문판) — 잠재력 상위 넷 평균을 90~98로 + 메인 CTA. 등급·상위 %·원국 지표는 안 쓴다 */}
+      {/* 符 총 잠재력 카드(천기문판) — 잠재력 상위 넷 평균을 90~98로 + 메인 CTA. 등급·상위 %·원국 지표·금액은 안 쓴다(W23: 금액은 /pay 에서 처음) */}
       <section className={styles.wtSection} aria-labelledby="wt-score">
         <div className={`${styles.wtCard} ${styles.wtScoreCard}`} data-wt-card="score">
           <div className={styles.wtScoreSealRow}>
@@ -969,11 +1002,6 @@ export function SajuGradeWebtoon({
           <p className={styles.wtScoreKicker}>{name ? `${name}님의` : "네"} 타고난 사주팔자</p>
           <h3 id="wt-score" className={`font-myeongjo ${styles.wtScoreTitle}`}>총 잠재력</h3>
           <p className={styles.wtScoreNum}><strong>{totalPotential}</strong><span>점</span></p>
-          <p className={styles.wtScorePrice}>
-            {offerRegular != null && offerRegular > offerPrice && <del>{formatKRW(offerRegular)}</del>}
-            <strong>{formatKRW(offerPrice)}</strong>
-            {offerDiscount > 0 && <em>{offerDiscount}%↓</em>}
-          </p>
           <button type="button" onClick={onBuyClick} className={`${styles.cta} ${styles.wtScoreCta}`} data-webtoon-buy>
             내 사주 전체 풀이 보기 <span aria-hidden="true">→</span>
           </button>
@@ -981,20 +1009,21 @@ export function SajuGradeWebtoon({
         </div>
       </section>
 
-      {/* 목차 "5부 · 15장" 아코디언 — 밝은 카드 + 아바타 + "궁금한 부부터 펼쳐 봐." + 1부만 기본 펼침 */}
+      {/* 목차 아코디언 — 밝은 카드 + 아바타. W23: 머리글은 장 수 대신 「네 사주로 답해 주는 열다섯 가지」, 장 제목은 손님 질문 꼴(표시만),
+          천기문이 돈 부를 펼쳐 두듯 2부(돈이 오르는 해 · 조심할 해)를 기본으로 펼친다. 잠긴 장 제목도 읽히게 둔다(답만 가린다). */}
       <section className={styles.wtSection} aria-labelledby="wt-toc">
         <div className={`${styles.wtCard} ${styles.wtTocCard}`} data-wt-card="toc">
           <div className={styles.wtTocHead}>
             <span className={`font-myeongjo ${styles.wtTocAvatar}`} aria-hidden="true">命</span>
             <div className={styles.wtTocHeadText}>
               <p className={styles.wtCardEyebrow}>— 深 層 報 告 —</p>
-              <h3 id="wt-toc" className={`font-myeongjo ${styles.wtTocTitle}`}>5부 · {totalItems}장</h3>
+              <h3 id="wt-toc" className={`font-myeongjo ${styles.wtTocTitle} ${styles.wtTocTitleAsk}`}>{gradeTocHeadline(totalItems).replace(/ (\S+ 가지)$/, "\n$1")}</h3>
             </div>
           </div>
-          <p className={styles.wtTocHint}>궁금한 부부터 펼쳐 봐.</p>
+          <p className={styles.wtTocHint}>궁금한 부부터 펼쳐 봐. 5부 {totalItems}장에 나눠 담았어.</p>
           <div className={styles.wtAccordion}>
             {reportParts.map((part, i) => (
-              <details key={part.no} className={styles.wtTocPart} open={i === 0}>
+              <details key={part.no} className={styles.wtTocPart} open={i === 1}>
                 <summary className={styles.wtTocSummary}>
                   <span className={`font-myeongjo ${styles.wtTocNo}`}>{i + 1}부</span>
                   <span className={styles.wtTocPartTitle}>{part.title}</span>
@@ -1007,7 +1036,7 @@ export function SajuGradeWebtoon({
                       const open = i === 0 && j < 2;
                       return (
                         <li key={line} className={`${styles.wtTocItem} ${open ? styles.wtTocItemOpen : styles.wtTocItemLock}`}>
-                          <span>{line}</span>
+                          <span>{gradeTocAsk(line, focusYear)}</span>
                         </li>
                       );
                     })}
@@ -1020,7 +1049,7 @@ export function SajuGradeWebtoon({
         </div>
       </section>
 
-      {/* ⑧ 마무리 — 컷 63 · 여백 캡슐 · 컷 64(금빛 발광 CTA 내장) → 09_이용후기 30건 */}
+      {/* ⑧ 마무리 — 컷 63 · 여백 캡슐 · 컷 64(금빛 발광 CTA 내장) → 이용후기(W23 순서·뺀 목록은 SajuGradeWebtoonReviews.ts) */}
       {cutEl(63)}
       {cutEl(64)}
 
@@ -1032,7 +1061,7 @@ export function SajuGradeWebtoon({
           좋은 말 늘어놓기보다 &apos;딱 내 얘기&apos;라는 말이 먼저 나와요.
         </p>
         <ul className={styles.wtRevList}>
-          {SAJU_GRADE_WEBTOON_REVIEWS.map(r => (
+          {SAJU_GRADE_FREE_REVIEWS.map(r => (
             <li key={r.no} className={styles.wtRevCard} data-wt-review={r.no}>
               <div className={styles.wtRevTop}>
                 <span className={styles.wtRevEmail}>{r.email}</span>

@@ -6,6 +6,7 @@ import styles from "./SajuGrade.module.css";
 import { claimGradeCoupon, useGradeCoupon } from "@/lib/saju-grade/coupon-client";
 import { track } from "@/lib/analytics";
 import { gradeSharedFlowEnabled } from "@/lib/saju-grade/shared-flow";
+import { SAJU_GRADE_COUPON_UI } from "@/config/saju-grade-checkout";
 
 // 스위치(NEXT_PUBLIC_SAJU_GRADE_15JANG=1) 켜짐: /pay?direct=1 — 생년월일 입력 → 공용 주문 → 15장 저장 결과.
 // 꺼짐: 지금 그대로(선결제 → 생년월일 → 5장 즉석 풀이).
@@ -17,8 +18,13 @@ const AUTOSHOW_KEY = "saju-grade-coupon-sheet-seen";
  *  - 진입 시 10,000원 쿠폰 바텀시트(가짜 타이머·가짜 마감 없음)
  *  - 하단 고정 '바로 결제하기' 바: 쿠폰을 받으면 24,900원이 그대로 적용되고,
  *    누르면 무료 결과지를 건너뛰고 선결제 화면(/products/saju-grade/unlock?direct=1)으로 간다.
+ *  - SAJU_GRADE_COUPON_UI 가 false 면 통째로 그리지 않는다(천기문 v9 랜딩엔 둘 다 없음, 2026-12-22).
  */
 export function SajuGradeLandingLayer() {
+  return SAJU_GRADE_COUPON_UI ? <SajuGradeCouponLayer /> : null;
+}
+
+function SajuGradeCouponLayer() {
   const coupon = useGradeCoupon();
   const [mounted, setMounted] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
