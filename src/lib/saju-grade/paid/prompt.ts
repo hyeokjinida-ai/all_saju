@@ -111,7 +111,9 @@ function monthHint(f: GradeFacts, part: number): string {
   if (!push.length) return "";
   const a = push[(part - 1) % push.length];
   const b = push[part % push.length];
-  return `[달 나눠 쓰기] 이 부의 직언·세 줄에는 ${a.label}${b !== a ? `·${b.label}` : ""}을 먼저 쓴다(다른 부가 다른 달을 맡는다). 피할 달은 멈출 일에만 쓴다.\n`;
+  const avoid = f.months.filter((m) => m.cls === "피함").map((m) => m.label);
+  // 12/22 최종 A 9장: 추진 달(6·7월)을 「보증·빌려주기를 끊어」에 씀 → 밀 일과 멈출 일의 달을 갈라 준다
+  return `[달 나눠 쓰기] 이 부에서 「밀 일·시작할 일」에는 ${a.label}${b !== a ? `·${b.label}` : ""}을 먼저 쓴다(다른 부가 다른 달을 맡는다). 「멈출 일·조심할 일」에는 추진 달을 쓰지 말고 ${avoid.length ? `피할 달(${avoid.join("·")})` : "해 숫자"}만 쓴다.\n`;
 }
 
 /** 아무 장 묶음이나 한 번에 — 부 단위(처음) · 장 단위(시험·복구) 모두 이것으로 쓴다. */

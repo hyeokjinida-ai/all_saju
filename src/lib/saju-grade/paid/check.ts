@@ -80,6 +80,19 @@ export function monthsOutside(text: string, f: GradeFacts): string[] {
   if (!ok.size) return [];
   return [...text.matchAll(/(20\d\d)년\s?(\d{1,2})월/g)].filter((m) => !ok.has(`${m[1]}-${Number(m[2])}`)).map((m) => m[0]);
 }
+/** 멈출 일(끊어·하지 않아요·멈춰 …)에 추진 달을 쓴 짧은 문장 — 12/22 최종 A 9장 「2027년 6월과 7월엔 보증과 빌려주기를 끊어」(6·7월은 대길·추진) */
+export function pushMonthOnStop(texts: string[], f: GradeFacts): string[] {
+  const push = new Set(f.months.filter((m) => m.cls === "추진").map((m) => `${m.year}-${m.month}`));
+  const STOP = /멈춰|멈추|끊어|끊고|하지 않|않아요|말아|지 마|미뤄|서두르지/;
+  const out: string[] = [];
+  for (const t of texts) for (const sen of t.split(/(?<=[.!?。])\s+/)) {
+    const y = sen.match(/(20\d\d)년/);
+    if (!y || !STOP.test(sen)) continue;
+    const hit = [...sen.matchAll(/(\d{1,2})월/g)].some((m) => push.has(`${y[1]}-${Number(m[1])}`));
+    if (hit) out.push(sen.slice(0, 30));
+  }
+  return out;
+}
 /** 「그럼 언제예요?」처럼 되묻기만 하는 손님 말풍선 */
 export const isReask = (t: string) => /[?？]$/.test(t.trim()) && /^(그럼|그러면|그래서|언제|어떤|어떻게|뭘|무엇|왜|어디)/.test(t.trim()) && t.trim().length <= 22;
 
@@ -318,6 +331,8 @@ export function checkChapter(c: GradeChapter, f: GradeFacts, book: NumberBook): 
   ];
   const outside = monthsOutside([c.one_line, c.jikeon, ...c.detail, ...ex, ...c.bubbles.map((b) => b.text)].join("\n"), f);
   if (outside.length) hard.push(`${where} 사실 묶음 12달 밖의 달: ${[...new Set(outside)].slice(0, 3).join(", ")}`);
+  const stopPush = pushMonthOnStop([c.one_line, c.jikeon, ...(c.todo ? [c.todo.dont] : []), ...c.bubbles.map((b) => b.text)], f);
+  if (stopPush.length) warn.push(`${where} 멈출 일에 추진 달: ${stopPush[0]}`);
   return {
     hard: [...hard, ...t.hard, ...bt.hard, ...dt.hard, ...voice.flatMap((v) => v.hard)],
     warn: [...warn, ...t.warn, ...bt.warn, ...dt.warn, ...voice.flatMap((v) => v.warn)],

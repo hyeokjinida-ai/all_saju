@@ -297,6 +297,13 @@ async function main() {
     const p = ["내 편도 많고 손 벌리는 사람도 많은 사주"];
     assert.equal(plainCopies(["내 편도 많고 손 벌리는 사람도 많은 사주예요.", "네 편도 많고 손 벌리는 사람도 많아.", "부탁하는 사람이 자꾸 생겨요."], p)[0].n, 2);
     assert.deepEqual(plainCopies(["부탁하는 사람이 자꾸 생겨요."], p), []);
+    // 멈출 일에 추진 달(12/22 최종 A 9장) → 경고, 밀 일에 추진 달은 그대로
+    const { pushMonthOnStop } = await import("../src/lib/saju-grade/paid/check");
+    const pm = facts.months.find((m) => m.cls === "추진");
+    if (pm) {
+      assert.equal(pushMonthOnStop([`${pm.year}년 ${pm.month}월엔 보증과 빌려주기를 끊어.`], facts).length, 1);
+      assert.equal(pushMonthOnStop([`${pm.year}년 ${pm.month}월에 수입 하나를 시작해.`], facts).length, 0);
+    }
   }
   // 고치기 전 판(W10 재생성 A, 12/22 형님이 본 것)의 4장·9장 → 새 검사기에 걸린다
   const beforeW15 = JSON.parse(fs.readFileSync("src/app/dev/saju-grade-result/fixtures/a2.json", "utf8")) as { parts: { chapters: import("../src/lib/saju-grade/paid/types").GradeChapter[] }[] };
