@@ -26,7 +26,8 @@ const isBare = (p: string) =>
 
 // 사주 등급 — 천기문처럼 랜딩·결과 모두 머리줄(명운록·상품·로그인) 없이(2026-12-22 형님).
 // 푸터는 그대로 둔다: 랜딩은 자체 하단(사업자 정보)을 쓰고 사이트 푸터를 CSS로 숨기며, 결과 화면엔 사이트 푸터가 남는다.
-const isHeaderless = (p: string) => p === "/products/saju-grade";
+// /pay 도 같다 — 천기문 v9 결제 단계엔 사이트 머리줄이 없다(W23 실측). 푸터(사업자 정보)는 결제 화면이라 그대로 둔다.
+const isHeaderless = (p: string) => p === "/products/saju-grade" || p === "/products/saju-grade/pay";
 
 export function ChromeGate({
   header,

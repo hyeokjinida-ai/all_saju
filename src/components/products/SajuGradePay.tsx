@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { TossPaymentsWidgets } from "@tosspayments/tosspayments-sdk";
 import type { GradeResultInput } from "@/lib/saju-grade/schema";
 import type { SajuGrade } from "@/lib/saju/grade";
+import { gradeFillTarget, gradeLockedHeads, gradeTocAsk, gradeTocHeadline } from "@/lib/saju/grade-paywall";
 import { SAJU_GRADE_PRICE } from "@/config/saju-grade-checkout";
 import { SAJU_GRADE_WEBTOON_REVIEWS } from "./SajuGradeWebtoonReviews";
 import { readGradeCoupon } from "@/lib/saju-grade/coupon-client";
@@ -199,6 +200,9 @@ export function SajuGradePay({ emailReady = false }: { emailReady?: boolean } = 
   const dateText = dateLabel(saved?.birthDate) || dateLabel("");
   const calendarKo = saved?.calendar === "lunar" ? "음력" : "양력";
   const genderKo = saved?.gender === "male" ? "남성" : saved?.gender === "female" ? "여성" : "-";
+  // W23 — 무료 결과 총평의 잠긴 넷과 같은 손님 말(웹툰 미끼를 받는 말, 유료 15장에 실제로 있는 장만). 머리글도 무료 목차와 같은 꼴.
+  const lockedHeads = gradeLockedHeads(saved?.grade ? gradeFillTarget(saved.grade).target : "");
+  const tocHeadline = gradeTocHeadline(15);
 
   async function payNow() {
     if (busy || !id) return;
@@ -317,17 +321,24 @@ export function SajuGradePay({ emailReady = false }: { emailReady?: boolean } = 
             </tr>
             <tr className={styles.rowSub}><td colSpan={3}>
               <ol>
-                <li>01　맞는 일과 피해야 할 일</li>
-                <li>02　사업이냐 조직이냐 — 어느 쪽이 남는가</li>
-                <li>03　돈이 새는 선택과 거래 습관</li>
+                <li>01　{gradeTocAsk("맞는 일과 피해야 할 일")}</li>
+                <li>02　{gradeTocAsk("사업이냐 조직이냐 — 어느 쪽이 남는가")}</li>
+                <li>03　{gradeTocAsk("돈이 새는 선택과 거래 습관")}</li>
               </ol>
             </td></tr>
             <tr><td>4부 · 관계와 연애</td><td className={styles.muted}>[미공개]</td><td className={styles.tdAll}>3장 <span className={styles.check}>✓</span></td></tr>
             <tr><td>5부 · 실천 전략</td><td className={styles.muted}>[미공개]</td><td className={styles.tdAll}>3장 <span className={styles.check}>✓</span></td></tr>
-            <tr><td>잠긴 풀이 4종</td><td className={styles.muted}>[미공개]</td><td className={`${styles.tdAll} ${styles.tdSmall}`}>일간의 의미 · 오행의 작용<br />신살의 발현 · 십성의 흐름 <span className={styles.check}>✓</span></td></tr>
+            <tr className={styles.rowOpen} data-pay-locked>
+              <td>잠긴 네 가지</td><td className={styles.muted}>[미공개]</td><td className={styles.tdAll}>4가지 <span className={styles.check}>✓</span></td>
+            </tr>
+            <tr className={styles.rowSub}><td colSpan={3}>
+              <ol>
+                {lockedHeads.map((head, i) => <li key={head}>0{i + 1}　{head}</li>)}
+              </ol>
+            </td></tr>
           </tbody>
         </table>
-        <p className={styles.tableNote}>모두 5부 15장 · 잠긴 풀이 4종 · 평생 다시 볼 수 있어요</p>
+        <p className={styles.tableNote}>{tocHeadline} · 평생 다시 볼 수 있어요</p>
       </section>
       <PayBar price={price} busy={busy} onPay={() => void payNow()} />
 
@@ -364,11 +375,11 @@ export function SajuGradePay({ emailReady = false }: { emailReady?: boolean } = 
           <>
             <div className={styles.reviewTop}>
               <span className={styles.reviewStars} aria-label="별점 5점 만점에 5점">★★★★★</span>
-              <span className={styles.reviewVia}>네이버페이로 구매</span>
+              <span className={styles.reviewVia}>네이버페이 결제</span>
             </div>
             <blockquote className={styles.reviewQuote}>
-              저는 한이 참 많고 어렵게 살아온 사람인데...{' '}
-              <mark>속 시원하게 이야기를 들은 기분</mark>이에요. 위로가 됐습니다.
+              모진 세월 버티느라 가슴에 맺힌 게 많았는데...{' '}
+              <mark>누가 내 속을 대신 풀어 준 것 같아</mark> 후련했어요. 큰 위로 받았습니다.
             </blockquote>
             <p className={styles.reviewWho}>정OO · 50대</p>
           </>
@@ -494,7 +505,7 @@ export function SajuGradePay({ emailReady = false }: { emailReady?: boolean } = 
 
       <section className={styles.card} aria-label="주문 금액">
         <h2 className={styles.summaryTitle}>사주 등급 전체 풀이</h2>
-        <p className={styles.summarySub}>5부 15장 · 잠긴 풀이 4종</p>
+        <p className={styles.summarySub}>{tocHeadline}</p>
         <div className={styles.summaryRow}><span>정상가</span><span className={styles.summaryRegular}>{won(listPrice)}</span></div>
         <div className={styles.summaryRow}><span>결제 금액</span><strong className={styles.summaryPrice}>{won(price)}</strong></div>
       </section>

@@ -1,5 +1,7 @@
 // 명운록 「사주 등급」 v11.2 이용 후기 30건 — 피그마 09_이용후기(145:20) 정본. 천기문 실제 후기와 8자 이상 일치 0건(검수 완료).
-// reviews_v12.json 원문 그대로 — 순서·이메일·일주·평점·작성시점·본문을 바꾸지 말 것.
+// reviews_v12.json 원문 그대로 — 이메일·일주·평점·작성시점·본문을 바꾸지 말 것. 새 후기를 지어 넣지 않는다.
+// 예외 한 곳(W23, 2026-12-22 대장 지시): 24번 끝 문장 「마음이 놓였습니다」가 천기문 결제 단계 후기와 8자 겹쳐 「안심이 됐어요」로 바꿨다(뜻 그대로).
+// 무료 결과(웹툰판)에 거는 순서·뺄 것은 아래 SAJU_GRADE_FREE_REVIEWS 에서만 정한다(W23, 2026-12-22).
 export type WebtoonReview = { no: number; email: string; ilju: string; rating: string; time: string; text: string };
 
 export const SAJU_GRADE_WEBTOON_REVIEWS: WebtoonReview[] = [
@@ -26,7 +28,7 @@ export const SAJU_GRADE_WEBTOON_REVIEWS: WebtoonReview[] = [
   { no: 21, email: "june****@kakao.com", ilju: "신축일주", rating: "5.0", time: "1개월 전", text: "지금 다니는 회사가 맞는지 계속 고민이었는데, 4부 직업운에서 제 성향이랑 맞는 일을 짚어주더라고요. 완전히 정답은 아니어도 참고가 많이 됐어요." },
   { no: 22, email: "sori****@naver.com", ilju: "임인일주", rating: "5.0", time: "1개월 전", text: "주변에서 사주 얘기하면 믿지 않는 편인데, 이건 억지스러운 곳이 별로 없어서 끝까지 봤어요. 술술 읽히는 정도라 심심할 때 보면 괜찮습니다." },
   { no: 23, email: "ppo****@hanmail.net", ilju: "계묘일주", rating: "4.0", time: "1개월 전", text: "컷 수가 많아서 끊어 읽기 편했어요. 다만 같은 얘기가 반복되는 느낌이 드는 구간이 있어서 별 넷이요. 전체로는 만족합니다." },
-  { no: 24, email: "dori****@gmail.com", ilju: "갑진일주", rating: "5.0", time: "2개월 전", text: "이직한 지 얼마 안 돼서 적응이 힘들었어요. '지금은 버티는 자리가 맞다'는 말에 마음이 놓였습니다. 조급해하지 않아도 될 것 같아요." },
+  { no: 24, email: "dori****@gmail.com", ilju: "갑진일주", rating: "5.0", time: "2개월 전", text: "이직한 지 얼마 안 돼서 적응이 힘들었어요. '지금은 버티는 자리가 맞다'는 말에 안심이 됐어요. 조급해하지 않아도 될 것 같아요." },
   { no: 25, email: "mino****@naver.com", ilju: "병오일주", rating: "5.0", time: "2개월 전", text: "불같은 성격이라는 건 알았는데 그게 일에서 어떻게 나오는지 세세하게 써있어서 좋았어요. 화 낼 때 잠깐 멈추는 습관을 들여보려고요." },
   { no: 26, email: "hae****@daum.net", ilju: "정미일주", rating: "5.0", time: "2개월 전", text: "결혼 생각이 있는데 상대운이 궁금해서 봤어요. 과한 확신은 안 주면서도 언제쯤 흐름이 오는지 알려줘서 오히려 믿음이 갔습니다." },
   { no: 27, email: "koko****@naver.com", ilju: "무신일주", rating: "5.0", time: "3개월 전", text: "부모님 의견이랑 제 선택 사이에서 갈등이 많았어요. 풀이 보면서 내가 왜 그렇게 고민했는지 정리가 됐어요. 잘 봤습니다." },
@@ -34,3 +36,13 @@ export const SAJU_GRADE_WEBTOON_REVIEWS: WebtoonReview[] = [
   { no: 29, email: "ari****@naver.com", ilju: "경술일주", rating: "5.0", time: "3개월 전", text: "재물운 구간에서 지출 큰 날을 콕 짚어놔서 깜짝 놀랐어요. 그런 거 안 적혀 있으면 그냥 넘겼을텐데, 절약버튼 누르는 데 도움이 됐습니다." },
   { no: 30, email: "noa****@icloud.com", ilju: "임자일주", rating: "5.0", time: "3개월 전", text: "글로 된 후기가 몇 개 없어서 남겨요. 컷 보는 재미랑 해석 읽는 재미가 반반이었어요. 64컷 다 넘기고 나니까 시간이 금방 갔습니다." },
 ];
+
+/** W23 무료 결과 이용 후기 — 정본에서 빼고 순서만 바꾼다(글은 한 글자도 안 고친다).
+ *  맨 위 = 결제하고 본 분 말(20 결제 버튼 · 21 4부 직업운 · 29 재물운 지출 큰 날 · 26 언제쯤 흐름), 그다음 유료 장을 짚은 말, 무료 감상은 아래로.
+ *  뺀 것(미지근함·미루기): 13 별 3.5 호불호 · 17 68점 다음 달에 · 23 별 4.0 같은 얘기 반복 · 22 심심할 때 ·
+ *  3 별 4.5 3부가 길다 · 6 별 4.0 용어 어려움 · 2 아직 안 샀지만 고민 · 9 결제는 다음 월급날 · 28 또 봐도 기분 나쁘지 않은. */
+export const SAJU_GRADE_FREE_REVIEW_ORDER = [20, 21, 29, 26, 4, 10, 24, 5, 8, 7, 18, 15, 16, 25, 11, 27, 12, 1, 14, 19, 30] as const;
+export const SAJU_GRADE_FREE_REVIEW_DROPPED = [13, 17, 23, 22, 3, 6, 2, 9, 28] as const;
+export const SAJU_GRADE_FREE_REVIEWS: WebtoonReview[] = SAJU_GRADE_FREE_REVIEW_ORDER
+  .map((no) => SAJU_GRADE_WEBTOON_REVIEWS.find((r) => r.no === no))
+  .filter((r): r is WebtoonReview => !!r);
