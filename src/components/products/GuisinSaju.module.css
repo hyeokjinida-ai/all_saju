@@ -446,6 +446,13 @@
   font-family: var(--font-myeongjo), serif; font-size: 132px; font-weight: 700; line-height: 1;
   color: rgba(239, 226, 200, .92); text-shadow: 0 2px 0 rgba(0, 0, 0, .55), 0 0 22px rgba(0, 0, 0, .65);
 }
+/* W36 A판 — 귀신 목소리(한 줄) · 할매가 받는 말 · 언제부터 붙었나(장면만, 뒤는 가림). 낡은 장부·먹·주묵 결, 말풍선·카드 없이 글만. */
+.ghostVoice { margin: 16px auto 0; max-width: 312px; font-family: var(--font-myeongjo), serif; font-size: 19px; font-weight: 700; line-height: 1.6; letter-spacing: -.02em; color: var(--seal-light); word-break: keep-all; }
+.ghostHeard { font-size: 13.5px; color: var(--bone); }
+.ghostSince { margin: 22px auto 0; max-width: 312px; padding-top: 16px; border-top: 1px dashed rgba(var(--gold-rgb), .22); display: grid; gap: 8px; font-family: var(--font-myeongjo), serif; word-break: keep-all; }
+.ghostSinceLead { font-size: 12.5px; line-height: 1.8; color: var(--bone-faint); }
+.ghostSinceScene { font-size: 16px; font-weight: 700; line-height: 1.75; color: var(--hanji); }
+.ghostSinceMasked { font-size: 15px; line-height: 1.8; color: var(--bone-soft); }
 
 .lockSection { padding: 32px 20px 36px; border-top: 1px solid rgba(var(--gold-rgb), .16); }
 .lockIntro { text-align: center; }

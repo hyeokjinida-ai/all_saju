@@ -74,6 +74,7 @@ export function guisinGhostPublic(analysis: SajuAnalysisResponse, gender?: "male
     id: ghost.id,
     image: ghost.image,
     line: ghost.line,
+    since: ghost.free,
     particle: ghost.particle,
     nameLength: ghost.name.length,
     young: SIP_PLAIN[pick.features.youngSip],

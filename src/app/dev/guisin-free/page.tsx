@@ -32,7 +32,7 @@ export default async function DevGuisinFree({ searchParams }: { searchParams: Pr
   const reading = buildGuisinReading({ ...input, analysis, view, relationship: parseProfileTags(input.concerns).relationship ?? null });
   const swap = ghost && ghost in GUISIN_GHOSTS ? GUISIN_GHOSTS[ghost as GhostId] : null;
   if (swap && reading) {
-    reading.ghost = { id: swap.id, image: swap.image, line: swap.line, particle: swap.particle, nameLength: swap.name.length,
+    reading.ghost = { id: swap.id, image: swap.image, line: swap.line, since: swap.free, particle: swap.particle, nameLength: swap.name.length,
       young: reading.ghost?.young ?? "", near: reading.ghost?.near ?? "" };
   }
   return <div className={`world-sangun ${guisinStyles.resultRoot}`}>

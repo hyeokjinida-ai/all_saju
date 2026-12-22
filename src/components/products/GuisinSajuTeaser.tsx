@@ -7,6 +7,8 @@ import { PillarChart } from "@/components/saju/PillarChart";
 import type { ResultView } from "@/lib/saju/result-view";
 import type { ChartRow } from "@/lib/saju/teaser";
 import type { GuisinReading } from "@/lib/saju/guisin";
+import type { GuisinGhostPublic } from "@/lib/saju/guisin-ghosts";
+import { GUISIN_REVEAL_TALK } from "@/lib/saju/guisin-reveal-talk";
 import { finalGuisinGv, readGuisinGvOverride, type GuisinGv } from "@/lib/saju/guisin-ab";
 import { trackGuisinGhostPay, trackGuisinGhostView, type GuisinGvContext } from "@/lib/guisin-track";
 import { formatKRW } from "@/lib/utils";
@@ -132,14 +134,18 @@ const BRIDGE_DUP = ["헌데 한 가지가 걸린다.", "니가 모르고 데리�
 
 /**
  * 무료 결과 끝 귀신 칸 — A(원조식): 「그놈이 누구냐면—」(W35, 전엔 「그 정체가 뭐냐면—」) + 손님 귀신 그림을 어둡게 깔고 가운데 큰 「?」.
- * 이름·한 줄·버릇은 하나도 안 보인다(그림 alt 에도 안 넣는다). 그림이 없으면 예전 그림 한 장으로 내려앉는다.
+ * W36: 그림 위에 귀신 목소리(한 줄)를 보이고, 할매가 받는 말 + 이름은 글자 수만큼 ███ 로 가린다.
+ *      그 아래 언제부터 붙었는지 장면 앞부분만 보이고 나머지는 가린다(유료 1편이 푼다).
+ * 이름·한자·버릇은 안 보인다(그림 alt 에도 안 넣는다). 그림이 없으면 예전 그림 한 장으로 내려앉는다.
  * B(천기문식 장면 넷)는 2차에서 GhostRevealB 로 이 자리에 끼운다(lib/saju/guisin-ab.ts GUISIN_GV_READY).
  */
-function GhostRevealA({ image }: { image: string | null }) {
+function GhostRevealA({ image, ghost }: { image: string | null; ghost?: Pick<GuisinGhostPublic, "line" | "since" | "nameLength"> | null }) {
+  const [namePre, namePost] = GUISIN_REVEAL_TALK.name.split("███");
   return (
     <>
       <p className={styles.revealEyebrow}>— 할매가 본 그놈 —</p>
       <h2 id="guisin-reveal" className={styles.revealTitle}>그놈이 누구냐면—</h2>
+      {ghost?.line && <p className={styles.ghostVoice} data-guisin-ghost-line>“{ghost.line}”</p>}
       <figure className={styles.revealFigure}>
         <div className={`${styles.revealFrame} ${styles.ghostFrame}`} data-guisin-ghost-frame>
           <Image
@@ -152,10 +158,26 @@ function GhostRevealA({ image }: { image: string | null }) {
           <span className={styles.ghostShade} aria-hidden="true" />
           <span className={styles.ghostQ} aria-hidden="true">?</span>
         </div>
-        <figcaption className={styles.revealCaption}>
-          니 기운을 막고 선 그놈이다. 이름을 알면 쫓을 것도, 무서울 것도 없제.
-        </figcaption>
+        {ghost?.line ? (
+          <figcaption className={`${styles.revealCaption} ${styles.ghostHeard}`}>
+            {GUISIN_REVEAL_TALK.heard}<br />
+            {namePre}<span className={styles.mask} aria-label="가린 이름" data-guisin-name-mask>{"█".repeat(Math.max(2, ghost.nameLength))}</span>{namePost}
+          </figcaption>
+        ) : (
+          <figcaption className={styles.revealCaption}>
+            니 앞길을 막고 선 그놈이다. 이름을 알면 쫓을 것도, 무서울 것도 없제.
+          </figcaption>
+        )}
       </figure>
+      {ghost?.since?.scene && (
+        <div className={styles.ghostSince} data-guisin-ghost-since>
+          <p className={styles.ghostSinceLead}>{GUISIN_REVEAL_TALK.since}</p>
+          <p className={styles.ghostSinceScene}>{ghost.since.scene}</p>
+          <p className={styles.ghostSinceMasked}>
+            {ghost.since.lead} <span className={styles.mask} aria-label="잠긴 내용">████████</span>…
+          </p>
+        </div>
+      )}
     </>
   );
 }
@@ -307,7 +329,7 @@ export function GuisinSajuTeaser({
 
       <section ref={ghostRef} className={styles.revealSection} aria-labelledby="guisin-reveal" data-guisin-ghost-slot data-gv={board.gv}>
         {/* 2차: board.gv === "b" 이면 여기에 <GhostRevealB …/>(천기문식 장면 넷). 지금은 GUISIN_GV_READY 가 A뿐이다. */}
-        <GhostRevealA image={reading.ghost?.image ?? null} />
+        <GhostRevealA image={reading.ghost?.image ?? null} ghost={reading.ghost ?? null} />
       </section>
 
       <section ref={lockRef} className={styles.lockSection} aria-labelledby="guisin-locks" data-guisin-lock>
