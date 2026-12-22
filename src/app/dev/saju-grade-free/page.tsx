@@ -1,12 +1,16 @@
 // 사주 등급 무료 결과(웹툰) 미리보기 — 개발 전용. 운영 빌드에서는 404. 저장해 둔 원국으로 그려 만세력 API·DB·결제를 안 부른다.
 //   ?p=siksang  1978-08-14 여 · 시 모름 · 戊申 · 식신 셋(마음 구간 만화가 나오는 손님) — scripts/fixtures/grade-siksang-1978-analysis.json
 //   ?p=bigyeop  1993-04-17 14:20 여 · 戊辰 · 비겁 갈래(만화 없이 돌아서는 말 세 줄) — scripts/fixtures/saju-grade-15jang-analysis.json
+//   ?p=inseong  1968-08-21 06:10 여 · 인성 갈래(W36 실제 원국 p50) — scripts/fixtures/grade-inseong-1968-analysis.json
 //   &g=male     같은 원국을 남자 손님으로(여자 도사 · 만화 없음)
+//   &n=이름      손님 이름(기본 「검수」) — 긴 이름 줄바꿈 보기
+//   &money=0|1  W41 「돈이 크게 붙는 해」 장면 끄기·켜기(없으면 운영 MONEY_SCENE_ON 그대로) · &money=no 는 해가 없는 손님처럼
 //   ?ep=bigyeop|jaeseong|gwanseong|inseong|siksang  만화 한 편만(꺼진 편도) — 그림을 넣고 켜기 전에 자리 확인용
 import fs from "node:fs";
 import path from "node:path";
 import { notFound } from "next/navigation";
 import { buildSajuGrade } from "@/lib/saju/grade";
+import { gradeMoneyAhead } from "@/lib/saju/grade-money-ahead";
 import { allMangaEpisodes, MANGA_MEMBERS, mangaGroundLine } from "@/lib/saju/grade-manga";
 import { buildResultView } from "@/lib/saju/result-view";
 import { ganjiToMyeongsik, type SajuAnalysisResponse } from "@/lib/saju/saju-api";
@@ -18,11 +22,13 @@ export const dynamic = "force-dynamic";
 const PEOPLE = {
   siksang: { file: "grade-siksang-1978-analysis.json", birthDate: "1978-08-14", birthTime: null },
   bigyeop: { file: "saju-grade-15jang-analysis.json", birthDate: "1993-04-17", birthTime: "14:20" },
+  inseong: { file: "grade-inseong-1968-analysis.json", birthDate: "1968-08-21", birthTime: "06:10" },
 } as const;
 
-export default async function DevSajuGradeFree({ searchParams }: { searchParams: Promise<{ p?: string; g?: string; ep?: string }> }) {
+export default async function DevSajuGradeFree({ searchParams }: { searchParams: Promise<{ p?: string; g?: string; ep?: string; n?: string; money?: string }> }) {
   if (process.env.NODE_ENV !== "development") notFound();
-  const { p, g, ep } = await searchParams;
+  const { p, g, ep, n, money } = await searchParams;
+  const name = (n ?? "").trim() || "검수";
   if (ep) {
     const one = allMangaEpisodes().find(x => x.group === ep);
     if (!one) notFound();
@@ -33,8 +39,10 @@ export default async function DevSajuGradeFree({ searchParams }: { searchParams:
   const analysis = JSON.parse(fs.readFileSync(path.join(process.cwd(), "scripts/fixtures", who.file), "utf8")) as SajuAnalysisResponse;
   const myeongsik = ganjiToMyeongsik(analysis);
   if (!myeongsik) notFound();
-  const view = buildResultView({ myeongsik, rawAnalysis: analysis, name: "검수", birthDate: who.birthDate, birthTime: who.birthTime,
+  const view = buildResultView({ myeongsik, rawAnalysis: analysis, name, birthDate: who.birthDate, birthTime: who.birthTime,
     timeUnknown: !who.birthTime, gender, calendar: "solar", concerns: [], showScores: true, showDaeun: false });
-  const grade = buildSajuGrade({ analysis, view, name: "검수", gender, birthDate: who.birthDate, birthTime: who.birthTime, calendar: "solar" });
-  return <Preview grade={grade} birthDate={who.birthDate} gender={gender} pillars={view.pillars} chartRows={buildChartRows(analysis)} />;
+  const grade = { ...buildSajuGrade({ analysis, view, name, gender, birthDate: who.birthDate, birthTime: who.birthTime, calendar: "solar" }),
+    moneyAhead: money === "no" ? false : gradeMoneyAhead(analysis) }; // 운영 /api/saju/chart 와 같이
+  return <Preview grade={grade} name={name} birthDate={who.birthDate} gender={gender} pillars={view.pillars} chartRows={buildChartRows(analysis)}
+    moneyScene={money === "1" ? true : money === "0" ? false : undefined} />;
 }

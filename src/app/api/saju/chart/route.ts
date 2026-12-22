@@ -10,6 +10,7 @@ import { REUNION_SLUG, hasPartnerChart, parseReunionTags, partnerBirthInfo } fro
 import { publicEnv } from "@/lib/env";
 import { buildSangunPersonalPreview } from "@/lib/saju/sangun-personal-preview";
 import { buildSajuGrade, type SajuGrade } from "@/lib/saju/grade";
+import { gradeMoneyAhead } from "@/lib/saju/grade-money-ahead";
 import { createHash } from "node:crypto";
 import { buildGuisinReading, type GuisinReading } from "@/lib/saju/guisin";
 import { assignGuisinGv, guisinGvFromMd5Hex, guisinResultKey, type GuisinGv } from "@/lib/saju/guisin-ab";
@@ -175,6 +176,8 @@ export async function POST(request: NextRequest) {
         grade = buildSajuGrade({ analysis, view, teaser, name: body.nickname ?? null,
           gender: body.gender, birthDate: body.birthDate,
           birthTime: body.timeUnknown ? null : body.birthTime, calendar: body.calendar });
+        // W41 — 「돈이 크게 붙는 해」 장면은 그 해가 유료 4장에 실제로 서는 손님에게만. 해 숫자는 보내지 않고 있다/없다만.
+        grade = { ...grade, moneyAhead: gradeMoneyAhead(analysis) };
       } catch {
         // 등급 계산 실패가 기존 명식·티저 응답을 막지 않게 한다.
       }

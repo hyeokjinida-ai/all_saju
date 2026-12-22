@@ -1,8 +1,13 @@
 // 사주 등급 符 「팔자에 걸린 매듭」 여섯 줄 — 무료 웹툰(SajuGradeWebtoon)과 유료 결과지(잠겨 있던 네 가지 ③)가 같이 쓴다.
 // W17 천기문판: 무료는 여섯 줄 중 一~三만 보이고 四~六은 흐린다(「남은 매듭은 전체 풀이에서 푼다」).
 // W26: 유료 ③ 「남은 매듭 세 줄, 푸는 순서」가 같은 줄을 열어 보여 준다 — 그래서 계산을 이 파일 하나로 둔다.
+// W41(형님 「이걸로 사람들이 궁금해서 사주를 보고 싶을까?」): 四~六 은 통째로 흐리지 않고 생활 말(line)의 앞 토막만 읽히게 두고
+//   뒤를 ██ 로 가린다(KNOT_PEEK · knotLocked). 가린 원문은 화면에 싣지 않는다. 다음 대운이 있으면 四 = 「네 판이 다시 바뀌는 나이, ██살」
+//   — 유료 ③ 이 같은 줄을 나이까지 열고, 유료 대운 연표가 그 해를 보여 준다. 채움 줄 자리는 가린 척하지 않고 유료 목차 질문 한 줄.
 import type { ElementKey } from "./result-view";
 import type { SajuGrade } from "./grade";
+import { gradeTocAsk } from "./grade-paywall";
+import { GRADE_REPORT_OUTLINE } from "./grade-reading";
 
 // 비어 있는 오행이 일간에게 무엇인지(십성 갈래)로 뜻을 가른다.
 const ELEMENT_MAKES: Record<ElementKey, ElementKey> = { wood: "fire", fire: "earth", earth: "metal", metal: "water", water: "wood" };
@@ -70,10 +75,90 @@ const CROWD_KNOT: Record<(typeof SIPSEONG_GROUPS)[number]["key"], { line: string
 const CROWD_KNOT_DEFAULT = { line: "한쪽 글자만 쓰다 보니 다른 칸이 빈다", talk: "늘 하던 방식대로만 하다가, 새로 해 볼 일은 해마다 내년으로 넘어가." };
 
 export const KNOT_NO = ["一", "二", "三", "四", "五", "六"] as const;
+
+/** W41 — 무료 四~六 에서 끊는 자리: 보이는 앞 토막(줄 원문의 앞부분). 뜻이 궁금해지는 데까지만 보이고, 가린 뒤쪽은 짐작되지 않게.
+ *  열쇠는 매듭 줄(line) 원문 — 위 표의 줄이 하나라도 빠지면 시험이 잡는다. */
+export const KNOT_PEEK: Record<string, string> = {
+  // 비거나 하나뿐인 오행(KNOT_MEANING)
+  "통장에 들어온 돈이 한 달을 못 버틴다": "통장에 들어온 돈이",
+  "정해 줄 사람이 없으면 결정이 자꾸 밀린다": "정해 줄 사람이 없으면",
+  "할 말이 목까지 차올랐다가 멈춘다": "할 말이 목까지",
+  "도와 달라는 말이 제일 늦게 나온다": "도와 달라는 말이",
+  "내 편이 돼 줄 사람이 늘 모자라다": "내 편이 돼 줄 사람이",
+  // 살(SINSAL_KNOT)
+  "짐을 풀 만하면 또 싸게 된다": "짐을 풀 만하면",
+  "잘해 놓고도 마지막 한마디로 점수를 깎인다": "잘해 놓고도 마지막 한마디로",
+  "원치 않는 눈길까지 같이 끌려온다": "원치 않는 눈길까지",
+  "가까운 사이일수록 마음 소모가 크다": "가까운 사이일수록",
+  "혼자 파고들다 사람과 멀어진다": "혼자 파고들다",
+  "급하게 움직이다 손해를 본다": "급하게 움직이다",
+  "도장 찍는 자리에서 발목이 잡힌다": "도장 찍는 자리에서",
+  "뜻밖의 일에 계획이 엎어진다": "뜻밖의 일에",
+  "주소를 고쳐 적는 일이 남보다 잦다": "주소를 고쳐 적는 일이",
+  "마음이 먼저 앞서 일을 그르친다": "마음이 먼저 앞서",
+  "될 듯하다가 막판에 막힌다": "될 듯하다가 막판에",
+  "몸도 사람도 쉽게 지친다": "몸도 사람도",
+  "앞장선 만큼 견제가 붙는다": "앞장선 만큼",
+  "자리 욕심이 시비를 부른다": "자리 욕심이",
+  "늘 비슷한 데서 비슷한 일로 걸린다": "늘 비슷한 데서",
+  // 충
+  "내가 가겠다는 쪽마다 꼭 반대가 붙는다": "내가 가겠다는 쪽마다",
+  // 한쪽에 뭉친 십성(CROWD_KNOT)
+  "나랑 닮은 사람과 자꾸 한자리를 다툰다": "나랑 닮은 사람과",
+  "벌여 놓은 일은 많은데 끝맺은 일이 적다": "벌여 놓은 일은 많은데",
+  "셈할 게 많아 마음 놓고 쉬는 날이 없다": "셈할 게 많아",
+  "지켜야 할 게 많아 내 뜻은 늘 뒤로 미룬다": "지켜야 할 게 많아",
+  "생각이 많아 시작이 늘 한 박자 늦는다": "생각이 많아",
+  "한쪽 글자만 쓰다 보니 다른 칸이 빈다": "한쪽 글자만 쓰다 보니",
+  // 가장 최근 대운 · 한쪽에 몰린 오행
+  "새 판에 발이 맞기까지 시간이 걸린다": "새 판에 발이 맞기까지",
+  "센 쪽만 쓰다 보니 다른 칸이 굳는다": "센 쪽만 쓰다 보니",
+  // 신강약(STRENGTH_KNOT)
+  "혼자 다 짊어지느라 남한테 맡길 줄을 모른다": "혼자 다 짊어지느라",
+  "어느 쪽으로도 안 쏠려 한 방이 늦게 터진다": "어느 쪽으로도 안 쏠려",
+  "버텨 줄 글자가 적어 남의 말 한마디에 흔들린다": "버텨 줄 글자가 적어",
+  // 일주 12운성(FORTUNE_KNOT)
+  "힘이 넘쳐 쉴 때를 놓친다": "힘이 넘쳐",
+  "마음이 쉽게 달아올랐다 식는다": "마음이 쉽게",
+  "남 챙기느라 제 몫은 뒤로 밀린다": "남 챙기느라",
+  "한번 꺾이면 다시 일어나기까지 오래 걸린다": "한번 꺾이면",
+  "남이 짜 준 판 안에서 더 편하다": "남이 짜 준 판",
+};
+/** 가린 자리 막대 — 원문 길이를 드러내지 않게 자리(四·五·六)마다 모양을 정해 둔다(시안2 그대로) */
+export const KNOT_MASK = ["███ █████", "████ ███", "██ ████"] as const;
+/** 四 다음 대운 줄의 앞 토막 — 뒤는 「██살」 */
+export const NEXT_DAEUN_PEEK = "네 판이 다시 바뀌는 나이,";
+
+/** 무료 매듭 줄이 채움 줄이던 자리를 여는 장 — 차례대로 쓴다(유료 ③ promise.ts 와 무료 符 카드가 같은 차례).
+ *  무료는 그 장의 목차 질문을 보여 주고(가린 척하지 않는다), 유료 ③ 은 그 장의 한 줄 결론으로 연다. */
+export const KNOT_FILLER_CHAPTERS: readonly { no: number; title: string }[] = [
+  { no: 5, title: "돈이 새는 해와 선택이 따로 있다." },
+  { no: 12, title: "같은 일로 또 부딪히는 고리가 있다." },
+  { no: 14, title: "막히는 때를 넘기는 길이 정해져 있다." },
+  { no: 9, title: "돈이 새는 거래 습관이 있다." },
+  { no: 3, title: "속이 터지기 전 신호가 있다." },
+  { no: 6, title: "밀 달과 미룰 달이 갈린다." },
+];
+/** j 번째 채움 줄 자리의 유료 목차 질문(「돈이 새는 해엔 무엇을 조심할까?」) */
+export function knotFillerAsk(j: number, focusYear?: number): string {
+  const ch = KNOT_FILLER_CHAPTERS[j % KNOT_FILLER_CHAPTERS.length];
+  const title = GRADE_REPORT_OUTLINE.flatMap((p) => [...p.solved])[ch.no - 1] ?? "";
+  return gradeTocAsk(title, focusYear);
+}
+
+/** 무료 符 카드 四~六 한 줄 — 앞 토막 + 막대(+ 뒤에 붙는 글자) 또는 목차 질문. 원문 뒤쪽은 담지 않는다. */
+export type KnotLocked = { peek: string; mask: string; after: string } | { ask: string };
+/** slot = 四~六 안 자리(0~2), fillerNo = 이 줄 앞까지 나온 채움 줄 수 */
+export function knotLocked(row: GradeKnot, slot: number, fillerNo: number, focusYear?: number): KnotLocked {
+  if (row.filler) return { ask: knotFillerAsk(fillerNo, focusYear) };
+  if (row.kind === "nextDaeun") return { peek: NEXT_DAEUN_PEEK, mask: "██", after: "살" };
+  const peek = KNOT_PEEK[row.line] ?? row.line.split(" ").slice(0, 2).join(" ");
+  return { peek, mask: KNOT_MASK[slot] ?? KNOT_MASK[0], after: "" };
+}
 /** 계산할 재료가 모자라 채운 줄 — 무료에선 늘 흐린 자리(四~六)에만 들어간다. */
 export const KNOT_FILLER = { title: "이 줄은 전체 풀이에서 연다.", line: "흐려 둔 한 줄이 아직 남았다" } as const;
 
-export type GradeKnot = { title: string; line: string; talk?: string; filler?: true };
+export type GradeKnot = { title: string; line: string; talk?: string; filler?: true; kind?: "nextDaeun" };
 
 /** 원국 표(buildChartRows)의 십성 갈래 개수 — 무료 웹툰이 「뭉친 십성」 매듭을 셀 때 쓰는 값과 같다. */
 export const SIPSEONG_GROUPS = [
@@ -183,8 +268,8 @@ export function buildGradeKnots(args: {
   const daeun = (grade.daeunAll?.length ? grade.daeunAll : grade.daeunYears ?? []).slice().sort((a, b) => a - b);
   const recentDaeun = birthYear ? daeun.filter(y => y <= nowYear).pop() : undefined;
   const recentAge = recentDaeun ? recentDaeun - birthYear + 1 : 0;
+  const next = birthYear ? daeun.find(y => y > nowYear) : undefined;
   if (recentDaeun && recentAge >= 15) {
-    const next = daeun.find(y => y > nowYear);
     rows.push({
       title: `${recentAge}세 무렵 대운 판이 새로 깔렸다.`,
       line: "새 판에 발이 맞기까지 시간이 걸린다",
@@ -210,6 +295,11 @@ export function buildGradeKnots(args: {
     const meaning = KNOT_MEANING[knotKind(dayElement, otherEmpty.key as ElementKey)];
     rows.push({ title: `${otherEmpty.ko}(${otherEmpty.hanja})도 한 글자가 없다.`, line: meaning.line,
       talk: TALK2_ELEMENTS.includes(otherEmpty.key as ElementKey) ? meaning.talk2 : meaning.talk });
+  }
+  // W41 — 다음 대운이 있으면 四 자리. 나이는 유료 대운 연표와 같은 세는 나이(해 − 태어난 해 + 1). 一~三 이 다 찬 사람만(一~三 에 나이가 드러나지 않게).
+  if (next && rows.length >= 3) {
+    const nextAge = next - birthYear + 1;
+    rows.splice(3, 0, { title: `${next}년, ${nextAge}세에 대운 판이 다시 깔린다.`, line: `${NEXT_DAEUN_PEEK} ${nextAge}살`, kind: "nextDaeun" });
   }
   while (rows.length < KNOT_NO.length) rows.push({ ...KNOT_FILLER, filler: true });
   return rows.slice(0, KNOT_NO.length);

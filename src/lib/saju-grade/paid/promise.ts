@@ -6,7 +6,7 @@
 //                                   5장(돈이 새는 해) · 12장(되풀이되는 갈등) · 14장(살이 움직일 때) 결론으로 열고,
 //                                   푸는 순서 = 15장 「○년에 할 한 가지」 세 단계 + 10년 로드맵
 //   ④ ○ 기운을 어떻게 채우는지       → 13장 한 줄 결론·직언·「그래서 이렇게」 + 채워야 할 기운 카드(색·방향)
-import { KNOT_NO } from "@/lib/saju/grade-knots";
+import { KNOT_FILLER_CHAPTERS, KNOT_NO } from "@/lib/saju/grade-knots";
 import { gradeLockedHeads } from "@/lib/saju/grade-paywall";
 import type { GradeFreeSide } from "./free-side";
 import type { GradeCard, GradeChapter, GradeExtra, GradePaidResult, GradeTodo } from "./types";
@@ -31,15 +31,8 @@ export type GradePromise = {
   pending?: boolean;
 };
 
-/** 무료 매듭 줄이 채움 줄이던 자리를 여는 장 — 차례대로 쓴다. */
-const KNOT_FROM_CHAPTER: { no: number; title: string }[] = [
-  { no: 5, title: "돈이 새는 해와 선택이 따로 있다." },
-  { no: 12, title: "같은 일로 또 부딪히는 고리가 있다." },
-  { no: 14, title: "막히는 때를 넘기는 길이 정해져 있다." },
-  { no: 9, title: "돈이 새는 거래 습관이 있다." },
-  { no: 3, title: "속이 터지기 전 신호가 있다." },
-  { no: 6, title: "밀 달과 미룰 달이 갈린다." },
-];
+/** 무료 매듭 줄이 채움 줄이던 자리를 여는 장 — grade-knots.ts KNOT_FILLER_CHAPTERS(무료 符 카드가 같은 차례로 그 장의 목차 질문을 보여 준다). */
+const KNOT_FROM_CHAPTER = KNOT_FILLER_CHAPTERS;
 
 export function buildGradePromises(result: GradePaidResult, free: GradeFreeSide | null | undefined): GradePromise[] {
   const all = result.parts.flatMap((p) => p.chapters);
@@ -76,17 +69,21 @@ export function buildGradePromises(result: GradePaidResult, free: GradeFreeSide 
   const fromCh = KNOT_FROM_CHAPTER.filter((k) => ch(k.no)?.one_line);
   const used: number[] = [];
   const knots: GradePromiseKnot[] = [];
+  let fillerNo = 0;
   (free?.knots ?? []).forEach((k, i) => {
+    if (k.filler) fillerNo++;
     if (i < 3 && !k.filler) return; // 一~三 은 무료에서 이미 보였다
     if (!k.filler) { knots.push({ no: KNOT_NO[i], title: k.title, line: k.line }); return; }
-    const pick = fromCh.shift();
+    // W41 — 무료 符 카드가 이 자리에 보여 준 목차 질문(같은 차례의 장)을 먼저 연다. 그 장이 비었으면 남은 장에서.
+    const want = KNOT_FROM_CHAPTER[(fillerNo - 1) % KNOT_FROM_CHAPTER.length];
+    const pick = fromCh.find((c) => c.no === want.no && !used.includes(c.no)) ?? fromCh.find((c) => !used.includes(c.no));
     if (!pick) return;
     used.push(pick.no);
     knots.push({ no: KNOT_NO[i], title: pick.title, line: ch(pick.no)!.one_line, ch: pick.no });
   });
   if (!free) {
     // 무료 쪽 값을 못 다시 셌을 때(옛 원국 누락 등) — 장 대목으로 세 줄을 채운다
-    for (const [i, k] of fromCh.slice(0, 3).entries()) {
+    for (const [i, k] of fromCh.filter((c) => !used.includes(c.no)).slice(0, 3).entries()) {
       used.push(k.no);
       knots.push({ no: KNOT_NO[3 + i], title: k.title, line: ch(k.no)!.one_line, ch: k.no });
     }

@@ -304,6 +304,18 @@ async function main() {
     const knotPart = text(/data-promise="knot"[\s\S]*?data-promise="fill"/.exec(hFree)?.[0] ?? "");
     assert.ok(!knotPart.includes("이 줄은 전체 풀이에서 이어서 푼다"), "매듭 채움 줄은 장 대목으로 연다");
     assert.ok(/[四五六]/.test(knotPart), "흐려 뒀던 四~六 줄 번호");
+    // W41 — 무료 符 四 「네 판이 다시 바뀌는 나이, ██살」의 답을 유료 ③ 과 대운 연표가 같은 해·나이로 연다
+    const nextD = facts.daeun.nextStart!, nextAge = nextD - 1993 + 1;
+    assert.equal(free!.knots[3]?.line, `네 판이 다시 바뀌는 나이, ${nextAge}살`, "무료 四 = 다음 대운 줄");
+    assert.ok(knotPart.includes(`네 판이 다시 바뀌는 나이, ${nextAge}살`), `유료 ③ 이 四 나이(${nextAge})를 연다`);
+    const { cardFor: cardFor41 } = await import("../src/lib/saju-grade/paid/cards");
+    const tl = cardFor41("timeline", facts);
+    assert.ok(tl?.kind === "timeline" && tl.items.some((x) => x.when === String(nextD) && x.label.startsWith(`${nextAge}~`)), `대운 연표에 ${nextD}년 · ${nextAge}세`);
+    // W41 — 「돈이 크게 붙는 해」 장면 조건 = 유료 4장 세운 표 꼬리표(같은 계산)
+    const { gradeMoneyUpYears } = await import("../src/lib/saju/grade-money-ahead");
+    const c4 = chapters.find((c) => c.no === 4);
+    const tagged = c4?.extra?.kind === "yearPlan" ? c4.extra.items.filter((i) => i.tag === "돈이 크게 붙는 해").map((i) => i.year) : [];
+    assert.deepEqual(gradeMoneyUpYears(analysis, NOW), tagged, "돈 장면 조건 = 유료 4장 「돈이 크게 붙는 해」");
     // 옛 저장본(들어가며가 원국 지표·상위 %를 짚은 판)은 총 잠재력 말로 바꿔 보여 준다
     const a = JSON.parse(fs.readFileSync("src/app/dev/saju-grade-result/fixtures/a.json", "utf8"));
     const ha = text(renderToStaticMarkup(React.createElement(GradePaidResult, { result: a })));

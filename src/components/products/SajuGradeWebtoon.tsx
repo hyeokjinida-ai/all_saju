@@ -7,12 +7,13 @@ import { PillarChart } from "@/components/saju/PillarChart";
 import { ELEMENT_META, type ElementKey, type ResultView } from "@/lib/saju/result-view";
 import type { SajuGrade } from "@/lib/saju/grade";
 import { gradeFillTarget, gradeFocusYear, gradeLockedHeads, gradeTocAsk, gradeTocHeadline } from "@/lib/saju/grade-paywall";
-import { buildGradeKnots, chartSipseongCounts, KNOT_NO } from "@/lib/saju/grade-knots";
+import { buildGradeKnots, chartSipseongCounts, KNOT_NO, knotLocked } from "@/lib/saju/grade-knots";
 import { buildGradeMind } from "@/lib/saju/grade-mind";
 import { pickGradeManga } from "@/lib/saju/grade-manga";
 import { gradeTotalPotential } from "@/lib/saju/grade-potential";
 import type { ChartRow } from "@/lib/saju/teaser";
 import { SajuGradeManga } from "./SajuGradeManga";
+import { SajuGradeMoneyYear, SajuGradeMoneyYearSlot } from "./SajuGradeMoneyYear";
 import { WtBubbleTail } from "./SajuGradeWtBubbleTail";
 import { SAJU_GRADE_FREE_REVIEWS } from "./SajuGradeWebtoonReviews";
 import styles from "./SajuGrade.module.css";
@@ -299,11 +300,16 @@ export type SajuGradeWebtoonProps = {
   offerPrice?: number;
   offerRegular?: number | null;
   offerDiscount?: number;
+  /** W41 — 「돈이 크게 붙는 해」 장면을 켜고 끄기(없으면 MONEY_SCENE_ON). 개발 미리보기용 */
+  moneyScene?: boolean;
 };
+
+/** W41 「돈이 크게 붙는 해」 장면 — 형님 확정(12/23)으로 켬. 끄려면 false(개발 미리보기는 ?money=0|1 로 덮어쓴다) */
+export const MONEY_SCENE_ON = true;
 
 export function SajuGradeWebtoon({
   grade, name, birthDate, gender, pillars, chartRows, heroRef,
-  onBuyClick,
+  onBuyClick, moneyScene,
 }: SajuGradeWebtoonProps) {
   const dosaPrefix = gender === "male" ? "f" : "m";
   const allPillars = (pillars ?? []).slice().reverse();
@@ -776,23 +782,33 @@ export function SajuGradeWebtoon({
         </section>
       )}
 
-      {/* 符 「팔자에 걸린 매듭」 — 천기문판: 여섯 줄 중 셋만 보이고 넷째 줄부터 흐림 */}
-      <section className={styles.wtSection} aria-labelledby="wt-knot">
-        <div className={`${styles.wtCard} ${styles.wtScoreCard} ${styles.wtKnotCard}`} data-wt-card="knot">
-          <div className={styles.wtScoreSealRow}>
-            <span className={`font-myeongjo ${styles.wtScoreSeal}`} aria-hidden="true">符</span>
-          </div>
-          <h3 id="wt-knot" className={`font-myeongjo ${styles.wtKnotTitle}`}>{name ? `${name}님` : "네"} 팔자에 걸린 매듭</h3>
+      {/* 符 「팔자에 걸린 매듭」 — 천기문판: 여섯 줄 중 셋만 보이고 넷째 줄부터 흐림. W41: 생활 말(line)을 위에 크게, 사주 말(title)을 아래 작게 */}
+      <section className={`${styles.wtSection} ${styles.wtPaperSection}`} aria-labelledby="wt-knot">
+        <div className={`${styles.wtCard} ${styles.wtScoreCard} ${styles.wtPaper} ${styles.wtPaperKnot} ${styles.wtKnotCard}`} data-wt-card="knot">
+          <h3 id="wt-knot" className={styles.wtKnotTitle}>{name ? `${name}님` : "네"} 팔자에 걸린 매듭</h3>
           <ol className={styles.wtKnotList}>
-            {knotRows.slice(0, KNOT_NO.length).map((row, i) => (
-              <li key={i} className={`${styles.wtKnotRow} ${i >= 3 ? styles.wtKnotRowLocked : ""}`}>
-                <span className={`font-myeongjo ${styles.wtKnotNo}`}>{KNOT_NO[i]}</span>
-                <div className={styles.wtKnotBody} aria-hidden={i >= 3 ? true : undefined}>
-                  <p className={styles.wtKnotHead}>{row.title}</p>
-                  <p className={styles.wtKnotLine}>{row.line}</p>
-                </div>
-              </li>
-            ))}
+            {knotRows.slice(0, KNOT_NO.length).map((row, i) => {
+              const fillerNo = knotRows.slice(0, i).filter(r => r.filler).length;
+              // W41 — 一~三 은 생활 말 위 · 사주 말 아래. 四~六 은 앞 토막 + ██(가린 원문은 싣지 않는다), 채움 줄 자리는 유료 목차 질문.
+              const lock = i >= 3 || row.filler ? knotLocked(row, i - 3, fillerNo, focusYear) : null;
+              return (
+                <li key={i} className={`${styles.wtKnotRow} ${i >= 3 ? styles.wtKnotRowLocked : ""}`} {...(i >= 3 ? { "data-wt-knot-locked": KNOT_NO[i] } : {})}>
+                  <span className={styles.wtKnotNo}>{KNOT_NO[i]}</span>
+                  <div className={styles.wtKnotBody}>
+                    {!lock ? (
+                      <>
+                        <p className={styles.wtKnotLife}>{row.line}</p>
+                        <p className={styles.wtKnotSaju}>{row.title}</p>
+                      </>
+                    ) : "ask" in lock ? (
+                      <p className={styles.wtKnotLife} data-wt-knot-ask>{lock.ask}</p>
+                    ) : (
+                      <p className={styles.wtKnotLife}>{lock.peek} <b className={styles.wtKnotMask} role="img" aria-label="가린 글자">{lock.mask}</b>{lock.after}</p>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
           </ol>
           <p className={styles.wtKnotFoot}>남은 매듭은 전체 풀이에서 푼다</p>
         </div>
@@ -898,6 +914,13 @@ export function SajuGradeWebtoon({
       </section>
       {cutRange(56, 62)}
 
+      {/* W41 「돈이 크게 붙는 해」 장면(형님 확정 12/23) — 귀인 이야기가 「여기까지」(컷 61·62)로 끊긴 다음, 잠긴 총평 바로 앞.
+          컷 32 「그게 언제 터지는지는… 아직 안 봤지.」를 여기서 받는다. 유료 4장에 그 해가 서는 손님(grade.moneyAhead)에게만,
+          나머지 손님은 자리 기록만(비율 재기). */}
+      {(moneyScene ?? MONEY_SCENE_ON)
+        ? grade.moneyAhead ? <SajuGradeMoneyYear onBuyClick={onBuyClick} /> : <SajuGradeMoneyYearSlot money={grade.moneyAhead === false ? 0 : "na"} />
+        : null}
+
       {/* ⑧ 총평 카드 — 한지 카드 · 유형/총평 · 잠재력 4지표(2×2) · 흐린 4비밀 · 남색 잠금 바 */}
       <section className={styles.wtSection} aria-labelledby="wt-summary">
         <div className={styles.wtCaps}>
@@ -950,13 +973,10 @@ export function SajuGradeWebtoon({
       </section>
 
       {/* 符 총 잠재력 카드(천기문판) — 잠재력 상위 넷 평균을 90~98로 + 메인 CTA. 등급·상위 %·원국 지표·금액은 안 쓴다(W23: 금액은 /pay 에서 처음) */}
-      <section className={styles.wtSection} aria-labelledby="wt-score">
-        <div className={`${styles.wtCard} ${styles.wtScoreCard}`} data-wt-card="score">
-          <div className={styles.wtScoreSealRow}>
-            <span className={`font-myeongjo ${styles.wtScoreSeal}`} aria-hidden="true">符</span>
-          </div>
+      <section className={`${styles.wtSection} ${styles.wtPaperSection}`} aria-labelledby="wt-score">
+        <div className={`${styles.wtCard} ${styles.wtScoreCard} ${styles.wtPaper} ${styles.wtPaperPotential}`} data-wt-card="score">
           <p className={styles.wtScoreKicker}>{name ? `${name}님의` : "네"} 타고난 사주팔자</p>
-          <h3 id="wt-score" className={`font-myeongjo ${styles.wtScoreTitle}`}>총 잠재력</h3>
+          <h3 id="wt-score" className={styles.wtScoreTitle}>총 잠재력</h3>
           <p className={styles.wtScoreNum}><strong>{totalPotential}</strong><span>점</span></p>
           <button type="button" onClick={onBuyClick} className={`${styles.cta} ${styles.wtScoreCta}`} data-webtoon-buy>
             내 사주 전체 풀이 보기 <span aria-hidden="true">→</span>

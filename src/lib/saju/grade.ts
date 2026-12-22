@@ -34,6 +34,8 @@ export type SajuGrade = {
   pivots?: SajuGradePivot[];
   reportParts?: SajuGradePartPreview[];
   tierNote?: string;
+  /** W41 — 유료 4장 세운 표에 「돈이 크게 붙는 해」가 서는 손님(서버에서 grade-money-ahead.ts 로 채운다). 해 숫자는 싣지 않는다. */
+  moneyAhead?: boolean;
   daeunYears?: number[];
   /** W36 — 대운이 바뀌는 해 전부(오름차순, 최대 12). daeunYears 는 앞 다섯만이라 50·60대의 가장 최근 대운이 빠진다.
    *  符 매듭이 「가장 최근에 바뀐 때(지난 나이)」와 「다음에 바뀌는 때(가린 나이)」를 여기서 찾는다. */

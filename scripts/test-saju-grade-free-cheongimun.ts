@@ -104,7 +104,23 @@ async function main() {
   const { ganjiToMyeongsik } = await import("../src/lib/saju/saju-api");
   const { potentialSamples } = await import("./fixtures/grade-potential-samples");
   const { buildChartRows } = await import("../src/lib/saju/teaser");
-  const { KNOT_FILLER } = await import("../src/lib/saju/grade-knots");
+  const { KNOT_FILLER, KNOT_PEEK, KNOT_MASK, NEXT_DAEUN_PEEK, knotFillerAsk } = await import("../src/lib/saju/grade-knots");
+  // W41 — 매듭 줄 표의 모든 줄에 끊는 자리(앞 토막)가 있고, 앞 토막 뒤에 가릴 말이 남는다
+  {
+    const src = fs.readFileSync("src/lib/saju/grade-knots.ts", "utf8");
+    const allLines = [...new Set([...src.matchAll(/\bline: "([^"]+)"/g)].map(m => m[1]))].filter(l => l !== KNOT_FILLER.line);
+    assert.ok(allLines.length >= 35, `매듭 줄 ${allLines.length}개`);
+    for (const l of allLines) {
+      const peek = KNOT_PEEK[l];
+      assert.ok(peek && l.startsWith(`${peek} `) && l.slice(peek.length + 1).trim().length >= 3, `매듭 줄 끊는 자리 없음·잘못: ${l} → ${peek}`);
+    }
+  }
+  const lockedOk = (t: string) => {
+    if (t === `${NEXT_DAEUN_PEEK} ██살`) return true;
+    if ([0, 1, 2, 3, 4, 5].some(j => t === knotFillerAsk(j))) return true;
+    const mask = KNOT_MASK.find(m => t.endsWith(` ${m}`));
+    return !!mask && Object.values(KNOT_PEEK).includes(t.slice(0, -mask.length - 1));
+  };
   type Analysis = import("../src/lib/saju/saju-api").SajuAnalysisResponse;
 
   const demo = JSON.parse(fs.readFileSync("scripts/fixtures/grade-demo-analysis.json", "utf8")) as Analysis;
@@ -210,16 +226,45 @@ async function main() {
       assert.equal((talkHtml.match(/data-wt-knot-talk-no=/g) ?? []).length, 3, `${p.label} 符 一~三 장면 풀이 셋`);
       realKnotPeople++;
     }
+    // W41 — 四~六 은 앞 토막 + ██ 또는 다음 대운 「네 판이 다시 바뀌는 나이, ██살」 또는 유료 목차 질문. 가린 원문은 화면에 없다.
+    for (const r of knotRowsHtml.slice(3)) {
+      const t = htmlText(/<p[^>]*>([\s\S]*?)<\/p>/.exec(r)?.[1] ?? "").replace(/\s+/g, " ").trim();
+      assert.ok(lockedOk(t), `${p.label} 四~六 가림 모양: ${t}`);
+    }
+    // W41 돈 장면(형님 확정 12/23) — 귀인 끝(컷 61·62) 다음 · 잠긴 총평 바로 앞, grade.moneyAhead 손님만. 진짜 해는 화면에 없다(흐린 자리 = 늘 「38」).
+    {
+      const render = (moneyAhead: boolean | undefined) => renderToStaticMarkup(React.createElement(SajuGradeWebtoon, {
+        grade: { ...p.grade, moneyAhead }, name: "검수", birthDate: p.birthDate, gender: p.gender, pillars: p.view.pillars, chartRows: p.chartRows ?? [],
+        person: "검수", onBuyClick: () => {}, ctaLabel: "" }));
+      const yes = render(true);
+      const at = yes.indexOf("data-wt-money-year"), cut62 = yes.indexOf('data-wt-cut="62"'), sumAt = yes.indexOf('data-wt-card="summary"');
+      assert.ok(cut62 > 0 && cut62 < at && at < sumAt && sumAt < yes.indexOf("data-wt-lock-title"), `${p.label} 돈 장면 자리 = 컷 62 → 돈 → 잠긴 총평: ${[cut62, at, sumAt].join(",")}`);
+      assert.equal(htmlText(yes.slice(yes.indexOf("</section>", cut62), yes.lastIndexOf("<section", at))).trim(), "", `${p.label} 컷 62 와 돈 장면 사이에 다른 것`);
+      const scene = /<section[^>]*data-wt-money-year[\s\S]*?<\/section>/.exec(yes)?.[0] ?? "";
+      const sceneText = htmlText(scene).replace(/\s+/g, "");
+      assert.equal(sceneText, "막힌길이열리는해가있다2038년그해,큰돈이들어온다그해를열어본다", `${p.label} 돈 장면 글이 확정본과 다름: ${sceneText}`);
+      assert.ok(/aria-label="가린 해"/.test(scene) && /<button[^>]*aria-label="그해를 열어 본다[^"]*"/.test(scene) && /data-webtoon-buy="money-year"/.test(scene), `${p.label} 돈 장면 낭독 이름·결제 표시`);
+      assert.ok(!yes.includes("data-wt-money-slot"), `${p.label} 장면과 빈 자리가 같이 나옴`);
+      const no = render(false), na = render(undefined);
+      assert.ok(!no.includes("data-wt-money-year") && no.includes('data-wt-money-slot="0"'), `${p.label} 해가 없는 손님에게 돈 장면`);
+      assert.ok(!na.includes("data-wt-money-year") && na.includes('data-wt-money-slot="na"'), `${p.label} 계산이 없는 손님에게 돈 장면`);
+    }
     if (p.label === "full15") {
-      // 이 원국은 一~三 이 오행·살·십성으로 이미 차서 대운 줄은 四(흐림, 유료 ③ 에서 연다)
-      assert.ok(knotRowsHtml.some(r => r.includes("27세 무렵 대운 판이 새로 깔렸다.")), `${p.label} 대운 줄(가장 최근에 바뀐 때 2019 → 27세)`);
+      // 이 원국은 一~三 이 오행·살·십성으로 이미 차서 四 = 다음 대운(2029 · 37세, 나이는 가림), 가장 최근 대운 줄은 五 이하에서 앞 토막만
+      const four = htmlText(knotRowsHtml[3] ?? "");
+      assert.ok(four.includes(`${NEXT_DAEUN_PEEK} ██살`), `${p.label} 四 다음 대운: ${four}`);
+      assert.ok(knotRowsHtml.slice(4).some(r => r.includes("새 판에 발이 맞기까지") && !r.includes("시간이 걸린다")), `${p.label} 가장 최근 대운 줄 앞 토막`);
+      assert.ok(!/27세 무렵 대운 판|37살|37세|서른일곱/.test(knotRowsHtml.join("") + talkHtml), `${p.label} 가린 대운 나이·원문이 무료 화면에 샘`);
       // 살·충·쏠림이 없는 같은 원국이면 대운 줄이 一~三 으로 올라와 지난 나이는 말하고 다음 나이는 가린다
       const { buildGradeKnots } = await import("../src/lib/saju/grade-knots");
       const bare = buildGradeKnots({ grade: { ...p.grade, twelveSinsal: [], chungPairs: [], rarity: undefined }, dayElement: "earth", ilganText: "戊토",
         sipseongCounts: [], birthDate: p.birthDate, nowYear: 2026 });
       const daeunRow = bare.slice(0, 3).find(r => r.title.includes("대운"));
       assert.ok(daeunRow?.talk?.startsWith("스물일곱 무렵에 판이 한 번 갈렸어.") && daeunRow.talk.endsWith("다음 판은 ██살에 깔려."), `대운 장면 말: ${daeunRow?.talk}`);
-      assert.ok(!/37|서른일곱/.test(JSON.stringify(bare)), "다음 대운 나이(37)가 무료 매듭에 샘");
+      assert.ok(!/37|서른일곱/.test(JSON.stringify(bare.slice(0, 3))), "다음 대운 나이(37)가 무료 一~三 에 샘");
+      // W41 — 四 = 다음 대운 줄(유료 ③ 이 나이까지 연다)
+      assert.equal(bare[3]?.kind, "nextDaeun");
+      assert.equal(bare[3]?.line, "네 판이 다시 바뀌는 나이, 37살");
     }
     assert.ok(htmlText(/data-wt-lock-title[\s\S]*?<\/strong>/.exec(html)?.[0] ?? "").includes("언제 풀리는지"), `${p.label} 잠금 칸 제목`);
     const text = htmlText(html);
