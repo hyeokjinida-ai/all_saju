@@ -6,8 +6,8 @@ import type { TossPaymentsWidgets } from "@tosspayments/tosspayments-sdk";
 import type { GradeResultInput } from "@/lib/saju-grade/schema";
 import type { SajuGrade } from "@/lib/saju/grade";
 import { gradeFillTarget, gradeFocusYear, gradePart2Asks, gradeTocAsk, gradeTocHeadline } from "@/lib/saju/grade-paywall";
-import { GRADE_LOCK_HEAD, gradeLockLines } from "@/lib/saju/grade-lock-lines";
-import { GradeLockText } from "./GradeLockText";
+import { GRADE_LOCK_HEAD, GRADE_LOCK_MASK, gradeLockLines } from "@/lib/saju/grade-lock-lines";
+import { BrushMask, GradeLockText } from "./GradeLockText";
 import { SAJU_GRADE_HIDDEN_COUPONS, SAJU_GRADE_PRICE, type GradeCouponKind } from "@/config/saju-grade-checkout";
 import { SAJU_GRADE_WEBTOON_REVIEWS } from "./SajuGradeWebtoonReviews";
 import { readGradeCoupon } from "@/lib/saju-grade/coupon-client";
@@ -358,6 +358,7 @@ export function SajuGradePay() {
       {/* 숨은 쿠폰 ② — 다시 온 손님 선물이 살아 있으면 맨 위 붉은 띠(천기문 결제 단계 그대로). */}
       <SajuGradeRevisitGift surface="pay" />
       <PaidReturnBar slug="saju-grade" />
+      {!direct && <PayHook />}
       {/* Screen 1 — 항목별 구성표 */}
       <section className={styles.card} aria-labelledby="pay-s1">
         {/* W35(12/22 형님 「천기문 따라서」) — 무료 잠금 칸 「그래서 언제 풀리는지, 여기부터 잠겨 있어」와 같은 말이 큰 줄(유료 4·15장),
@@ -552,7 +553,7 @@ export function SajuGradePay() {
 
       {/* 천기문 v9 결제 단계 그대로: 결제 버튼은 화면 맨 아래에 붙은 하나뿐(본문 안 버튼·요약 칸 없음). 쿠폰을 쓴 손님만 버튼 위에 할인 줄. */}
       {/* W37 — 자체창이면 결제 바 약관을 한 줄로 줄이고, 둘째 줄(안전한 결제 · 토스페이먼츠)은 본문 끝으로 내린다(바 높이). */}
-      {tossPay && !widgetPay && <p className={styles.safeNote} data-grade-pay-safe>· 결제하면 바로 열려요 · 안전한 결제 · 토스페이먼츠</p>}
+      {tossPay && !widgetPay && <p className={styles.safeNote} data-grade-pay-safe>· 안전한 결제 · 토스페이먼츠</p>}
       <PayBar price={price} listPrice={listPrice} couponKind={couponKind} busy={busy} error={error} onPay={() => void payNow()}
         easyLine={widgetPay ? "widget" : false} easyPay={tossPay && !widgetPay} payMethod={payMethod} onPayMethod={m => void payNow(m)}
         pill={exit.phase === "mini" && exit.coupon ? <PayExitPill coupon={exit.coupon} onOpen={exit.open} /> : null} />
@@ -568,6 +569,26 @@ export function SajuGradePay() {
           onApply={() => void exit.apply().then(ok => { if (!ok) setError("쿠폰을 넣지 못했어요. 원래 값으로는 그대로 결제할 수 있어요."); })} />
       )}
     </div>
+  );
+}
+
+/** 결제 화면 첫 칸(12/23 형님 「불안과 궁금증을 증폭」 → 「너 이렇지?」 → 「돈 쓸 데가 생기지?」) — 새는 쌀독으로 자기 얘기임을 짚고, 바로 밑에 가린 해 둘을 둔다.
+ *  답은 둘 다 유료에 있다: 돈이 새는 해(5장) · 크게 오르는 해(4장). 답은 화면에 싣지 않는다(가림은 고정 폭). */
+function PayHook() {
+  return (
+    <section className={styles.hook} aria-label="아직 못 들은 것" data-pay-hook>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img className={styles.hookArt} src="/products/saju-grade/webtoon/w51/R2_pay.webp" alt="" width={780} height={975} />
+      <div className={styles.hookText}>
+        <p className={`font-myeongjo ${styles.hookLead}`}>이제 좀 모이나 싶으면</p>
+        <p className={`font-myeongjo ${styles.hookBig}`}>꼭 돈 쓸 데가 생기지?</p>
+        <p className={styles.hookWhy}>새는 데가 따로 있어서야.</p>
+        <dl className={styles.hookGrid}>
+          <div><dt>돈이 새는 해</dt><dd>20<BrushMask em={GRADE_LOCK_MASK.year} />년</dd></div>
+          <div><dt>네 큰돈 들어오는 해</dt><dd>20<BrushMask em={GRADE_LOCK_MASK.year} />년</dd></div>
+        </dl>
+      </div>
+    </section>
   );
 }
 
@@ -620,6 +641,7 @@ function PayBar({ price, listPrice, couponKind, busy, error, onPay, pill, easyLi
       )}
       {error && <p role="alert" className={styles.payErr}>{error}</p>}
       {easyLine && <EasyPayLine tone="grade" />}
+      {easyPay && <p className={styles.payPromise} data-pay-promise>결제하면 바로 열려요 · <b>마음에 안 들면 7일 안에 전액 환불</b></p>}
       {easyPay && onPayMethod ? (
         <EasyPayButtons tone="grade" amount={price} paying={busy} method={payMethod} onPay={onPayMethod} />
       ) : (

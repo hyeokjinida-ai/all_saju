@@ -13,6 +13,24 @@
 .heroAskNext { margin-top: 4px; }
 .heroSub { margin: 8px 0 0; font-size: 12.5px; line-height: 1.5; color: #6B6152; }
 
+/* 첫 칸 — 문 뒤 그림자 + 가린 셋(12/23) */
+.hook { position: relative; overflow: hidden; height: 480px; margin: -14px -14px 0; background: #080A12; color: #FBF5E8; letter-spacing: -.02em; word-break: keep-all; }
+.hook::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(8, 10, 18, 0) 50%, rgba(8, 10, 18, .6) 68%, #080A12 96%); }
+.hookArt { position: absolute; top: -26px; left: 0; display: block; width: 100%; height: auto; }
+.hookText { position: absolute; z-index: 1; left: 20px; right: 20px; bottom: 16px; }
+.hookText p { margin: 0; }
+.hookLead { font-size: 19px; font-weight: 700; line-height: 1.4; }
+.hookBig { font-size: 34px; font-weight: 800; line-height: 1.35; white-space: nowrap; }
+.hookWhy { padding-top: 5px; font-size: 18px; font-weight: 700; line-height: 1.5; color: #F6DFA6; }
+.hookGrid { display: grid; grid-template-columns: 1fr 1fr; margin: 13px 0 0; padding-top: 13px; border-top: 1px solid rgba(251, 245, 232, .28); }
+.hookGrid div + div { padding-left: 18px; border-left: 1px solid rgba(251, 245, 232, .28); }
+.hookGrid dt { font-size: 14.5px; font-weight: 600; line-height: 1.4; color: #E2D6BE; }
+.hookGrid dd { margin: 3px 0 0; font-size: 25px; font-weight: 800; line-height: 1.4; white-space: nowrap; }
+@media (max-width: 374px) { .hookBig { font-size: 31px; } .hookGrid dd { font-size: 23px; } .hookGrid div + div { padding-left: 14px; } }
+@media (max-height: 640px) { .hook { height: 372px; } .hookArt { top: -58px; } .hookLead { font-size: 17px; } .hookWhy { padding-top: 2px; font-size: 16.5px; } .hookGrid { margin-top: 9px; padding-top: 9px; } .hookText { bottom: 10px; } }
+.payPromise { margin: 0 0 8px; font-size: 12.5px; font-weight: 500; line-height: 1.4; letter-spacing: -.02em; color: #4A4034; word-break: keep-all; }
+.payPromise b { font-weight: 700; color: #9E3B2E; }
+
 /* Screen 1 — 항목별 구성표 */
 .table { width: 100%; margin-top: 16px; border-collapse: collapse; font-size: 13px; word-break: keep-all; overflow-wrap: break-word; }
 .table th { padding: 9px 4px; background: #F3EAD7; color: #6B6152; font-size: 12px; font-weight: 700; text-align: left; }
