@@ -76,22 +76,46 @@ function metaCallSitesUnchanged() {
     return;
   }
   const META = /\b(track|pageview|trackConfirmedPurchase|sendMeta|flushMetaEvents)\(|\bfbq\b|META_STANDARD|metaPurchaseEvent|metaPixelEnabled/;
+  // W56 — track("이름") 중 메타 표준 매핑(META_STANDARD)에 없는 이름은 메타로 안 나간다(자체 DB·Clarity 만) → 대조에서 뺀다.
+  const analyticsSrc = fs.readFileSync("src/lib/analytics.ts", "utf8");
+  const mapStart = analyticsSrc.indexOf("const META_STANDARD");
+  const metaNames = new Set([...analyticsSrc.slice(mapStart, analyticsSrc.indexOf("};", mapStart)).matchAll(/^\s*([a-z_]+):/gm)].map(m => m[1]));
+  assert.ok(metaNames.has("begin_checkout") && metaNames.has("purchase"), `META_STANDARD 를 못 읽음: ${[...metaNames]}`);
+  const ownOnlyTrack = (l: string) => {
+    const m = /^\s*(?:try \{ )?track\(\s*"([a-z_]+)"/.exec(l) ?? /=> track\(\s*"([a-z_]+)"/.exec(l);
+    if (!m || metaNames.has(m[1])) return false;
+    const rest = l.replace(/track\(\s*"[a-z_]+"/, "");
+    return !META.test(rest);
+  };
+  // 알고 바꾼 메타 줄 — 사건·때가 예전과 같다는 것을 손님 흉내 시험으로 따로 확인한 것만(한 줄당 한 번).
+  const KNOWN = [
+    // W56 귀신사주 결제 시트 자체창: 결제 페이지로 가던 createOrder 와 같은 begin_checkout(메타 InitiateCheckout) 한 번 — 주문을 만들 때.
+    // 창을 닫고 다시 누르면 같은 주문을 다시 써서 한 번 더 나가지 않는다(W56 보고 · pay_sheet.mjs g_meta·g_methods).
+    'try { track("begin_checkout", { slug: selected.slug, value: json.amount, currency: "KRW", orderId: json.orderId }); } catch {}',
+  ];
   const changed = diff.split("\n").filter(l => /^[+-]/.test(l) && !/^(\+\+\+|---) /.test(l))
     .map(l => l.slice(1)).filter(l => !/^\s*(\/\/|\*|\/\*)/.test(l)) // 주석 줄 제외
-    .filter(l => META.test(l.replace(/\/\/.*$/, "")));
+    .filter(l => META.test(l.replace(/\/\/.*$/, "")))
+    .filter(l => !ownOnlyTrack(l.replace(/\/\/.*$/, "")));
+  for (const known of KNOWN) {
+    const i = changed.findIndex(l => l.trim() === known);
+    if (i >= 0) changed.splice(i, 1);
+  }
   // trackOwn 정의 한 줄만 허용(이름이 track 으로 시작하지만 \btrack\( 는 아니다 — 안전망)
   assert.deepEqual(changed, [], `메타로 가는 부르기 줄이 바뀜:\n${changed.join("\n")}`);
   console.log(`✓ 메타로 가는 부르기 줄(track·pageview·trackConfirmedPurchase·sendMeta·fbq·META_STANDARD): ${BASE} 대비 바뀐 줄 0`);
 }
 
 function payloadKeys() {
-  const ALLOWED = new Set(["at", "n", "name", "how", "code", "s", "direct", "found", "field", "pts", "deep", "cut", "sec", "last", "pct", "slug", "utm", "fb"]);
+  // method = 누른 결제수단 이름(kakaopay·naverpay·tosspay·card) — funnel-points.ts 의 funnel_pay 값 이름(W56 부터 실제로 씀)
+  const ALLOWED = new Set(["at", "n", "name", "how", "code", "s", "direct", "found", "field", "pts", "deep", "cut", "sec", "last", "pct", "slug", "utm", "fb", "method"]);
   const PII = /\b(birth|email|mail|gender|nickname|phone|calendar|birthDate|birthTime|form\.|guestEmail|saved\.)/;
   let calls = 0;
   for (const file of walk(SRC)) {
     const src = fs.readFileSync(file, "utf8");
     if (/\btrack\(\s*"funnel_/.test(src)) assert.fail(`${file}: funnel_* 를 track() 으로 보냄(메타·Clarity 로 샌다) — funnel()/trackOwn 을 써야 한다`);
-    for (const m of src.matchAll(/\bfunnel(?:Pay)?\(\s*"([a-z_]+)"(?:\s*,\s*"[a-z-]+")?(?:\s*,\s*\{([^}]*)\})?\s*\)/g)) {
+    // funnelPay(단계, {값}, "상품") — W56 부터 셋째 자리에 상품이 올 수 있다(귀신사주 결제 시트)
+    for (const m of src.matchAll(/\bfunnel(?:Pay)?\(\s*"([a-z_]+)"(?:\s*,\s*"[a-z-]+")?(?:\s*,\s*\{([^}]*)\})?(?:\s*,\s*"[a-z-]+")?\s*\)/g)) {
       calls++;
       const body = m[2] ?? "";
       for (const k of body.matchAll(/([A-Za-z_]+)\s*:/g)) assert.ok(ALLOWED.has(k[1]), `${file}: 허용 안 한 값 이름 ${k[1]} (${m[0]})`);

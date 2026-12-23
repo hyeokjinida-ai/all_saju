@@ -3,7 +3,8 @@
 .page,
 .formRoot,
 .resultRoot,
-.stickyBuy {
+.stickyBuy,
+.payPanel {
   --ink: #0D0C0A;
   --ink-soft: #15130F;
   --gold: #E5C16C;
@@ -626,3 +627,24 @@
 
 /* W34·W35 — 결제 유도 첫 줄(할매) */
 .offerLead { margin: 0 0 18px; font-family: var(--font-myeongjo), serif; font-size: 17px; font-weight: 700; line-height: 1.7; letter-spacing: -.02em; color: var(--gold-bright); text-align: center; word-break: keep-all; }
+
+/* W56 — 결제 시트(비회원 · 토스 자체창). 낡은 장부 한 장: 먹 바탕 · 주묵 줄 · 명조. 말풍선·매끈한 카드 없이 줄로만 칸을 나눈다.
+   시트는 body 에 붙는 포털이라 위 토큰을 .payPanel 이 직접 받는다. 390×664(인앱) 한 화면에 이메일 칸·수단 넷까지 들어가게 촘촘히. */
+.payPanel { color: var(--bone-soft); }
+.payHalmae { display: flex; align-items: center; gap: 12px; padding: 2px 2px 0; }
+.payHalmaeFace { position: relative; flex-shrink: 0; width: 52px; height: 52px; border-radius: 999px; overflow: hidden; background: #1a1712; box-shadow: 0 0 0 1px var(--seal-deep), 0 0 0 4px rgba(var(--seal-rgb), .10); }
+.payHalmaeSay { font-size: 17px; font-weight: 700; line-height: 1.45; letter-spacing: -.02em; color: var(--hanji); word-break: keep-all; }
+.payLedger { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-top: 12px; padding: 9px 2px; border-top: 3px double var(--seal-deep); border-bottom: 1px solid var(--seal-deep); }
+.payLedgerItem { min-width: 0; font-size: 12.5px; line-height: 1.5; color: var(--bone-faint); word-break: keep-all; }
+.payLedgerItem del { color: rgba(184, 173, 152, .75); }
+.payLedgerPrice { flex-shrink: 0; font-size: 24px; font-weight: 700; line-height: 1.2; letter-spacing: -.01em; color: var(--hanji); font-variant-numeric: tabular-nums; }
+.payOpenNote { margin-top: 9px; font-size: 13px; font-weight: 700; line-height: 1.5; color: var(--seal-light); text-align: center; word-break: keep-all; }
+.payEmailLabel { display: block; margin-top: 10px; font-size: 13px; color: var(--bone-soft); }
+.payEmail { display: block; width: 100%; height: 46px; margin-top: 5px; padding: 0 12px; border: 1px solid #4A3A33; border-radius: 4px; background: rgba(0, 0, 0, .38); color: var(--hanji); font-size: 16px; outline: none; }
+.payEmail::placeholder { color: rgba(184, 173, 152, .55); }
+.payEmail:focus { border-color: var(--seal-light); box-shadow: 0 0 0 2px rgba(var(--seal-rgb), .25); }
+.payEmail[aria-invalid="true"] { border-color: var(--seal); box-shadow: 0 0 0 2px rgba(var(--seal-rgb), .30); }
+.payEmailHint { margin-top: 6px; font-size: 13px; font-weight: 700; line-height: 1.5; color: var(--seal-light); word-break: keep-all; }
+.payButtons { margin-top: 12px; }
+.payOnce { margin-top: 9px; font-size: 13px; line-height: 1.5; color: var(--bone-faint); text-align: center; }
+.payTerms { margin-top: 6px; font-size: 11.5px; line-height: 1.6; color: var(--bone-faint); text-align: center; word-break: keep-all; }

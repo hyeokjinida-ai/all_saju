@@ -10,7 +10,7 @@
 //   funnel_reach   무료 결과에서 처음 닿은 지점들(몇 초씩 묶어서 한 건)            props: slug, pts(이번에 새로 닿은 지점 코드,쉼표), deep(제일 깊은 지점), n(그 순번), cut(제일 깊은 컷), sec(본 초)
 //   funnel_leave   무료 결과를 보다 화면을 떠남(탭 숨김·페이지 닫힘). 돌아와 더 보면 다시 보낸다  props: slug, how(hide|pagehide), last(화면 가운데 컷), at(화면 가운데 지점), deep, n, cut, sec, pct(제일 깊이 내린 %)
 //   funnel_buy     무료 결과(·랜딩)의 결제로 가는 단추를 누름                       props: slug, at(아래 BUY_AT)
-//   funnel_pay     등급 결제 화면(/products/saju-grade/pay) 안의 단계               props: slug, s(아래 PAY_STEPS), method, code, field
+//   funnel_pay     등급 결제 화면(/products/saju-grade/pay) · 귀신사주 결제 시트(W56) 안의 단계   props: slug, s(아래 PAY_STEPS), method, code, field
 // 이름·생년월일·시각·성별·이메일 값은 어떤 사건에도 싣지 않는다 — 지점 이름·순번·초·코드만.
 
 export type FunnelSlug = "saju-grade" | "guisin-saju";
