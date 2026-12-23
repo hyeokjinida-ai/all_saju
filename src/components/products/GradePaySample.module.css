@@ -1,0 +1,99 @@
+/* W62 결제 화면 「다른 분 풀이 견본」 — 색·글꼴·칸 모양은 유료 결과지(GradePaidResult · W5 spec 토큰)와 같다. */
+.sample { margin-top: 18px; letter-spacing: -.01em; word-break: keep-all; }
+.head { padding: 0 4px; }
+.pill { display: inline-block; padding: 4px 10px; border: 1px solid #C9B48E; border-radius: 999px; background: #FFFDF8; color: #6B5A3E; font-size: 12px; font-weight: 700; line-height: 1.4; }
+.title { margin: 10px 0 0; font-size: 23px; font-weight: 700; line-height: 1.35; letter-spacing: -.02em; color: #1D1812; }
+.sub { margin: 4px 0 0; font-size: 13.5px; line-height: 1.5; color: #6B6152; }
+
+/* 장 한 장(유료 화면 한 장 그대로) */
+.sheet { margin-top: 12px; overflow: hidden; border-radius: 14px; background: #0F0F12; box-shadow: 0 2px 12px rgba(40, 28, 10, .18); }
+.panel { position: relative; overflow: hidden; background: #0F0F12; }
+.panelArt { display: block; width: 100%; aspect-ratio: 39 / 31; object-fit: cover; object-position: 50% 64%; }
+.panel::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(15, 15, 18, 0) 58%, rgba(15, 15, 18, .55) 100%); pointer-events: none; }
+.chHead { position: absolute; z-index: 1; top: 0; left: 0; right: 0; padding: 20px 18px 56px; text-align: center; background: linear-gradient(180deg, rgba(15, 15, 18, .94) 0%, rgba(15, 15, 18, .74) 58%, rgba(15, 15, 18, 0) 100%); }
+.chHeadCompact { padding: 12px 14px 10px; text-align: center; background: #0F0F12; }
+.chLine { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px 8px; }
+.chLine .chNo { font-size: 12px; letter-spacing: 3px; }
+.chLine .chPart { margin-top: 0; font-size: 11.5px; }
+.chLine .star { margin-top: 0; padding: 2px 8px; }
+.chHeadCompact .chTitle { margin-top: 4px; font-size: 18.5px; line-height: 1.4; }
+.chNo { font-family: var(--font-serif-kr), var(--font-myeongjo), 'Noto Serif KR', serif; color: #D4A037; font-size: 13px; letter-spacing: 4px; }
+.chRule { width: 28px; height: 1px; margin: 7px auto 9px; background: #D4A037; opacity: .7; }
+.chTitle { margin: 0; font-family: var(--font-serif-kr), var(--font-myeongjo), 'Noto Serif KR', serif; font-size: 21px; line-height: 1.45; font-weight: 700; color: #F6EDD9; }
+.chPart { margin-top: 5px; font-size: 12px; color: #C9BFA9; }
+.star { display: inline-block; margin-top: 9px; padding: 3px 9px; border-radius: 999px; background: #9E3B2E; color: #FFFFFF; font-size: 11px; font-weight: 700; }
+.bubbleWrap { position: absolute; z-index: 1; left: 16px; right: 16px; bottom: 16px; display: flex; flex-direction: column; gap: 14px; }
+.bubbleRow { display: flex; }
+.bubbleRowGuest { justify-content: flex-end; }
+.bubbleBox { position: relative; max-width: 84%; }
+.bubble { margin: 0; padding: 11px 15px; border: 1.5px solid #1A1410; border-radius: 17px; background: #FFFDF7; color: #111111; font-size: 18px; line-height: 27px; font-weight: 700; box-shadow: 0 3px 0 rgba(0, 0, 0, .35); }
+.bubbleGuest { background: #FBF3E2; font-size: 15px; line-height: 23px; }
+.guestTag { position: absolute; top: -11px; right: 12px; padding: 2px 7px; border-radius: 999px; background: #9E3B2E; color: #FFFFFF; font-size: 10px; font-weight: 700; }
+.bubbleInline { padding: 4px 14px 14px; background: #0F0F12; }
+
+.body { padding: 20px 18px 22px; background: #EFE7D6; color: #2A2219; }
+.label { font-size: 12px; font-weight: 700; color: #9E3B2E; }
+.oneLine { margin: 6px 0 0; font-family: var(--font-serif-kr), var(--font-myeongjo), 'Noto Serif KR', serif; font-size: 21px; line-height: 33px; font-weight: 800; color: #2A2219; }
+.scene { margin: 12px 0 0; font-size: 15.5px; line-height: 27px; color: #2A2219; }
+.jikeon { margin: 16px 0 0; font-size: 16.5px; line-height: 27px; font-weight: 700; color: #2A2219; }
+.jikeon > span:first-child { color: #9E3B2E; }
+
+/* 계산 카드(유료 DataCard 와 같은 모양) */
+.dataCard { margin-top: 16px; padding: 12px; border: 1px solid #D5AC91; border-radius: 11px; background: #F6EDD9; }
+.dataInset { padding: 11px 13px; border-radius: 9px; background: #EFE6D3; }
+.dataTitle { margin-bottom: 6px; font-size: 12px; color: #64543E; }
+.dataTitle span { color: #8A7C66; }
+.dataRow { display: flex; align-items: center; gap: 10px; padding: 5px 0; font-size: 13px; color: #2A2219; }
+.dataHead { flex: none; width: 40px; font-family: var(--font-serif-kr), var(--font-myeongjo), 'Noto Serif KR', serif; font-weight: 700; }
+.dataBar { flex: 1; height: 7px; overflow: hidden; border-radius: 4px; background: #E4D9C3; }
+.dataBar > span { display: block; height: 100%; border-radius: 4px; }
+.dataNum { width: 28px; text-align: right; font-weight: 700; }
+.dataNote { width: 52px; font-size: 11px; color: #8A7C66; }
+.dataTip { margin: 8px 0 0; font-size: 12.5px; font-weight: 700; line-height: 18px; color: #9E3B2E; }
+.timeline { display: flex; justify-content: space-between; gap: 4px; padding: 4px 0; }
+.timeline > div { flex: 1; text-align: center; }
+.tlWhen { font-family: var(--font-serif-kr), var(--font-myeongjo), 'Noto Serif KR', serif; font-size: 15px; font-weight: 700; }
+.tlDot { width: 14px; height: 14px; margin: 7px auto; border: 2px solid #D4A037; border-radius: 999px; }
+.tlLabel { font-size: 11px; line-height: 15px; color: #64543E; }
+
+/* 막은 사람 칸(유료 BinderBox 와 같은 모양) */
+.binder { padding: 15px 15px 14px; border: 1.5px solid #9E3B2E; border-radius: 11px; background: #F6EDD9; color: #2A2219; }
+.binderTitle { font-size: 12px; font-weight: 700; letter-spacing: 1px; color: #9E3B2E; }
+.binderLead { margin-top: 7px; font-size: 13px; color: #64543E; }
+.binderSay { margin: 3px 0 0; font-family: var(--font-serif-kr), var(--font-myeongjo), 'Noto Serif KR', serif; font-size: 22px; line-height: 33px; font-weight: 800; }
+.binderWhere { margin: 10px 0 0; font-size: 16px; line-height: 25px; font-weight: 700; }
+.binderWho { margin: 6px 0 0; font-size: 15px; line-height: 23px; color: #64543E; }
+.binderMore { margin-top: 11px; padding: 11px 11px 7px; border-radius: 9px; background: #EFE6D3; }
+.binderMore > div:first-child { margin-bottom: 7px; font-size: 12px; color: #64543E; }
+.chip { display: table; max-width: 92%; margin-bottom: 6px; padding: 6px 12px; border: 1px solid #D5AC91; border-radius: 4px 14px 14px 14px; background: #FFFFFF; color: #111111; font-size: 15px; line-height: 22px; font-weight: 700; }
+
+.foot { margin: 12px 4px 0; text-align: center; font-size: 14.5px; font-weight: 600; line-height: 1.5; color: #4A4034; }
+.foot b { font-weight: 800; color: #9E3B2E; }
+
+/* (나) 옆으로 넘기는 세 장 — 다음 장 끝이 살짝 보이게 */
+.track { display: flex; gap: 10px; margin: 12px -14px 0; padding: 0 14px 4px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scroll-padding: 0 14px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.track::-webkit-scrollbar { display: none; }
+.slide { display: flex; flex-direction: column; flex: 0 0 calc(100% - 26px); min-width: 0; overflow: hidden; border-radius: 14px; background: #EFE7D6; box-shadow: 0 2px 10px rgba(40, 28, 10, .16); scroll-snap-align: start; }
+.slide .body { flex: 1; padding: 14px 15px 16px; }
+.slide .oneLine { font-size: 19.5px; line-height: 30px; }
+.slide .scene { margin-top: 10px; font-size: 15px; line-height: 25px; }
+.slide .jikeon { margin-top: 12px; font-size: 16px; line-height: 26px; }
+.slide .dataCard { margin-top: 12px; }
+.slide .bubble { font-size: 17px; line-height: 25px; padding: 8px 14px; }
+.slide .bubbleInline { padding: 12px 14px 12px; }
+.slide .dataCard { padding: 10px; }
+.slide .dataInset { padding: 9px 11px; }
+.slide .bubbleGuest { font-size: 15px; line-height: 22px; }
+.slide .binderMore { margin-top: 10px; }
+.dots { display: flex; justify-content: center; align-items: center; gap: 4px; margin-top: 8px; }
+.dot { width: 28px; height: 28px; padding: 0; border: 0; background: transparent; cursor: pointer; }
+.dot::before { content: ""; display: block; width: 8px; height: 8px; margin: 0 auto; border-radius: 999px; background: #CDBFA5; transition: width .2s, background .2s; }
+.dotOn::before { width: 20px; background: #9E3B2E; }
+.swipeHint { margin-left: 6px; font-size: 13px; font-weight: 700; color: #9E3B2E; white-space: nowrap; }
+
+@media (max-width: 374px) {
+  .title { font-size: 21px; }
+  .oneLine { font-size: 19.5px; line-height: 30px; }
+  .slide .oneLine { font-size: 18px; line-height: 28px; }
+  .binderSay { font-size: 20px; line-height: 30px; }
+}

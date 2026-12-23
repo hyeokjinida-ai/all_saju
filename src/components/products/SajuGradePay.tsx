@@ -8,7 +8,7 @@ import type { SajuGrade } from "@/lib/saju/grade";
 import { gradeFillTarget, gradeFocusYear, gradePart2Asks, gradeTocAsk, gradeTocHeadline } from "@/lib/saju/grade-paywall";
 import { GRADE_LOCK_HEAD, GRADE_LOCK_MASK, gradeLockLines } from "@/lib/saju/grade-lock-lines";
 import { BrushMask, GradeLockText } from "./GradeLockText";
-import { SAJU_GRADE_HIDDEN_COUPONS, SAJU_GRADE_PRICE, type GradeCouponKind } from "@/config/saju-grade-checkout";
+import { GRADE_PAY_SAMPLE, SAJU_GRADE_HIDDEN_COUPONS, SAJU_GRADE_PRICE, type GradeCouponKind } from "@/config/saju-grade-checkout";
 import { SAJU_GRADE_WEBTOON_REVIEWS } from "./SajuGradeWebtoonReviews";
 import { readGradeCoupon } from "@/lib/saju-grade/coupon-client";
 import { track } from "@/lib/analytics";
@@ -18,6 +18,9 @@ import { LAST_ORDER_SLUG_KEY } from "@/components/checkout/TossWidget";
 import { PaidReturnBar } from "@/components/checkout/PaidReturnBar";
 import { EasyPayLine } from "@/components/checkout/EasyPayLine";
 import { EasyPayButtons, easyPayCard, type PayMethodId } from "@/components/checkout/PayMethods";
+import { dosaFor } from "@/lib/saju-grade/paid/art";
+import { paySampleVariant, type PaySampleVariant } from "@/lib/saju-grade/pay-sample";
+import { GradePaySample } from "./GradePaySample";
 import { PAY_LEAVE_ART, PayExitPill, PayExitSheet, PayLeaveSheet, SajuGradeRevisitGift, usePayExitCoupon } from "./SajuGradeHiddenCoupons";
 import styles from "./SajuGradePay.module.css";
 
@@ -126,6 +129,9 @@ export function SajuGradePay() {
   const [fieldErr, setFieldErr] = useState<{ birth?: string }>({});
   // 값에 들어간 쿠폰 종류 — 결제 바 할인 줄 글(천기문: 결제 쿠폰은 「…쿠폰 적용」 줄, 재방문 선물은 맨 위 띠만).
   const [couponKind, setCouponKind] = useState<GradeCouponKind | null>(null);
+  // W62 「다른 분 풀이 견본」 시안(설정값 · 주소 ?sample=a|b|off)
+  const [sample, setSample] = useState<PaySampleVariant | null>(null);
+  useEffect(() => { setSample(paySampleVariant(window.location.search, GRADE_PAY_SAMPLE)); }, []);
   const refresh = useCallback(async (resultId: string, input?: GradeResultInput) => {
     const coupon = readGradeCoupon();
     const token = coupon?.token;
@@ -359,6 +365,8 @@ export function SajuGradePay() {
       <SajuGradeRevisitGift surface="pay" />
       <PaidReturnBar slug="saju-grade" />
       {!direct && <PayHook />}
+      {/* W62 — 첫 그림 칸 바로 아래: 실제 유료 풀이 한 장(다른 분 견본). 도사는 이 손님이 받을 도사(성별 반대), 막은 사람 견본은 손님 유형과 겹치지 않게. */}
+      {!direct && sample && <GradePaySample variant={sample} dosa={dosaFor(saved?.gender)} binderFront={saved?.grade?.binderFront} />}
       {/* Screen 1 — 항목별 구성표 */}
       <section className={styles.card} aria-labelledby="pay-s1">
         {/* W35(12/22 형님 「천기문 따라서」) — 무료 잠금 칸 「그래서 언제 풀리는지, 여기부터 잠겨 있어」와 같은 말이 큰 줄(유료 4·15장),
