@@ -172,6 +172,23 @@ const people = (r: ReturnType<typeof report>, key: string) => r.steps.find(s => 
   console.log("✓ 결제 단계 자세히: 막힘(칸)·주문 실패(코드)·돌아옴(코드)을 실제 사람 수로, 이메일 없이 누른 손님은 「적음」에 안 셈");
 }
 
+// ⑥-3 나가기 창: 본 사람·남은 사람·나간 사람·못 본 사람. 창이 생기기 전 손님과 산 손님은 「못 봄」에 안 센다
+{
+  const row = (sid: string, event: string, props: Record<string, unknown> = {}, when = at(100)): FunnelEventRow => ({ event, props, session_id: sid, visitor_id: `v-${sid}`, created_at: when, path: "/products/saju-grade/pay" });
+  const came = (sid: string, when?: string) => [...visit({ sid, utm: "G01", fb: 1, upto: ["land", "result"] }), row(sid, "funnel_pay", { slug: "saju-grade", s: "arrive" }, when)];
+  const ev = [
+    ...came("stay"), row("stay", "pay_leave_ask", { mode: "offer" }), row("stay", "pay_leave_stay", { how: "apply" }),
+    ...came("go"), row("go", "pay_leave_ask", { mode: "offer" }), row("go", "pay_leave_go", { mode: "offer" }),
+    ...came("closed-x"), ...came("bought"), row("bought", "purchase", { slug: "saju-grade" }),
+    ...came("early", "2026-12-23T03:00:00.000Z"),
+    ...visit({ sid: "free-only", utm: "G01", fb: 1, upto: ["land", "result"] }),
+  ];
+  const did = Object.fromEntries(report(ev).pay.did.map(d => [d.key, d.people]));
+  assert.deepEqual([did.pay_leave_ask, did.pay_leave_stay, did.pay_leave_go, did.leave_unseen], [2, 1, 1, 1], JSON.stringify(did));
+  assert.ok(!report(came("early", "2026-12-23T03:00:00.000Z")).pay.did.some(d => d.key === "leave_unseen"), "창이 생기기 전 손님만 있으면 줄을 안 그린다");
+  console.log("✓ 나가기 창: 봄 2(남음 1·나감 1)·못 봄 1, 산 손님과 창이 생기기 전 손님은 뺌");
+}
+
 // ⑦ 1,000줄 넘는 표: 쪽 나눠 끝까지(첫 쪽 전체 수 → 나머지 나란히), 전체 수 없을 때도
 async function pageTest() {
   const all = Array.from({ length: 2_437 }, (_, i) => i);

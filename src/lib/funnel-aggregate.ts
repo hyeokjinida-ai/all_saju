@@ -26,6 +26,17 @@ export const FUNNEL_READ_EVENTS = [
   "funnel_land", "funnel_start", "funnel_step", "funnel_close", "funnel_submit", "funnel_fail", "funnel_reach", "funnel_leave",
   "funnel_buy", "funnel_pay", "teaser_view", "grade_lead", "grade_result_view", "grade_checkout", "pay_view", "purchase",
   "guisin_ghost_pay", "pay_email_focus", "pay_email_valid", "begin_checkout", "checkout_method_select", "checkout_pay_request",
+  "pay_leave_ask", "pay_leave_stay", "pay_leave_go",
+] as const;
+
+/** 등급 결제 화면 「나가기 창」을 처음 내보낸 때 — 그 전에 온 손님은 「못 봄」으로 세지 않는다(한국 12/23 12:28) */
+const LEAVE_SINCE = "2026-12-23T03:28:16";
+/** 나가기 창(12/23) — 계단이 아니라 곁가지라 「결제 단계 자세히」에만 붙인다. 창은 뒤로 가기에만 뜨고 X 로 닫으면 못 뜬다. */
+const LEAVE_ROWS = [
+  { key: "pay_leave_ask", label: "나가려다 붙잡는 창을 봄" },
+  { key: "pay_leave_stay", label: "└ 남기로 함" },
+  { key: "pay_leave_go", label: "└ 그냥 나감" },
+  { key: "leave_unseen", label: "결제 안 했고 붙잡는 창도 못 봄(X로 닫음 등)" },
 ] as const;
 
 type Ev = FunnelEventRow;
@@ -212,6 +223,8 @@ export function buildFunnelReport(input: {
     if (slug && slug !== product) continue; // 다른 상품의 사건(같은 세션에서 두 상품을 본 손님)
     if (!s.utm && str(p.utm)) s.utm = str(p.utm);
     for (const step of steps) if (step.hit(e, p)) s.reached.add(step.key);
+    if (e.event.startsWith("pay_leave_")) s.reached.add(e.event);
+    if (e.event === "funnel_pay" && p.s === "arrive" && e.created_at >= LEAVE_SINCE) s.reached.add("leave_can");
     const stop = e.event === "funnel_pay" ? payStop(p) : null;
     if (stop) s.stops.set(`${stop.kind}|${stop.code}`, stop);
   }
@@ -274,8 +287,11 @@ export function buildFunnelReport(input: {
     const row = stopRows.get(k);
     if (row) row.people++; else stopRows.set(k, { ...stop, people: 1 });
   }
+  for (const s of scoped) if (s.reached.has("leave_can") && !s.reached.has("pay_leave_ask") && !s.reached.has("purchase")) s.reached.add("leave_unseen");
+  const count = (key: string) => scoped.filter(x => x.reached.has(key)).length;
+  const leave = product === "saju-grade" && count("leave_can") + count("pay_leave_ask") > 0 ? LEAVE_ROWS : [];
   const pay = {
-    did: steps.filter(s => PAY_KEYS.includes(s.key)).map(s => ({ key: s.key, label: s.label, people: scoped.filter(x => x.reached.has(s.key)).length })),
+    did: [...steps.filter(s => PAY_KEYS.includes(s.key)), ...leave].map(s => ({ key: s.key, label: s.label, people: count(s.key) })),
     stops: [...stopRows.values()].sort((a, b) => b.people - a.people || a.label.localeCompare(b.label)),
   };
 
