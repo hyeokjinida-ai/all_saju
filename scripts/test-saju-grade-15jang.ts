@@ -627,6 +627,15 @@ async function main() {
     assert.equal(yearPlanLabel({ tag: "돈이 크게 붙는 해" }, [{}]), "돈이 크게 붙는 해", "옛 저장본 그대로");
     assert.equal(withFocusYear("8월에 먼저 알려요", 2027), "2027년 8월에 먼저 알려요");
     assert.equal(withFocusYear("2029년 8월에 알려요", 2027), "2029년 8월에 알려요");
+    // W59 2차 — 코드가 고치는 말
+    const { polishChapter } = await import("../src/lib/saju-grade/paid/generate");
+    const say0 = facts.binder.says[0], first0 = facts.binder.first;
+    const p10 = polishChapter({ ...c(10), jikeon: first0, bubbles: [{ slot: 1, speaker: "dosa", text: say0 }] }, facts);
+    assert.equal(p10.bubbles[0].text, `“${say0}” 이 말에 또 흔들리지.`); assert.equal(p10.jikeon, `“${first0}” 이렇게 먼저 말해.`);
+    assert.equal(polishChapter({ ...c(5), bubbles: [{ slot: 2, speaker: "dosa", text: "이번 5년엔 흉한 해가 없어." }] }, facts).bubbles[0].text, "해가 아니라 네 버릇에서 새고 있어.");
+    assert.equal(polishChapter({ ...c(4), jikeon: `${facts.person.focusYear}년이 오기 전, 잘하는 일 하나를 더 키워요.` }, facts).jikeon, "지금부터 잘하는 일 하나를 더 키워.");
+    const yc = c(5).card;
+    assert.ok(yc?.kind === "years" && yc.items.find((y) => y.year === best)?.verdict === "가장 큰돈", "5장 표도 큰돈 해가 같음");
     // 옛 저장본도 앞부분 검사를 그대로 지나간다(why 없음)
     const aOld = JSON.parse(fs.readFileSync("src/app/dev/saju-grade-result/fixtures/a4.json", "utf8"));
     assert.ok(!checkFront(aOld, facts, book).hard.some((h) => /왜 뒤처지는|종이·통장/.test(h)));

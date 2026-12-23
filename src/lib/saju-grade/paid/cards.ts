@@ -49,7 +49,12 @@ export function cardFor(kind: CardKind, f: GradeFacts): GradeCard | null {
       if (!f.years.length) return null;
       return {
         kind: "years", title: "앞으로 5년, 돈의 흐름",
-        items: f.years.map((y) => ({ year: y.year, age: y.age, verdict: y.verdict, tone: y.tone })),
+        // 4장이 「가장 큰돈이 들어오는 해」라 한 해에 여기서 「소흉」이 붙으면 앞뒤가 다르다(12/23 C 실측) — 돈 흐름 표라 돈 판정을 앞세운다
+        items: f.years.map((y) => {
+          const leak = f.wealth.leakYears.some((x) => x.year === y.year), top = f.wealth.topYears.some((x) => x.year === y.year);
+          const money = f.wealth.best?.year === y.year ? "가장 큰돈" : top && !leak ? "돈이 붙는 해" : "";
+          return { year: y.year, age: y.age, verdict: money || y.verdict, tone: money ? "up" as const : y.tone };
+        }),
         tip: f.wealth.leakYears.length ? `조심할 해 · ${f.wealth.leakYears.map((y) => `${y.year}년`).join(", ")}` : "흉으로 판정된 해 없음 · 새는 습관만 막으면 돼",
       };
     case "months12": {
@@ -154,10 +159,12 @@ export function calendarCard(f: GradeFacts): GradeCard | null {
 }
 
 export function ohaengCard(f: GradeFacts, title: string): GradeCard {
+  const own = f.ohaeng.find((o) => o.ko === f.yongsin?.ko)?.count;
   return {
     kind: "ohaeng5", title, sub: charsSub(f),
     items: f.ohaeng.map((o) => [ELEMENT_META[o.key].hanja, o.ko, o.count, ELEMENT_INK[o.ko] ?? "#8A7E69"] as [string, string, number, string]),
-    tip: f.yongsin ? `용신 ${f.yongsin.ko}(${f.yongsin.hanja}) · 색 ${f.yongsin.color} · 방향 ${f.yongsin.dir}` : undefined,
+    // 개수가 있는데 「부족하다」고 하면 표와 글이 어긋나 보인다(12/23 B 실측: 금 2개) — 까닭을 표 밑에 적는다
+    tip: f.yongsin ? `용신 ${f.yongsin.ko}(${f.yongsin.hanja}) · 색 ${f.yongsin.color} · 방향 ${f.yongsin.dir}${(own ?? 0) > 0 ? ` · ${own}개 있어도 네 사주엔 더 필요한 기운이야` : ""}` : undefined,
   };
 }
 

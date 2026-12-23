@@ -113,6 +113,27 @@ export function binderExtra(f: GradeFacts): GradeExtra {
   return { kind: "binder", title: GRADE_BLOCKER_TITLE, type: b.key, who: b.who, where: b.where, says: [...b.says], first: b.first, dont: b.dont, front: b.front };
 }
 
+/** 도사 말은 반말 — 직언 끝의 「-해요·-워요」에서 요를 뗀다(세요·예요·이에요는 그대로 두고 검사에 맡긴다) */
+const toBanmal = (t: string) => t.replace(/(?<![세예에])요(?=[.!]?$)/, "");
+
+/** W59 2차 — 다시 쓰게 하지 않고 코드가 고치는 것(12/23 세 명 실측).
+ *  5장 둘째 칸: 돈주머니가 새는 그림에 「흉한 해가 없어」 → 새는 버릇 얘기로 · 10장: 막은 사람의 말과 손님이 할 말을 도사가 제 말처럼 하면 따옴표로 세운다 ·
+ *  직언: 반말, 코앞인 해를 「오기 전」이라 하지 않는다. */
+export function polishChapter(ch: GradeChapter, f: GradeFacts): GradeChapter {
+  const bubbles = ch.bubbles.map((b) => {
+    if (b.speaker !== "dosa") return b;
+    if (ch.no === 5 && b.slot === 2 && /해(가|는|도)?( 따로)? ?없/.test(b.text)) return { ...b, text: "해가 아니라 네 버릇에서 새고 있어." };
+    const say = ch.no === 10 ? f.binder?.says.find((x) => b.text.startsWith(x)) : undefined;
+    if (!say) return b;
+    const rest = b.text.slice(say.length).replace(/^[.!?…\s]+/, "");
+    return { ...b, text: `“${say}” ${rest || "이 말에 또 흔들리지."}` };
+  });
+  let jikeon = ch.jikeon.replace(new RegExp(`${f.person.focusYear}년이 오기 전(에|까지)?,?`), "지금부터");
+  const first = f.binder?.first ?? "";
+  jikeon = ch.no === 10 && first && jikeon.replace(/[.“”「」]/g, "").trim() === first.replace(/[.“”「」]/g, "").trim() ? `“${first}” 이렇게 먼저 말해.` : toBanmal(jikeon);
+  return { ...ch, bubbles, jikeon, one_line: ch.one_line.replace(/사람에 끌/g, "사람에게 끌") };
+}
+
 /** AI가 준 장 하나 → GradeChapter. 카드·제목·★ 는 코드 값. 굵게는 본문에 실제로 있는 것만 남긴다. */
 export function buildChapter(plan: ChapterPlan, raw: unknown, f: GradeFacts): GradeChapter {
   const o = rec(raw);
@@ -126,12 +147,12 @@ export function buildChapter(plan: ChapterPlan, raw: unknown, f: GradeFacts): Gr
   const todo = hasTodo(plan.no) ? normTodo(o.todo) : undefined;
   const extra = buildExtra(plan.no, o, f);
   const card2 = plan.no === 15 ? calendarCard(f) : null;
-  return {
+  return polishChapter({
     no: plan.no, part: plan.part, title: plan.title, star: plan.star,
     bubbles: normBubbles(o.bubbles), card: cardFor(plan.card, f), ...(card2 ? { card2 } : {}),
     ...(todo ? { todo } : {}), ...(extra ? { extra } : {}),
     one_line: plan.no === 15 ? withFocusYear(lackWord(str(o.one_line, 120)), f.person.focusYear) : lackWord(str(o.one_line, 120)), jikeon: str(o.jikeon, 160), detail, bold, next: str(o.next, 120),
-  };
+  }, f);
 }
 
 export function pendingChapter(plan: ChapterPlan, f: GradeFacts): GradeChapter {
