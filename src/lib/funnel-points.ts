@@ -54,6 +54,7 @@ export const GUISIN_POINTS: readonly FunnelPoint[] = [
   { code: "bridge", label: "니 탓 아이다", sel: "[data-guisin-bridge]" },
   { code: "ghost", label: "붙은 귀신", sel: "[data-guisin-ghost-slot]" },
   { code: "lock", label: "다섯 갈래 잠금", sel: "[data-guisin-lock]" },
+  { code: "name", label: "이름 듣기 단추", sel: "[data-guisin-hook]" },
   { code: "toc", label: "목차", sel: '[aria-labelledby="guisin-toc"]' },
   { code: "offer", label: "첫 결제 칸", sel: "[data-guisin-offer-lead]" },
   { code: "proof", label: "지금 보는 분들", sel: '[data-guisin-sample="proof"]' },

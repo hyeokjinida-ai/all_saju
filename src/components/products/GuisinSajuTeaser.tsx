@@ -19,7 +19,8 @@ import styles from "./GuisinSaju.module.css";
 // W55(12/23 형님 「원조순서대로」) — 무료 결과 순서: ① 할매 얼굴 + 「○○야. 니 참 잘 타고났데이.」
 //   ② 낡은 장부 종이 「니 넋에 박힌 결」(추켜세움 셋 → 붉은 「근데 …제?」) ③ 「그거 니 탓 아이다 … 그놈이 누구냐면—」
 //   ④ 귀신 그림 화면 가득 + 귀신 목소리 + 「이놈 이름은 ██」 ⑤ 막고 선 자리 셋(돈·사람·때) + 붙은 날
-//   ⑥ 유료 차례 열 편 → 할매 한마디 + 값 + 결제 단추. 값은 ⑥에서 처음 보이고, 고정 바는 ⑤를 지난 뒤부터.
+//      → 장부를 손으로 덮은 그림 + 「이놈 이름 들어보기」(12/23 형님 ㄱㄱ)
+//   ⑥ 유료 차례 열 편(세 편만 먼저) → 할매 한마디 + 값 + 결제 단추. 값은 ⑥에서 처음 보이고, 고정 바는 ⑤를 지난 뒤부터.
 //   시안: D:\saju_funnel_1222\귀신_새순서_시안\s2.html · 전체2.png. 가린 자리의 답은 유료 입력값(guisin-prompt.ts)에 같은 값으로 들어간다.
 // ─────────────────────────────────────────────────────────────────────────────
 // ─────────────────────────────────────────────────────────────────────────────
@@ -234,6 +235,9 @@ function GhostSeats({ ghost }: { ghost: Pick<GuisinGhostPublic, "seats" | "since
   );
 }
 
+/** 유료 차례는 먼저 세 편만 — 나머지는 눌러서 펼친다(값 칸까지 거리를 줄인다) */
+const TOC_FIRST = 3;
+
 export function GuisinSajuTeaser({
   reading,
   loading,
@@ -284,6 +288,7 @@ export function GuisinSajuTeaser({
   };
   const [barH, setBarH] = useState(0);
   const [showBar, setShowBar] = useState(false);
+  const [tocOpen, setTocOpen] = useState(false);
   const articleRef = useRef<HTMLElement>(null);
   const lockRef = useRef<HTMLElement>(null);
   const tocRef = useRef<HTMLElement>(null);
@@ -309,7 +314,7 @@ export function GuisinSajuTeaser({
       const inArticle = a.bottom > 0 && a.top < window.innerHeight;
       const passed = lock ? g.bottom <= 0 : g.top < window.innerHeight;
       // 큰 결제 단추가 화면에 있으면 바를 숨긴다 — 바가 단추를 반쯤 가렸다(12/23 대장)
-      const bigBtnOnScreen = Array.from(article.querySelectorAll<HTMLElement>("button[data-guisin-buy]")).some((b) => {
+      const bigBtnOnScreen = Array.from(article.querySelectorAll<HTMLElement>("button[data-guisin-buy], button[data-guisin-hook-buy]")).some((b) => {
         const r = b.getBoundingClientRect();
         return r.bottom > 0 && r.top < window.innerHeight;
       });
@@ -411,6 +416,18 @@ export function GuisinSajuTeaser({
       {ghost?.seats && (
         <section ref={lockRef} className={styles.sSeats} aria-labelledby="guisin-seats" data-guisin-lock>
           <GhostSeats ghost={ghost} />
+          {/* 12/23 형님 「통이미지」 — 이름을 가려 둔 바로 그 자리에 단추(값은 안 적는다, 같은 결제 시트가 열린다). 고정 바는 이 칸을 지난 뒤부터. */}
+          <div className={styles.nameHook} data-guisin-hook>
+            <div className={styles.sceneImg} aria-hidden="true">
+              <Image src="/products/guisin-saju/scene_name_ledger.webp" alt="" fill sizes="(max-width: 560px) 100vw, 560px" />
+            </div>
+            <div className={styles.nameBody}>
+              <p className={styles.sOfferLead}><Lines text={GUISIN_FREE_TALK.name} /></p>
+              <button type="button" onClick={buy("name")} className={styles.nameBtn} data-guisin-hook-buy>
+                이놈 이름 들어보기 <span aria-hidden="true">→</span>
+              </button>
+            </div>
+          </div>
         </section>
       )}
 
@@ -421,8 +438,8 @@ export function GuisinSajuTeaser({
           <p className={styles.tocBadge}>총 {reading.totalPages}장 · {reading.chapters.length}편</p>
         </div>
         <ol className={styles.tocList}>
-          {reading.chapters.map((ch) => (
-            <li key={ch.no} className={styles.tocItem}>
+          {reading.chapters.map((ch, i) => (
+            <li key={ch.no} className={styles.tocItem} hidden={!tocOpen && i >= TOC_FIRST}>
               <span className={styles.tocNo}>{String(ch.no).padStart(2, "0")}</span>
               <div className={styles.tocBody}>
                 <div className={styles.tocTop}>
@@ -434,12 +451,16 @@ export function GuisinSajuTeaser({
             </li>
           ))}
         </ol>
+        {!tocOpen && reading.chapters.length > TOC_FIRST && (
+          <button type="button" className={styles.tocMore} onClick={() => setTocOpen(true)}>
+            나머지 {reading.chapters.length - TOC_FIRST}편 펼쳐 보기
+          </button>
+        )}
       </section>
 
       <section className={styles.sOffer} aria-label="귀신사주 풀이 구매">
-        <div className={styles.sOfferImgWrap} aria-hidden="true">
-          <Image src="/products/guisin-saju/halmae_scene_candle.webp" alt="" fill sizes="(max-width: 560px) 100vw, 560px" className={styles.sOfferImg} />
-          <span className={styles.sOfferShade} />
+        <div className={styles.sceneImg} aria-hidden="true">
+          <Image src="/products/guisin-saju/scene_two_shadows.webp" alt="" fill sizes="(max-width: 560px) 100vw, 560px" />
         </div>
         <div className={styles.sOfferBody}>
           <p className={styles.sOfferLead} data-guisin-offer-lead><Lines text={GUISIN_FREE_TALK.offer} /></p>

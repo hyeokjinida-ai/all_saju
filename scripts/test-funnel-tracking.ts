@@ -5,7 +5,7 @@
 //  3) 새 사건에 싣는 값 이름은 정해 둔 것뿐 — 이름·생년월일·시각·성별·이메일 값은 실을 수 없다.
 //  4) 무료 결과 지점 표(GRADE_WEBTOON_POINTS)가 실제 웹툰 DOM 순서와 같다(만화 손님·아닌 손님·시 모름 원국).
 //  5) /api/track 이 qa 쿠키(mr_qa=1)를 보면 qa=true 로 적는다(코드 확인).
-//  6) W55 귀신사주 무료 결과(원조 순서)도 지점 표(GUISIN_POINTS) 열 곳이 다 있고 DOM 순서와 같다(귀신 열두 종).
+//  6) W55 귀신사주 무료 결과(원조 순서)도 지점 표(GUISIN_POINTS) 열한 곳이 다 있고 DOM 순서와 같다(귀신 열두 종).
 // 사용: ./node_modules/.bin/tsx scripts/test-funnel-tracking.ts
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";

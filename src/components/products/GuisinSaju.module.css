@@ -491,6 +491,8 @@
 .tocBadge { margin-top: 6px; font-size: 15px; color: #CFC4AE; }
 .tocList { margin-top: 18px; border-top: 1px solid var(--ledger-line); }
 .tocItem { display: flex; align-items: flex-start; gap: 12px; padding: 15px 0; border-bottom: 1px solid var(--ledger-line); }
+.tocItem[hidden] { display: none; }
+.tocMore { width: 100%; min-height: 52px; border: 0; border-bottom: 1px solid var(--ledger-line); background: none; color: #CFC4AE; font-size: 16px; cursor: pointer; }
 .tocNo { flex-shrink: 0; width: 26px; padding-top: 1px; font-family: var(--brush); font-size: 18px; font-weight: 700; color: var(--ju-bright); }
 .tocBody { flex: 1; min-width: 0; }
 .tocTop { display: flex; align-items: baseline; gap: 10px; }
@@ -501,11 +503,16 @@
 
 /* ⑥ 할매 한마디 + 값 + 결제 단추 — 값은 여기서 처음 보인다 */
 .sOffer { position: relative; background: var(--dusk); color: var(--hanji); }
-.sOfferImgWrap { position: relative; height: min(390px, 52svh); overflow: hidden; }
-.sOfferImg { object-fit: cover; object-position: 50% 30%; filter: brightness(.8); }
-.sOfferShade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(11, 9, 7, 0) 30%, var(--dusk) 96%); }
-.sOfferBody { position: relative; margin-top: -120px; padding: 0 24px 44px; }
-.sOfferLead { font-family: var(--brush); font-size: clamp(24px, 7.2vw, 30px); font-weight: 700; line-height: 1.45; text-shadow: 0 2px 14px rgba(0, 0, 0, .8); }
+/* 통그림(4:5) — 아래쪽은 그림이 이미 어둡고, 다음 칸 바탕색으로 잇는다. 글자는 그 어두운 자리에 올라탄다(폭 비율이라 폰 크기가 달라도 같은 자리). */
+.sceneImg { position: relative; aspect-ratio: 4 / 5; overflow: hidden; }
+.sceneImg img { object-fit: cover; }
+.sceneImg::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(11, 9, 7, 0) 50%, rgba(11, 9, 7, .5) 66%, var(--dusk) 98%); }
+.sOfferBody { position: relative; margin-top: -45%; padding: 0 24px 44px; }
+.nameHook { margin: 40px -24px -52px; }
+.nameBody { position: relative; margin-top: -45%; padding: 0 24px 40px; }
+.nameBtn { width: 100%; min-height: 60px; margin-top: 20px; border: 0; border-radius: 4px; background: #9C2519; color: #FFF4E2; font-family: var(--brush); font-size: 21px; font-weight: 700; cursor: pointer; }
+.nameBtn:focus-visible { outline: 2px solid var(--gold-bright); outline-offset: 4px; }
+.sOfferLead { font-family: var(--brush); font-size: clamp(22px, 6.7vw, 30px); font-weight: 700; line-height: 1.45; word-break: keep-all; text-shadow: 0 2px 14px rgba(0, 0, 0, .8); }
 .sOfferMeta { margin-top: 18px; font-size: 16px; line-height: 1.7; color: #CFC4AE; }
 .sOfferAnchor { margin-top: 20px; font-size: 15px; color: #9C907A; }
 .sOfferAnchor del { text-decoration-color: rgba(var(--seal-rgb), .9); }
