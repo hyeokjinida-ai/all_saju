@@ -34,7 +34,7 @@ export type GradeTodo = { do: string[]; dont: string };
  *  binder(10장, W49·W50): 네 앞을 막은 사람 — 자주 하는 말 셋·어디 사람·어떤 사람·비켜서게 하는 법(W50부터 10장 맨 앞)
  */
 export type GradeExtra =
-  | { kind: "yearPlan"; title: string; items: { year: number; age: number | null; verdict: string; tone: "up" | "flat" | "down"; tag: string; act: string }[] }
+  | { kind: "yearPlan"; title: string; items: { year: number; age: number | null; verdict: string; tone: "up" | "flat" | "down"; tag: string; act: string; best?: boolean }[] }
   | { kind: "stops"; title: string; items: string[] }
   | { kind: "steps"; title: string; goal: string; items: { when: string; what: string }[] }
   /** W49·W50 10장 「네 앞을 막은 사람」 — 칸 글은 전부 코드 표(grade-binder.ts) 그대로. AI는 장 글만 이 유형에 맞춰 쓴다.
@@ -73,10 +73,13 @@ export type GradeSecret = {
   pending?: boolean;
 };
 
-/** 「바쁘면 여기만」 — 줄마다 장 번호. label·no 는 코드 고정, text 만 AI. */
+/** 「바쁘면 여기만」 — 줄마다 장 번호. W59부터 글은 다 쓴 4·5·15장의 한 줄에서 코드가 가져온다(요약과 본문의 해가 어긋나지 않게). */
 export type GradeSkimLine = { no: number; label: string; text: string };
 
 export type GradeIntro = { bubbles: Bubble[]; howto: string[]; pending?: boolean };
+
+/** W59 맨 위 「왜 남들보다 뒤처지는 것 같지?」의 답 — 도사 말풍선 셋(찌르기 → 까닭 → 풀리는 때). 옛 저장본엔 없다(칸을 안 그린다). */
+export type GradeWhy = { hit: string; reason: string; turn: string };
 
 export type GradeLetter = { greeting: string; body: string; sign: string; pending?: boolean };
 
@@ -100,6 +103,10 @@ export type GradePaidResult = {
   summary: GradePaidSummary;
   skim: GradeSkimLine[];
   intro: GradeIntro;
+  /** W59 — 옛 저장본엔 없다 */
+  why?: GradeWhy;
+  /** W59 — 가장 큰돈이 들어오는 해 하나(코드가 고름: facts.ts wealth.best). 4장 큰 장면·잠긴 넷 ①·재물운 업셀이 같은 해를 쓴다. 옛 저장본엔 없다 */
+  money?: { year: number; age: number | null };
   /** W26 전 저장본의 AI 잠긴 풀이 4종. 새 결과는 [] — 화면은 promise.ts 로 15장 대목을 보여 준다. */
   secrets: GradeSecret[];
   parts: GradePart[];

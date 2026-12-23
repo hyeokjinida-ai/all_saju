@@ -74,22 +74,23 @@ const OH_MISSING: Record<string, string[]> = {
 /** 채우면 좋은 기운(용신) → 생활에서 하는 일 */
 const YONG_ACT: Record<string, string> = {
   목: "새 일 하나 배우기 · 아침에 걷기 · 초록 소품",
-  화: "나를 알리기 · 사람 앞에 서기 · 붉은 소품",
-  토: "가진 것 지키기 · 한 우물 오래 파기 · 노란 소품",
-  금: "정리하고 끊기 · 서류 챙기기 · 흰색 소품",
-  수: "쉬는 날 정해 두기 · 기록하기 · 검은 소품",
+  화: "낮에 햇볕 쬐며 걷기 · 먼저 인사하고 먼저 말 걸기 · 붉은 소품",
+  토: "같은 시간에 밥 먹고 자기 · 흙길 걷기 · 노란 소품",
+  금: "싫은 건 그 자리에서 싫다고 말하기 · 안 쓰는 물건 하나씩 버리기 · 흰 컵·흰 옷 같은 흰색 소품",
+  수: "일찍 눕기 · 물가 걷기 · 검은 소품",
 };
 const FAVOR_PLAIN: Record<string, string> = { 유리: "밀어도 되는 때", 보통: "다지고 쌓는 때", 조심: "속도를 늦추고 지키는 때", 무거움: "줄이고 버티는 때" };
 const TONE_PLAIN = { up: "밀어붙이는 해", flat: "다지는 해", down: "지키는 해 — 새 일을 벌이지 않는다" } as const;
 
-/** 만 나이대에 맞는 생활 낱말 — 이 사람 나이에 안 맞는 말(퇴직·노후를 서른에)은 주지 않는다. */
+/** 만 나이대에 맞는 생활 낱말 — 이 사람 나이에 안 맞는 말(퇴직·노후를 서른에)은 주지 않는다.
+ *  W59: 통장·카드값·계약서 도장을 기본으로 주니 장마다 서류 이야기가 됐다(전 A 238문장 중 77). 겪었을 자리·순간으로 바꾸고, 돈 낱말은 돈 장(4·5·6·9·15)에만 따로 준다. 직업도 모른다 — 팀장·회식을 기본으로 주지 않는다. */
 export function lifeWords(ageMan: number | null): string[] {
-  const base = ["월급", "통장", "카드값", "카톡", "계약서 도장", "부모님"];
-  if (ageMan == null) return [...base, "이직", "대출", "보증", "동업", "회식"];
-  if (ageMan < 30) return [...base, "첫 월급", "이직", "자취방 전세", "회식", "소개팅", "적금"];
-  if (ageMan < 45) return [...base, "이직", "퇴사", "전세", "대출", "보증", "동업", "부업", "회식", "소개팅(연애 중이 아닐 때)"];
-  if (ageMan < 60) return [...base, "퇴사", "대출", "보증", "동업", "가게 계약", "노후 통장", "모임 회비"];
-  return [...base, "연금", "노후 통장", "보증", "가게 계약", "모임 회비"];
+  const base = ["혼자 있는 밤", "집에 오는 길", "단체 카톡방", "모임 자리", "먼저 온 전화", "남의 부탁", "새해 다짐", "잠이 안 오는 새벽"];
+  if (ageMan == null) return base;
+  if (ageMan < 30) return [...base, "첫 일터", "친구 자취방", "동기들 소식", "소개팅", "퇴근길 버스"];
+  if (ageMan < 45) return [...base, "또래 친구의 좋은 소식", "주말 약속", "일요일 저녁", "옮길까 말까 하던 일터", "오래된 친구"];
+  if (ageMan < 60) return [...base, "동창 모임", "또래의 자랑", "장 보고 오는 길", "오래 해 온 일", "남 챙기느라 미룬 내 일", "부쩍 빨리 간 몇 해"];
+  return [...base, "동네 모임", "오래된 친구", "새벽에 깬 시간", "남 챙기느라 미룬 내 일"];
 }
 
 const endAge = (range: string) => Number((range.match(/~(\d+)/) ?? [])[1]) || null;
@@ -152,16 +153,19 @@ export function plainBlock(f: GradeFacts): string {
     L.push(`- 다음 시기(대운 ${next.range}) → 「${next.yearStart ? `${next.yearStart}년` : ""}${sa ? `(${sa}세)` : ""}부터는 ${FAVOR_PLAIN[next.favor] ?? "흐름이 바뀌는 때"}」`);
   }
   const top = new Set(f.wealth.topYears.map((t) => t.year));
+  const best = f.wealth.best?.year;
   const leak = new Set(f.wealth.leakYears.map((t) => t.year));
   for (const y of f.years) {
     const tag = top.has(y.year)
-      ? `돈이 크게 붙는 해${y.tone === "down" ? " · 다만 그해 전체 운은 낮으니 들어온 돈을 바로 지키는 해" : ""}`
+      ? y.year === best
+        ? `가장 큰돈이 들어오는 해${y.tone === "down" ? " · 들어온 돈을 바로 지키는 해" : ""}`
+        : `${y.year < (best ?? 0) ? "맛보기로 먼저 돈이 붙는 해" : "이어서 한 번 더 돈이 붙는 해"}${y.tone === "down" ? " · 들어온 돈을 바로 지키는 해" : ""}`
       : leak.has(y.year) ? "돈이 새기 쉬운 해 — 보증·빌려주기·큰 계약을 멈추는 해" : TONE_PLAIN[y.tone];
     L.push(`- ${y.year}년${y.age != null ? `(${y.age}세)` : ""} ${y.verdict} → 「${tag}」`);
   }
-  const side = f.workLean.side === "사업" ? "내 이름을 걸고 하는 일이 맞는 사람" : f.workLean.side === "조직" ? "회사·조직 안에서 커지는 사람" : "회사 안에서 내 몫이 분명한 자리가 맞는 사람";
+  const side = f.workLean.side === "사업" ? "내 이름을 걸고 하는 일이 맞는 사람" : f.workLean.side === "조직" ? "할 일이 분명하게 정해진 데서 크게 되는 사람" : "큰 곳에 들어가 있되 내 이름으로 남는 일이 하나는 있어야 하는 사람";
   L.push(`- 사업이냐 조직이냐 ${f.workLean.side} → 「${side}」`);
-  L.push(`- 바꿔 쓰기 예: 「재성 1개라」 → 「돈 들어오는 문이 하나뿐이라」 또는 「한 군데서 꾸준히 받는 돈이 맞아서」 · 「비겁 4개」 → 장마다 다르게 「부탁하는 사람이 자꾸 생겨요」 「같이 하자는 말을 자주 들어요」 「내 뜻대로 해야 속이 편해요」 · 「지금 대운이 유리」 → 「지금 시기」 칸의 말`);
-  L.push(`- 이 손님 나이에 맞는 생활 낱말: ${lifeWords(f.person.ageMan).join(" · ")}`);
+  L.push(`- 바꿔 쓰기 예(모양만): 「재성 1개라」 → 「돈 들어오는 문이 하나뿐이라」 또는 「한 군데서 꾸준히 받는 돈이 맞아서」 · 「비겁 4개」 → 장마다 다르게 「부탁하는 사람이 자꾸 생겨요」 「같이 하자는 말을 자주 들어요」 「내 뜻대로 해야 속이 편해요」 · 「지금 대운이 유리」 → 「지금 시기」 칸의 말`);
+  L.push(`- 이 손님 나이에 맞는 생활 낱말: ${lifeWords(f.person.ageMan).join(" · ")} (직업·가족은 모른다 — 회사에 다닌다, 결혼했다고 정해 놓고 쓰지 않는다)`);
   return L.join("\n");
 }

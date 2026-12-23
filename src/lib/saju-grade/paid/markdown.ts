@@ -59,7 +59,7 @@ function cardLines(card: GradeCard | null): string[] {
 function extraLines(c: GradeChapter): string[] {
   const L: string[] = [];
   const x = c.extra;
-  if (x?.kind === "yearPlan") { L.push(`> **${x.title}**`); x.items.forEach((i) => L.push(`> ${i.year}년${i.age != null ? `(${i.age}세)` : ""} · ${i.verdict} · ${i.tag} — ${i.act}`)); }
+  if (x?.kind === "yearPlan") { L.push(`> **${x.title}**`); x.items.forEach((i) => L.push(`> ${i.year}년${i.age != null ? `(${i.age}세)` : ""} · ${i.verdict} · ${i.best ? "가장 큰돈이 들어오는 해" : i.tag} — ${i.act}`)); }
   if (x?.kind === "stops") { L.push(`> **${x.title}**`); x.items.forEach((t) => L.push(`> ✋ ${t}`)); }
   if (x?.kind === "steps") { L.push(`> **${x.title}** ${x.goal}`); x.items.forEach((i, k) => L.push(`> ${k + 1}. ${i.when} — ${i.what}`)); }
   if (x?.kind === "binder") {
@@ -86,6 +86,12 @@ export function renderGradeResultMarkdown(r: GradePaidResult): string {
   L.push("");
   L.push(`${r.summary.typeName}${r.summary.totalPotential != null ? ` · 총 잠재력 ${r.summary.totalPotential}점` : ""}`);
   L.push("");
+  if (r.why) {
+    L.push("### 왜 남들보다 뒤처지는 것 같지?");
+    L.push(`- [칸1] 도사: ${r.why.hit}`, `- [칸2] 도사: ${r.why.reason}`, `- [칸3] 도사: ${r.why.turn}`);
+    L.push("");
+  }
+  if (r.money) { L.push(`**가장 큰돈이 들어오는 해** ${r.money.year}년${r.money.age != null ? `(${r.money.age}세)` : ""}`); L.push(""); }
   L.push("**바쁘면 여기만**");
   for (const s of r.skim) L.push(`- ${s.label} — ${s.text} (${s.no}장)`);
   L.push("");

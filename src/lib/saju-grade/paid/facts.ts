@@ -57,7 +57,9 @@ export type GradeFacts = {
     nextStart: number | null;
   };
   years: YearFact[]; // 앞으로 5년 세운(기준 해부터)
-  wealth: { score: number; topYears: { year: number; age: number | null; verdict: string }[]; leakYears: { year: number; age: number | null; verdict: string }[] };
+  wealth: { score: number; topYears: { year: number; age: number | null; verdict: string }[];
+    /** W59 — 오르는 해 가운데 그해 전체 점수가 가장 높은 하나(같으면 먼저 오는 해). 결과지에서 「큰돈」은 이 해만 가리킨다(A 실측: 요약 2027 · 4장 2029로 갈렸다). */
+    best: { year: number; age: number | null; verdict: string } | null; leakYears: { year: number; age: number | null; verdict: string }[] };
   months: MonthFact[]; // 앞으로 12달 월운
   inyeon: { topYears: { year: number; age: number | null }[]; topMonths: string[]; partnerKind: string; pattern: string; spouseSeat: string };
   workLean: { side: "조직" | "사업" | "조직 안의 내 판"; reason: string; org: number; biz: number };
@@ -193,6 +195,8 @@ export function buildGradeFacts(args: { analysis: SajuAnalysisResponse; grade: S
   const aheadTop = allTop.filter((t) => t.year >= focusYear);
   const topYears = aheadTop.length ? aheadTop : allTop;
   const topSet = new Set(topYears.map((t) => t.year));
+  const scoreOf = (y: number) => yearRows.find((r) => r.year === y)?.score ?? -999;
+  const best = [...topYears].sort((a, b) => scoreOf(b.year) - scoreOf(a.year) || a.year - b.year)[0] ?? null;
   // 같은 해가 「오르는 해」와 「새는 해」에 함께 서면 글이 모순된다(12/22 시험 생성 A에서 2030년 실측) — 오르는 해는 뺀다.
   const leakYears = [...years].filter((r) => r.score < 0 && !topSet.has(r.year)).sort((a, b) => a.score - b.score).slice(0, 2)
     .sort((a, b) => a.year - b.year).map((r) => ({ year: r.year, age: r.age, verdict: r.verdict }));
@@ -264,7 +268,7 @@ export function buildGradeFacts(args: { analysis: SajuAnalysisResponse; grade: S
     sinsal, yongsin,
     daeun: { rows, current: cur ? { range: cur.range, years: cur.years, favor: cur.favor, line: cur.line } : null, nextStart },
     years,
-    wealth: { score: computeWealthFacts(analysis).score, topYears, leakYears },
+    wealth: { score: computeWealthFacts(analysis).score, topYears, best, leakYears },
     months, inyeon, workLean,
     potential: grade.potential.map((p) => ({ label: p.label, score: p.score, percent: p.percent })),
     secrets: grade.secrets ?? [],
@@ -303,7 +307,11 @@ export function factsBlock(f: GradeFacts): string {
   const shown = f.daeun.rows.filter((r) => (r.when === "past" && (r.yearStart ?? 0) >= p.currentYear - 15) || r.when === "now" || futureRows.includes(r));
   if (shown.length) L.push(`- 대운 흐름: ${shown.map((r) => `${r.years}(${r.range}) ${r.favor}`).join(" / ")}`);
   if (f.years.length) L.push(`- 앞으로 5년 세운: ${f.years.map((y) => `${yearLabel(y)} ${y.verdict}${y.rel ? `·${y.rel}` : ""}`).join(" / ")}`);
-  if (f.wealth.topYears.length) L.push(`- 재물이 크게 오르는 해: ${f.wealth.topYears.map(yearLabel).join(", ")}`);
+  if (f.wealth.best) {
+    const rest = f.wealth.topYears.filter((t) => t.year !== f.wealth.best!.year);
+    L.push(`- 가장 큰돈이 들어오는 해(딱 하나 — 「큰돈」 「돈이 크게」는 결과지 어디서나 이 해에만 붙인다): ${yearLabel(f.wealth.best)}`);
+    if (rest.length) L.push(`- 그 밖에 돈이 붙는 해: ${rest.map((t) => `${yearLabel(t)}${t.year < f.wealth.best!.year ? "(맛보기로 먼저 붙는 해)" : "(이어서 한 번 더 붙는 해)"}`).join(", ")}`);
+  }
   if (f.wealth.leakYears.length) L.push(`- 돈이 새기 쉬운 해(조심할 해): ${f.wealth.leakYears.map(yearLabel).join(", ")}`);
   else L.push(`- 돈이 새기 쉬운 해: 앞으로 5년 안에 흉으로 판정된 해 없음 — 해를 지어내지 말고 습관으로 쓸 것`);
   L.push(`- 재물그릇 점수: ${f.wealth.score}점`);

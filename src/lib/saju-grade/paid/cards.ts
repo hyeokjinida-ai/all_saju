@@ -42,14 +42,19 @@ export function cardFor(kind: CardKind, f: GradeFacts): GradeCard | null {
       return {
         kind: "timeline", title: "대운 연표",
         items: pick.map((r) => ({ when: `${r.yearStart}`, label: `${r.range} · ${r.favor}`, state: r.when === "past" ? "past" : r.when === "now" ? "now" : "next" })),
-        tip: f.wealth.topYears.length ? `재물이 크게 오르는 해 · ${f.wealth.topYears.map((y) => `${y.year}년`).join(", ")}` : undefined,
+        tip: f.wealth.best ? `가장 큰돈이 들어오는 해 · ${f.wealth.best.year}년` : undefined,
       };
     }
     case "years":
       if (!f.years.length) return null;
       return {
         kind: "years", title: "앞으로 5년, 돈의 흐름",
-        items: f.years.map((y) => ({ year: y.year, age: y.age, verdict: y.verdict, tone: y.tone })),
+        // 4장이 「가장 큰돈이 들어오는 해」라 한 해에 여기서 「소흉」이 붙으면 앞뒤가 다르다(12/23 C 실측) — 돈 흐름 표라 돈 판정을 앞세운다
+        items: f.years.map((y) => {
+          const leak = f.wealth.leakYears.some((x) => x.year === y.year), top = f.wealth.topYears.some((x) => x.year === y.year);
+          const money = f.wealth.best?.year === y.year ? "가장 큰돈" : top && !leak ? "돈이 붙는 해" : "";
+          return { year: y.year, age: y.age, verdict: money || y.verdict, tone: money ? "up" as const : y.tone };
+        }),
         tip: f.wealth.leakYears.length ? `조심할 해 · ${f.wealth.leakYears.map((y) => `${y.year}년`).join(", ")}` : "흉으로 판정된 해 없음 · 새는 습관만 막으면 돼",
       };
     case "months12": {
@@ -133,7 +138,7 @@ export function cardFor(kind: CardKind, f: GradeFacts): GradeCard | null {
           [label2, second ? `${name(second)} · ${second.favor}` : "다음 흐름", second ? FAVOR_TODO[second.favor] ?? "흐름을 타는 때" : "흐름을 타는 때"],
           [label3, third ? `${name(third)} · ${third.favor}` : "그다음 흐름", third ? FAVOR_TODO[third.favor] ?? "흐름이 바뀌는 때" : "흐름이 바뀌는 때"],
         ],
-        tip: f.wealth.topYears.length ? `재물이 크게 오르는 해 · ${f.wealth.topYears.map((t) => `${t.year}년`).join(", ")}` : undefined,
+        tip: f.wealth.best ? `가장 큰돈이 들어오는 해 · ${f.wealth.best.year}년` : undefined,
       };
     }
   }
@@ -154,10 +159,12 @@ export function calendarCard(f: GradeFacts): GradeCard | null {
 }
 
 export function ohaengCard(f: GradeFacts, title: string): GradeCard {
+  const own = f.ohaeng.find((o) => o.ko === f.yongsin?.ko)?.count;
   return {
     kind: "ohaeng5", title, sub: charsSub(f),
     items: f.ohaeng.map((o) => [ELEMENT_META[o.key].hanja, o.ko, o.count, ELEMENT_INK[o.ko] ?? "#8A7E69"] as [string, string, number, string]),
-    tip: f.yongsin ? `용신 ${f.yongsin.ko}(${f.yongsin.hanja}) · 색 ${f.yongsin.color} · 방향 ${f.yongsin.dir}` : undefined,
+    // 개수가 있는데 「부족하다」고 하면 표와 글이 어긋나 보인다(12/23 B 실측: 금 2개) — 까닭을 표 밑에 적는다
+    tip: f.yongsin ? `용신 ${f.yongsin.ko}(${f.yongsin.hanja}) · 색 ${f.yongsin.color} · 방향 ${f.yongsin.dir}${(own ?? 0) > 0 ? ` · ${own}개 있어도 네 사주엔 더 필요한 기운이야` : ""}` : undefined,
   };
 }
 

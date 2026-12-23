@@ -8,13 +8,16 @@
 //   ④ ○ 기운을 어떻게 채우는지       → 13장 한 줄 결론·직언·「그래서 이렇게」 + 채워야 할 기운 카드(색·방향)
 import { KNOT_FILLER_CHAPTERS, KNOT_NO } from "@/lib/saju/grade-knots";
 import { gradeFocusYear, gradeLockedHeads } from "@/lib/saju/grade-paywall";
-import { gradeLockLines, type GradeLockLine } from "@/lib/saju/grade-lock-lines";
+import { gradeLockFillWord } from "@/lib/saju/grade-lock-lines";
+import { gradeBigYear } from "./money-year";
 import type { GradeFreeSide } from "./free-side";
 import type { GradeCard, GradeChapter, GradeExtra, GradePaidResult, GradeTodo } from "./types";
 
 export type GradeBinderExtra = Extract<GradeExtra, { kind: "binder" }>;
 export type GradePromiseKey = "money" | "person" | "knot" | "fill";
 export type GradePromiseLine = { no: number; label: string; text: string; strong?: boolean };
+/** pre = 무료에서 읽히던 앞말 · big = 가렸던 답 · post = 뒷말 · sub = 덧붙이는 한 줄 */
+export type GradePromiseOpen = { pre: string; big: string; post?: string; sub?: string };
 export type GradePromiseKnot = { no: string; title: string; line: string; ch?: number };
 export type GradePromise = {
   key: GradePromiseKey;
@@ -29,8 +32,9 @@ export type GradePromise = {
   extra?: GradeExtra;
   /** W49·W50 ② 맨 위에 크게 — 10장 「네 앞을 막은 사람」. 옛 저장본엔 없다(그때는 예전 화면 그대로). */
   binder?: GradeBinderExtra;
-  /** W49·W50 머리 줄 자리에 무료·/pay 와 같은 「아직 안 푼 네 가지」(앞은 읽히고 핵심만 가림). 10장에 binder 가 있는 새 결과만 — 옛 저장본은 head 그대로 */
-  lock?: GradeLockLine;
+  /** W59 머리 줄 — 무료·/pay 「아직 안 푼 네 가지」와 같은 문장인데 가렸던 자리에 진짜 답을 크게 연다(전 판은 돈 낸 뒤에도 ██ 이 그대로였다).
+   *  10장에 binder 가 있는 결과만 — 더 옛 저장본은 head 그대로. */
+  open?: GradePromiseOpen;
   cards: GradeCard[];
   /** 「→ N장」 바로가기 */
   chapters: number[];
@@ -117,11 +121,20 @@ export function buildGradePromises(result: GradePaidResult, free: GradeFreeSide 
     chapters: [13], pending: !c13,
   };
 
-  // W49·W50 — 새 결과(10장에 「네 앞을 막은 사람」)는 머리 줄을 무료·/pay 와 같은 「아직 안 푼 네 가지」로. 셋째 줄 해는 15장 「○년에 할 한 가지」의 해.
+  // W49·W50·W59 — 새 결과(10장에 「네 앞을 막은 사람」)는 머리 줄이 무료·/pay 의 「아직 안 푼 네 가지」 문장이고, 가렸던 자리를 연다. 셋째 줄 해는 15장 「○년에 할 한 가지」의 해.
   if (c10?.extra?.kind === "binder") {
     const y15 = c15?.extra?.kind === "steps" ? Number(/(20\d\d)년/.exec(c15.extra.title)?.[1]) : NaN;
-    const lines = gradeLockLines({ focusYear: Number.isFinite(y15) ? y15 : gradeFocusYear(), fillTarget });
-    [money, person, knot, fill].forEach((p, i) => { p.lock = lines[i]; });
+    const bigYear = gradeBigYear(result);
+    const before = c4?.todo?.do[0];
+    if (c4) money.open = bigYear
+      ? { pre: "네 큰돈은", big: `${bigYear}년`, ...(before ? { post: "그 전까진 이것부터 해 둬.", sub: before } : {}) }
+      : { pre: "네 돈은 이렇게 들어와.", big: c4.one_line };
+    person.open = { pre: "네 앞 막은 사람은", big: c10.extra.where, post: "사람이야." };
+    const goal = c15?.extra?.kind === "steps" ? c15.extra.goal : "";
+    if (goal) knot.open = { pre: `매듭은 ${Number.isFinite(y15) ? y15 : gradeFocusYear()}년에 풀려.`, big: goal, post: "이것만 끝내면 돼." };
+    const habit = c13?.todo?.do[0] || c13?.one_line;
+    const word = gradeLockFillWord(fillTarget);
+    if (habit) fill.open = { pre: word ? `부족한 건 ${word}.` : "부족한 기운도", big: habit, post: "매일 이거 하나면 채워져." };
   }
   return [money, person, knot, fill];
 }
