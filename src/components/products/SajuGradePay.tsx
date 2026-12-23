@@ -373,9 +373,9 @@ export function SajuGradePay() {
       {!direct && sample && <GradePaySample variant={sample} dosa={dosaFor(saved?.gender)} binderFront={saved?.grade?.binderFront} />}
       {/* Screen 1 — 항목별 구성표 */}
       <section className={styles.card} aria-labelledby="pay-s1">
-        {/* W35(12/22 형님 「천기문 따라서」) — 무료 잠금 칸 「그래서 언제 풀리는지, 여기부터 잠겨 있어」와 같은 말이 큰 줄(유료 4·15장),
+        {/* 12/24 형님 「ㄱㄱ」 — 큰 줄을 손님 마음 말로(「누구는 집 샀다는데 넌 작년이랑 똑같고」 형님 문장). 언제 풀리는지는 바로 밑 빨간 두 줄이 받는다. 전: W35(12/22 형님 「천기문 따라서」) — 무료 잠금 칸 「그래서 언제 풀리는지, 여기부터 잠겨 있어」와 같은 말이 큰 줄(유료 4·15장),
             돈·이직 질문은 그 밑 작은 줄(유료 4장 · 6장 제목 그대로 — grade-paywall.ts gradePart2Asks). 「2부」 같은 우리 말은 큰 줄에 안 쓴다. */}
-        <h1 id="pay-s1" className={`font-myeongjo ${styles.heroTitle}`} data-pay-title>그래서 언제 풀리는지,<br />해마다 짚어 드려요</h1>
+        <h1 id="pay-s1" className={`font-myeongjo ${styles.heroTitle}`} data-pay-title>누구는 집 샀다는데<br />넌 작년이랑 똑같지?</h1>
         <p className={`font-myeongjo ${styles.heroAsk}`} data-pay-ask>{part2Asks[0]}</p>
         <p className={`font-myeongjo ${styles.heroAsk} ${styles.heroAskNext}`} data-pay-ask>{part2Asks[2]}</p>
         <p className={styles.heroSub}>{direct ? "내 사주 그대로 답해 드려요. 아래는 무료 풀이에서 보이는 것과 전체 풀이에서 보실 것이에요." : `${displayName ? `${displayName}님` : "내"} 사주 그대로 답해 드려요. 아래는 지금까지 보신 것과 이어서 열릴 것이에요.`}</p>
