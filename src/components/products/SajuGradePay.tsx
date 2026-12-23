@@ -572,13 +572,13 @@ export function SajuGradePay() {
   );
 }
 
-/** 결제 화면 첫 칸(12/23 형님 「불안과 궁금증을 증폭」 → 「너 이렇지?」 → 「돈 쓸 데가 생기지?」) — 새는 쌀독으로 자기 얘기임을 짚고, 바로 밑에 가린 해 둘을 둔다.
+/** 결제 화면 첫 칸(12/23 형님 「불안과 궁금증을 증폭」 → 「너 이렇지?」 → 「돈 쓸 데가 생기지?」) — 두 손으로 붙잡아도 밑으로 돈이 새는 항아리로 자기 얘기임을 짚고, 바로 밑에 가린 해 둘을 둔다.
  *  답은 둘 다 유료에 있다: 돈이 새는 해(5장) · 크게 오르는 해(4장). 답은 화면에 싣지 않는다(가림은 고정 폭). */
 function PayHook() {
   return (
     <section className={styles.hook} aria-label="아직 못 들은 것" data-pay-hook>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img className={styles.hookArt} src="/products/saju-grade/webtoon/w51/R2_pay.webp" alt="" width={780} height={975} />
+      <img className={styles.hookArt} src="/products/saju-grade/webtoon/w51/E3_pay.webp" alt="" width={780} height={975} />
       <div className={styles.hookText}>
         <p className={`font-myeongjo ${styles.hookLead}`}>이제 좀 모이나 싶으면</p>
         <p className={`font-myeongjo ${styles.hookBig}`}>꼭 돈 쓸 데가 생기지?</p>
