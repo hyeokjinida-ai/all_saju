@@ -1,3 +1,4 @@
+import { realEmail } from "@/lib/no-email";
 import { GuisinResult } from "@/components/saju/GuisinResult";
 import { GuisinResultHp } from "@/components/saju/GuisinResultHp";
 import { guisinLook } from "@/lib/saju/guisin-paid";
@@ -93,7 +94,7 @@ export default async function ResultPage({
         <WealthUpsellCard
           input={{ name: gradeInput.name, birthDate: gradeInput.birth_date, birthTime: gradeInput.birth_time,
             timeUnknown: gradeInput.time_unknown, gender: gradeInput.gender as "male" | "female", calendar: gradeInput.calendar as "solar" | "lunar" }}
-          email={(order as { guest_email?: string | null }).guest_email ?? memberEmail}
+          email={realEmail((order as { guest_email?: string | null }).guest_email) ?? memberEmail}
           member={!!ownerId}
           // W29 첫 줄 = 끝 카드는 4장 「돈이 크게 붙는 해」, 5장 뒤 가운데 카드는 5장 「새는 해」 · 미리보기 = 저장된 원국으로 만든 재물운 1부 한 줄(결제 뒤 같은 글). 5장 뒤 가운데 카드도 이 값을 그대로 쓴다.
           hook={{ year: gradeMoneyYear(grade), typeName: grade.summary.typeName, leakYears: gradeLeakYears(grade) }}
@@ -403,7 +404,7 @@ export default async function ResultPage({
             products={crossSellProducts}
             input={crossSellInput}
             signal={crossSellSignal}
-            email={(order as { guest_email?: string | null } | null)?.guest_email ?? null}
+            email={realEmail((order as { guest_email?: string | null } | null)?.guest_email)}
             tone={isSangun || isGuisin ? "sangun" : "saju"}
           />
         )}

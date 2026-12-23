@@ -6,6 +6,7 @@
 // 발신 도메인 미인증 시 Resend 테스트 발신자(onboarding@resend.dev)로 폴백 — 본인에게만 전송됨.
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { realEmail } from "@/lib/no-email";
 
 export function isEmailConfigured() {
   return !!process.env.RESEND_API_KEY;
@@ -37,7 +38,7 @@ export async function resultMailTarget(
   order: { user_id?: string | null; guest_email?: string | null },
 ): Promise<{ to: string; member: boolean } | null> {
   const member = !!order.user_id;
-  const typed = order.guest_email?.trim();
+  const typed = realEmail(order.guest_email);
   if (typed) return { to: typed, member };
   if (!order.user_id) return null;
   try {

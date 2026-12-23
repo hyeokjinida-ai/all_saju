@@ -1,3 +1,4 @@
+import { realEmail } from "@/lib/no-email";
 import Link from "next/link";
 import { requireAdminPassword } from "@/lib/admin-auth";
 import { createServiceClient } from "@/lib/supabase/server";
@@ -288,7 +289,7 @@ export default async function AdminPnlPage({ searchParams }: { searchParams: Sea
                     {String(o.paid_at ?? o.created_at).slice(0, 16).replace("T", " ")}
                   </span>{" "}
                   · {won(o.amount)}{" "}
-                  <span className="text-mute">{(o.guest_email ?? "").split("@")[0] || "회원"}</span>
+                  <span className="text-mute">{o.guest_email ? realEmail(o.guest_email)?.split("@")[0] ?? "이메일 없음" : "회원"}</span>
                 </span>
                 <form action={toggleExcludeFromPnl}>
                   <input type="hidden" name="id" value={o.id} />

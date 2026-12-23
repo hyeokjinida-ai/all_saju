@@ -558,7 +558,7 @@ export function SajuWizard({
   const [guisinPayMethod, setGuisinPayMethod] = useState<PayMethodId | null>(null);
   // 만든 주문을 기억해 둔다 — 결제창을 닫고 다시 누르면 같은 주문으로 다시 연다. 예전 결제 페이지에서 다시 누를 때처럼
   // 주문 만들기·begin_checkout(메타 InitiateCheckout)이 한 번 더 나가지 않는다. 이메일을 고치면 새로 만든다.
-  const guisinOrderRef = useRef<{ orderId: string; amount: number; email: string } | null>(null);
+  const guisinOrderRef = useRef<{ orderId: string; amount: number; input: string } | null>(null);
   const gradeUpsellVariant = useGradeUpsell(productSlug === "saju-grade"
     && price === GRADE_UPSELL_CATALOG.saju.price && compareAtPrice === GRADE_UPSELL_CATALOG.saju.compareAtPrice);
   const gradeUpsellActive = productSlug === "saju-grade" && gradeUpsellVariant === "variant";
@@ -1242,17 +1242,6 @@ export function SajuWizard({
   // 승인은 예전처럼 /checkout/success, 실패·모바일 취소는 /checkout/fail(다시 결제 → 결제 페이지)로 돌아온다.
   async function payGuisinSheet(methodId: PayMethodId) {
     if (orderCreationLockRef.current) return;
-    const mail = guestEmail.trim();
-    if (!guestEmailValid) {
-      // 예전 결제 단추와 같은 기록(pay_blocked_tap) + 결제 단계 기록. 칸으로 데려가고 무엇을 적을지 칸 바로 밑에 보인다.
-      track("pay_blocked_tap", { slug: productSlug });
-      const blockedWhy = mail ? "invalid" : "empty"; // 값은 싣지 않는다 — 비었는지·덜 적혔는지만
-      funnelPay("blocked", { field: "email", code: blockedWhy, method: methodId }, "guisin-saju");
-      setPayHint(true);
-      guestEmailRef.current?.focus({ preventScroll: true });
-      guestEmailRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
-      return;
-    }
     if (!form.birthDate) {
       toast.error("생년월일을 입력해 주세요");
       setStep(1);
@@ -1264,8 +1253,10 @@ export function SajuWizard({
     let stage: "order" | "sdk" | "request" = "order";
     let orderId: string | undefined;
     try {
+      // 창을 닫고 다른 수단을 누르면 같은 주문을 다시 쓴다. 생일을 고쳤으면 새로 만든다. 이메일은 결제 뒤에 받는다(12/23).
       let order = guisinOrderRef.current;
-      if (!order || order.email !== mail) {
+      const input = JSON.stringify(payload());
+      if (!order || order.input !== input) {
         const json = await fetchOrderWithDiagnostics({
           slug: selected.slug,
           displayedAmount: chargeFor(effectivePrice, false),
@@ -1278,7 +1269,6 @@ export function SajuWizard({
               productId: selected.productId,
               displayedAmount: chargeFor(effectivePrice, false),
               ...payload(),
-              email: mail,
             }),
           }),
         });
@@ -1289,7 +1279,7 @@ export function SajuWizard({
         }
         try { track("begin_checkout", { slug: selected.slug, value: json.amount, currency: "KRW", orderId: json.orderId }); } catch {}
         funnelPay("order", { method: methodId }, "guisin-saju");
-        order = { orderId: json.orderId, amount: json.amount, email: mail };
+        order = { orderId: json.orderId, amount: json.amount, input };
         guisinOrderRef.current = order;
       }
       orderId = order.orderId;
@@ -1310,7 +1300,6 @@ export function SajuWizard({
         orderName: productName,
         successUrl: `${origin}/checkout/success`,
         failUrl: checkoutFailUrl(origin, orderId, "direct"),
-        customerEmail: mail,
         card: easyPayCard(methodId),
       });
       // 모바일은 여기서 그 회사 결제창으로 넘어간다. PC 는 창이 닫히면 성공 주소로 넘어간다.
@@ -1446,31 +1435,14 @@ export function SajuWizard({
         totalDiscount={checkoutSummary(selected.price, selected.compareAtPrice, isLoggedIn).totalDiscount}
         busy={submitting}>
         {guisinSheetPay ? (
-          // W56 — 귀신사주만: 할매 한마디 · 값 · 이메일 · 카카오페이 크게 → 네이버페이·토스페이·카드(누르면 그 창이 바로)
+          // W56 — 귀신사주만: 할매 한마디 · 값 · 카카오페이 크게 → 네이버페이·토스페이·카드(누르면 그 창이 바로)
           <PriceExposure slug={selected.slug} basePrice={effectivePrice}
             displayedAmount={chargeFor(effectivePrice, false)} isMember={false} stage="sheet">
             <GuisinPaySheetPanel
               price={chargeFor(effectivePrice, false)}
               compareAtPrice={selected.compareAtPrice ?? 500000}
-              email={guestEmail}
-              emailRef={guestEmailRef}
-              hint={payHint ? (guestEmail.trim() ? "invalid" : "empty") : null}
               paying={submitting}
               method={guisinPayMethod}
-              onEmailChange={(value) => {
-                setGuestEmail(value);
-                if (payHint) setPayHint(false);
-              }}
-              onEmailFocus={() => {
-                track("pay_email_focus", { slug: productSlug });
-                funnelPay("email_focus", {}, "guisin-saju");
-              }}
-              onEmailBlur={() => {
-                if (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(guestEmail.trim())) {
-                  track("pay_email_valid", { slug: productSlug });
-                  funnelPay("email_ok", {}, "guisin-saju");
-                }
-              }}
               onPay={(methodId) => void payGuisinSheet(methodId)}
             />
           </PriceExposure>

@@ -1,8 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { type ReactNode, type RefObject, useCallback, useEffect, useRef, useState } from "react";
-import { flushSync } from "react-dom";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import type { TossPaymentsWidgets } from "@tosspayments/tosspayments-sdk";
 import type { GradeResultInput } from "@/lib/saju-grade/schema";
 import type { SajuGrade } from "@/lib/saju/grade";
@@ -16,15 +15,16 @@ import { track } from "@/lib/analytics";
 import { funnelOnce, funnelPay } from "@/lib/funnel-track";
 import { gradeSharedFlowEnabled } from "@/lib/saju-grade/shared-flow";
 import { LAST_ORDER_SLUG_KEY } from "@/components/checkout/TossWidget";
+import { PaidReturnBar } from "@/components/checkout/PaidReturnBar";
 import { EasyPayLine } from "@/components/checkout/EasyPayLine";
-import { EasyPayButtons, EasyPayContinue, easyPayCard, type PayMethodId } from "@/components/checkout/PayMethods";
+import { EasyPayButtons, easyPayCard, type PayMethodId } from "@/components/checkout/PayMethods";
 import { PAY_LEAVE_ART, PayExitPill, PayExitSheet, PayLeaveSheet, SajuGradeRevisitGift, usePayExitCoupon } from "./SajuGradeHiddenCoupons";
 import styles from "./SajuGradePay.module.css";
 
 // 「사주 등급」 v11.2 /pay 결제 페이지 — 피그마 10_사주등급_v11_상페_디자인 › v11.2_결제페이지_pay_390(146:2) 정본.
 // 4개 블록(항목별 구성표 · 100% 환불 보장 · 후기/분석 정보/결과 받을 휴대번호 · 결제수단) + 각 블록 하단 금빛 결제 바.
 // 결제 버튼은 /api/saju-grade action=order → 토스페이먼츠 결제창(widget/direct) → /products/saju-grade/unlock?tossReturn=1 승인 확인으로 이어진다.
-// 스위치(NEXT_PUBLIC_SAJU_GRADE_15JANG=1)가 켜지면: 휴대번호 칸 → 이메일 칸, 결제 버튼 → /api/saju-grade/order(공용 주문)
+// 스위치(NEXT_PUBLIC_SAJU_GRADE_15JANG=1)가 켜지면: 휴대번호 칸 없음(이메일은 결제 뒤 대기 화면에서 받는다 — 12/23), 결제 버튼 → /api/saju-grade/order(공용 주문)
 //   → 토스 결제창 → /checkout/success(공용 승인·구매 신호) → /results/<id>(15장 결과지). 꺼져 있으면 위 흐름 그대로.
 // 스위치 켜짐 + ?direct=1(랜딩 하단 「바로 결제하기」): 무료 결과 없이 들어온 손님 — 「분석 정보」 칸이 생년월일 입력 칸이 되고,
 //   그 여섯 칸으로 같은 공용 주문을 만든다. 승인은 주문번호로 하니(브라우저 저장소 없이) 카드사·간편결제 앱을 거쳐
@@ -41,7 +41,6 @@ type Snapshot = {
 };
 
 const won = (amount: number) => `${amount.toLocaleString("ko-KR")}원`;
-const isEmail = (value: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
 const isUuid = (value: string) => /^[0-9a-f-]{36}$/i.test(value);
 
 function readSaved(id: string): SavedResult | null {
@@ -103,7 +102,7 @@ const PAY_METHODS = [
   { id: "card", label: "카드 결제" },
 ] as const;
 
-export function SajuGradePay({ emailReady = false }: { emailReady?: boolean } = {}) {
+export function SajuGradePay() {
   const [ready, setReady] = useState(false);
   const [id, setId] = useState("");
   const [saved, setSaved] = useState<SavedResult | null>(null);
@@ -115,8 +114,6 @@ export function SajuGradePay({ emailReady = false }: { emailReady?: boolean } = 
   const payLock = useRef(false);
   const [phone, setPhone] = useState("");
   const shared = gradeSharedFlowEnabled();
-  const [email, setEmail] = useState("");
-  const emailRef = useRef<HTMLInputElement | null>(null);
   const [method, setMethod] = useState<(typeof PAY_METHODS)[number]["id"]>("naverpay");
   const [reviewAt, setReviewAt] = useState(0);
   const [widgetReady, setWidgetReady] = useState(false);
@@ -125,21 +122,10 @@ export function SajuGradePay({ emailReady = false }: { emailReady?: boolean } = 
   const [direct, setDirect] = useState(false);
   const [birthRaw, setBirthRaw] = useState("");
   const birthRef = useRef<HTMLInputElement | null>(null);
-  // 천기문 v9 결제 단계처럼: 받을 곳·생일이 비었는데 결제를 누르면 그 칸으로 내려가 칸 아래에 빨간 글로 알린다.
-  const [fieldErr, setFieldErr] = useState<{ email?: string; birth?: string }>({});
-  // W59 — 이메일 없이 큰 결제 버튼을 누르면 화면을 옮기지 않고 결제 바 안에서 바로 이메일을 받는다(누른 수단을 기억해 그 창으로 잇는다).
-  // 12/23 광고 손님이 결제수단을 누르고도 주문이 안 만들어진 채 나갔다 — 예전엔 맨 아래 칸으로 내려가기만 하고 다시 눌러야 했다.
-  const [ask, setAsk] = useState<PayMethodId | null>(null);
-  const [askHint, setAskHint] = useState<"empty" | "invalid" | null>(null);
-  const askRef = useRef<HTMLInputElement | null>(null);
+  // 천기문 v9 결제 단계처럼: 생일이 비었는데 결제를 누르면 그 칸으로 내려가 칸 아래에 빨간 글로 알린다.
+  const [fieldErr, setFieldErr] = useState<{ birth?: string }>({});
   // 값에 들어간 쿠폰 종류 — 결제 바 할인 줄 글(천기문: 결제 쿠폰은 「…쿠폰 적용」 줄, 재방문 선물은 맨 위 띠만).
   const [couponKind, setCouponKind] = useState<GradeCouponKind | null>(null);
-  // W53 — 결제 화면 안 단계(도착 · 이메일 칸 누름 · 제대로 적음 · 막힘 · 주문 · 결제창 복귀 코드). 자체 DB 전용, 이메일 값은 안 보낸다.
-  const paySeen = useRef(new Set<string>());
-  const emailOk = (value: string) => {
-    if (isEmail(value)) funnelOnce(paySeen.current, "email_ok", () => funnelPay("email_ok"));
-  };
-
   const refresh = useCallback(async (resultId: string, input?: GradeResultInput) => {
     const coupon = readGradeCoupon();
     const token = coupon?.token;
@@ -182,10 +168,6 @@ export function SajuGradePay({ emailReady = false }: { emailReady?: boolean } = 
       setId(sessionId);
       funnelPay("arrive", { direct: 1 });
       setSaved({ birthDate: "", birthTime: "", timeUnknown: false, calendar: "solar" });
-      try {
-        const cachedEmail = localStorage.getItem("saju-grade-pay-email");
-        if (cachedEmail) setEmail(cachedEmail);
-      } catch { /* noop */ }
       void refresh(sessionId)
         .catch(err => setError(err instanceof Error ? err.message : "결제 정보를 불러오지 못했어요."))
         .finally(() => setReady(true));
@@ -203,8 +185,6 @@ export function SajuGradePay({ emailReady = false }: { emailReady?: boolean } = 
     try {
       const cachedPhone = localStorage.getItem("saju-grade-pay-phone");
       if (cachedPhone) setPhone(cachedPhone);
-      const cachedEmail = localStorage.getItem("saju-grade-pay-email");
-      if (cachedEmail) setEmail(cachedEmail);
     } catch { /* noop */ }
     void refresh(resultId, savedInput(resultId, record))
       .then(data => {
@@ -239,16 +219,6 @@ export function SajuGradePay({ emailReady = false }: { emailReady?: boolean } = 
     })().catch(() => { if (!cancelled) setError("결제수단을 띄우지 못했어요. 화면을 새로 열어 주세요."); });
     return () => { cancelled = true; widgets.current = null; setWidgetReady(false); for (const view of rendered) void view.destroy().catch(() => {}); };
   }, [id, snapshot]);
-
-  /** 이메일 칸 두 곳(본문 칸 · 결제 바 안 칸)이 같은 값을 쓴다 */
-  function changeEmail(raw: string) {
-    if (fieldErr.email) setFieldErr({});
-    if (askHint) setAskHint(null);
-    markAction("phone");
-    const value = raw.slice(0, 200);
-    setEmail(value);
-    try { localStorage.setItem("saju-grade-pay-email", value); } catch { /* noop */ }
-  }
 
   const price = snapshot?.price ?? SAJU_GRADE_PRICE;
   // 정상가 = 34,900(다른 화면과 같은 34,900 → 24,900). grade-upsell 의 compareAtPrice(54,600)는 업셀 카드용이라 여기서 쓰지 않는다.
@@ -328,28 +298,10 @@ export function SajuGradePay({ emailReady = false }: { emailReady?: boolean } = 
     if (!input) {
       if (!direct) { funnelPay("order_fail", { code: "no_free_result", method: methodId }); throw new Error("먼저 사주 등급 무료 풀이를 본 뒤 결제해 주세요."); }
       funnelPay("blocked", { field: "birth", method: methodId });
-      setAsk(null);
       setFieldErr({ birth: "생년월일과 성별을 적어 주세요." });
       birthRef.current?.scrollIntoView({ block: "center", behavior: "smooth" });
       return;
     }
-    const mail = email.trim();
-    if (!isEmail(mail)) {
-      const why = mail ? "invalid" : "empty"; // 값은 싣지 않는다 — 비었는지·덜 적혔는지만
-      funnelPay("blocked", { field: "email", code: why, method: methodId });
-      if (methodId) {
-        // 처음 빈칸으로 눌렀을 땐 빨간 글 없이 칸만 연다. 이어서 또 비었거나 덜 적혔으면 그때 알린다.
-        // flushSync — 누른 그 순간에 칸이 생겨 커서까지 들어가야 아이폰에서도 키보드가 올라온다.
-        flushSync(() => { setAsk(methodId); setAskHint(mail || ask ? why : null); });
-        askRef.current?.focus({ preventScroll: true });
-        return;
-      }
-      setFieldErr({ email: "결과 링크를 받을 이메일을 적어 주세요." });
-      emailRef.current?.scrollIntoView({ block: "center", behavior: "smooth" });
-      return;
-    }
-    emailOk(mail);
-    setAsk(null); setAskHint(null);
     if (!snapshot?.liveReady || snapshot.mode === "manual") {
       funnelPay("order_fail", { code: "not_ready", method: methodId });
       throw new Error("카드결제 준비 중이에요. 잠시 후 다시 시도해 주세요.");
@@ -358,7 +310,7 @@ export function SajuGradePay({ emailReady = false }: { emailReady?: boolean } = 
     try {
       response = await fetch("/api/saju-grade/order", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ input, email: mail, couponToken: readGradeCoupon()?.token }),
+        body: JSON.stringify({ input, couponToken: readGradeCoupon()?.token }),
       });
     } catch {
       funnelPay("order_fail", { code: "network", method: methodId });
@@ -375,7 +327,7 @@ export function SajuGradePay({ emailReady = false }: { emailReady?: boolean } = 
       sessionStorage.setItem(LAST_ORDER_SLUG_KEY, "saju-grade");
     } catch { /* noop */ }
     const urls = {
-      orderId: data.orderId as string, orderName: "명운록 사주 등급 전체 풀이", customerEmail: mail,
+      orderId: data.orderId as string, orderName: "명운록 사주 등급 전체 풀이",
       successUrl: `${window.location.origin}/checkout/success`,
       failUrl: `${window.location.origin}/checkout/fail`,
     };
@@ -405,6 +357,7 @@ export function SajuGradePay({ emailReady = false }: { emailReady?: boolean } = 
     <div className={styles.page} data-grade-pay="v11.2">
       {/* 숨은 쿠폰 ② — 다시 온 손님 선물이 살아 있으면 맨 위 붉은 띠(천기문 결제 단계 그대로). */}
       <SajuGradeRevisitGift surface="pay" />
+      <PaidReturnBar slug="saju-grade" />
       {/* Screen 1 — 항목별 구성표 */}
       <section className={styles.card} aria-labelledby="pay-s1">
         {/* W35(12/22 형님 「천기문 따라서」) — 무료 잠금 칸 「그래서 언제 풀리는지, 여기부터 잠겨 있어」와 같은 말이 큰 줄(유료 4·15장),
@@ -555,22 +508,8 @@ export function SajuGradePay({ emailReady = false }: { emailReady?: boolean } = 
       </section>
       )}
 
-      {shared ? (
-      <section className={styles.card} aria-labelledby="pay-email">
-        {/* 실제로 하는 일만 적는다: 결제 직후 화면에서 결과가 열리고 주소 복사 버튼이 있다(항상).
-            메일은 발송 설정이 있을 때만, 15장이 다 채워진 뒤 간다(회원도 여기 적은 주소로). */}
-        <h2 id="pay-email" className={`font-myeongjo ${styles.sectionTitleLeft}`}>{emailReady ? "결과를 받을 이메일" : "결제 확인용 이메일"}</h2>
-        <p className={styles.phoneLead}>
-          {emailReady
-            ? "결제 직후 결과가 바로 열리고, 같은 결과 링크를 이 이메일로도 보내드려요"
-            : "결제 직후 결과가 바로 열려요. 결과 주소 복사 버튼으로 언제든 다시 열 수 있어요"}
-        </p>
-        <input ref={emailRef} className={`${styles.phoneInput} ${fieldErr.email ? styles.inputErr : ""}`} type="email" inputMode="email" autoComplete="email" placeholder="you@example.com"
-          aria-label="결과를 받을 이메일" aria-invalid={!!fieldErr.email} aria-describedby={fieldErr.email ? "pay-email-err" : undefined} value={email}
-          onFocus={() => funnelOnce(paySeen.current, "email_focus", () => funnelPay("email_focus"))} onBlur={() => emailOk(email)} onChange={e => changeEmail(e.target.value)} />
-        {fieldErr.email && <p id="pay-email-err" className={styles.fieldErr} data-field-err>{fieldErr.email}</p>}
-      </section>
-      ) : (
+      {/* 12/23 형님 「이메일 결제 뒤로 옮겨」 — 광고 손님이 결제수단까지 누르고 이메일 칸에서 멈췄다. 공용 주문은 여기서 아무것도 안 묻는다. */}
+      {!shared && (
       <section className={styles.card} aria-labelledby="pay-phone">
         <h2 id="pay-phone" className={`font-myeongjo ${styles.sectionTitleLeft}`}>풀이 링크 받을 번호</h2>
         <p className={styles.phoneLead}>평생 언제든 다시 열어 볼 주소를 보내 드려요</p>
@@ -613,12 +552,9 @@ export function SajuGradePay({ emailReady = false }: { emailReady?: boolean } = 
 
       {/* 천기문 v9 결제 단계 그대로: 결제 버튼은 화면 맨 아래에 붙은 하나뿐(본문 안 버튼·요약 칸 없음). 쿠폰을 쓴 손님만 버튼 위에 할인 줄. */}
       {/* W37 — 자체창이면 결제 바 약관을 한 줄로 줄이고, 둘째 줄(안전한 결제 · 토스페이먼츠)은 본문 끝으로 내린다(바 높이). */}
-      {tossPay && !widgetPay && <p className={styles.safeNote} data-grade-pay-safe>· 안전한 결제 · 토스페이먼츠</p>}
+      {tossPay && !widgetPay && <p className={styles.safeNote} data-grade-pay-safe>· 결제하면 바로 열려요 · 안전한 결제 · 토스페이먼츠</p>}
       <PayBar price={price} listPrice={listPrice} couponKind={couponKind} busy={busy} error={error} onPay={() => void payNow()}
         easyLine={widgetPay ? "widget" : false} easyPay={tossPay && !widgetPay} payMethod={payMethod} onPayMethod={m => void payNow(m)}
-        ask={ask && <PayAskEmail inputRef={askRef} method={ask} price={price} busy={busy} email={email} hint={askHint} emailReady={emailReady}
-          onChange={changeEmail} onBlur={() => emailOk(email)} onSubmit={() => void payNow(ask)} onBack={() => { setAsk(null); setAskHint(null); }}
-          onFocus={() => funnelOnce(paySeen.current, "email_focus", () => funnelPay("email_focus"))} />}
         pill={exit.phase === "mini" && exit.coupon ? <PayExitPill coupon={exit.coupon} onOpen={exit.open} /> : null} />
       {exit.leave && (
         <PayLeaveSheet ask={exit.leave} applying={exit.applying} onClose={() => exit.stay("close")} onGo={exit.goOut}
@@ -652,80 +588,30 @@ function ReviewSlide({ review }: { review: (typeof SAJU_GRADE_WEBTOON_REVIEWS)[n
   );
 }
 
-/** W59 — 결제 바 안 이메일 칸. 적고 노란(누른 수단 색) 버튼이나 키보드 「이동」을 한 번 누르면 고른 결제창으로 이어진다. */
-function PayAskEmail({ inputRef, method, price, busy, email, hint, emailReady, onChange, onFocus, onBlur, onSubmit, onBack }: {
-  inputRef: RefObject<HTMLInputElement | null>; method: PayMethodId; price: number; busy: boolean; email: string;
-  hint: "empty" | "invalid" | null; emailReady: boolean;
-  onChange: (value: string) => void; onFocus: () => void; onBlur: () => void; onSubmit: () => void; onBack: () => void;
-}) {
-  return (
-    <form className={styles.ask} noValidate data-grade-pay-ask={method} onSubmit={e => { e.preventDefault(); onSubmit(); }}>
-      <div className={styles.askHead}>
-        <label htmlFor="grade-ask-email">{emailReady ? "결과 받을 이메일만 적어 주세요" : "이메일만 적어 주세요"}</label>
-        <button type="button" onClick={onBack} disabled={busy}>다른 결제수단</button>
-      </div>
-      <input id="grade-ask-email" ref={inputRef} className={`${styles.phoneInput} ${styles.askInput} ${hint ? styles.inputErr : ""}`}
-        type="email" inputMode="email" autoComplete="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="go"
-        placeholder="you@naver.com" aria-invalid={!!hint} aria-describedby={hint ? "grade-ask-err" : undefined}
-        value={email} onChange={e => onChange(e.target.value)} onFocus={onFocus} onBlur={onBlur} />
-      {hint && <p id="grade-ask-err" role="alert" className={styles.fieldErr} data-grade-ask-hint={hint}>
-        {hint === "empty" ? "이메일을 적으면 바로 결제창이 열려요." : "이메일 주소를 끝까지 적어 주세요. 예) you@naver.com"}
-      </p>}
-      <EasyPayContinue method={method} amount={price} paying={busy} />
-    </form>
-  );
-}
-
-function PayBar({ price, listPrice, couponKind, busy, error, onPay, pill, easyLine = false, easyPay = false, payMethod = null, onPayMethod, ask = null }: {
+function PayBar({ price, listPrice, couponKind, busy, error, onPay, pill, easyLine = false, easyPay = false, payMethod = null, onPayMethod }: {
   price: number; listPrice: number; couponKind: GradeCouponKind | null; busy: boolean; error: string; onPay: () => void; pill?: ReactNode;
   /** W30 — 결제위젯이면 버튼 바로 위에 「카카오페이·네이버페이·토스페이로 3초 결제」(운영 위젯에 켜진 수단만). */
   easyLine?: "widget" | false;
   /** W37 — 자체창이면 파란 버튼 하나 대신 큰 버튼 묶음(카카오페이 한 줄 + 네이버페이·토스페이·카드). 누른 수단 창이 바로 열린다. */
   easyPay?: boolean; payMethod?: PayMethodId | null; onPayMethod?: (methodId: PayMethodId) => void;
-  /** W59 — 이메일 없이 눌렀을 때 버튼 묶음 자리에 대신 서는 이메일 칸 */
-  ask?: ReactNode;
 }) {
   const bar = useRef<HTMLDivElement | null>(null);
-  const asking = !!ask;
   // 키보드가 올라와 화면이 낮아져도(360×508 등) 바닥에 붙은 결제 바가 입력칸을 가리지 않게,
   // 바 높이만큼 문서 scroll-padding-bottom 을 준다 — 브라우저가 입력칸을 화면 안으로 굴릴 때 바 위로 올린다.
   // (자체창 큰 버튼 바만 — 위젯·무통장 바는 지금 그대로 둔다)
   useEffect(() => {
     const el = bar.current;
-    if (!easyPay || asking || !el || typeof ResizeObserver === "undefined") return;
+    if (!easyPay || !el || typeof ResizeObserver === "undefined") return;
     const root = document.documentElement;
     const apply = () => { root.style.scrollPaddingBottom = `${Math.ceil(el.getBoundingClientRect().height) + 8}px`; };
     apply();
     const observer = new ResizeObserver(apply);
     observer.observe(el);
     return () => { observer.disconnect(); root.style.scrollPaddingBottom = ""; };
-  }, [easyPay, asking]);
-  // 이메일을 받는 동안 — 키보드가 화면을 덮는 휴대폰(아이폰·요즘 크롬)에서도 칸과 버튼이 키보드 바로 위에 보이게 바를 올린다.
-  useEffect(() => {
-    const el = bar.current;
-    const view = window.visualViewport;
-    if (!asking || !el || !view) return;
-    let lift = 0;
-    const fit = () => {
-      const next = Math.max(0, Math.round(lift + el.getBoundingClientRect().bottom - (view.offsetTop + view.height)));
-      if (next === lift) return;
-      lift = next;
-      el.style.transform = lift ? `translateY(-${lift}px)` : "";
-    };
-    fit();
-    view.addEventListener("resize", fit);
-    view.addEventListener("scroll", fit);
-    window.addEventListener("scroll", fit, { passive: true });
-    return () => {
-      view.removeEventListener("resize", fit);
-      view.removeEventListener("scroll", fit);
-      window.removeEventListener("scroll", fit);
-      el.style.transform = "";
-    };
-  }, [asking]);
+  }, [easyPay]);
   return (
     <div ref={bar} className={`${styles.payBar} ${easyPay ? styles.payBarEasy : ""}`} data-grade-paybar data-grade-paybar-easy={easyPay ? "" : undefined}>
-      {!asking && pill}
+      {pill}
       {listPrice > price && couponKind !== "revisit" && (
         <div role="status" className={styles.couponRow} data-grade-coupon-row>
           <span><b className={styles.couponOff}>{Math.round(((listPrice - price) / listPrice) * 100)}% 할인</b> 들어갔어요</span>
@@ -734,7 +620,7 @@ function PayBar({ price, listPrice, couponKind, busy, error, onPay, pill, easyLi
       )}
       {error && <p role="alert" className={styles.payErr}>{error}</p>}
       {easyLine && <EasyPayLine tone="grade" />}
-      {easyPay && ask ? ask : easyPay && onPayMethod ? (
+      {easyPay && onPayMethod ? (
         <EasyPayButtons tone="grade" amount={price} paying={busy} method={payMethod} onPay={onPayMethod} />
       ) : (
         <button type="button" className={styles.payBtn} disabled={busy} onClick={onPay} data-grade-pay-btn>

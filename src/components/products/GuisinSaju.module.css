@@ -647,12 +647,6 @@
 .payLedgerItem del { color: rgba(184, 173, 152, .75); }
 .payLedgerPrice { flex-shrink: 0; font-size: 24px; font-weight: 700; line-height: 1.2; letter-spacing: -.01em; color: var(--hanji); font-variant-numeric: tabular-nums; }
 .payOpenNote { margin-top: 9px; font-size: 13px; font-weight: 700; line-height: 1.5; color: var(--seal-light); text-align: center; word-break: keep-all; }
-.payEmailLabel { display: block; margin-top: 10px; font-size: 13px; color: var(--bone-soft); }
-.payEmail { display: block; width: 100%; height: 46px; margin-top: 5px; padding: 0 12px; border: 1px solid #4A3A33; border-radius: 4px; background: rgba(0, 0, 0, .38); color: var(--hanji); font-size: 16px; outline: none; }
-.payEmail::placeholder { color: rgba(184, 173, 152, .55); }
-.payEmail:focus { border-color: var(--seal-light); box-shadow: 0 0 0 2px rgba(var(--seal-rgb), .25); }
-.payEmail[aria-invalid="true"] { border-color: var(--seal); box-shadow: 0 0 0 2px rgba(var(--seal-rgb), .30); }
-.payEmailHint { margin-top: 6px; font-size: 13px; font-weight: 700; line-height: 1.5; color: var(--seal-light); word-break: keep-all; }
 .payButtons { margin-top: 12px; }
 .payOnce { margin-top: 9px; font-size: 13px; line-height: 1.5; color: var(--bone-faint); text-align: center; }
 .payTerms { margin-top: 6px; font-size: 11.5px; line-height: 1.6; color: var(--bone-faint); text-align: center; word-break: keep-all; }

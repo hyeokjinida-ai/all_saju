@@ -165,11 +165,11 @@ const people = (r: ReturnType<typeof report>, key: string) => r.steps.find(s => 
   ];
   const r = report(ev);
   const did = Object.fromEntries(r.pay.did.map(d => [d.key, d.people]));
-  assert.deepEqual([did.pay, did.method, did.email_ok, did.order], [3, 1, 1, 1], JSON.stringify(did));
+  assert.deepEqual([did.pay, did.method, did.email_ok, did.order], [3, 1, undefined, 1], JSON.stringify(did));
   assert.deepEqual(r.pay.stops.map(s => `${s.kind}|${s.code}|${s.people}`).sort(), ["blocked|email:empty|1", "blocked|email|1", "order_fail|400|1", "return|USER_CANCEL|1"].sort());
-  assert.equal(people(report(ev, { ad: "G01" }), "email_ok"), 0, "이메일 없이 결제수단만 누른 손님을 「이메일 적음」으로 세지 않는다");
+  assert.equal(people(report(ev, { ad: "G01" }), "order"), 0, "이메일 칸이 있던 때 거기서 멈춘 손님은 주문까지 간 것으로 세지 않는다");
   assert.deepEqual(report(ev, { ad: "G01" }).pay.stops.map(s => s.people), [1], "광고별로도 갈린다");
-  console.log("✓ 결제 단계 자세히: 막힘(칸)·주문 실패(코드)·돌아옴(코드)을 실제 사람 수로, 이메일 없이 누른 손님은 「적음」에 안 셈");
+  console.log("✓ 결제 단계 자세히: 막힘(칸)·주문 실패(코드)·돌아옴(코드)을 실제 사람 수로, 옛 이메일 칸에서 멈춘 손님은 주문에 안 셈");
 }
 
 // ⑥-3 나가기 창: 본 사람·남은 사람·나간 사람·못 본 사람. 창이 생기기 전 손님과 산 손님은 「못 봄」에 안 센다

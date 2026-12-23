@@ -1,0 +1,19 @@
+/* 결제 뒤 화면 맨 아래에 붙는 이메일 한 칸(12/23). 등급 = 먹 바탕·금 단추, 귀신 = 낡은 장부 먹·붉은 주묵(둥근 카드 없음). */
+.room { height: 150px; background: #0F0F12; }
+.room.ledger { background: #0b0a09; }
+.room.plain { background: transparent; }
+.bar { position: fixed; z-index: 40; right: 0; bottom: 0; left: 0; margin: 0 auto; max-width: 448px; box-sizing: border-box; padding: 13px 16px calc(14px + env(safe-area-inset-bottom)); border-top: 1px solid rgba(233, 196, 106, .45); background: #1A1815; color: #F6EDD9; box-shadow: 0 -10px 28px rgba(0, 0, 0, .55); }
+.bar label, .done { display: block; margin: 0; font-size: 16px; font-weight: 700; line-height: 1.4; word-break: keep-all; }
+.row { display: flex; gap: 8px; margin-top: 9px; }
+.row input { flex: 1; min-width: 0; height: 48px; padding: 0 13px; border: 1px solid #C29A48; border-radius: 10px; background: #FFFDF7; color: #1D1812; font-size: 16px; font-weight: 600; outline: none; }
+.row input::placeholder { color: #A99C86; font-weight: 500; }
+.row input:focus-visible { box-shadow: 0 0 0 2px rgba(233, 196, 106, .4); }
+.row button { flex: none; min-width: 74px; height: 48px; border: 0; border-radius: 10px; background: #E9C46A; color: #1C1712; font-size: 16px; font-weight: 800; cursor: pointer; }
+.row button:disabled { opacity: .6; }
+.err { margin: 7px 0 0; color: #FF9A8B; font-size: 13.5px; line-height: 1.45; }
+.done b { color: #E9C46A; word-break: break-all; }
+.done button { margin-left: 8px; padding: 6px 2px; border: 0; background: none; color: #B5A88F; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.bar.ledger { border-top: 2px solid #8a2418; background: #14110f; color: #ece3d1; font-family: var(--font-myeongjo), 'Gowun Batang', Batang, serif; }
+.ledger .row input { border-color: #5e1a12; border-radius: 2px; background: #e9dfcb; font-family: inherit; }
+.ledger .row button { border-radius: 2px; background: #a3322a; color: #f6ecd9; font-family: inherit; }
+.ledger .done b { color: #d9695c; }

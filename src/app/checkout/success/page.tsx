@@ -5,8 +5,9 @@ import { GRADE_PAID_SLUG } from "@/lib/saju-grade/shared-flow";
 import { GRADE_WEALTH_SKU } from "@/lib/saju/grade-upsell";
 import { dosaFor } from "@/lib/saju-grade/paid/art";
 import { isEmailConfigured } from "@/lib/email";
+import { EMAIL_LATER_SLUGS, realEmail } from "@/lib/no-email";
 
-type OrderLook = { world: World | null; slug: string | null; dosa: "m" | "f" | null; name: string | null; upsell: GradeWaitUpsell | null };
+type OrderLook = { world: World | null; slug: string | null; dosa: "m" | "f" | null; name: string | null; upsell: GradeWaitUpsell | null; askEmail: boolean };
 
 // 결제 후 대기 화면의 세계관을 **서버에서** 정한다 (2026-09-07).
 //
@@ -62,8 +63,8 @@ async function worldOfOrder(orderId?: string): Promise<OrderLook | null> {
       name = input?.name ?? null;
       // 재물운 카드는 사주 등급 주문일 때만. 회원 주문은 이메일 없이 계정으로 받는다.
       const member = !!(order as { user_id?: string | null }).user_id;
-      const email = (order as { guest_email?: string | null }).guest_email ?? null;
-      if (input?.birth_date && (input.gender === "male" || input.gender === "female") && (member || email)) {
+      const email = realEmail((order as { guest_email?: string | null }).guest_email);
+      if (input?.birth_date && (input.gender === "male" || input.gender === "female")) {
         upsell = {
           input: { name: input.name, birthDate: input.birth_date, birthTime: input.birth_time, timeUnknown: input.time_unknown,
             gender: input.gender, calendar: input.calendar === "lunar" ? "lunar" : "solar" },
@@ -72,7 +73,9 @@ async function worldOfOrder(orderId?: string): Promise<OrderLook | null> {
         };
       }
     }
-    return { world: worldOfSlug(slug), slug, dosa, name, upsell };
+    // 이메일을 아직 안 받은 비회원이면 대기 화면이 묻는다(12/23 — 결제 앞에서 뒤로 옮김).
+    const askEmail = !order.user_id && !!slug && EMAIL_LATER_SLUGS.includes(slug) && !realEmail(order.guest_email);
+    return { world: worldOfSlug(slug), slug, dosa, name, upsell, askEmail };
   } catch {
     // 키 누락·네트워크 등 — 화면은 폴백으로 서고 결제 흐름은 그대로 간다
     return null;
@@ -92,6 +95,8 @@ export default async function CheckoutSuccessPage({
 }) {
   const { paymentKey, orderId, amount } = await searchParams;
   const look = await worldOfOrder(orderId);
+  // 결과 메일 약속은 실제로 보낼 수 있을 때만(RESEND_API_KEY + EMAIL_FROM)
+  const emailReady = isEmailConfigured() && !!process.env.EMAIL_FROM;
   return (
     <SuccessClient
       world={look?.world ?? null}
@@ -99,8 +104,7 @@ export default async function CheckoutSuccessPage({
       dosa={look?.dosa ?? null}
       customerName={look?.name ?? null}
       gradeUpsell={look?.upsell ?? null}
-      // 결과 메일 약속은 실제로 보낼 수 있을 때만(/pay 와 같은 조건 — RESEND_API_KEY + EMAIL_FROM)
-      emailReady={isEmailConfigured() && !!process.env.EMAIL_FROM}
+      askEmail={emailReady && !!look?.askEmail}
       paymentKey={paymentKey}
       orderId={orderId}
       amount={amount}

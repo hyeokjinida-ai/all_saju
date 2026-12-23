@@ -8,6 +8,7 @@ import { GATE_COOKIE } from "@/lib/gate-experiment";
 import { DETAIL_COOKIE } from "@/lib/detail-experiment";
 import { recordGateOrder } from "@/lib/gate-order-attribution";
 import { capturePurchaseContext } from "@/lib/purchase-tracking";
+import { EMAIL_LATER_SLUGS, noEmailFor } from "@/lib/no-email";
 import { gradeRequestQuote, GRADE_SINGLE_SKU, GRADE_WEALTH_SKU } from "@/lib/saju/grade-upsell";
 import { createPreviewOrder, previewEnabled, readPreviewChart, wealthInputSchema, PREVIEW_COOKIE } from "@/lib/saju/wealth-preview-store";
 
@@ -90,13 +91,14 @@ export async function POST(request: NextRequest) {
   ]));
   const guestEmail = user ? null : body.email?.trim() || null;
 
-  if (!user && !guestEmail) {
-    return respond({ error: "로그인 또는 결과 받을 이메일이 필요합니다" }, 400);
-  }
 
   // 가격은 서버에서만 (클라 변조 방지)
   if (productErr || !product || !product.is_active) {
     return respond({ error: "상품을 찾을 수 없습니다" }, 404);
+  }
+  // 이메일을 결제 뒤에 받는 상품(귀신사주)만 비회원이 이메일 없이 주문한다.
+  if (!user && !guestEmail && !EMAIL_LATER_SLUGS.includes(product.slug)) {
+    return respond({ error: "로그인 또는 결과 받을 이메일이 필요합니다" }, 400);
   }
 
   // 회원 1,900원 할인(비회원은 정가). 금액은 서버에서만 산정.
@@ -118,6 +120,8 @@ export async function POST(request: NextRequest) {
 
   // 이중 결제 방지 — 같은 사용자/게스트 + 상품의 최근(30분) pending 주문이 있으면 재사용(새 주문 X).
   const since = new Date(Date.now() - 30 * 60 * 1000).toISOString();
+  // 이메일 없는 비회원은 같은 손님인지 알 수 없어 새로 만든다(화면이 방금 만든 주문을 기억해 다시 쓴다).
+  const samePerson = !!user || !!guestEmail;
   let pendingQuery = service
     .from("orders")
     .select("id, order_id, amount")
@@ -128,7 +132,8 @@ export async function POST(request: NextRequest) {
     .order("created_at", { ascending: false })
     .limit(1);
   if (!user) pendingQuery = pendingQuery.is("user_id", null);
-  const { data: existing, error: pendingError } = await timed("pending", () => pendingQuery.maybeSingle());
+  const { data: existing, error: pendingError } = samePerson
+    ? await timed("pending", () => pendingQuery.maybeSingle()) : { data: null, error: null };
   if (pendingError) {
     return respond({ error: "기존 주문을 확인하지 못했습니다. 다시 시도해 주세요." }, 503);
   }
@@ -160,7 +165,7 @@ export async function POST(request: NextRequest) {
     .insert({
       order_id: orderId,
       user_id: user?.id ?? null,
-      guest_email: guestEmail,
+      guest_email: guestEmail ?? (user ? null : noEmailFor(orderId)),
       product_id: product.id,
       amount,
       status: "pending",

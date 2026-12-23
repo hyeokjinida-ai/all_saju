@@ -9,6 +9,9 @@ import { track, trackConfirmedPurchase } from "@/lib/analytics";
 import { trackGuisinGhostPaid } from "@/lib/guisin-track";
 import { startPurchaseReceiptPolling } from "@/lib/purchase-receipt-poller";
 import type { PurchaseReceipt } from "@/lib/purchase-event";
+import { PaidEmailBar } from "@/components/checkout/PaidEmailBar";
+import { clearPaidReturn, savePaidReturn } from "@/lib/paid-return";
+import { EMAIL_LATER_SLUGS } from "@/lib/no-email";
 import { PaidWaitScreen } from "@/components/checkout/PaidWaitScreen";
 import { GradeAnalyzingScreen } from "@/components/saju-grade/GradeAnalyzingScreen";
 import { GRADE_PAID_SLUG } from "@/lib/saju-grade/shared-flow";
@@ -34,7 +37,7 @@ export function SuccessClient({
   dosa = null,
   customerName = null,
   gradeUpsell = null,
-  emailReady = false,
+  askEmail = false,
   paymentKey,
   orderId,
   amount,
@@ -47,7 +50,8 @@ export function SuccessClient({
   customerName?: string | null;
   /** 사주 등급 주문일 때만 서버가 채운다 — 대기·완료 화면 아래 재물운 카드. */
   gradeUpsell?: GradeWaitUpsell | null;
-  emailReady?: boolean;
+  /** 이메일을 아직 안 받은 비회원 주문(메일을 보낼 수 있을 때만) — 화면 맨 아래에서 받는다 */
+  askEmail?: boolean;
   paymentKey?: string;
   orderId?: string;
   amount?: string;
@@ -62,6 +66,7 @@ export function SuccessClient({
   // 그때 완성된 결과지로 그대로 들어간다.
   const [isGuest, setIsGuest] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [savedEmail, setSavedEmail] = useState<string | null>(null);
   // 대기 화면 세계관 — **서버가 준 값이 정본**이다(page.tsx 가 주문번호로 DB 에서 읽는다).
   // 그래야 첫 페인트부터 제 상품 화면이 나간다. 예전엔 이 판정을 여기서만 했는데,
   // useEffect 는 하이드레이션 뒤에야 도니 결제 직후 **2.7초 동안 보라 나경반 + 존댓말**이
@@ -83,6 +88,13 @@ export function SuccessClient({
       // 접근 불가 환경 — 기본 화면
     }
   }, [serverWorld, productSlug]);
+
+  // 이 휴대폰에 돌아올 길을 남긴다 — 이메일을 안 적고 창을 닫아도 상품 화면에 다시 오면 이어서 연다(PaidReturnBar).
+  useEffect(() => {
+    if (!productSlug || !EMAIL_LATER_SLUGS.includes(productSlug) || !paymentKey || !orderId || !amount) return;
+    if (state === "error") clearPaidReturn(productSlug);
+    else savePaidReturn(productSlug, resultId ? `/results/${resultId}` : `/checkout/success?${new URLSearchParams({ paymentKey, orderId, amount })}`);
+  }, [productSlug, paymentKey, orderId, amount, resultId, state]);
 
   // Browser fallback uses the server receipt's canonical amount and event ID.
   // The server ledger is independent of this tab. Direct CAPI remains separately gated.
@@ -182,166 +194,177 @@ export function SuccessClient({
     return () => { receiptPolling.stop(); };
   }, [paymentKey, orderId, amount, sendPurchase]);
 
-  // ── 대기 화면: 분석 중 — 풀스크린. 방금 산 상품의 세계관을 그대로 이어간다 ──
-  const isGrade = productSlug === GRADE_PAID_SLUG;
-  // 사주 등급 화면 틀 — 위는 진행 표시(대기) 또는 결과 열기·주소 복사(완료), 그 아래 재물운 카드(W13c).
-  // 카드는 두 상태에서 같은 자리(두 번째 칸)에 있어 완료로 바뀌어도 다시 그려지지 않는다(보기 집계 1회).
-  // 15장 결과 주소가 나오기 전에는 버튼을 막는다 — 먼저 재물운 결제로 떠난 손님은 15장 주소를 받을 곳이 없다.
-  const gradeShell = (top: ReactNode) => (
-    <div style={{ minHeight: "100vh", background: "#0F0F12", color: "#F6EDD9" }} data-grade-shell>
-      {top}
-      {gradeUpsell ? (
-        <div style={{ maxWidth: 390, margin: "0 auto", padding: "4px 20px 48px" }} data-grade-wait-upsell>
-          {state === "ready" && isGuest && (
-            <p style={{ fontSize: 12, lineHeight: "18px", color: "#C9BFA9", textAlign: "center", marginBottom: 4 }} data-copy-first>
-              재물운 결제로 넘어가기 전에, 위 결과지 주소를 먼저 복사해 두세요.
-            </p>
-          )}
-          <WealthUpsellCard input={gradeUpsell.input} email={gradeUpsell.email} member={gradeUpsell.member} placement="grade-wait"
-            holdLabel={state === "ready" ? null : "15장이 완성되면 바로 이어서 볼 수 있어요"} />
-        </div>
-      ) : null}
-    </div>
-  );
-  if (state === "loading") {
-    // 사주 등급 — 도사가 15장 제목을 하나씩 체크하는 대기 화면(생성 실측 54~64초).
-    if (isGrade) return gradeShell(<GradeAnalyzingScreen dosa={dosa ?? "m"} name={customerName} />);
-    // 그 밖은 상품마다 따로(W28) — 귀신사주는 할매 장부, 재물운은 도사·금, 나머지는 공용 화면.
-    return <PaidWaitScreen slug={slug} world={world} dosa={dosa} name={customerName} />;
-  }
-
-  // ── 사주 등급 생성 완료 — 결과 주소를 바로 보여 주고 복사 버튼을 준다(비회원은 이 주소가 평생 열쇠) ──
-  if (state === "ready" && resultId && isGrade) {
-    const resultUrl = typeof window !== "undefined" ? `${window.location.origin}/results/${resultId}` : `/results/${resultId}`;
-    return gradeShell(
-      <div data-grade-success>
-        <div style={{ maxWidth: 390, margin: "0 auto", padding: "56px 20px 28px", textAlign: "center" }}>
-          <p style={{ color: "#D4A037", fontSize: 11, letterSpacing: 2.4 }}>— 全 書 · 5 部 15 章 —</p>
-          <h1 style={{ fontFamily: "var(--font-serif-kr), serif", fontSize: 24, fontWeight: 700, lineHeight: "34px", marginTop: 10 }}>
-            {customerName ? `${customerName}님의 ` : ""}사주 등급 전체 풀이가<br />완성됐어요
-          </h1>
-          <p style={{ fontSize: 13, color: "#C9BFA9", marginTop: 8 }}>바쁘면 맨 위 세 줄과 ★ 표시한 장만 읽어도 돼요.</p>
-          <Link
-            href={`/results/${resultId}`}
-            style={{ display: "block", marginTop: 24, padding: "16px 0", borderRadius: 12, fontWeight: 700, fontSize: 16,
-              background: "linear-gradient(180deg,#F5C76B,#D4A037)", color: "#1B1712" }}
-          >
-            결과지 바로 보기
-          </Link>
-          <div style={{ marginTop: 20, padding: 14, borderRadius: 11, background: "#F6EDD9", border: "1px solid #D5AC91", textAlign: "left" }}>
-            <p style={{ fontSize: 12, color: "#64543E", fontWeight: 700 }}>내 결과지 주소 · 저장해 두면 언제든 다시 열려요</p>
-            <p style={{ marginTop: 6, fontSize: 12, lineHeight: "18px", color: "#2A2219", wordBreak: "break-all" }} data-result-url>{resultUrl}</p>
-            <button
-              type="button"
-              onClick={async () => {
-                try {
-                  await navigator.clipboard.writeText(resultUrl);
-                  setCopied(true);
-                  setTimeout(() => setCopied(false), 2000);
-                } catch {
-                  // 클립보드 차단 환경 — 주소가 위에 그대로 보이므로 흐름은 안 깨진다
-                }
-              }}
-              style={{ marginTop: 10, width: "100%", padding: "11px 0", borderRadius: 9, border: "1px solid #2A2219", background: "#FFFDF7",
-                color: "#2A2219", fontWeight: 700, fontSize: 14 }}
-            >
-              {copied ? "복사했어요" : "주소 복사하기"}
-            </button>
-            {emailReady && <p style={{ marginTop: 8, fontSize: 11, color: "#8A7C66" }}>결제할 때 적은 이메일로도 같은 주소를 보내 드려요.</p>}
+  // 화면(대기·완료·보류)은 screen() 이 고르고, 이메일 칸은 그 아래 같은 자리에 하나만 둔다 — 화면이 바뀌어도 적던 글이 남는다.
+  const screen = () => {
+    // ── 대기 화면: 분석 중 — 풀스크린. 방금 산 상품의 세계관을 그대로 이어간다 ──
+    const isGrade = productSlug === GRADE_PAID_SLUG;
+    // 사주 등급 화면 틀 — 위는 진행 표시(대기) 또는 결과 열기·주소 복사(완료), 그 아래 재물운 카드(W13c).
+    // 카드는 두 상태에서 같은 자리(두 번째 칸)에 있어 완료로 바뀌어도 다시 그려지지 않는다(보기 집계 1회).
+    // 15장 결과 주소가 나오기 전에는 버튼을 막는다 — 먼저 재물운 결제로 떠난 손님은 15장 주소를 받을 곳이 없다.
+    const gradeShell = (top: ReactNode) => (
+      <div style={{ minHeight: "100vh", background: "#0F0F12", color: "#F6EDD9" }} data-grade-shell>
+        {top}
+        {gradeUpsell ? (
+          <div style={{ maxWidth: 390, margin: "0 auto", padding: "4px 20px 48px" }} data-grade-wait-upsell>
+            {state === "ready" && isGuest && (
+              <p style={{ fontSize: 12, lineHeight: "18px", color: "#C9BFA9", textAlign: "center", marginBottom: 4 }} data-copy-first>
+                재물운 결제로 넘어가기 전에, 위 결과지 주소를 먼저 복사해 두세요.
+              </p>
+            )}
+            <WealthUpsellCard input={gradeUpsell.input} email={gradeUpsell.email ?? savedEmail} member={gradeUpsell.member} placement="grade-wait"
+              holdLabel={state === "ready" ? null : "15장이 완성되면 바로 이어서 볼 수 있어요"} />
           </div>
-          {/* W13 재물운 업셀 — 이 블록 아래, gradeShell 의 두 번째 칸(대기 화면과 같은 자리)에 붙는다. */}
-        </div>
-      </div>,
-    );
-  }
-
-  // ── 생성 완료 ──
-  if (state === "ready" && resultId) {
-    return (
-      <div className="container py-20 max-w-md text-center">
-        <p className="font-brush text-gold-soft/60 text-2xl tracking-[0.3em] mb-3">受</p>
-        <h1 className="font-myeongjo text-2xl font-semibold text-bone glow-bone leading-snug">
-          결과지가
-          <br />
-          완성되었어요!
-        </h1>
-        <p className="mt-3 text-sm text-bone-soft">정성껏 풀어드린 내 사주 기록, 지금 확인해보세요.</p>
-        <div className="gold-diamond mx-auto mt-6" />
-        <div className="mt-7">
-          <Link
-            href={`/results/${resultId}`}
-            className="inline-flex items-center justify-center gap-2 w-full max-w-xs mx-auto py-4 font-bold text-base tracking-[0.1em]"
-            style={{
-              fontFamily: "var(--font-serif-kr), serif",
-              background: "linear-gradient(180deg,#ffffff,#f1eaff)",
-              color: "var(--wine-deep)",
-              boxShadow: "0 0 24px rgba(150,90,255,0.3)",
-            }}
-          >
-            결과지 확인하기
-            <span className="font-brush text-xl">覽</span>
-          </Link>
-        </div>
+        ) : null}
       </div>
     );
-  }
+    if (state === "loading") {
+      // 사주 등급 — 도사가 15장 제목을 하나씩 체크하는 대기 화면(생성 실측 54~64초).
+      if (isGrade) return gradeShell(<GradeAnalyzingScreen dosa={dosa ?? "m"} name={customerName} />);
+      // 그 밖은 상품마다 따로(W28) — 귀신사주는 할매 장부, 재물운은 도사·금, 나머지는 공용 화면.
+      return <PaidWaitScreen slug={slug} world={world} dosa={dosa} name={customerName} />;
+    }
 
-  // ── 보류/오류 ──
-  const guestPending = state === "ok" && isGuest;
-  return (
-    <div className="container py-16 max-w-md">
-      <Card>
-        <CardHeader>
-          <CardTitle>{state === "error" ? "결제 처리 실패" : "결제 완료"}</CardTitle>
-          <CardDescription>{message}</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          {guestPending && (
-            <>
-              {/* 비회원의 유일한 귀환 경로 — 주문번호까지 같이 보여 준다(문의할 때 필요) */}
-              <div className="rounded-md border border-gold-line p-3">
-                <p className="text-xs text-bone-faint">내 결과지 주소 (저장해 두세요)</p>
-                <p className="mt-1 break-all text-[11px] leading-relaxed text-bone-soft">
-                  {typeof window !== "undefined" ? window.location.href : ""}
-                </p>
-                <p className="mt-2 text-[11px] text-bone-faint">
-                  주문번호 {orderId}
-                </p>
-              </div>
+    // ── 사주 등급 생성 완료 — 결과 주소를 바로 보여 주고 복사 버튼을 준다(비회원은 이 주소가 평생 열쇠) ──
+    if (state === "ready" && resultId && isGrade) {
+      const resultUrl = typeof window !== "undefined" ? `${window.location.origin}/results/${resultId}` : `/results/${resultId}`;
+      return gradeShell(
+        <div data-grade-success>
+          <div style={{ maxWidth: 390, margin: "0 auto", padding: "56px 20px 28px", textAlign: "center" }}>
+            <p style={{ color: "#D4A037", fontSize: 11, letterSpacing: 2.4 }}>— 全 書 · 5 部 15 章 —</p>
+            <h1 style={{ fontFamily: "var(--font-serif-kr), serif", fontSize: 24, fontWeight: 700, lineHeight: "34px", marginTop: 10 }}>
+              {customerName ? `${customerName}님의 ` : ""}사주 등급 전체 풀이가<br />완성됐어요
+            </h1>
+            <p style={{ fontSize: 13, color: "#C9BFA9", marginTop: 8 }}>바쁘면 맨 위 세 줄과 ★ 표시한 장만 읽어도 돼요.</p>
+            <Link
+              href={`/results/${resultId}`}
+              style={{ display: "block", marginTop: 24, padding: "16px 0", borderRadius: 12, fontWeight: 700, fontSize: 16,
+                background: "linear-gradient(180deg,#F5C76B,#D4A037)", color: "#1B1712" }}
+            >
+              결과지 바로 보기
+            </Link>
+            <div style={{ marginTop: 20, padding: 14, borderRadius: 11, background: "#F6EDD9", border: "1px solid #D5AC91", textAlign: "left" }}>
+              <p style={{ fontSize: 12, color: "#64543E", fontWeight: 700 }}>내 결과지 주소 · 저장해 두면 언제든 다시 열려요</p>
+              <p style={{ marginTop: 6, fontSize: 12, lineHeight: "18px", color: "#2A2219", wordBreak: "break-all" }} data-result-url>{resultUrl}</p>
               <button
                 type="button"
                 onClick={async () => {
                   try {
-                    await navigator.clipboard.writeText(window.location.href);
+                    await navigator.clipboard.writeText(resultUrl);
                     setCopied(true);
                     setTimeout(() => setCopied(false), 2000);
                   } catch {
                     // 클립보드 차단 환경 — 주소가 위에 그대로 보이므로 흐름은 안 깨진다
                   }
                 }}
-                className={cn(buttonVariants({ variant: "outline" }), "w-full")}
+                style={{ marginTop: 10, width: "100%", padding: "11px 0", borderRadius: 9, border: "1px solid #2A2219", background: "#FFFDF7",
+                  color: "#2A2219", fontWeight: 700, fontSize: 14 }}
               >
                 {copied ? "복사했어요" : "주소 복사하기"}
               </button>
-              <button
-                type="button"
-                onClick={() => window.location.reload()}
+            </div>
+            {/* W13 재물운 업셀 — 이 블록 아래, gradeShell 의 두 번째 칸(대기 화면과 같은 자리)에 붙는다. */}
+          </div>
+        </div>,
+      );
+    }
+
+    // ── 생성 완료 ──
+    if (state === "ready" && resultId) {
+      return (
+        <div className="container py-20 max-w-md text-center">
+          <p className="font-brush text-gold-soft/60 text-2xl tracking-[0.3em] mb-3">受</p>
+          <h1 className="font-myeongjo text-2xl font-semibold text-bone glow-bone leading-snug">
+            결과지가
+            <br />
+            완성되었어요!
+          </h1>
+          <p className="mt-3 text-sm text-bone-soft">정성껏 풀어드린 내 사주 기록, 지금 확인해보세요.</p>
+          <div className="gold-diamond mx-auto mt-6" />
+          <div className="mt-7">
+            <Link
+              href={`/results/${resultId}`}
+              className="inline-flex items-center justify-center gap-2 w-full max-w-xs mx-auto py-4 font-bold text-base tracking-[0.1em]"
+              style={{
+                fontFamily: "var(--font-serif-kr), serif",
+                background: "linear-gradient(180deg,#ffffff,#f1eaff)",
+                color: "var(--wine-deep)",
+                boxShadow: "0 0 24px rgba(150,90,255,0.3)",
+              }}
+            >
+              결과지 확인하기
+              <span className="font-brush text-xl">覽</span>
+            </Link>
+          </div>
+        </div>
+      );
+    }
+
+    // ── 보류/오류 ──
+    const guestPending = state === "ok" && isGuest;
+    return (
+      <div className="container py-16 max-w-md">
+        <Card>
+          <CardHeader>
+            <CardTitle>{state === "error" ? "결제 처리 실패" : "결제 완료"}</CardTitle>
+            <CardDescription>{message}</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {guestPending && (
+              <>
+                {/* 비회원의 유일한 귀환 경로 — 주문번호까지 같이 보여 준다(문의할 때 필요) */}
+                <div className="rounded-md border border-gold-line p-3">
+                  <p className="text-xs text-bone-faint">내 결과지 주소 (저장해 두세요)</p>
+                  <p className="mt-1 break-all text-[11px] leading-relaxed text-bone-soft">
+                    {typeof window !== "undefined" ? window.location.href : ""}
+                  </p>
+                  <p className="mt-2 text-[11px] text-bone-faint">
+                    주문번호 {orderId}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(window.location.href);
+                      setCopied(true);
+                      setTimeout(() => setCopied(false), 2000);
+                    } catch {
+                      // 클립보드 차단 환경 — 주소가 위에 그대로 보이므로 흐름은 안 깨진다
+                    }
+                  }}
+                  className={cn(buttonVariants({ variant: "outline" }), "w-full")}
+                >
+                  {copied ? "복사했어요" : "주소 복사하기"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => window.location.reload()}
+                  className={cn(buttonVariants({ variant: "outline" }), "w-full")}
+                >
+                  지금 다시 확인하기
+                </button>
+              </>
+            )}
+            {!guestPending && (
+              <Link
+                href={state === "error" ? "/products" : "/mypage/orders"}
                 className={cn(buttonVariants({ variant: "outline" }), "w-full")}
               >
-                지금 다시 확인하기
-              </button>
-            </>
-          )}
-          {!guestPending && (
-            <Link
-              href={state === "error" ? "/products" : "/mypage/orders"}
-              className={cn(buttonVariants({ variant: "outline" }), "w-full")}
-            >
-              {state === "error" ? "상품으로" : "마이페이지에서 확인"}
-            </Link>
-          )}
-        </CardContent>
-      </Card>
-    </div>
+                {state === "error" ? "상품으로" : "마이페이지에서 확인"}
+              </Link>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+    );
+  };
+  return (
+    <>
+      {screen()}
+      {askEmail && state !== "error" && slug && orderId && paymentKey && (
+        <PaidEmailBar tone={slug === GRADE_PAID_SLUG ? "grade" : "ledger"} slug={slug} orderId={orderId} paymentKey={paymentKey}
+          finished={state === "ready"} onSaved={setSavedEmail} />
+      )}
+    </>
   );
 }

@@ -1,3 +1,4 @@
+import { realEmail } from "@/lib/no-email";
 import Link from "next/link";
 import { requireAdminPassword } from "@/lib/admin-auth";
 import { createServiceClient } from "@/lib/supabase/server";
@@ -127,7 +128,7 @@ export default async function AdminOrdersPage({ searchParams }: { searchParams: 
                 <td className="px-4 py-3 text-xs text-body">{formatDate(o.created_at)}</td>
                 <td className="px-4 py-3 font-mono text-xs">{o.order_id}</td>
                 <td className="px-4 py-3">{productMap.get(o.product_id) ?? "-"}</td>
-                <td className="px-4 py-3 text-xs">{o.user_id ? "회원" : o.guest_email}</td>
+                <td className="px-4 py-3 text-xs">{o.user_id ? "회원" : realEmail(o.guest_email) ?? "이메일 없음"}</td>
                 <td className="px-4 py-3 text-right font-mono">{formatKRW(o.amount)}</td>
                 <td className="px-4 py-3">
                   <Badge

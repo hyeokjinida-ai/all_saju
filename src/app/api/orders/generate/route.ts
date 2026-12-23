@@ -27,7 +27,7 @@ export async function POST(request: NextRequest) {
   const service = createServiceClient();
   const { data: order } = await service
     .from("orders")
-    .select("id, user_id, status, guest_email, toss_payment_key")
+    .select("id, user_id, status, toss_payment_key")
     .eq("order_id", orderId)
     .maybeSingle();
 
@@ -37,7 +37,7 @@ export async function POST(request: NextRequest) {
   // 소유권: 회원이면 user_id 일치 / 비회원이면 paymentKey 일치(capability) 로 본인 확인.
   const isOwnerMember = !!user && order.user_id === user.id;
   const isOwnerGuest =
-    !order.user_id && !!order.guest_email && !!paymentKey && paymentKey === order.toss_payment_key;
+    !order.user_id && !!paymentKey && paymentKey === order.toss_payment_key;
   if (!isOwnerMember && !isOwnerGuest) {
     return NextResponse.json({ error: "주문을 찾을 수 없습니다" }, { status: 404 });
   }

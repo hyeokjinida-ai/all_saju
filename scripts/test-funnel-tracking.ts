@@ -83,9 +83,10 @@ function metaCallSitesUnchanged() {
   const metaNames = new Set([...analyticsSrc.slice(mapStart, analyticsSrc.indexOf("};", mapStart)).matchAll(/^\s*([a-z_]+):/gm)].map(m => m[1]));
   assert.ok(metaNames.has("begin_checkout") && metaNames.has("purchase"), `META_STANDARD 를 못 읽음: ${[...metaNames]}`);
   const ownOnlyTrack = (l: string) => {
-    const m = /^\s*(?:try \{ )?track\(\s*"([a-z_]+)"/.exec(l) ?? /=> track\(\s*"([a-z_]+)"/.exec(l);
-    if (!m || metaNames.has(m[1])) return false;
-    const rest = l.replace(/track\(\s*"[a-z_]+"/, "");
+    // 한 줄 안 어디에 있든 — 이름이 글자로 적힌 track() 이 모두 메타에 없는 이름이면 안전하다.
+    const names = [...l.matchAll(/\btrack\(\s*"([a-z_]+)"/g)].map(m => m[1]);
+    if (!names.length || names.some(n => metaNames.has(n))) return false;
+    const rest = l.replace(/\btrack\(\s*"[a-z_]+"/g, "");
     return !META.test(rest);
   };
   // 알고 바꾼 메타 줄 — 사건·때가 예전과 같다는 것을 손님 흉내 시험으로 따로 확인한 것만(한 줄당 한 번).

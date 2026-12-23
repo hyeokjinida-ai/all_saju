@@ -5,6 +5,7 @@ import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { capturePurchaseContext } from "@/lib/purchase-tracking";
 import { gradeCouponTokenField, gradePriceFor } from "@/lib/saju-grade/coupon";
 import { resultInput } from "@/lib/saju-grade/schema";
+import { noEmailFor } from "@/lib/no-email";
 import { GRADE_PAID_SLUG, gradeSharedFlowEnabled } from "@/lib/saju-grade/shared-flow";
 
 // 사주 등급 — 공용 주문 만들기(스위치 SAJU_GRADE_15JANG=1 일 때만).
@@ -23,7 +24,8 @@ export const dynamic = "force-dynamic";
 const birthInput = resultInput.pick({ name: true, birthDate: true, birthTime: true, timeUnknown: true, gender: true, calendar: true });
 const body = z.object({
   input: birthInput,
-  email: z.string().trim().email().max(200),
+  // 12/23 — 이메일은 결제 뒤 대기 화면에서 받는다(/api/orders/result-email). 배포 전에 열어 둔 화면은 아직 보내므로 받아는 준다.
+  email: z.string().trim().email().max(200).optional(),
   // 토큰 하나 또는 여러 개 — 서버가 서명·종류·만료를 보고 할인이 가장 큰 하나로 값을 정한다.
   couponToken: gradeCouponTokenField,
 });
@@ -70,19 +72,21 @@ export async function POST(request: NextRequest) {
   };
 
   // 이중 결제 방지 — 같은 손님·같은 금액의 30분 안 pending 주문은 다시 쓴다(공용 create 와 같은 규칙).
+  // 이메일 없는 비회원은 같은 손님인지 알 수 없어 새로 만든다 — 남의 주문을 덮어쓰지 않게.
   const since = new Date(Date.now() - 30 * 60 * 1000).toISOString();
+  const same = user ? { by: "user_id", value: user.id } as const : email ? { by: "guest_email", value: email } as const : null;
   let pendingQuery = service.from("orders").select("id, order_id, amount")
     .eq("product_id", product.id).eq("status", "pending").eq("amount", price.amount)
-    .eq(user ? "user_id" : "guest_email", user ? user.id : email)
+    .eq(same?.by ?? "guest_email", same?.value ?? "")
     .gte("created_at", since).order("created_at", { ascending: false }).limit(1);
   if (!user) pendingQuery = pendingQuery.is("user_id", null);
-  const { data: existing, error: pendingError } = await pendingQuery.maybeSingle();
+  const { data: existing, error: pendingError } = same ? await pendingQuery.maybeSingle() : { data: null, error: null };
   if (pendingError) return reply({ error: "기존 주문을 확인하지 못했습니다. 다시 시도해 주세요." }, 503);
   if (existing) {
     const { error } = await service.from("saju_inputs").update(inputRow).eq("order_id", existing.id);
     if (error) return reply({ error: "사주 정보를 저장하지 못했습니다. 다시 시도해 주세요." }, 503);
     // 회원이 이메일을 고쳐 적고 다시 누른 경우 — 결과 메일은 마지막에 적은 주소로 간다(비회원은 이 주소로 찾은 주문이라 같다).
-    if (user) await service.from("orders").update({ guest_email: email }).eq("id", existing.id);
+    if (user && email) await service.from("orders").update({ guest_email: email }).eq("id", existing.id);
     await capturePurchaseContext(service, request, existing.id);
     return reply({ orderId: existing.order_id, amount: existing.amount });
   }
@@ -90,8 +94,8 @@ export async function POST(request: NextRequest) {
   const orderId = `ord_${nanoid(20)}`;
   const { data: order, error: orderErr } = await service.from("orders").insert({
     order_id: orderId, user_id: user?.id ?? null,
-    // 회원도 /pay 에서 「결과를 받을 이메일」을 적는다 — 버리지 않고 남겨 그 주소로 보낸다. 결과지 열람 권한은 user_id 로만 본다.
-    guest_email: email, product_id: product.id, amount: price.amount, status: "pending",
+    // 회원은 계정 주소로 메일을 받는다. 비회원은 결제 뒤에 적는다 — 그때까지는 표시 주소(no-email.ts).
+    guest_email: email ?? (user ? null : noEmailFor(orderId)), product_id: product.id, amount: price.amount, status: "pending",
   }).select("id").single();
   if (orderErr || !order) return reply({ error: "주문을 만들지 못했습니다. 다시 시도해 주세요." }, 500);
 

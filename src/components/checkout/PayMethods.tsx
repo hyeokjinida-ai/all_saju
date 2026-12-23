@@ -378,24 +378,6 @@ export function EasyPayButtons({ tone, amount, paying, method, onPay, disabled =
   );
 }
 
-/** W59 — 고른 수단 하나만 크게(이메일을 적은 뒤 그 창으로 바로 잇는 버튼). form 안 submit 이라 키보드 「이동」으로도 눌린다. */
-export function EasyPayContinue({ method, amount, paying }: { method: MethodId; amount: number; paying: boolean }) {
-  const picked = METHODS.find((m) => m.id === method)!;
-  const [background, color] = { kakaopay: ["#FEE500", "#191919"], naverpay: ["#03C75A", "#FFFFFF"], tosspay: ["#0064FF", "#FFFFFF"], card: ["#2D2A24", "#FFFFFF"] }[method];
-  return (
-    <Button
-      type="submit"
-      disabled={paying}
-      data-easypay-continue={method}
-      variant="outline"
-      className="mt-2 h-[54px] w-full justify-center border-0 px-3 py-0 text-[17px] font-bold tabular-nums shadow-none transition-[filter] hover:border-0 hover:brightness-95 disabled:opacity-60 rounded-[14px]"
-      style={{ background, color }}
-    >
-      {paying ? "결제창 여는 중..." : `${method === "card" ? "카드" : picked.label}로 ${formatKRW(amount)} 결제`}
-    </Button>
-  );
-}
-
 /** 일반 카드 아이콘 — 브랜드 로고가 아니다(레퍼런스와 같은 사각형 + 선 하나).
  *  plain = 흰 칸 없이 선만, 글자색 그대로(W37 큰 버튼 묶음 — 어두운 칸에서 흰 칸이 카카오페이보다 튀지 않게). */
 function CardIcon({ plain = false }: { plain?: boolean }) {

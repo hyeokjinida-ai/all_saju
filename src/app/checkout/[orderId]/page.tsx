@@ -1,3 +1,4 @@
+import { realEmail } from "@/lib/no-email";
 import { notFound, redirect } from "next/navigation";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { CheckoutForm } from "@/components/checkout/ContactFields";
@@ -105,7 +106,7 @@ export default async function CheckoutPage({
   ]);
 
   const customerKey = order.user_id ?? `guest_${order.id}`;
-  const email = order.guest_email;
+  const email = realEmail(order.guest_email);
 
 
   // ── 결제 화면은 영수증이다 (2026-08-23, 레퍼런스 4곳 실측) ─────────────────

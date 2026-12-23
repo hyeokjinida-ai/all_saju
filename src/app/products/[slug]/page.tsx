@@ -26,6 +26,7 @@ import { isSupabaseConfigured } from "@/lib/env";
 import { productsSeed } from "@/config/products.seed";
 import type { WebtoonCutData } from "@/components/webtoon/WebtoonPage";
 import { directPayReady } from "@/lib/toss/keys";
+import { PaidReturnBar } from "@/components/checkout/PaidReturnBar";
 
 /** 귀신사주 결제 시트 자체창 판정(W56). 서버 키를 못 읽으면 예전 길(결제 페이지)로 둔다. */
 function guisinDirectPayReady(): boolean {
@@ -435,6 +436,7 @@ export default async function ProductDetailPage({
       {!isSangunStory && !isJiknyeoStory && <ProductViewBeacon slug={product.slug} />}
 
       {/* 전용 웹툰 랜딩(페이지 전체) / 나머지: 기존 템플릿 */}
+      {(isSajuGrade || isGuisin) && !demo && <PaidReturnBar slug={isGuisin ? "guisin-saju" : "saju-grade"} />}
       {isSajuGrade ? (
         <SajuGradeFunnel
           productId={product.id}

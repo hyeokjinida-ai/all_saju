@@ -446,7 +446,9 @@ export async function generateResultForOrder(
   // 「준비 중」 자리표시를 보면 그게 첫인상이 된다. 다 채워진 뒤 크론이 같은 자리에서 보낸다.
   if (!pending) {
     try {
-      const target = await resultMailTarget(service, order as { user_id?: string | null; guest_email?: string | null });
+      // 이메일은 풀이를 만드는 동안 들어온다(결제 뒤 대기 화면) — 처음 읽은 주문이 아니라 지금 값을 다시 읽는다.
+      const { data: now } = await service.from("orders").select("user_id, guest_email").eq("id", orderUuid).maybeSingle();
+      const target = await resultMailTarget(service, (now ?? order) as { user_id?: string | null; guest_email?: string | null });
       if (target) await sendResultEmail({ ...target, resultId: primary.resultId, productName: product.name });
     } catch {
       /* 발송 실패는 무시 — 결과 생성은 성공 */
