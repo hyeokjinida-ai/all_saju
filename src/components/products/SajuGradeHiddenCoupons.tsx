@@ -281,25 +281,22 @@ export function PayLeaveSheet({ ask, applying, front, onKeep, onClose, onGo }: {
         <img src={PAY_LEAVE_ART} alt="" />
         {front && <p className={s.leaveQuote}>“{front} <BrushMask em={3.2} size="long" />”</p>}
       </div>
-      <h2 className={s.leaveSay}><span>이 사람, 오늘도 봤을지 몰라.</span>누군지 모르고 그냥 갈 거야?</h2>
-      <p className={s.leaveFear}>그대로 두면 내년에도 네 앞에 서 있어.</p>
+      <h2 className={s.leaveSay}>누군지 모르고 갈 거야?</h2>
       {ask.coupon && <LeaveDeal coupon={ask.coupon} mode={ask.mode} />}
-      <button type="button" className={`${s.pexApply} ${s.leaveKeep}`} disabled={applying} onClick={onKeep} data-pay-leave-keep>{applying ? "할인 넣는 중…" : ask.coupon ? `${won(ask.coupon.amount)}에 누군지 볼래` : "누군지 볼래"}</button>
+      <button type="button" className={`${s.pexApply} ${s.leaveKeep}`} disabled={applying} onClick={onKeep} data-pay-leave-keep>{applying ? "할인 넣는 중…" : "누군지 볼래"}</button>
       <button type="button" className={`${s.pexSkip} ${s.leaveGo}`} onClick={onGo} data-pay-leave-go>그냥 나갈게</button>
     </section>
   </>, document.body);
 }
 
-/** 나가기 창 속 할인 한 칸 — 사라질 금액 · 43% · 34,900 → 19,900 · 남은 시간 */
+/** 나가기 창 속 할인 한 칸 — 사라질 금액 · 43% · 34,900 → 19,900(12/23 형님 「멘트가 너무 길어」 → 물음 한 줄·할인 한 줄만) */
 function LeaveDeal({ coupon, mode }: { coupon: StoredGradeCoupon; mode: LeaveAsk["mode"] }) {
-  const now = useNow(true);
   const list = coupon.listPrice || SAJU_GRADE_PRICE;
   const price = useDropPrice(list, coupon.amount);
   return (
     <div className={s.leaveDeal}>
-      <p>{mode === "offer" ? "지금 나가면" : "곧"} <em>{won(coupon.discount)}</em> 할인도 끝나</p>
+      <p>{mode === "offer" ? "나가면" : "곧"} <em>{won(coupon.discount)}</em> 할인 끝</p>
       <div className={s.leaveNow}><i>{Math.round((coupon.discount / list) * 100)}%</i><s>{won(list)}</s><span data-pay-leave-price aria-label={won(coupon.amount)}><b>{price.toLocaleString("ko-KR")}</b>원</span></div>
-      <p className={s.leaveNote}>남은 시간 <b data-pay-leave-clock>{clock(Date.parse(coupon.expiresAt) - now)}</b></p>
     </div>
   );
 }
