@@ -74,6 +74,23 @@ export async function isAdminAuthenticated(): Promise<boolean> {
   return safeEqual(token, sessionToken(expected));
 }
 
+/**
+ * 기계 읽기(JSON)용 — 관리자 쿠키, 또는 `Authorization: Bearer <관리자 비밀번호>`(같은 비밀번호).
+ * 틀린 비밀번호는 로그인 화면과 같은 횟수 제한(5회 → 15분 잠금)에 걸린다. W53 /admin/funnel?format=json
+ */
+export async function isAdminRequestAuthorized(authorization: string | null): Promise<boolean> {
+  if (await isAdminAuthenticated()) return true;
+  const expected = serverEnv().ADMIN_PASSWORD;
+  const bearer = /^Bearer\s+(.+)$/i.exec(authorization ?? "")?.[1]?.trim();
+  if (!expected || !bearer) return false;
+  const key = await clientKey();
+  const rec = attempts.get(key);
+  if (rec && rec.lockedUntil > Date.now()) return false;
+  if (!safeEqual(bearer, expected)) { noteFailure(key); return false; }
+  attempts.delete(key);
+  return true;
+}
+
 // 어드민 페이지의 상단에서 호출 — 미인증이면 /admin/login 으로 리다이렉트
 export async function requireAdminPassword(redirectFrom: string) {
   if (!isAdminConfigured()) {

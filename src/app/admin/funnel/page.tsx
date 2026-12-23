@@ -1,0 +1,156 @@
+import { Fragment } from "react";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { requireAdminPassword } from "@/lib/admin-auth";
+import { loadFunnelReport, parseFunnelQuery, type FunnelQuery } from "@/lib/funnel-report";
+import { PERIOD_LABEL, type FunnelPeriodKey } from "@/lib/funnel-aggregate";
+import { FunnelQaMark } from "./FunnelQaMark";
+
+// W53 B — 형님이 휴대폰으로 열어 3초 안에 「어디서 제일 많이 나가는지」. 집계는 lib/funnel-aggregate.ts.
+export const metadata = { title: "관리자 - 어디서 나가나" };
+export const dynamic = "force-dynamic";
+
+type SearchParams = Promise<Record<string, string | string[] | undefined>>;
+
+const HOT = "#F87171"; // 제일 크게 빠진 칸
+
+function href(q: FunnelQuery, patch: Partial<FunnelQuery>) {
+  const n = { ...q, ...patch };
+  const sp = new URLSearchParams();
+  if (n.product === "guisin-saju") sp.set("p", "guisin");
+  if (n.periodKey !== "today") sp.set("d", n.periodKey);
+  if (n.ad) sp.set("ad", n.ad);
+  if (n.who === "all") sp.set("who", "all");
+  const s = sp.toString();
+  return `/admin/funnel${s ? `?${s}` : ""}`;
+}
+
+function Pill({ to, on, children }: { to: string; on: boolean; children: React.ReactNode }) {
+  return (
+    <Link href={to} className={`px-3 h-8 inline-flex items-center rounded-full text-[13px] border whitespace-nowrap ${on ? "bg-ink text-canvas border-ink" : "border-hairline text-ink"}`}>
+      {children}
+    </Link>
+  );
+}
+
+export default async function AdminFunnelPage({ searchParams }: { searchParams: SearchParams }) {
+  const sp = await searchParams;
+  // 같은 집계를 JSON 으로(마케팅 대화가 매일 읽는다) — 확인은 그쪽에서 같은 비밀번호로 한다.
+  if (sp.format === "json") {
+    const qs = new URLSearchParams(Object.entries(sp).flatMap(([k, v]) => (v === undefined ? [] : (Array.isArray(v) ? v : [v]).map(x => [k, x] as [string, string]))));
+    qs.delete("format");
+    redirect(`/api/admin/funnel${qs.toString() ? `?${qs}` : ""}`);
+  }
+  await requireAdminPassword("/admin/funnel");
+  const q = parseFunnelQuery(sp);
+  const r = await loadFunnelReport(q);
+  const max = Math.max(1, r.total);
+  const before = r.status === "before";
+
+  return (
+    <div className="container max-w-2xl py-5" data-admin-funnel>
+      <header className="mb-3 flex items-start justify-between gap-3">
+        <div>
+          <p className="text-[11px] font-mono text-mute">ADMIN / FUNNEL{r.demo ? " · 가짜 자료(로컬)" : ""}</p>
+          <h1 className="text-xl font-semibold tracking-tight">어디서 나가나</h1>
+        </div>
+        <Link href="/admin" className="text-xs text-mute underline underline-offset-2 pt-1">관리자</Link>
+      </header>
+
+      <div className="space-y-2 mb-4">
+        <div className="flex gap-2 flex-wrap">
+          <Pill to={href(q, { product: "saju-grade", ad: null })} on={q.product === "saju-grade"}>사주 등급</Pill>
+          <Pill to={href(q, { product: "guisin-saju", ad: null })} on={q.product === "guisin-saju"}>귀신사주</Pill>
+          <span className="w-px bg-hairline mx-1" />
+          {(Object.keys(PERIOD_LABEL) as FunnelPeriodKey[]).map(k => <Pill key={k} to={href(q, { periodKey: k })} on={q.periodKey === k}>{PERIOD_LABEL[k]}</Pill>)}
+        </div>
+        <div className="flex gap-2 overflow-x-auto pb-1">
+          <Pill to={href(q, { ad: null })} on={!q.ad}>광고 전체</Pill>
+          {r.adOptions.map(tag => <Pill key={tag} to={href(q, { ad: tag })} on={q.ad === tag}>{tag}</Pill>)}
+        </div>
+        <div className="flex gap-2">
+          <Pill to={href(q, { who: "ad" })} on={q.who === "ad"}>광고 눌러 온 손님</Pill>
+          <Pill to={href(q, { who: "all" })} on={q.who === "all"}>전체 방문</Pill>
+        </div>
+      </div>
+
+      <section className="rounded-lg border border-hairline p-4 mb-3" data-funnel-headline>
+        <p className="text-[12px] text-mute mb-1">{r.productLabel} · {r.period.label}{q.ad ? ` · ${q.ad}` : ""}</p>
+        <p className="text-[19px] leading-snug font-semibold text-ink">{r.headline}</p>
+        {r.subline && <p className="text-[13px] text-mute mt-1">{r.subline}</p>}
+        {r.note.map(n => <p key={n} className="text-[12px] text-mute mt-1">· {n}</p>)}
+        {!before && (
+          <p className="text-[12px] text-mute mt-2" data-funnel-groups>
+            광고 클릭 손님 {r.groups.adClick}명 · 심사·미리보기로 보이는 방문 {r.groups.review}명 · 구분 못 함 {r.groups.unknown}명
+            {r.groups.qa ? ` · 우리 시험 방문 ${r.groups.qa}명(뺌)` : ""}
+          </p>
+        )}
+      </section>
+
+      {!before && (
+        <ol className="rounded-lg border border-hairline divide-y divide-hairline mb-5" data-funnel-steps>
+          {r.steps.map((s, i) => (
+            <li key={s.key} className="px-3 py-2" style={s.biggest ? { background: "rgba(248,113,113,0.12)" } : undefined} data-step={s.key} data-biggest={s.biggest ? "" : undefined}>
+              <div className="flex items-baseline justify-between gap-2 text-[13px]">
+                <span className="text-ink truncate"><span className="text-mute tabular-nums mr-1">{i + 1}</span>{s.label}</span>
+                <b className="tabular-nums text-ink shrink-0">{s.people}명</b>
+              </div>
+              <div className="mt-1 h-2 rounded bg-hairline overflow-hidden">
+                <div className="h-full rounded" style={{ width: `${(s.people / max) * 100}%`, background: s.biggest ? HOT : "rgba(250,250,250,0.7)" }} />
+              </div>
+              <div className="mt-1 flex justify-between text-[11px] text-mute tabular-nums">
+                <span>{i === 0 ? "시작" : s.few ? "앞 칸 대비 · 아직 적음" : s.keptPct === null ? "—" : `앞 칸 대비 ${s.keptPct}% 남음`}</span>
+                <span style={s.biggest ? { color: HOT } : undefined}>{s.left === null ? "끝" : `여기서 ${s.left}명 나감`}</span>
+              </div>
+            </li>
+          ))}
+        </ol>
+      )}
+
+      {!before && (
+        <section className="mb-5" data-funnel-ads>
+          <h2 className="text-[14px] font-semibold mb-2">광고별 <span className="text-mute text-[11px] font-normal">· 꼬리표 대소문자 구분 · {r.productLabel}만</span></h2>
+          <div className="overflow-x-auto rounded-lg border border-hairline">
+            <table className="w-full text-[12px] tabular-nums">
+              <thead className="text-mute">
+                <tr className="border-b border-hairline align-bottom">
+                  <th className="text-left px-2 py-1.5 font-normal">광고</th>
+                  {r.adColumns.map(c => <th key={c} className="text-right px-1.5 py-1.5 font-normal text-[11px] leading-tight">{c}</th>)}
+                </tr>
+              </thead>
+              <tbody>
+                {r.ads.length === 0 && <tr><td colSpan={r.adColumns.length + 1} className="px-2 py-3 text-mute">아직 없음</td></tr>}
+                {r.ads.map(a => (
+                  <Fragment key={a.tag}>
+                    <tr>
+                      <td className="px-2 pt-2 align-top whitespace-nowrap">
+                        <Link href={href(q, { ad: a.tag })} className="underline underline-offset-2 text-ink">{a.tag}</Link>
+                      </td>
+                      {a.cols.map((n, i) => (
+                        <td key={i} className="text-right px-1.5 pt-2 align-top">
+                          <div className="text-ink">{n}</div>
+                          {i > 0 && <div className="text-mute text-[10px]">{a.few ? "" : a.cols[0] > 0 ? `${Math.round((n / a.cols[0]) * 100)}%` : ""}</div>}
+                        </td>
+                      ))}
+                    </tr>
+                    <tr className="border-b border-hairline last:border-0">
+                      <td colSpan={r.adColumns.length + 1} className="px-2 pb-2 pt-0.5 text-[11px] text-mute">
+                        {a.few ? `아직 적음(${a.arrive}명)` : a.worst ? <>제일 많이 나간 곳: 〈{a.worst.label}〉 전 <span style={{ color: HOT }}>{a.worst.left}명</span></> : "—"}
+                      </td>
+                    </tr>
+                  </Fragment>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
+      <FunnelQaMark />
+      <p className="text-[11px] text-mute mt-3">
+        사람 = 방문(세션) 하나 · 가장 깊이 간 곳 기준 · 한국시간 · 읽은 줄 {r.rows.toLocaleString("ko-KR")}{r.capped ? " (너무 많아 일부만 — 기간을 줄여 보세요)" : ""}
+        {" · "}<Link href={`${href(q, {})}${href(q, {}).includes("?") ? "&" : "?"}format=json`} className="underline underline-offset-2">JSON</Link>
+      </p>
+    </div>
+  );
+}

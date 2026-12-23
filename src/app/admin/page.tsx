@@ -46,6 +46,15 @@ export default async function AdminHome() {
         </li>
         <li>
           <Link
+            href="/admin/funnel"
+            className="flex items-center justify-between py-4 text-[15px] font-medium text-ink hover:text-body"
+          >
+            <span>어디서 나가나 <span className="text-mute text-xs">· 광고 손님 단계별 이탈(등급·귀신)</span></span>
+            <span className="text-mute">→</span>
+          </Link>
+        </li>
+        <li>
+          <Link
             href="/admin/orders"
             className="flex items-center justify-between py-4 text-[15px] font-medium text-ink hover:text-body"
           >

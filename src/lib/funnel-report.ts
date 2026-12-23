@@ -1,0 +1,74 @@
+// W53 B — /admin/funnel 과 /api/admin/funnel(JSON)이 같이 쓰는 읽기. 집계는 funnel-aggregate.ts(순수 함수).
+// 운영 DB 는 읽기만 한다. Supabase 가 없으면(로컬) 가짜 자료로 같은 화면을 그린다.
+import { createServiceClient } from "@/lib/supabase/server";
+import { isSupabaseConfigured } from "@/lib/env";
+import {
+  buildFunnelReport, funnelPeriod, readAllPages, FUNNEL_READ_EVENTS, FUNNEL_TAIL_MS,
+  type FunnelEventRow, type FunnelPeriodKey, type FunnelPurchaseRow, type FunnelReport, type FunnelWho,
+} from "@/lib/funnel-aggregate";
+import { demoFunnelData } from "@/lib/funnel-demo";
+import type { FunnelSlug } from "@/lib/funnel-points";
+
+/** 이탈 기록(W53 A)을 처음 내보낸 날 — 「처음 기록」 찾기를 이 뒤로만 훑게 해 옛 줄 전체를 훑지 않는다 */
+const TRACKING_SINCE = "2026-12-22T15:00:00.000Z"; // 2026-12-23 00:00 한국시간
+
+export type FunnelQuery = { product: FunnelSlug; periodKey: FunnelPeriodKey; ad: string | null; who: FunnelWho };
+
+export function parseFunnelQuery(sp: Record<string, string | string[] | undefined>): FunnelQuery {
+  const one = (k: string) => { const v = sp[k]; return (Array.isArray(v) ? v[0] : v) ?? ""; };
+  const product: FunnelSlug = one("p") === "guisin" ? "guisin-saju" : "saju-grade";
+  const d = one("d");
+  const periodKey: FunnelPeriodKey = d === "yesterday" || d === "3d" || d === "7d" ? d : "today";
+  const ad = one("ad").slice(0, 60) || null;
+  const who: FunnelWho = one("who") === "all" ? "all" : "ad";
+  return { product, periodKey, ad, who };
+}
+
+export async function loadFunnelReport(q: FunnelQuery): Promise<FunnelReport & { demo: boolean; capped: boolean; rows: number }> {
+  if (!isSupabaseConfigured()) {
+    const demo = demoFunnelData(q.product);
+    const report = buildFunnelReport({ ...q, events: demo.events, purchases: demo.purchases, startedAt: demo.startedAt, fbStartedAt: demo.fbStartedAt, now: demo.now });
+    return { ...report, demo: true, capped: false, rows: demo.events.length };
+  }
+  const service = createServiceClient();
+  const { from, to } = funnelPeriod(q.periodKey);
+  const until = new Date(Date.parse(to) + FUNNEL_TAIL_MS).toISOString();
+
+  const firstLand = (withFb: boolean) => {
+    let query = service.from("analytics_events").select("created_at")
+      .eq("event", "funnel_land").gte("created_at", TRACKING_SINCE).filter("props->>slug", "eq", q.product);
+    if (withFb) query = query.not("props->>fb", "is", null);
+    return query.order("created_at", { ascending: true }).limit(1);
+  };
+
+  const [started, fbStarted, events, purchases] = await Promise.all([
+    firstLand(false),
+    firstLand(true),
+    readAllPages<FunnelEventRow>(async (a, b, withCount) => {
+      const { data, count, error } = await service.from("analytics_events")
+        .select("event, props, session_id, visitor_id, created_at, path", withCount ? { count: "exact" } : undefined)
+        .in("event", [...FUNNEL_READ_EVENTS])
+        .gte("created_at", from).lt("created_at", until)
+        .order("id", { ascending: true })
+        .range(a, b);
+      if (error) throw new Error(`analytics_events: ${error.code}`);
+      return { rows: (data ?? []) as FunnelEventRow[], count: count ?? null };
+    }),
+    readAllPages<FunnelPurchaseRow>(async (a, b, withCount) => {
+      const { data, count, error } = await service.from("purchase_tracking")
+        .select("context, product_slug, paid_at", withCount ? { count: "exact" } : undefined)
+        .eq("product_slug", q.product)
+        .gte("paid_at", from).lt("paid_at", until)
+        .order("order_id", { ascending: true })
+        .range(a, b);
+      if (error) throw new Error(`purchase_tracking: ${error.code}`);
+      return { rows: (data ?? []) as FunnelPurchaseRow[], count: count ?? null };
+    }),
+  ]);
+  const report = buildFunnelReport({
+    ...q, events: events.rows, purchases: purchases.rows,
+    startedAt: started.data?.[0]?.created_at ?? null,
+    fbStartedAt: fbStarted.data?.[0]?.created_at ?? null,
+  });
+  return { ...report, demo: false, capped: events.capped, rows: events.rows.length };
+}
