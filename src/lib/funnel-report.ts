@@ -8,6 +8,7 @@ import {
 } from "@/lib/funnel-aggregate";
 import { demoFunnelData } from "@/lib/funnel-demo";
 import type { FunnelSlug } from "@/lib/funnel-points";
+import { findUnfinishedOrders, MAX_ATTEMPTS, MIN_AGE_MS } from "@/lib/recover-results";
 
 /** 이탈 기록(W53 A)을 처음 내보낸 날 — 「처음 기록」 찾기를 이 뒤로만 훑게 해 옛 줄 전체를 훑지 않는다 */
 const TRACKING_SINCE = "2026-12-22T15:00:00.000Z"; // 2026-12-23 00:00 한국시간
@@ -24,11 +25,24 @@ export function parseFunnelQuery(sp: Record<string, string | string[] | undefine
   return { product, periodKey, ad, who };
 }
 
-export async function loadFunnelReport(q: FunnelQuery): Promise<FunnelReport & { demo: boolean; capped: boolean; rows: number }> {
+/** 결제했는데 풀이를 아직 못 받은 주문(최근 3일 · 모든 상품) — 수와 기다린 시간만. null = 확인 못 함 */
+export type MissingResults = { count: number; oldestMin: number; slugs: string[]; /** 자동으로 더는 안 만드는 주문 — 사람이 봐야 한다 */ stuck: number } | null;
+async function loadMissing(service: ReturnType<typeof createServiceClient>): Promise<MissingResults> {
+  try {
+    const now = Date.now();
+    const late = (await findUnfinishedOrders(service, now)).filter(o => now - Date.parse(o.paidAt) >= MIN_AGE_MS);
+    return { count: late.length, oldestMin: late.reduce((m, o) => Math.max(m, Math.round((now - Date.parse(o.paidAt)) / 60_000)), 0), slugs: [...new Set(late.map(o => o.slug))], stuck: late.filter(o => o.attempts >= MAX_ATTEMPTS).length };
+  } catch (e) {
+    console.error("[funnel] missing results", e instanceof Error ? e.message : "error");
+    return null;
+  }
+}
+
+export async function loadFunnelReport(q: FunnelQuery): Promise<FunnelReport & { demo: boolean; capped: boolean; rows: number; missing: MissingResults }> {
   if (!isSupabaseConfigured()) {
     const demo = demoFunnelData(q.product);
     const report = buildFunnelReport({ ...q, events: demo.events, purchases: demo.purchases, startedAt: demo.startedAt, fbStartedAt: demo.fbStartedAt, now: demo.now });
-    return { ...report, demo: true, capped: false, rows: demo.events.length };
+    return { ...report, demo: true, capped: false, rows: demo.events.length, missing: { count: 0, oldestMin: 0, slugs: [], stuck: 0 } };
   }
   const service = createServiceClient();
   const { from, to } = funnelPeriod(q.periodKey);
@@ -41,7 +55,8 @@ export async function loadFunnelReport(q: FunnelQuery): Promise<FunnelReport & {
     return query.order("created_at", { ascending: true }).limit(1);
   };
 
-  const [started, fbStarted, events, purchases] = await Promise.all([
+  const [missing, started, fbStarted, events, purchases] = await Promise.all([
+    loadMissing(service),
     firstLand(false),
     firstLand(true),
     readAllPages<FunnelEventRow>(async (a, b, withCount) => {
@@ -76,5 +91,5 @@ export async function loadFunnelReport(q: FunnelQuery): Promise<FunnelReport & {
     startedAt: pick(started, false),
     fbStartedAt: pick(fbStarted, true),
   });
-  return { ...report, demo: false, capped: events.capped, rows: events.rows.length };
+  return { ...report, demo: false, capped: events.capped, rows: events.rows.length, missing };
 }

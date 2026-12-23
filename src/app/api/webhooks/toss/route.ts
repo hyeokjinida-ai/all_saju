@@ -15,7 +15,7 @@ import { dispatchPurchases } from "@/lib/purchase-tracking";
 //   주문을 paid 로 바꾼다.
 // 응답: 토스는 10초 내 2xx 가 없으면 최대 7회 재전송한다. 결과지 생성(luckyloveme+LLM,
 //   보통 10초 초과)은 await 하지 않고, 주문을 paid 로 확정한 뒤 즉시 200을 반환한다.
-//   실제 생성은 일 1회 복구 크론(/api/cron/recover-results)이 paid·미생성 주문을
+//   실제 생성은 복구(lib/recover-results — 방문 때 몇 분마다 + 하루 한 번 크론)가 paid·미생성 주문을
 //   스캔해 마무리한다. (모든 처리는 멱등 — 재전송돼도 안전)
 export async function POST(request: NextRequest) {
   let payload: unknown;

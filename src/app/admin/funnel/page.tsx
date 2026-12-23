@@ -13,6 +13,8 @@ export const dynamic = "force-dynamic";
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
 const HOT = "#F87171"; // 제일 크게 빠진 칸
+const MISSING_NAME: Record<string, string> = { "saju-grade": "사주 등급", "guisin-saju": "귀신사주" };
+const waited = (min: number) => (min < 60 ? `${min}분` : min < 1440 ? `${Math.floor(min / 60)}시간 ${min % 60}분` : `${Math.floor(min / 1440)}일 ${Math.floor((min % 1440) / 60)}시간`);
 
 function href(q: FunnelQuery, patch: Partial<FunnelQuery>) {
   const n = { ...q, ...patch };
@@ -73,6 +75,18 @@ export default async function AdminFunnelPage({ searchParams }: { searchParams: 
           <Pill to={href(q, { who: "all" })} on={q.who === "all"}>전체 방문</Pill>
         </div>
       </div>
+
+      {r.missing === null ? (
+        <p className="text-[12px] text-mute mb-3" data-missing="unknown">결제했는데 풀이를 못 받은 주문: 지금은 확인하지 못했습니다.</p>
+      ) : r.missing.count > 0 ? (
+        <div className="rounded-lg p-4 mb-3 text-white" style={{ background: "#B91C1C" }} role="alert" data-missing={r.missing.count}>
+          <p className="text-[17px] font-bold">결제했는데 풀이를 못 받은 손님 {r.missing.count}명</p>
+          <p className="text-[13px] mt-1">{r.missing.slugs.map(s => MISSING_NAME[s] ?? s).join(", ")} · 제일 오래 기다린 분 {waited(r.missing.oldestMin)}</p>
+          <p className="text-[13px] mt-1">{r.missing.stuck > 0 ? `${r.missing.stuck}명은 자동으로 여러 번 만들어도 안 됐습니다. 직접 챙겨야 합니다.` : "자동으로 다시 만들고 있습니다."}</p>
+        </div>
+      ) : (
+        <p className="text-[12px] text-mute mb-3" data-missing="0">최근 3일 결제한 분은 모두 풀이를 받았습니다.</p>
+      )}
 
       <section className="rounded-lg border border-hairline p-4 mb-3" data-funnel-headline>
         <p className="text-[12px] text-mute mb-1">{r.productLabel} · {r.period.label}{q.ad ? ` · ${q.ad}` : ""}</p>

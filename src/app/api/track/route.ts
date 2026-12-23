@@ -1,4 +1,4 @@
-import { NextResponse, type NextRequest } from "next/server";
+import { after, NextResponse, type NextRequest } from "next/server";
 import { CTA_COOKIE, ctaProps, readCtaAssignment, ctaExperimentEnabled } from "@/lib/cta-experiment";
 import { z } from "zod";
 import { createServiceClient } from "@/lib/supabase/server";
@@ -6,6 +6,18 @@ import { isSupabaseConfigured, publicEnv } from "@/lib/env";
 import { GATE_COOKIE, gateProps, readGateAssignment } from "@/lib/gate-experiment";
 import { DETAIL_COOKIE, detailProps, readDetailAssignment, detailExperimentEnabled } from "@/lib/detail-experiment";
 import { FUNNEL_QA_COOKIE } from "@/lib/funnel-points";
+
+// 기록 자체는 금방 끝난다. 300초는 응답을 보낸 뒤 도는 풀이 복구(recoverResults) 몫이다.
+export const maxDuration = 300;
+
+// 방문에 얹은 복구 — 서버 한 대당 3분에 한 번만 DB 를 본다. 풀이 생성 코드는 무거워서 그때만 불러온다.
+const RECOVER_EVERY_MS = 3 * 60_000;
+let lastRecoverCheck = 0;
+function recoverDue(now = Date.now()): boolean {
+  if (now - lastRecoverCheck < RECOVER_EVERY_MS) return false;
+  lastRecoverCheck = now;
+  return true;
+}
 
 // 퍼스트파티 분석 수집 — 클라이언트가 보낸 비식별 이벤트를 analytics_events 에 적재.
 // 항상 204(빈 응답)로 빠르게 끝낸다(분석이 사용자 경험을 막지 않도록).
@@ -78,9 +90,20 @@ export async function POST(request: NextRequest) {
     return new NextResponse(null, { status: 204 });
   }
 
+  // 결제했는데 풀이를 못 받은 주문이 있으면 응답을 보낸 뒤 한 건 다시 만든다 — 이 손님 화면은 기다리지 않는다.
+  if (process.env.VERCEL_ENV === "production" && recoverDue()) {
+    after(async () => {
+      try {
+        const { recoverResults } = await import("@/lib/recover-results");
+        await recoverResults(createServiceClient(), { limit: 1, from: "visit" });
+      }
+      catch (e) { console.error("[recover] visit", e instanceof Error ? e.message : "error"); }
+    });
+  }
+
   try {
     // Client-supplied order links/experiment labels cannot establish attribution.
-    if (["gate_order_link", "detail_order_link", "cta_order_link"].includes(body.event)) return new NextResponse(null, { status: 204 });
+    if (["gate_order_link", "detail_order_link", "cta_order_link", "result_recover"].includes(body.event)) return new NextResponse(null, { status: 204 });
     // Also reject late beacons from tabs running the pre-closure client bundle.
     if (!detailExperimentEnabled() && ["detail_entry", "detail_exposure", "detail_assignment_unavailable"].includes(body.event)) return new NextResponse(null, { status: 204 });
     const props = { ...(body.props ?? {}) };

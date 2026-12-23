@@ -13,7 +13,7 @@ export type Chapter = { title: string; body: string };
 export const PENDING_CHAPTER_NOTE = "*(이 장은 아직 준비 중입니다. 잠시 뒤 다시 열어 주세요.)*";
 
 /** 자리표시 판별용 불변 조각 — 위 문구에서 장식(괄호·별표)을 뺀 본체. */
-const PENDING_MARK = "이 장은 아직 준비 중입니다";
+export const PENDING_MARK = "이 장은 아직 준비 중입니다";
 
 export function isPendingChapter(body: string | null | undefined): boolean {
   return !!body && body.includes(PENDING_MARK);
