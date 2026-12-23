@@ -285,7 +285,9 @@ export function buildFunnelReport(input: {
   }
   for (const s of scoped) if (s.reached.has("leave_can") && !s.reached.has("pay_leave_ask") && !s.reached.has("purchase")) s.reached.add("leave_unseen");
   const count = (key: string) => scoped.filter(x => x.reached.has(key)).length;
-  const leave = product === "saju-grade" && count("leave_can") + count("pay_leave_ask") > 0 ? LEAVE_ROWS : [];
+  // 귀신 쪽지는 ✕ 로 닫아도 뜨므로 「못 봄」 줄이 없다
+  const leave = product === "saju-grade" ? (count("leave_can") + count("pay_leave_ask") > 0 ? LEAVE_ROWS : [])
+    : count("pay_leave_ask") > 0 ? LEAVE_ROWS.slice(0, 3) : [];
   const mailed = count("paid_email_saved") > 0 ? [{ key: "paid_email_saved", label: "결제 뒤 이메일 남김" }] : [];
   const pay = {
     did: [...steps.filter(s => PAY_KEYS.includes(s.key)), ...leave, ...mailed].map(s => ({ key: s.key, label: s.label, people: count(s.key) })),

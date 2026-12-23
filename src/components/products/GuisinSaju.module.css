@@ -630,3 +630,12 @@
 .payButtons { margin-top: 12px; }
 .payOnce { margin-top: 9px; font-size: 13px; line-height: 1.5; color: var(--bone-faint); text-align: center; }
 .payTerms { margin-top: 6px; font-size: 11.5px; line-height: 1.6; color: var(--bone-faint); text-align: center; word-break: keep-all; }
+
+/* 결제 시트에서 나가려 할 때 할매 쪽지(12/23, GuisinPayLeave) — 결제 시트(z 60) 위에 덮는다 */
+.leaveWrap { position: fixed; inset: 0; z-index: 70; display: flex; align-items: flex-end; justify-content: center; background: rgba(4, 3, 6, .82); }
+.leaveNote { width: 100%; max-width: 448px; max-height: 100svh; overflow-y: auto; background: var(--dusk); border-top: 1px solid #5A1A12; }
+.leaveArt { aspect-ratio: auto; height: min(56svh, 430px); }
+.leaveArt img { object-position: center top; }
+.leaveBody { position: relative; margin-top: -84px; padding: 0 22px calc(14px + env(safe-area-inset-bottom)); text-align: center; }
+.leaveSay { font-family: var(--brush); font-size: clamp(29px, 9vw, 36px); font-weight: 700; line-height: 1.35; color: var(--hanji); text-shadow: 0 2px 14px #000; }
+.leaveGo { width: 100%; min-height: 50px; margin-top: 6px; border: 0; background: none; color: #A59A86; font-size: 16px; cursor: pointer; }

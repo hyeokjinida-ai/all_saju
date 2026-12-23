@@ -21,6 +21,7 @@ import { PaySheet } from "@/components/checkout/PaySheet";
 import { easyPayCard, type PayMethodId } from "@/components/checkout/PayMethods";
 import { LAST_ORDER_SLUG_KEY } from "@/components/checkout/TossWidget";
 import { GuisinPaySheetPanel } from "@/components/products/GuisinPaySheetPanel";
+import { GuisinPayLeaveNote, useGuisinPayLeave } from "@/components/products/GuisinPayLeave";
 import { checkoutFailureCode, checkoutFailureMessage, checkoutFailUrl, isCheckoutCancellation, safeCheckoutTrack } from "@/lib/checkout-recovery";
 import { checkoutSummary } from "@/lib/checkout-summary";
 import { observePayPanel } from "@/lib/observe-pay-panel";
@@ -912,6 +913,15 @@ export function SajuWizard({
   ];
   const selected = checkoutOptions.find((o) => o.productId === selectedId) ?? checkoutOptions[0];
   const effectivePrice = selected.price;
+  const closeGuisinSheet = useCallback(() => {
+    try {
+      track("pay_close", { slug: productSlug, email_started: guestEmail.length > 0,
+        email_valid: guestEmailValid, value: effectivePrice });
+    } catch {}
+    setPayOpen(false);
+  }, [productSlug, guestEmail, guestEmailValid, effectivePrice]);
+  // 귀신 결제 시트를 닫거나 뒤로 갈 때 한 번 뜨는 할매 쪽지(12/23)
+  const guisinLeave = useGuisinPayLeave({ enabled: guisinSheetPay && payOpen, close: closeGuisinSheet });
   // 추천 뱃지 — 이미 받아둔 연애 상태로 가른다(타이트가 솔로에게 '솔탈 패키지'를 붙이는 자리).
   // 혼자·정리 중이면 인연 장부, 그 외(만나는 사람 있음·기혼·무응답)는 재물 장부.
   //
@@ -1425,13 +1435,7 @@ export function SajuWizard({
         {teaserLoading && <p className={guisinStyles.formWait}>촛불 켜고 장부 펴는 중입니더…</p>}
         <p className={guisinStyles.formPrivacy}>{valid ? "입력하신 정보는 사주 풀이에만 씁니더." : "연애 상태와 생년월일까지 고르면 시작할 수 있습니더."}</p>
       </form>}
-      <PaySheet open={payOpen} onClose={() => {
-        try {
-          track("pay_close", { slug: productSlug, email_started: guestEmail.length > 0,
-            email_valid: guestEmailValid, value: effectivePrice });
-        } catch {}
-        setPayOpen(false);
-      }} dark={true} sangun={false} title="귀신사주 풀이"
+      <PaySheet open={payOpen} onClose={guisinSheetPay ? guisinLeave.requestClose : closeGuisinSheet} dark={true} sangun={false} title="귀신사주 풀이"
         totalDiscount={checkoutSummary(selected.price, selected.compareAtPrice, isLoggedIn).totalDiscount}
         busy={submitting}>
         {guisinSheetPay ? (
@@ -1448,6 +1452,7 @@ export function SajuWizard({
           </PriceExposure>
         ) : renderPayPanel()}
       </PaySheet>
+      {guisinLeave.note && <GuisinPayLeaveNote onStay={guisinLeave.stay} onGo={guisinLeave.go} />}
     </div>;
   }
 
