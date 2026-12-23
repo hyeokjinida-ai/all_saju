@@ -245,24 +245,47 @@ export function PayExitSheet({ coupon, applying, onApply, onClose }: {
   </>, document.body);
 }
 
+/** 값이 눈앞에서 내려간다(34,900 → 19,900). 움직임을 끈 휴대폰은 바로 내린 값. */
+function useDropPrice(from: number, to: number) {
+  const [value, setValue] = useState(from);
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) { setValue(to); return; }
+    const start = performance.now() + 450;
+    let raf = 0;
+    const step = (at: number) => {
+      const x = Math.min(1, Math.max(0, (at - start) / 750));
+      setValue(x >= 1 ? to : Math.round((from - (from - to) * (1 - (1 - x) ** 3)) / 100) * 100);
+      if (x < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [from, to]);
+  return value;
+}
+
 /** 나가려 할 때 묻는 창 — 첫 줄은 형님 말 그대로(12/23). 모양은 위 쿠폰 창과 같다. */
 export function PayLeaveSheet({ ask, applying, onKeep, onClose, onGo }: {
   ask: LeaveAsk; applying: boolean; onKeep: () => void; onClose: () => void; onGo: () => void;
 }) {
   const { coupon, mode } = ask;
   const now = useNow(mode === "keep");
+  const list = coupon.listPrice || SAJU_GRADE_PRICE;
+  const price = useDropPrice(list, coupon.amount);
+  const percent = Math.round((coupon.discount / list) * 100);
   return createPortal(<>
     <button type="button" className={s.pexDim} aria-label="닫기" onClick={onClose} />
     <section className={s.pexSheet} role="dialog" aria-modal="true" aria-label="나가기 전에" data-pay-leave={mode}>
       <h2 className={`${s.pexTitle} ${s.leaveTitle}`}>{mode === "offer"
         ? <>지금 나가면 할인이 끝나는데<br />괜찮아?</>
         : <>할인이 곧 끝나는데<br />지금 나가도 괜찮아?</>}</h2>
-      <div className={s.pexTicket}>
-        <div className={s.pexAmount}><b>{coupon.discount.toLocaleString("ko-KR")}</b>원 할인</div>
-        <div className={s.pexTicketName}><s>{won(coupon.listPrice || SAJU_GRADE_PRICE)}</s> → <b className={s.leavePrice}>{won(coupon.amount)}</b></div>
+      <div className={s.leaveTicket}>
+        <div className={s.leavePercent}><b>{percent}<i>%</i></b><span>할인</span></div>
+        <div className={s.leaveCut}><span>{won(coupon.discount)} 깎아 줄게</span></div>
+        <div className={s.leaveWas}><s>{won(list)}</s></div>
+        <div className={s.leaveNow} data-pay-leave-price aria-label={won(coupon.amount)}><b>{price.toLocaleString("ko-KR")}</b>원</div>
       </div>
       <p className={`${s.pexExpire} ${s.leaveNote}`}>{mode === "offer"
-        ? "나가면 이 할인은 다시 안 나와"
+        ? <>사주 등급에서 <b>제일 큰 할인</b>이야.<br />나가면 다시 안 나와</>
         : <><b>{clock(Date.parse(coupon.expiresAt) - now)}</b> 뒤에 끝나</>}</p>
       <button type="button" className={s.pexApply} disabled={applying} onClick={onKeep} data-pay-leave-keep>{applying ? "할인 넣는 중…" : `${won(coupon.amount)}에 마저 볼래`}</button>
       <button type="button" className={s.pexSkip} onClick={onGo} data-pay-leave-go>{mode === "offer" ? "할인 없이 나갈게" : "그냥 나갈게"}</button>
@@ -275,7 +298,7 @@ export function PayExitPill({ coupon, onOpen }: { coupon: StoredGradeCoupon; onO
   const now = useNow(true);
   return (
     <button type="button" className={s.pexMini} onClick={onOpen} data-pay-exit-pill>
-      <span>아직 안 쓴 쿠폰 {won(coupon.discount)}</span>
+      <span>{Math.round((coupon.discount / (coupon.listPrice || SAJU_GRADE_PRICE)) * 100)}% 할인({won(coupon.discount)}) 아직 안 썼어요</span>
       <em>{clock(Date.parse(coupon.expiresAt) - now)}</em>
     </button>
   );

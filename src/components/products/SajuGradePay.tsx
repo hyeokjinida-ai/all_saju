@@ -726,7 +726,7 @@ function PayBar({ price, listPrice, couponKind, busy, error, onPay, pill, easyLi
       {!asking && pill}
       {listPrice > price && couponKind !== "revisit" && (
         <div role="status" className={styles.couponRow} data-grade-coupon-row>
-          <span>{couponKind === "exit" ? "연말 감사 쿠폰 사용 중" : "쿠폰 사용 중"}</span>
+          <span><b className={styles.couponOff}>{Math.round(((listPrice - price) / listPrice) * 100)}% 할인</b> 들어갔어요</span>
           <span><s className={styles.couponWas}>{won(listPrice)}</s> <b className={styles.couponOff}>−{won(listPrice - price)}</b></span>
         </div>
       )}
