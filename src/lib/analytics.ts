@@ -36,15 +36,31 @@ const META_STANDARD: Record<string, string> = {
   purchase: "Purchase",
 };
 
+// 「결제 시작」은 두 상품이 같은 순간(결제 화면·결제 시트를 연 때)에, 한 번 방문에 한 번만 메타로 간다(12/23 형님 「귀신은 왜 1로 찍히지」).
+//   전엔 등급은 결제 단추·결제수단에서 두 번, 귀신은 주문이 만들어진 뒤에야 나가 같은 표에서 17 대 1 로 보였다. 자체 DB 기록은 그대로다.
+const CHECKOUT_ONCE = new Set(["saju-grade", "guisin-saju"]);
+const checkoutSent = new Set<string>(); // 저장소가 막힌 브라우저용
+function checkoutAlreadySent(slug: string): boolean {
+  try { if (sessionStorage.getItem(`mr_ic_${slug}`)) return true; } catch { /* 아래 메모리로 */ }
+  return checkoutSent.has(slug);
+}
+function markCheckoutSent(slug: string): void {
+  checkoutSent.add(slug);
+  try { sessionStorage.setItem(`mr_ic_${slug}`, "1"); } catch { /* 저장소 차단 — 메모리만 */ }
+}
+
 /** 메타 픽셀로 같은 이벤트를 흘린다. 픽셀이 없으면(로컬·미설정) 조용히 넘어간다. */
 function sendMeta(event: string, params: EventParams): boolean {
   if (!metaPixelEnabled()) return false;
   // Grade content is counted when the actual result header enters the viewport.
   if (params.slug === "saju-grade" && ["product_view", "teaser_view", "begin_checkout"].includes(event)) return false;
   const conversion = event === "purchase" ? metaPurchaseEvent(params.slug) : null;
-  const std = conversion?.name ?? META_STANDARD[event];
+  const guisinSheet = event === "pay_view" && params.slug === "guisin-saju" && params.via === "sheet";
+  const std = conversion?.name ?? (guisinSheet ? "InitiateCheckout" : META_STANDARD[event]);
   const method = conversion?.method ?? "track";
   if (!std) return false;
+  const once = std === "InitiateCheckout" && typeof params.slug === "string" && CHECKOUT_ONCE.has(params.slug) ? params.slug : null;
+  if (once && checkoutAlreadySent(once)) return false;
   if (!window.fbq) {
     // Purchases already have a receipt poller and persistent deduplication.
     if (event !== "purchase" && pendingMeta.length < 30) pendingMeta.push({ event, params: { ...params } });
@@ -60,6 +76,7 @@ function sendMeta(event: string, params: EventParams): boolean {
     if (params.slug !== undefined) payload.content_ids = [params.slug];
     if (typeof params.eventId === "string") window.fbq(method, std, payload, { eventID: params.eventId });
     else window.fbq(method, std, payload);
+    if (once) markCheckoutSent(once);
     return true;
   } catch {
     return false;

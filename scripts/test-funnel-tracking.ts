@@ -66,6 +66,24 @@ async function metaIsolation() {
   analytics.track("pay_view", { slug: "saju-grade" });
   assert.deepEqual(fbq.map(c => c[1]), ["Lead", "InitiateCheckout"], `기존 메타 매핑: ${JSON.stringify(fbq)}`);
   console.log(`✓ 메타 분리: 새 사건 ${names.length}종 + funnel_pay → fbq 0 · clarity 0 · /api/track ${beacons.length}건(광고 꼬리표 붙음) · 기존 track() 은 그대로 Lead·InitiateCheckout`);
+
+  // 12/23 「결제 시작」 — 두 상품 다 결제 화면·시트를 연 순간 한 번. 같은 방문에서 수단을 누르거나 주문이 생겨도 더 안 나간다.
+  const ic = () => fbq.filter(c => c[1] === "InitiateCheckout").map(c => (c[2] as { content_ids?: string[] }).content_ids?.[0]);
+  analytics.track("grade_checkout", { slug: "saju-grade", method: "kakaopay" });
+  assert.deepEqual(ic(), ["saju-grade"], "등급: 수단을 눌러도 두 번째는 안 나간다");
+  analytics.track("pay_view", { slug: "guisin-saju", via: "inline" });
+  assert.deepEqual(ic(), ["saju-grade"], "귀신: 결제 칸이 보이기만 한 것은 결제 시작이 아니다");
+  analytics.track("pay_view", { slug: "guisin-saju", via: "sheet" });
+  assert.deepEqual(ic(), ["saju-grade", "guisin-saju"], "귀신: 결제 시트를 열면 한 번");
+  analytics.track("pay_view", { slug: "guisin-saju", via: "sheet" });
+  analytics.track("begin_checkout", { slug: "guisin-saju", value: 39900, currency: "KRW", orderId: "x" });
+  assert.deepEqual(ic(), ["saju-grade", "guisin-saju"], "귀신: 다시 열거나 주문이 생겨도 더 안 나간다");
+  analytics.track("begin_checkout", { slug: "sangun-sinjeom", value: 1, currency: "KRW", orderId: "y" });
+  analytics.track("begin_checkout", { slug: "sangun-sinjeom", value: 1, currency: "KRW", orderId: "z" });
+  assert.equal(ic().length, 4, "다른 상품은 예전 그대로");
+  (g.sessionStorage as { clear: () => void }).clear();
+  assert.equal(fbq.filter(c => c[1] === "Purchase").length, 0);
+  console.log("✓ 결제 시작: 등급·귀신 둘 다 결제 화면을 연 순간 방문당 한 번 · 다른 상품 그대로");
 }
 
 function metaCallSitesUnchanged() {
@@ -94,6 +112,9 @@ function metaCallSitesUnchanged() {
     // W56 귀신사주 결제 시트 자체창: 결제 페이지로 가던 createOrder 와 같은 begin_checkout(메타 InitiateCheckout) 한 번 — 주문을 만들 때.
     // 창을 닫고 다시 누르면 같은 주문을 다시 써서 한 번 더 나가지 않는다(W56 보고 · pay_sheet.mjs g_meta·g_methods).
     'try { track("begin_checkout", { slug: selected.slug, value: json.amount, currency: "KRW", orderId: json.orderId }); } catch {}',
+    // 12/23 결제 시작을 두 상품 같은 순간·방문당 한 번으로 — 위 metaIsolation 이 실제 나가는 횟수를 본다.
+    "const std = conversion?.name ?? META_STANDARD[event];",
+    'const std = conversion?.name ?? (guisinSheet ? "InitiateCheckout" : META_STANDARD[event]);',
   ];
   const changed = diff.split("\n").filter(l => /^[+-]/.test(l) && !/^(\+\+\+|---) /.test(l))
     .map(l => l.slice(1)).filter(l => !/^\s*(\/\/|\*|\/\*)/.test(l)) // 주석 줄 제외
