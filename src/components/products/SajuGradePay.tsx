@@ -572,20 +572,19 @@ export function SajuGradePay() {
   );
 }
 
-/** 결제 화면 첫 칸(12/23 형님 「불안과 궁금증을 증폭」 → 「디자인 디벨롭」 → 「인생이 애매한 사람들」) — 애매한 마음을 먼저 짚고, 무료 잠금 칸에서 가린 둘을 다시 보인다.
- *  답은 둘 다 유료에 있다: 그 해에 할 한 가지(15장, 잠긴 「셋」과 같은 것) · 크게 오르는 해(4장). 풀리는 해는 무료가 이미 알려 줬으니 가리지 않는다. 답은 화면에 싣지 않는다(가림은 고정 폭). */
+/** 결제 화면 첫 칸(12/23 형님 「불안과 궁금증을 증폭」 → 「너 이렇지?」 → 「돈 쓸 데가 생기지?」) — 새는 쌀독으로 자기 얘기임을 짚고, 바로 밑에 가린 해 둘을 둔다.
+ *  답은 둘 다 유료에 있다: 돈이 새는 해(5장) · 크게 오르는 해(4장). 답은 화면에 싣지 않는다(가림은 고정 폭). */
 function PayHook() {
-  const year = gradeFocusYear();
   return (
     <section className={styles.hook} aria-label="아직 못 들은 것" data-pay-hook>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img className={styles.hookArt} src="/products/saju-grade/webtoon/w51/N3_pay.webp" alt="" width={780} height={975} />
+      <img className={styles.hookArt} src="/products/saju-grade/webtoon/w51/R2_pay.webp" alt="" width={780} height={975} />
       <div className={styles.hookText}>
-        <p className={`font-myeongjo ${styles.hookLead}`}>나쁘진 않은데</p>
-        <p className={`font-myeongjo ${styles.hookBig}`}>늘 문 앞까지만 가지?</p>
-        <p className={styles.hookWhy}>꽉 막힌 데가 있어서야.</p>
+        <p className={`font-myeongjo ${styles.hookLead}`}>이제 좀 모이나 싶으면</p>
+        <p className={`font-myeongjo ${styles.hookBig}`}>꼭 돈 쓸 데가 생기지?</p>
+        <p className={styles.hookWhy}>새는 데가 따로 있어서야.</p>
         <dl className={styles.hookGrid}>
-          <div><dt>{year}년에 할 한 가지</dt><dd><BrushMask em={GRADE_LOCK_MASK.knot} /></dd></div>
+          <div><dt>돈이 새는 해</dt><dd>20<BrushMask em={GRADE_LOCK_MASK.year} />년</dd></div>
           <div><dt>네 큰돈 들어오는 해</dt><dd>20<BrushMask em={GRADE_LOCK_MASK.year} />년</dd></div>
         </dl>
       </div>
