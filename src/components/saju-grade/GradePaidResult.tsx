@@ -605,7 +605,8 @@ function introWithPotential(bubbles: Bubble[], summary: Result["summary"], total
 // ── 전체 ────────────────────────────────────────────────────
 /** upsell: 편지 다음 자리에 넣을 카드(재물운 WealthUpsellCard). 결과 화면이 주문·명식을 알아서 만들어 넘긴다. */
 /** free: 무료 쪽 값(같은 원국·입력으로 무료 함수를 다시 돌린 값) — 없으면 저장된 값으로 같은 셈을 한다. */
-export function GradePaidResult({ result, upsell, free }: { result: Result; upsell?: ReactNode; free?: GradeFreeSide | null }) {
+/** crossSell: 재물운 카드 다음·바닥글 앞에 붙일 다른 상품 칸(W62 귀신사주 시안 — 지금은 개발 미리보기만 넘긴다). */
+export function GradePaidResult({ result, upsell, free, crossSell }: { result: Result; upsell?: ReactNode; free?: GradeFreeSide | null; crossSell?: ReactNode }) {
   const { summary, dosa } = result;
   const name = summary.person || "손님";
   const chapters = result.parts.flatMap((p) => p.chapters);
@@ -778,6 +779,7 @@ export function GradePaidResult({ result, upsell, free }: { result: Result; upse
 
       {/* W13 재물운 업셀 — 도사의 편지 끝 「재물운은 따로 더 봐 줄게」 바로 다음. 카드는 좌우 여백을 넣는 쪽이 준다. */}
       {upsell && <div data-grade-upsell style={{ padding: "0 20px" }}>{upsell}</div>}
+      {crossSell && <div data-grade-cross-sell>{crossSell}</div>}
 
       <footer style={{ padding: "22px 20px 44px", textAlign: "center" }}>
         <div style={{ fontSize: 12, color: C.dim }}>열람 완료 · {done} / {chapters.length}장</div>

@@ -1,0 +1,149 @@
+/* W62 ② 귀신사주 권하기 시안 — 귀신 무료 화면(GuisinSaju.module.css)의 장부 종이·붉은 종이·붓 글씨 결을 그대로. */
+.root {
+  --brush: var(--font-head-brush), var(--font-myeongjo), serif;
+  --ju: #8E2F22;
+  --ju-bright: #D8553F;
+  --ledger-line: #4A3A26;
+  --dusk: #0B0907;
+  --hanji: #F7F2E7;
+  position: relative;
+  margin-top: 36px;
+  background: var(--dusk);
+  color: var(--hanji);
+  word-break: keep-all;
+  overflow: hidden;
+}
+.ln { display: block; }
+
+.seam {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 18px 20px;
+  border-top: 1px solid var(--ledger-line);
+  font-size: 13px;
+  letter-spacing: .02em;
+  color: #9C907A;
+}
+.mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 1.5px solid var(--ju-bright);
+  color: var(--ju-bright);
+  font-family: var(--font-myeongjo), serif;
+  font-size: 15px;
+  font-weight: 700;
+  transform: rotate(-3deg);
+}
+
+.scene { position: relative; aspect-ratio: 4 / 5; overflow: hidden; }
+.scene img { object-fit: cover; }
+.scene::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(11, 9, 7, 0) 48%, rgba(11, 9, 7, .55) 64%, var(--dusk) 96%); }
+.lead {
+  position: relative;
+  margin: -42% 0 0;
+  padding: 0 24px 32px;
+  font-family: var(--brush);
+  font-size: clamp(24px, 7vw, 30px);
+  font-weight: 700;
+  line-height: 1.45;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, .85);
+}
+
+/* 낡은 장부 종이 */
+.paper {
+  position: relative;
+  margin: 0 14px;
+  padding: 26px 18px 22px;
+  background: radial-gradient(circle at 20% 15%, #E9DABB, #CFB98F 75%);
+  color: #1D150D;
+}
+.paper::after { content: ""; position: absolute; inset: 0; box-shadow: inset 0 0 60px rgba(60, 35, 10, .5); pointer-events: none; }
+.who { display: flex; gap: 14px; align-items: center; }
+.photo {
+  position: relative;
+  flex: 0 0 84px;
+  height: 112px;
+  overflow: hidden;
+  border: 1px solid #5A4630;
+  box-shadow: 0 3px 8px rgba(40, 20, 5, .35);
+  transform: rotate(-2deg);
+  background: #15110c;
+}
+.photo img { object-fit: cover; filter: grayscale(1) contrast(1.1) brightness(.72) sepia(.25); }
+.whoText { min-width: 0; }
+.name { margin: 0; font-family: var(--brush); font-size: clamp(20px, 6vw, 23px); font-weight: 700; line-height: 1.5; }
+.mutter { margin: 6px 0 0; font-size: 14px; line-height: 1.6; color: #4E3D28; }
+.sting {
+  position: relative;
+  z-index: 1;
+  margin: 22px 0 0;
+  padding-top: 18px;
+  border-top: 2px solid var(--ju);
+  font-family: var(--brush);
+  font-size: clamp(22px, 6.6vw, 27px);
+  font-weight: 700;
+  line-height: 1.5;
+  color: var(--ju);
+}
+.rows { position: relative; z-index: 1; margin: 20px 0 0; border-bottom: 1px solid rgba(74, 58, 38, .45); }
+.row { padding: 13px 0; border-top: 1px solid rgba(74, 58, 38, .45); }
+.row dt { margin: 0 0 5px; font-size: 14px; font-weight: 700; color: var(--ju); }
+.row dd { margin: 0; font-family: var(--brush); font-size: clamp(17px, 5vw, 19px); font-weight: 700; line-height: 1.6; }
+
+/* 붉은 종이 가림 */
+.seal {
+  display: inline-block;
+  width: calc(var(--n) * 1em + .34em);
+  height: 1.2em;
+  margin: 0 .05em;
+  overflow: hidden;
+  vertical-align: -.18em;
+  line-height: 1.2;
+  white-space: nowrap;
+  color: transparent;
+  user-select: none;
+  border-radius: 2px 5px 3px 6px;
+  background-color: var(--ju);
+  background-image:
+    radial-gradient(ellipse at 20% 30%, rgba(255, 205, 180, .08), transparent 46%),
+    radial-gradient(ellipse at 82% 78%, rgba(0, 0, 0, .28), transparent 50%);
+  box-shadow: inset 0 0 0 1px rgba(255, 196, 170, .10), inset 0 -3px 6px rgba(0, 0, 0, .18);
+}
+.cutA { transform: rotate(-1.4deg); filter: url(#xsell-torn-a); }
+.cutB { transform: rotate(.9deg); filter: url(#xsell-torn-b); }
+.cutC { transform: rotate(-.6deg); filter: url(#xsell-torn-c); }
+
+/* 값 + 단추 */
+.offer { padding: 26px 24px 40px; }
+.noAsk { margin: 0; font-size: 16px; font-weight: 600; line-height: 1.65; color: #E4DCCB; }
+.meta { margin: 14px 0 0; font-size: 14px; color: #9C907A; }
+.price { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; margin: 4px 0 0; }
+.price del { font-size: 17px; color: #9C907A; text-decoration-color: rgba(216, 85, 63, .9); }
+.arrow { font-size: 18px; color: #9C907A; }
+.price b { font-size: 32px; font-weight: 800; letter-spacing: -.02em; color: var(--hanji); }
+.buy {
+  width: 100%;
+  min-height: 60px;
+  margin-top: 18px;
+  border: 0;
+  border-radius: 4px;
+  background: #9C2519;
+  color: #FFF4E2;
+  font-family: var(--brush);
+  font-size: 21px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.buy:focus-visible { outline: 2px solid #F4DD9E; outline-offset: 4px; }
+.note { margin: 12px 0 0; font-size: 11px; line-height: 1.75; color: #B8AD98; }
+
+@media (max-width: 374px) {
+  .paper { margin: 0 10px; padding: 22px 14px 18px; }
+  .photo { flex-basis: 72px; height: 96px; }
+  .offer { padding: 24px 18px 36px; }
+}
