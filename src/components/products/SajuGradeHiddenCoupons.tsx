@@ -263,32 +263,28 @@ function useDropPrice(from: number, to: number) {
   return value;
 }
 
-/** 나가려 할 때 묻는 창 — 첫 줄은 형님 말 그대로(12/23). 모양은 위 쿠폰 창과 같다. */
-export function PayLeaveSheet({ ask, applying, onKeep, onClose, onGo }: {
-  ask: LeaveAsk; applying: boolean; onKeep: () => void; onClose: () => void; onGo: () => void;
+/** 나가려 할 때 묻는 창 — 도사가 손을 들어 막으며 묻는다(12/23 형님 「이미지랑 멘트가 저게 맞아?」 · 타이트사주 결제 나가기 창과 같은 짜임: 인물 컷 · 사라질 금액 · 남은 시간 · 버튼 둘). 첫 줄은 형님 말 그대로. */
+export function PayLeaveSheet({ ask, applying, art, onKeep, onClose, onGo }: {
+  ask: LeaveAsk; applying: boolean; art: string; onKeep: () => void; onClose: () => void; onGo: () => void;
 }) {
   const { coupon, mode } = ask;
-  const now = useNow(mode === "keep");
+  const now = useNow(true);
   const list = coupon.listPrice || SAJU_GRADE_PRICE;
   const price = useDropPrice(list, coupon.amount);
   const percent = Math.round((coupon.discount / list) * 100);
   return createPortal(<>
     <button type="button" className={s.pexDim} aria-label="닫기" onClick={onClose} />
-    <section className={s.pexSheet} role="dialog" aria-modal="true" aria-label="나가기 전에" data-pay-leave={mode}>
-      <h2 className={`${s.pexTitle} ${s.leaveTitle}`}>{mode === "offer"
-        ? <>지금 나가면 할인이 끝나는데<br />괜찮아?</>
-        : <>할인이 곧 끝나는데<br />지금 나가도 괜찮아?</>}</h2>
-      <div className={s.leaveTicket}>
-        <div className={s.leavePercent}><b>{percent}<i>%</i></b><span>할인</span></div>
-        <div className={s.leaveCut}><span>{won(coupon.discount)} 깎아 줄게</span></div>
-        <div className={s.leaveWas}><s>{won(list)}</s></div>
-        <div className={s.leaveNow} data-pay-leave-price aria-label={won(coupon.amount)}><b>{price.toLocaleString("ko-KR")}</b>원</div>
-      </div>
-      <p className={`${s.pexExpire} ${s.leaveNote}`}>{mode === "offer"
-        ? <>사주 등급에서 <b>제일 큰 할인</b>이야.<br />나가면 다시 안 나와</>
-        : <><b>{clock(Date.parse(coupon.expiresAt) - now)}</b> 뒤에 끝나</>}</p>
-      <button type="button" className={s.pexApply} disabled={applying} onClick={onKeep} data-pay-leave-keep>{applying ? "할인 넣는 중…" : `${won(coupon.amount)}에 마저 볼래`}</button>
-      <button type="button" className={s.pexSkip} onClick={onGo} data-pay-leave-go>{mode === "offer" ? "할인 없이 나갈게" : "그냥 나갈게"}</button>
+    <section className={`${s.pexSheet} ${s.leaveSheet}`} role="dialog" aria-modal="true" aria-label="나가기 전에" data-pay-leave={mode}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <div className={s.leaveArt}><img src={art} alt="" /></div>
+      <h2 className={s.leaveSay}>{mode === "offer"
+        ? <>지금 나가면 <em>{won(coupon.discount)}</em><br />할인이 끝나는데 괜찮아?</>
+        : <><em>{won(coupon.discount)}</em> 할인이 곧 끝나는데<br />지금 나가도 괜찮아?</>}</h2>
+      <div className={s.leavePercent}><b>{percent}<i>%</i></b><span>할인</span></div>
+      <div className={s.leaveNow}><s>{won(list)}</s><span data-pay-leave-price aria-label={won(coupon.amount)}><b>{price.toLocaleString("ko-KR")}</b>원</span></div>
+      <p className={s.leaveNote}>남은 시간 <b data-pay-leave-clock>{clock(Date.parse(coupon.expiresAt) - now)}</b></p>
+      <button type="button" className={`${s.pexApply} ${s.leaveKeep}`} disabled={applying} onClick={onKeep} data-pay-leave-keep>{applying ? "할인 넣는 중…" : `${won(coupon.amount)}에 마저 볼래`}</button>
+      <button type="button" className={`${s.pexSkip} ${s.leaveGo}`} onClick={onGo} data-pay-leave-go>{mode === "offer" ? "할인 없이 나갈게" : "그냥 나갈게"}</button>
     </section>
   </>, document.body);
 }

@@ -18,6 +18,7 @@ import { gradeSharedFlowEnabled } from "@/lib/saju-grade/shared-flow";
 import { LAST_ORDER_SLUG_KEY } from "@/components/checkout/TossWidget";
 import { EasyPayLine } from "@/components/checkout/EasyPayLine";
 import { EasyPayButtons, EasyPayContinue, easyPayCard, type PayMethodId } from "@/components/checkout/PayMethods";
+import { artSrc, dosaFor } from "@/lib/saju-grade/paid/art";
 import { PayExitPill, PayExitSheet, PayLeaveSheet, SajuGradeRevisitGift, usePayExitCoupon } from "./SajuGradeHiddenCoupons";
 import styles from "./SajuGradePay.module.css";
 
@@ -257,6 +258,9 @@ export function SajuGradePay({ emailReady = false }: { emailReady?: boolean } = 
   const personLabel = displayName ? `${displayName}님` : "고객님";
   const dateText = dateLabel(saved?.birthDate) || dateLabel("");
   const calendarKo = saved?.calendar === "lunar" ? "음력" : "양력";
+  // 나가기 창 도사 컷(손을 들어 막는 컷) — 손님 성별의 반대 도사. 뒤로 가기 전에 미리 받아 둔다.
+  const leaveArt = artSrc("new:D29", dosaFor(saved?.gender));
+  useEffect(() => { new window.Image().src = leaveArt; }, [leaveArt]);
   const genderKo = saved?.gender === "male" ? "남성" : saved?.gender === "female" ? "여성" : "-";
   // W23 — 무료 결과 총평의 잠긴 넷과 같은 손님 말(웹툰 미끼를 받는 말, 유료 15장에 실제로 있는 장만). 머리글도 무료 목차와 같은 꼴.
   // W50 — 무료 카드와 같은 「아직 안 푼 네 가지」(앞은 읽히고 핵심만 가림, 답은 화면에 없다)
@@ -619,7 +623,7 @@ export function SajuGradePay({ emailReady = false }: { emailReady?: boolean } = 
           onFocus={() => funnelOnce(paySeen.current, "email_focus", () => funnelPay("email_focus"))} />}
         pill={exit.phase === "mini" && exit.coupon ? <PayExitPill coupon={exit.coupon} onOpen={exit.open} /> : null} />
       {exit.leave && (
-        <PayLeaveSheet ask={exit.leave} applying={exit.applying} onClose={() => exit.stay("close")} onGo={exit.goOut}
+        <PayLeaveSheet ask={exit.leave} applying={exit.applying} art={leaveArt} onClose={() => exit.stay("close")} onGo={exit.goOut}
           onKeep={() => {
             if (exit.leave?.mode === "keep") { exit.stay("apply"); return; }
             void exit.apply().then(ok => { exit.stay("apply"); if (!ok) setError("쿠폰을 넣지 못했어요. 원래 값으로는 그대로 결제할 수 있어요."); });

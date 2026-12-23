@@ -27,27 +27,30 @@
 .pexApply:disabled { opacity: .6; cursor: default; }
 .pexSkip { display: block; width: 100%; padding: 12px 0 2px; border: 0; background: none; color: #8B7355; font-size: 14.5px; cursor: pointer; }
 
-/* 나가려 할 때 묻는 창(12/23) — 위 시트와 같은 틀 */
-.leaveTitle { margin: 0 0 14px; font-size: 24px; word-break: keep-all; }
-.leaveTicket {
-  padding: 14px 16px 18px; border-radius: 14px; color: #FFF6E6;
-  background: radial-gradient(120% 90% at 50% 0%, #A3261C 0%, #7C1710 62%, #5E100B 100%);
+/* 나가려 할 때 묻는 창(12/23) — 먹빛 바탕, 도사 컷 위에 말풍선, 할인은 금빛 큰 글자 */
+.leaveSheet { overflow: hidden; padding: 0 20px calc(16px + env(safe-area-inset-bottom)); background: #0F0F12; color: #F4EBDC; }
+.leaveArt { position: relative; height: 232px; margin: 0 -20px; }
+.leaveArt img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 34%; }
+.leaveArt::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(15, 15, 18, 0) 58%, #0F0F12 100%); }
+.leaveSay {
+  position: relative; display: inline-block; margin: -26px 0 14px; padding: 11px 20px; border: 1.5px solid #1C1712; border-radius: 18px;
+  background: #FFFDF7; color: #1C1712; font-family: inherit; font-size: 19px; font-weight: 800; line-height: 1.4; word-break: keep-all; box-shadow: 0 4px 0 rgba(0, 0, 0, .45);
 }
-/* 표 양옆 뜯는 자리 */
-.leaveCut::before, .leaveCut::after { content: ""; position: absolute; bottom: -11.5px; width: 22px; height: 22px; border-radius: 50%; background: #FFFFFF; }
-.leaveCut::before { left: -27px; }
-.leaveCut::after { right: -27px; }
-.leavePercent { display: flex; align-items: baseline; justify-content: center; gap: 8px; font-weight: 900; line-height: 1; }
-.leavePercent b { font-size: 88px; letter-spacing: -4px; line-height: .98; animation: leaveHit .38s cubic-bezier(.2, .9, .3, 1.15) both; }
-.leavePercent i { margin-left: 2px; font-size: 52px; font-style: normal; letter-spacing: 0; }
+.leaveSay::before { content: ""; position: absolute; top: -9px; left: 50%; width: 15px; height: 15px; border: solid #1C1712; border-width: 1.5px 0 0 1.5px; background: #FFFDF7; transform: translateX(-50%) rotate(45deg); }
+.leaveSay em { color: #B8231F; font-style: normal; }
+.leavePercent { display: flex; align-items: baseline; justify-content: center; gap: 8px; color: #E9C46A; font-weight: 900; line-height: 1; }
+.leavePercent b { font-size: 84px; letter-spacing: -4px; line-height: .95; animation: leaveHit .38s cubic-bezier(.2, .9, .3, 1.15) both; }
+.leavePercent i { margin-left: 2px; font-size: 50px; font-style: normal; letter-spacing: 0; }
 .leavePercent span { font-size: 26px; }
-.leaveCut { position: relative; margin: 8px 0 10px; padding-bottom: 12px; border-bottom: 1px dashed rgba(255, 246, 230, .45); color: #FFD98A; font-size: 18px; font-weight: 800; line-height: 1.3; }
-.leaveWas s { color: rgba(255, 246, 230, .72); font-size: 18px; font-weight: 700; line-height: 1.3; text-decoration-thickness: 2px; }
-.leaveNow { font-size: 22px; font-weight: 800; line-height: 1.1; }
-.leaveNow b { font-size: 46px; font-weight: 900; letter-spacing: -1.5px; font-variant-numeric: tabular-nums; }
-.leaveNote { margin: 12px 0; word-break: keep-all; }
+.leaveNow { display: flex; align-items: baseline; justify-content: center; gap: 10px; margin-top: 8px; font-size: 20px; font-weight: 800; line-height: 1.15; }
+.leaveNow s { color: #9C9080; font-size: 17px; font-weight: 700; text-decoration-color: #C0392B; text-decoration-thickness: 2px; }
+.leaveNow b { font-size: 38px; font-weight: 900; letter-spacing: -1px; font-variant-numeric: tabular-nums; }
+.leaveNote { margin: 6px 0 14px; color: #CFC3B0; font-size: 14.5px; line-height: 1.5; word-break: keep-all; }
+.leaveNote b { color: #E9C46A; font-weight: 800; font-variant-numeric: tabular-nums; }
+.leaveKeep { background: #E9C46A; color: #1C1712; }
+.leaveGo { color: #9C9080; }
 @keyframes leaveHit { from { opacity: 0; transform: scale(1.5); } to { opacity: 1; transform: scale(1); } }
-@media (max-height: 600px) { .leavePercent b { font-size: 68px; } .leavePercent i { font-size: 40px; } .leaveNow b { font-size: 38px; } .leaveTitle { font-size: 21px; } }
+@media (max-height: 620px) { .leaveArt { height: 176px; } .leaveArt img { object-position: 50% 32%; } .leaveSay { margin-bottom: 10px; font-size: 17.5px; } .leavePercent b { font-size: 66px; } .leavePercent i { font-size: 40px; } .leaveNow b { font-size: 32px; } }
 @media (prefers-reduced-motion: reduce) { .leavePercent b { animation: none; } }
 
 /* 결제 버튼 바로 위 알약(천기문 실측 358×43) */
