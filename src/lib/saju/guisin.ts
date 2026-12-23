@@ -15,7 +15,7 @@ import type { SajuAnalysisResponse } from "./saju-api";
 import type { ResultView, ElementKey } from "./result-view";
 import { pickGhostFromPillars, pillarsFromAnalysisGanji, SIP_PLAIN, type GhostPick } from "./guisin-ghost-rule";
 import { GUISIN_GHOSTS, type GuisinGhost, type GuisinGhostPublic } from "./guisin-ghosts";
-import { guisinStarYear } from "./guisin-year";
+import { guisinStarYear, type GuisinYearAt } from "./guisin-year";
 
 /** 명운록 고유 가상 캐릭터 — 광고·신년사주로 확장할 때도 이 값 하나만 바꾸면 된다. */
 export const GUISIN_CHARACTER = {
@@ -69,14 +69,14 @@ export function guisinGhostOf(analysis: SajuAnalysisResponse, gender?: "male" | 
   return pick ? { ghost: GUISIN_GHOSTS[pick.id], pick } : null;
 }
 
-export function guisinGhostPublic(analysis: SajuAnalysisResponse, gender?: "male" | "female" | null): GuisinGhostPublic | null {
+export function guisinGhostPublic(analysis: SajuAnalysisResponse, gender?: "male" | "female" | null, at?: GuisinYearAt): GuisinGhostPublic | null {
   const found = guisinGhostOf(analysis, gender);
   if (!found) return null;
   const { ghost, pick } = found;
   return ghostPublicOf(ghost, {
     young: SIP_PLAIN[pick.features.youngSip],
     near: SIP_PLAIN[pick.features.nearSip],
-    hasYear: guisinStarYear(analysis) != null,
+    hasYear: guisinStarYear(analysis, at) != null,
   });
 }
 
@@ -183,6 +183,8 @@ export function buildGuisinReading(args: {
   calendar?: "solar" | "lunar";
   birthDate?: string | null;
   relationship?: string | null;
+  /** ★ 해 기준 시각(guisin-year.ts) — 무료 화면은 비워 두면 지금, 유료는 주문 결제 시각 */
+  at?: GuisinYearAt;
 }): GuisinReading {
   const raw = obj(args.analysis as unknown);
   const summary = obj(obj(raw.sipseong).summary);
@@ -252,7 +254,7 @@ export function buildGuisinReading(args: {
     strengthLabel,
     chapters: GUISIN_CHAPTERS,
     totalPages,
-    ghost: (() => { try { return guisinGhostPublic(args.analysis, args.gender); } catch { return null; } })(),
+    ghost: (() => { try { return guisinGhostPublic(args.analysis, args.gender, args.at); } catch { return null; } })(),
   };
 }
 

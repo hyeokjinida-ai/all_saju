@@ -1,7 +1,7 @@
 // 귀신사주 「할매 말 표 · 할매 달력」 — 결과지 생성(서버)에서만 쓴다.
 // guisin-prompt.ts 는 화면 컴포넌트도 가져다 쓰므로(목차 제목) 만세력 모듈을 여기로 떼어 놓았다.
 import { computeWealthFacts, type SajuAnalysisResponse } from "./saju-api";
-import { guisinStarYear } from "./guisin-year";
+import { guisinStarYear, type GuisinYearAt } from "./guisin-year";
 
 // ── 할매 말 표 · 할매 달력 (W18) ─────────────────────────────
 // 사주 용어(재성·비겁·대운 …)는 화면 명식표에만 둔다. 글에는 이 표의 생활 말을 쓴다.
@@ -85,7 +85,8 @@ const FAVOR_TEN: Record<string, string> = {
 const ageWord = (a: number) => `${a}세`;
 
 /** 할매 말 표 + 할매 달력 — 사실 묶음 끝에 붙는다(귀신사주만). */
-export function buildGuisinPlainBlock(analysis: SajuAnalysisResponse): string {
+/** at = ★ 해 기준 시각(guisin-year.ts). 유료 생성은 주문 결제 시각을 넘긴다 — 무료 「때」 칸·10편 결론과 같은 해. */
+export function buildGuisinPlainBlock(analysis: SajuAnalysisResponse, at?: GuisinYearAt): string {
   const a = analysis as unknown as Rec;
   const L: string[] = [];
   L.push("[할매 말 표 — 말풍선·결론·한마디·할 일·하지 마라·본문에는 사주 용어 대신 이 말을 쓴다. 뜻을 새로 지어내지 말고 여기서 고른다. 표의 말을 글자 그대로 쓰는 건 결과지 전체에서 두 번까지 — 나머지는 니 생활 모습으로 풀어 쓴다]");
@@ -168,7 +169,7 @@ export function buildGuisinPlainBlock(analysis: SajuAnalysisResponse): string {
   const years = [cs, ...ups].filter((y) => num(y.year) && num(y.year) <= curYear + 6);
   if (years.length) {
     // W55 — ★ 해는 무료 「때」 칸이 가린 해와 같은 함수로 고른다(guisin-year.ts).
-    const starYear = guisinStarYear(analysis);
+    const starYear = guisinStarYear(analysis, at);
     C.push("- 해마다:");
     for (const y of years) {
       const yr = num(y.year);

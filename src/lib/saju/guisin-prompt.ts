@@ -1,7 +1,7 @@
 import type { GuisinReading } from "./guisin";
 import { GUISIN_GHOSTS, ghostNameDeyi } from "./guisin-ghosts";
 import { GUISIN_BRIDGE_LINES } from "./guisin-reveal-talk";
-import { guisinStarYear } from "./guisin-year";
+import { guisinStarYear, type GuisinYearAt } from "./guisin-year";
 
 /** 풀어 주는 잠금의 이름은 상품 메타데이터다(생성 문구 아님). */
 export const GUISIN_BRANCH_LABELS: Record<number, string> = {
@@ -122,10 +122,10 @@ export const GUISIN_OUTLINE: string[] = [
 /** W55 — 무료 화면(원조 순서)이 붉은 종이로 가린 자리와 그 답. 손님이 가린 자리를 보고 결제했으니 유료가 같은 값으로 답해야 한다.
  *  이름 → 1편 [결론] · 붙은 날 → 1편 언제부터 · 돈 → 3편 새는 구멍 · 사람 → 8편 거리를 둘 유형 · 때(20██년) → 10편 [결론]의 해(할매 달력 ★ 해).
  *  때는 할매 달력 ★ 해가 있을 때만 무료에 나간다(guisin.ts ghostPublicOf hasYear) — 여기도 같은 함수(guisinStarYear)로 고른다. */
-function buildGuisinAnswerBlock(reading: GuisinReading, analysis: unknown): string {
+function buildGuisinAnswerBlock(reading: GuisinReading, analysis: unknown, at?: GuisinYearAt): string {
   const g = reading.ghost ? GUISIN_GHOSTS[reading.ghost.id] : null;
   if (!g) return "";
-  const year = guisinStarYear(analysis);
+  const year = guisinStarYear(analysis, at);
   const { money, people, time } = g.seats;
   const lines = [
     `- 이름 — 무료: 「이놈 이름은 ██」 → 1편 머리 줄 [결론] 「니 사주에 붙은 놈은 ${ghostNameDeyi(g)}.」`,
@@ -140,7 +140,7 @@ function buildGuisinAnswerBlock(reading: GuisinReading, analysis: unknown): stri
 ${lines.join("\n")}`;
 }
 
-export function buildGuisinFactsBlock(reading: GuisinReading, analysis?: unknown): string {
+export function buildGuisinFactsBlock(reading: GuisinReading, analysis?: unknown, at?: GuisinYearAt): string {
   const g = reading.ghost ? GUISIN_GHOSTS[reading.ghost.id] : null;
   const bridge = GUISIN_BRIDGE_LINES.map((l) => l.replace(/\n/g, " ")).join(" ");
   return `[귀신사주 확정값 — 무료 풀이 「魂 니 넋에 박힌 결」]
@@ -148,7 +148,7 @@ export function buildGuisinFactsBlock(reading: GuisinReading, analysis?: unknown
   · 할매가 추켜세운 말: ${reading.paragraphs.join(" ")}
 ${g ? `  · 그 뒤 붉은 글씨로 찌른 말: 「${g.sting.replace(/\n/g, " ")}」\n` : ""}  · 이어서: 「${bridge}」${g ? `\n  · 귀신 그림 위 한 줄: 「${g.line}」` : ""}
 - 나이·연도·시기는 [할매 달력]·[확정 사실]에 있는 것만 쓰고, 없는 것을 지어내지 않는다.
-- 무료 풀이의 판정(타고난 바탕·제일 센 기운·기운 세기)과 어긋나는 말을 하지 않는다.${buildGuisinAnswerBlock(reading, analysis)}${buildGuisinGhostBlock(reading)}`;
+- 무료 풀이의 판정(타고난 바탕·제일 센 기운·기운 세기)과 어긋나는 말을 하지 않는다.${buildGuisinAnswerBlock(reading, analysis, at)}${buildGuisinGhostBlock(reading)}`;
 }
 
 /** 1편 첫 줄 재료(W32) — 예시 문장을 주면 손님마다 같은 첫 줄(「촛불이 자꾸 한쪽으로 눕는다」)이 나왔다(3명 중 2명, 3권에 8번).
