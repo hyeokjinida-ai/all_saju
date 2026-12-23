@@ -12,6 +12,7 @@ import {
   type RevisitOffer,
 } from "@/lib/saju-grade/revisit-offer";
 import { track } from "@/lib/analytics";
+import { BrushMask } from "./GradeLockText";
 import s from "./SajuGradeHiddenCoupons.module.css";
 
 // 숨은 쿠폰 두 가지 — 천기문 v9 실측·번들 코드의 자리·흐름 그대로, 글은 우리 말(2026-12-22 형님 「쿠폰 따라해」, W23g).
@@ -41,11 +42,14 @@ function useNow(on: boolean) {
 export type PayAction = "phone" | "saju_info" | "pay_method" | "pay_button";
 type ExitSignal = "dwell" | "return" | "back";
 export type ExitPhase = "none" | "sheet" | "mini" | "applied";
-/** 나가려 할 때 묻는 창(12/23 형님). offer = 지금 나가면 끝나는 15,000원, keep = 이미 값에 들어간 할인이 마감 전. */
-export type LeaveAsk = { mode: "offer" | "keep"; coupon: StoredGradeCoupon };
+/** 나가려 할 때 묻는 창(12/23 형님). offer = 지금 나가면 끝나는 15,000원, keep = 이미 값에 들어간 할인이 마감 전, plain = 할인 없이 막은 사람 얘기만. */
+export type LeaveAsk = { mode: "offer" | "keep"; coupon: StoredGradeCoupon } | { mode: "plain"; coupon: null };
+/** 얼굴 없는 사람 — 무료 결과 「이 말을 자주 해.」 칸과 같은 그림 */
+export const PAY_LEAVE_ART = "/products/saju-grade/webtoon/w51/N1.webp";
 const LEFT_KEY = "saju-grade-exit-left"; // 「할인 없이 나갈게」를 누른 기기 — 15,000원은 거기서 정말 끝난다
 const LEAVE_WAIT_MS = 2_500;             // 쿠폰을 못 받아 오면 이만큼만 기다리고 그대로 보낸다
 const leftBefore = () => { try { return !!localStorage.getItem(LEFT_KEY); } catch { return false; } };
+const leftNow = () => { try { return !!sessionStorage.getItem(LEFT_KEY); } catch { return false; } };
 const DWELL_MS = 120_000;       // 아무것도 안 하고 화면이 보이는 시간 2분
 const RETURN_MIN_MS = 3_000;    // 다른 앱 갔다 3초 ~
 const RETURN_MAX_MS = 1_800_000; // ~ 30분 안에 돌아옴
@@ -132,22 +136,22 @@ export function usePayExitCoupon({ enabled, reprice }: { enabled: boolean; repri
     return () => { window.clearInterval(timer); document.removeEventListener("visibilitychange", onVisibility); };
   }, [enabled, trigger]);
 
-  /** 나가려는 손님에게 할인 얘기를 꺼낼 수 있으면 창을 띄우고 true. */
+  /** 나가려는 손님을 한 번 붙잡는다. 줄 할인이 없으면 막은 사람 얘기만, 이미 「나갈게」를 누른 기기는 그대로 보낸다. */
   const askLeave = useCallback(async () => {
-    if (!enabledRef.current || asked.current) return false;
+    if (!enabledRef.current || asked.current || leftBefore() || leftNow()) return false;
     const show = (next: LeaveAsk) => { asked.current = true; setLeave(next); track("pay_leave_ask", { mode: next.mode }); return true; };
     const held = readGradeCoupon();
-    if (held) return Date.parse(held.expiresAt) - Date.now() <= GRADE_HIDDEN_COUPON_MS ? show({ mode: "keep", coupon: held }) : false;
+    if (held) return Date.parse(held.expiresAt) - Date.now() <= GRADE_HIDDEN_COUPON_MS ? show({ mode: "keep", coupon: held }) : show({ mode: "plain", coupon: null });
     let got = readStoredCoupon("exit");
     if (!got) {
       const blocked = exitBlocked("back", acted.current);
       track("pay_exit_signal", { signal: "back", blocked: blocked ?? "none" });
-      if (blocked) return false;
+      if (blocked) return show({ mode: "plain", coupon: null });
       got = await Promise.race([
         claimGradeCoupon("exit", { save: false }).catch(() => null),
         new Promise<null>(done => window.setTimeout(() => done(null), LEAVE_WAIT_MS)),
       ]);
-      if (!got) return false;
+      if (!got) return show({ mode: "plain", coupon: null });
       writeStoredCoupon("exit", got);
     }
     done.current = true;
@@ -209,6 +213,7 @@ export function usePayExitCoupon({ enabled, reprice }: { enabled: boolean; repri
         try { localStorage.setItem(LEFT_KEY, String(Date.now())); } catch { /* noop */ }
         setPhase("none"); setCoupon(null);
       }
+      try { sessionStorage.setItem(LEFT_KEY, "1"); } catch { /* noop */ } // 이 방문에서는 다시 안 묻는다
       setLeave(null);
       const here = window.location.pathname;
       window.history.back();
@@ -263,30 +268,40 @@ function useDropPrice(from: number, to: number) {
   return value;
 }
 
-/** 나가려 할 때 묻는 창 — 도사가 손을 들어 막으며 묻는다(12/23 형님 「이미지랑 멘트가 저게 맞아?」 · 타이트사주 결제 나가기 창과 같은 짜임: 인물 컷 · 사라질 금액 · 남은 시간 · 버튼 둘). 첫 줄은 형님 말 그대로. */
-export function PayLeaveSheet({ ask, applying, art, onKeep, onClose, onGo }: {
-  ask: LeaveAsk; applying: boolean; art: string; onKeep: () => void; onClose: () => void; onGo: () => void;
+/** 나가려 할 때 묻는 창 — 무료 결과의 「네 앞을 막은 사람」을 다시 세워 불안을 건드리고, 할인은 그 밑에 한 칸(12/23 형님 「할인만 장치로 하는 게 아니라 감정을」 「불안하게」).
+ *  front = 그 사람이 자주 하는 말 앞 토막(무료에서 이미 본 것). 없으면 말 없이 그림과 물음만. */
+export function PayLeaveSheet({ ask, applying, front, onKeep, onClose, onGo }: {
+  ask: LeaveAsk; applying: boolean; front: string; onKeep: () => void; onClose: () => void; onGo: () => void;
 }) {
-  const { coupon, mode } = ask;
+  return createPortal(<>
+    <button type="button" className={s.pexDim} aria-label="닫기" onClick={onClose} />
+    <section className={`${s.pexSheet} ${s.leaveSheet}`} role="dialog" aria-modal="true" aria-label="나가기 전에" data-pay-leave={ask.mode}>
+      <div className={s.leaveArt}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={PAY_LEAVE_ART} alt="" />
+        {front && <p className={s.leaveQuote}>“{front} <BrushMask em={3.2} size="long" />”</p>}
+      </div>
+      <h2 className={s.leaveSay}><span>이 사람, 오늘도 봤을지 몰라.</span>누군지 모르고 그냥 갈 거야?</h2>
+      <p className={s.leaveFear}>그대로 두면 내년에도 네 앞에 서 있어.</p>
+      {ask.coupon && <LeaveDeal coupon={ask.coupon} mode={ask.mode} />}
+      <button type="button" className={`${s.pexApply} ${s.leaveKeep}`} disabled={applying} onClick={onKeep} data-pay-leave-keep>{applying ? "할인 넣는 중…" : ask.coupon ? `${won(ask.coupon.amount)}에 누군지 볼래` : "누군지 볼래"}</button>
+      <button type="button" className={`${s.pexSkip} ${s.leaveGo}`} onClick={onGo} data-pay-leave-go>그냥 나갈게</button>
+    </section>
+  </>, document.body);
+}
+
+/** 나가기 창 속 할인 한 칸 — 사라질 금액 · 43% · 34,900 → 19,900 · 남은 시간 */
+function LeaveDeal({ coupon, mode }: { coupon: StoredGradeCoupon; mode: LeaveAsk["mode"] }) {
   const now = useNow(true);
   const list = coupon.listPrice || SAJU_GRADE_PRICE;
   const price = useDropPrice(list, coupon.amount);
-  const percent = Math.round((coupon.discount / list) * 100);
-  return createPortal(<>
-    <button type="button" className={s.pexDim} aria-label="닫기" onClick={onClose} />
-    <section className={`${s.pexSheet} ${s.leaveSheet}`} role="dialog" aria-modal="true" aria-label="나가기 전에" data-pay-leave={mode}>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <div className={s.leaveArt}><img src={art} alt="" /></div>
-      <h2 className={s.leaveSay}>{mode === "offer"
-        ? <>지금 나가면 <em>{won(coupon.discount)}</em><br />할인이 끝나는데 괜찮아?</>
-        : <><em>{won(coupon.discount)}</em> 할인이 곧 끝나는데<br />지금 나가도 괜찮아?</>}</h2>
-      <div className={s.leavePercent}><b>{percent}<i>%</i></b><span>할인</span></div>
-      <div className={s.leaveNow}><s>{won(list)}</s><span data-pay-leave-price aria-label={won(coupon.amount)}><b>{price.toLocaleString("ko-KR")}</b>원</span></div>
+  return (
+    <div className={s.leaveDeal}>
+      <p>{mode === "offer" ? "지금 나가면" : "곧"} <em>{won(coupon.discount)}</em> 할인도 끝나</p>
+      <div className={s.leaveNow}><i>{Math.round((coupon.discount / list) * 100)}%</i><s>{won(list)}</s><span data-pay-leave-price aria-label={won(coupon.amount)}><b>{price.toLocaleString("ko-KR")}</b>원</span></div>
       <p className={s.leaveNote}>남은 시간 <b data-pay-leave-clock>{clock(Date.parse(coupon.expiresAt) - now)}</b></p>
-      <button type="button" className={`${s.pexApply} ${s.leaveKeep}`} disabled={applying} onClick={onKeep} data-pay-leave-keep>{applying ? "할인 넣는 중…" : `${won(coupon.amount)}에 마저 볼래`}</button>
-      <button type="button" className={`${s.pexSkip} ${s.leaveGo}`} onClick={onGo} data-pay-leave-go>{mode === "offer" ? "할인 없이 나갈게" : "그냥 나갈게"}</button>
-    </section>
-  </>, document.body);
+    </div>
+  );
 }
 
 /** 「다음에 쓸게요」 뒤 결제 버튼 바로 위에 남는 알약 — 누르면 창이 다시 열린다. */
