@@ -3,9 +3,11 @@
 // =====================================================
 // · 토속사주(/guija, 故 김귀자 할머니)의 **구조**(랜딩 → 폼 → 무료 「魂 니 넋에 박힌 결」 → 잠금 5갈래
 //   → 10편 52장 목차 → 가격 앵커 → 후기 → 39,900원 결제)만 따라가고,
+//   W55(12/23 형님 「원조순서대로」): 무료 화면 = 할매 얼굴·이름 → 장부 종이(추켜세움 → 「근데 …제?」) → 니 탓 아이다
+//   → 귀신 그림·이름 가림 → 막고 선 자리 셋(돈·사람·때 + 붙은 날) → 차례·값. 다섯 갈래 잠금 카드는 뺐다.
 //   인물·지역·생몰년·문구·말투는 전부 명운록이 새로 만든 가상 캐릭터의 것이다.
 // · 실존 인물(김귀자·김귀순 등)의 이름·사진·문구를 쓰지 않는다. 「안도순」은 가상 인물이다.
-// · 무료 풀이는 만세력 실측값(일간 오행·십성·신강약·빠진 오행)과 입력(연애 상태·생일)에서
+// · 무료 풀이는 만세력 실측값(일간 오행·십성·신강약)과 입력(생일)에서
 //   결정론적으로 조립한다 — 같은 입력이면 같은 글이 나온다(등급 계산과 같은 원칙).
 // · 무료 잠금 목차와 유료 결과지는 같은 편 제목·장수와 페이지 분할 함수를 공유한다.
 
@@ -13,6 +15,7 @@ import type { SajuAnalysisResponse } from "./saju-api";
 import type { ResultView, ElementKey } from "./result-view";
 import { pickGhostFromPillars, pillarsFromAnalysisGanji, SIP_PLAIN, type GhostPick } from "./guisin-ghost-rule";
 import { GUISIN_GHOSTS, type GuisinGhost, type GuisinGhostPublic } from "./guisin-ghosts";
+import { guisinStarYear } from "./guisin-year";
 
 /** 명운록 고유 가상 캐릭터 — 광고·신년사주로 확장할 때도 이 값 하나만 바꾸면 된다. */
 export const GUISIN_CHARACTER = {
@@ -34,7 +37,6 @@ export const GUISIN_CHARACTER = {
   sampleProof: true,
 } as const;
 
-export type GuisinLock = { hanja: string; title: string; line: string; mask: string };
 export type GuisinChapter = { no: number; title: string; pages: number; desc?: string };
 
 export type GuisinReading = {
@@ -47,12 +49,13 @@ export type GuisinReading = {
   elementKo: string;
   elementHanja: string;
   spiritTitle: string;
+  /** W55 — 화면에 안 나간다(「물 같은 사람」 비유는 뺐다). 유료 생성·옛 화면 호환용으로만 남긴다. */
   lead: string;
+  /** W55 무료 2번 장부 종이 — 손님 사주에서 나온 추켜세우는 생활 모습 세 줄(제일 센 기운 · 타고난 바탕 · 기운 세기) */
   paragraphs: string[];
   closing: string;
   dayPillar: string;
   strengthLabel: string;
-  locks: GuisinLock[];
   chapters: GuisinChapter[];
   totalPages: number;
   /** 손님한테 붙은 귀신(W24) — 무료 화면에 내려보내는 값만. 이름·버릇은 유료에서 GUISIN_GHOSTS 로 찾는다. */
@@ -70,6 +73,16 @@ export function guisinGhostPublic(analysis: SajuAnalysisResponse, gender?: "male
   const found = guisinGhostOf(analysis, gender);
   if (!found) return null;
   const { ghost, pick } = found;
+  return ghostPublicOf(ghost, {
+    young: SIP_PLAIN[pick.features.youngSip],
+    near: SIP_PLAIN[pick.features.nearSip],
+    hasYear: guisinStarYear(analysis) != null,
+  });
+}
+
+/** 귀신 사전 값 → 무료 응답에 싣는 값. 이름·한자·버릇·정체·가린 답(ans)·해 숫자는 여기서 걸러진다(W55: 미리 보기 화면도 이 함수로 갈아 끼운다). */
+export function ghostPublicOf(ghost: GuisinGhost, extra: { young: string; near: string; hasYear: boolean }): GuisinGhostPublic {
+  const { money, people, time } = ghost.seats;
   return {
     id: ghost.id,
     image: ghost.image,
@@ -77,8 +90,15 @@ export function guisinGhostPublic(analysis: SajuAnalysisResponse, gender?: "male
     since: ghost.free,
     particle: ghost.particle,
     nameLength: ghost.name.length,
-    young: SIP_PLAIN[pick.features.youngSip],
-    near: SIP_PLAIN[pick.features.nearSip],
+    young: extra.young,
+    near: extra.near,
+    sting: ghost.sting,
+    seats: {
+      money: { pre: money.pre, len: money.ans.length, post: money.post },
+      people: { pre: people.pre, len: people.ans.length, post: people.post },
+      time: extra.hasYear ? time : null,
+    },
+    frame: ghost.frame,
   };
 }
 
@@ -91,14 +111,7 @@ const ELEMENT_ORDER: ElementKey[] = ["wood", "fire", "earth", "metal", "water"];
 const ELEMENT_KO: Record<ElementKey, string> = { wood: "목", fire: "화", earth: "토", metal: "금", water: "수" };
 const ELEMENT_HANJA: Record<ElementKey, string> = { wood: "木", fire: "火", earth: "土", metal: "金", water: "水" };
 
-/** 일간 오행별 첫 문장 — 「니는 ○○ 같은 사람이다」 */
-const ELEMENT_LINE: Record<ElementKey, string> = {
-  wood: "니는 흙을 뚫고 올라오는 봄나무 같은 사람이다. 누가 뭐라 카든 제 갈 길은 꼭 가고야 마는 기라.",
-  fire: "니는 꺼지지 않는 등불 같은 사람이다. 어두운 방에 들어가도 니가 딛고 서면 그 자리부터 환해지는 기라.",
-  earth: "니는 큰 산 같은 사람이다. 옆에서들 난리가 나도 니는 제자리 지키고 묵묵히 다 받아 내는 기라.",
-  metal: "니는 잘 벼린 칼 같은 사람이다. 끊어야 할 때 미련 없이 끊고, 한 번 정한 건 끝까지 밀고 가는 기라.",
-  water: "니는 물 같은 사람이다. 돌을 만나면 돌아가고 벼랑을 만나면 떨어져도, 아무튼 다시 길을 만들어 내는 기라.",
-};
+/** 일간 오행별 첫 문장 — 「니는 ○○ 같은 사람이다」. W55: 무료 화면에서는 뺐다(비유). 유료 [할매 말 표]의 바탕과 같은 말로 lead 만 남긴다. */
 const ELEMENT_LEAD: Record<ElementKey, string> = {
   wood: "흙을 뚫고 올라오는 봄나무 같은 사람",
   fire: "꺼지지 않는 등불 같은 사람",
@@ -108,39 +121,35 @@ const ELEMENT_LEAD: Record<ElementKey, string> = {
 };
 
 type SipKey = "bigyeop" | "siksang" | "jaeseong" | "gwanseong" | "inseong";
-const SIP_LABEL: Record<SipKey, string> = {
-  bigyeop: "비겁", siksang: "식상", jaeseong: "재성", gwanseong: "관성", inseong: "인성",
-};
-const SIP_LINE: Record<SipKey, string> = {
-  bigyeop: "헌데 고집이 만만찮다. 남한테 기대는 걸 못 견뎌 하고, 내 일은 내 손으로 끝내야 속이 풀리는 기라.",
-  siksang: "말재주와 손재주가 타고났다. 머릿속에 든 생각이 말로도 글로도 잘 나와서, 사람들 앞에 서면 당당한 기라.",
-  jaeseong: "돈과 밥은 니가 직접 쥐어야 직성이 풀리는 사람이다. 눈앞에 굴러온 이익을 놓치는 걸 제일 못 견딘다.",
-  gwanseong: "맡은 일은 끝까지 해내는 기라. 약속과 체면을 무겁게 여겨서 남 눈에는 좀 빡빡해 보일 수도 있다.",
-  inseong: "배운 걸 오래 품는 사람이다. 생각이 깊고 남의 마음을 먼저 헤아리는 기라. 다만 생각만 하다 때를 놓치면 아쉽다.",
-};
 
-const STRENGTH_LINE: Record<"strong" | "neutral" | "weak", string> = {
-  strong: "기운이 센 편이라 밀어붙이는 힘은 좋은데, 쉬지 않고 내달리다 내 몸을 내가 태우는 기라.",
-  neutral: "기운이 고루 섞여 있어 어디에 놓여도 제 갈 길을 찾아내는 기라.",
-  weak: "기운이 여린 편이라 혼자 다 짊어지면 금방 지치는 기라. 옆에서 받쳐 주는 사람을 곁에 둬야 제 빛이 난다.",
+// ── W55 무료 2번 「니 넋에 박힌 결」 — 추켜세우는 생활 모습 세 줄(손님 사주에서 고른다) ──
+// 비유(「물 같은 사람」)와 「○·○ 기운이 비어 있다」는 뺐다. 첫째 줄 끝 「~아이가」 · 둘째 줄 「~제」 · 셋째 줄 「~데이/~카이」로 끝맺음을 돌린다.
+/** 제일 센 기운(십성)별 — 남들 눈에 비친 니 모습 */
+const SIP_PRAISE: Record<SipKey, string> = {
+  bigyeop: "한번 하겠다 카믄 누가 말려도 기어이 해낸다 아이가.",
+  siksang: "니가 말 한번 꺼내믄 다들 니 쪽을 쳐다본다 아이가.",
+  jaeseong: "돈 되는 자리는 남보다 니 눈에 먼저 들어온다 아이가.",
+  gwanseong: "일 터지믄 다들 니한테 먼저 전화한다 아이가.",
+  inseong: "누가 말 안 해도 남 속을 훤히 읽는다 아이가.",
 };
-
-const MISSING_EFFECT: Record<ElementKey, string> = {
-  wood: "새로 시작하는 걸 자꾸 뒤로 미루게 되는 기라.",
-  fire: "속에 든 열기를 밖으로 못 꺼내서 답답할 때가 많은 기라.",
-  earth: "중간에 기대어 쉴 자리가 없어서 늘 혼자 버텨 내는 기라.",
-  metal: "끊어야 할 걸 못 끊고 끌고 가다가 더 크게 다치는 기라.",
-  water: "머리로는 알면서도 흐름을 못 타서 남보다 반 박자 늦는 기라.",
+/** 타고난 바탕(일간 오행)별 — 비유 없이 하는 짓으로 */
+const ELEMENT_PRAISE: Record<ElementKey, string> = {
+  wood: "처음 해 보는 일도 몇 달이믄 손에 익히제.",
+  fire: "니가 들어서믄 썰렁하던 자리도 금방 데워지제.",
+  earth: "옆에서 난리가 나도 니는 꿈쩍 않고 자리를 지키제.",
+  metal: "싫은 건 싫다고 그 자리서 말할 줄 알제.",
+  water: "막히믄 딴 길도 잘 찾아내제.",
 };
-
-type RelKind = "solo" | "dating" | "married" | "again" | "none";
-const REL_LINE: Record<RelKind, string> = {
-  solo: "연애는 조급해할수록 멀어지는 기라. 늦어도 제대로 된 사람이 한 번에 들어오는 사주다.",
-  dating: "지금 곁에 있는 사람 말이다. 니가 그 사람 앞에서 얼마나 참고 있는지, 할매가 다 보인다.",
-  married: "가정이 니 기둥이다. 근데 그 기둥에 가려진 니 기운을 한 번은 꺼내 봐야 한다.",
-  again: "한 번 끊어졌다고 끝이 아니다. 니 사주엔 두 번째 문이 첫 번째보다 크게 열려 있다.",
-  none: "사람은 좋은데 정작 내 편은 몇 안 되는 기라.",
+/** 기운 세기별 */
+const STRENGTH_PRAISE: Record<"strong" | "neutral" | "weak", string> = {
+  strong: "남들 다 지쳐 나가떨어져도 니는 끝까지 버틴데이.",
+  neutral: "어디 데려다 놔도 제 앞가림은 한다 카이.",
+  weak: "남 사정부터 헤아리니 니 곁엔 사람이 모인데이.",
 };
+/** 제일 센 기운이 없을 때(십성 값이 비었을 때) 첫째 줄 */
+const SIP_PRAISE_NONE = "맡긴 일은 어떻게든 해내고 온다 아이가.";
+/** 검사기(scripts/guisin-ghost-check.ts)가 말투·겹침을 보는 추켜세움 줄 전부 */
+export const GUISIN_PRAISE_LINES: string[] = [...Object.values(SIP_PRAISE), SIP_PRAISE_NONE, ...Object.values(ELEMENT_PRAISE), ...Object.values(STRENGTH_PRAISE)];
 
 const ZODIAC = ["쥐", "소", "호랑이", "토끼", "용", "뱀", "말", "양", "원숭이", "닭", "개", "돼지"] as const;
 
@@ -151,25 +160,6 @@ export function zodiacOf(birthDate?: string | null): string {
   const idx = (((y - 4) % 12) + 12) % 12;
   return `${ZODIAC[idx]}띠`;
 }
-
-function relKind(relationship?: string | null): RelKind {
-  const v = (relationship ?? "").trim();
-  if (!v) return "none";
-  if (/기혼|결혼/.test(v)) return "married";
-  if (/정리|돌싱|이혼/.test(v)) return "again";
-  if (/만나는|연애/.test(v)) return "dating";
-  if (/솔로|혼자|싱글/.test(v)) return "solo";
-  return "none";
-}
-
-/** 무료 풀이에 쓰는 5갈래 잠금 — 제목·설명 문장은 전부 명운록이 새로 쓴 것. */
-const GUISIN_LOCKS: { hanja: string; title: string; line: string }[] = [
-  { hanja: "鬼", title: "니 발목 잡은 그놈", line: "무엇이 니 길을 막고 있는지, 언제부터 따라왔는지, 어떻게 다룰 수 있는지" },
-  { hanja: "欲", title: "기회인 척하는 헛것", line: "눈앞에 번쩍이는 게 진짜 길인지, 꿈인지 가려내는 법" },
-  { hanja: "情", title: "니 곁에 올 사람", line: "누가 귀인이고 누가 액운인지, 인연이 오는 때" },
-  { hanja: "財", title: "니가 쥘 돈의 그릇", line: "얼마나 담을 수 있는지, 어디로 새는지, 크게 불어나는 때" },
-  { hanja: "運", title: "니 황금기가 트이는 때", line: "판이 크게 벌어지는 시절, 그 전에 해 둬야 할 한 가지" },
-];
 
 /** 10편 52장 — 목차 제목과 장수(합 52). 유료 풀이의 차례를 미리 공개한다. */
 export const GUISIN_CHAPTERS: GuisinChapter[] = [
@@ -221,35 +211,13 @@ export function buildGuisinReading(args: {
   const elementKey: ElementKey = (day?.gan?.element ?? args.view.ilgan?.element ?? "earth") as ElementKey;
   const safeElement: ElementKey = ELEMENT_ORDER.includes(elementKey) ? elementKey : "earth";
 
-  const ohaeng = Array.isArray(args.view?.ohaeng) ? args.view.ohaeng : [];
-  const missing = ELEMENT_ORDER.filter((k) => {
-    const row = ohaeng.find((o) => o.key === k);
-    return row != null && count(row.count) === 0;
-  });
-
-  const paragraphs: string[] = [];
-  paragraphs.push(ELEMENT_LINE[safeElement]);
-  if (topSip) paragraphs.push(SIP_LINE[topSip]);
-  paragraphs.push(STRENGTH_LINE[strengthKind]);
-  if (missing.length > 0) {
-    const names = missing.slice(0, 2).map((k) => ELEMENT_KO[k]).join("·");
-    paragraphs.push(`헌데 ${names} 기운이 딱 비어 있다. ${MISSING_EFFECT[missing[0]]}`);
-  } else {
-    paragraphs.push("사주팔자에 다섯 기운이 고루 깔려 있다. 한쪽으로 크게 기울지 않아서 웬만한 일엔 안 흔들린다.");
-  }
-  paragraphs.push(REL_LINE[relKind(args.relationship)]);
-  paragraphs.push("헌데 한 가지가 걸린다. 니 기운이 여기서 딱 막혀 있다. 누가 막은 것도 아닌데, 뭔가가 니 앞을 가로막고 있는 기라.");
-  paragraphs.push("니가 모르고 데리고 다니는 게 뭔지, 할매가 한번 짚어 볼게.");
-
-  const missingLead = missing[0] ? ELEMENT_KO[missing[0]] : ELEMENT_KO[safeElement];
-  const masks = [
-    `니가 데리고 다니는 그건 ${missingLead} 기운을 타고 온 ███이다. ███ 무렵부터 니 기운을 갉아 먹기 시작했다.`,
-    "지금 눈앞에 번쩍이는 기회는 ███가 섞인 허상이다. 진짜 기회는 ███이 지난 뒤에 온다.",
-    "니 곁에 올 사람 중 ███은 귀인이 아니라 ███이다. 제대로 된 인연은 ███에 들어온다.",
-    "니가 쥘 돈의 그릇은 ███ 규모다. 새는 구멍은 ███이고, 크게 불어나는 때는 ███이다.",
-    "니 판이 크게 벌어지는 때는 ██세 ███부터다. 그 전에 ███만 해 둬도 숨통이 트인다.",
+  // W55 — 원조 순서: 추켜세우는 생활 장면 셋(제일 센 십성·일간 오행·신강약). 「물 같은 사람」 비유와
+  // 「○ 기운이 비어 있다」는 무료 화면에서 뺐다(빠진 기운은 유료 풀이 입력값에만 남는다).
+  const paragraphs: string[] = [
+    topSip ? SIP_PRAISE[topSip] : SIP_PRAISE_NONE,
+    ELEMENT_PRAISE[safeElement],
+    STRENGTH_PRAISE[strengthKind],
   ];
-  const locks: GuisinLock[] = GUISIN_LOCKS.map((l, i) => ({ ...l, mask: masks[i] }));
 
   const birthDate = args.birthDate ?? "";
   const [yy, mm, dd] = birthDate.split("-");
@@ -279,10 +247,9 @@ export function buildGuisinReading(args: {
     spiritTitle: "니 넋에 박힌 결",
     lead: ELEMENT_LEAD[safeElement],
     paragraphs,
-    closing: "그 놈한테, 할매가 한마디 해 줄께—",
+    closing: "그놈이 누구냐면—",
     dayPillar,
     strengthLabel,
-    locks,
     chapters: GUISIN_CHAPTERS,
     totalPages,
     ghost: (() => { try { return guisinGhostPublic(args.analysis, args.gender); } catch { return null; } })(),

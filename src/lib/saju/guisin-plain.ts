@@ -1,6 +1,7 @@
 // 귀신사주 「할매 말 표 · 할매 달력」 — 결과지 생성(서버)에서만 쓴다.
 // guisin-prompt.ts 는 화면 컴포넌트도 가져다 쓰므로(목차 제목) 만세력 모듈을 여기로 떼어 놓았다.
 import { computeWealthFacts, type SajuAnalysisResponse } from "./saju-api";
+import { guisinStarYear } from "./guisin-year";
 
 // ── 할매 말 표 · 할매 달력 (W18) ─────────────────────────────
 // 사주 용어(재성·비겁·대운 …)는 화면 명식표에만 둔다. 글에는 이 표의 생활 말을 쓴다.
@@ -108,7 +109,8 @@ export function buildGuisinPlainBlock(analysis: SajuAnalysisResponse): string {
     for (const m of most) L.push(`- 제일 센 기운: ${EL_PLAIN[m.k]} → 「${MOST_PLAIN[m.k]}」`);
     const missing = counts.filter((c) => c.n === 0);
     if (missing.length) {
-      L.push(`- 빠진 기운: ${missing.map((m) => EL_PLAIN[m.k]).join("·")} (무료 풀이에서는 「${missing.map((m) => m.k).join("·")} 기운」이라 불렀다)`);
+      // W55 — 무료 화면은 빠진 기운을 더는 말하지 않는다(「무료에서 ○ 기운이라 불렀다」 꼬리를 뗐다).
+      L.push(`- 빠진 기운: ${missing.map((m) => EL_PLAIN[m.k]).join("·")}`);
       for (const m of missing) L.push(`  · ${EL_PLAIN[m.k]} 기운이 없으면 → 「${MISSING_PLAIN[m.k]}」`);
     }
   }
@@ -165,13 +167,14 @@ export function buildGuisinPlainBlock(analysis: SajuAnalysisResponse): string {
   const ups = Array.isArray(rec(a.seun).upcomingSeuns) ? (rec(a.seun).upcomingSeuns as unknown[]).map(rec) : [];
   const years = [cs, ...ups].filter((y) => num(y.year) && num(y.year) <= curYear + 6);
   if (years.length) {
-    const best = years.reduce<Rec | null>((b, y) => (b == null || num(rec(y.yongsinJudgment).종합점수) > num(rec(b.yongsinJudgment).종합점수) ? y : b), null);
+    // W55 — ★ 해는 무료 「때」 칸이 가린 해와 같은 함수로 고른다(guisin-year.ts).
+    const starYear = guisinStarYear(analysis);
     C.push("- 해마다:");
     for (const y of years) {
       const yr = num(y.year);
       const verdict = str(rec(y.yongsinJudgment).종합판정);
       const age = curAge ? ` · ${curAge + (yr - curYear)}세` : "";
-      const star = best && y === best ? " ★ 몇 해 안에 제일 좋은 해" : "";
+      const star = starYear === yr ? " ★ 몇 해 안에 제일 좋은 해" : "";
       C.push(`  · ${yr}년${age} — ${FAVOR_YEAR[verdict] ?? "다지는 해"}${star}`);
     }
   }

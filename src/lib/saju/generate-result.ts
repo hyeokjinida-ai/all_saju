@@ -286,7 +286,7 @@ function keyFactsFor(
       const reading = buildGuisinReading({ analysis, view, name: input.name, gender: input.gender,
         calendar: input.calendar, birthDate: input.birth_date,
         relationship: parseProfileTags(input.concerns).relationship ?? null });
-      extra.push(buildGuisinFactsBlock(reading));
+      extra.push(buildGuisinFactsBlock(reading, analysis)); // W55: 무료 화면이 가린 답(돈·사람·때)을 같은 값으로
     } catch { console.warn("[generate] 귀신사주 확정값 조립 실패"); }
     // 할매 말 표 · 할매 달력(W18) — 사주 용어 대신 쓸 생활 말과, 편끼리 같은 해·달을 말하게 하는 달력
     try { extra.push(buildGuisinPlainBlock(analysis)); } catch { console.warn("[generate] 귀신사주 말 표 조립 실패"); }
