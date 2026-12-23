@@ -18,6 +18,7 @@ import { GRADE_PAID_SLUG } from "@/lib/saju-grade/shared-flow";
 import { LAST_ORDER_SLUG_KEY } from "@/components/checkout/TossWidget";
 import { worldOfSlug, type World } from "@/lib/world";
 import { WealthUpsellCard } from "@/components/products/WealthUpsellCard";
+import { useAfterWait } from "@/lib/funnel-look";
 import type { WealthUpsellInput } from "@/lib/saju/wealth-order";
 
 /** 사주 등급 대기 화면의 재물운 카드 재료 — 같은 명식과 주문 이메일(회원이면 계정)로 버튼 하나(W13c). */
@@ -78,6 +79,8 @@ export function SuccessClient({
   const [world, setWorld] = useState<World | null>(serverWorld);
   // 상품 slug 도 같은 규칙 — 서버가 준 값이 정본, 서버 조회가 실패했을 때만 sessionStorage(W28: 귀신사주·재물운 대기 화면).
   const [slug, setSlug] = useState<string | null>(productSlug);
+  // W61 B5 — 결제 뒤 풀이가 뜨기까지 기다린 초 · 기다리다 떠남(사주 등급·귀신사주만, 자체 DB 전용)
+  useAfterWait(productSlug ?? slug, state);
   useEffect(() => {
     if (serverWorld && productSlug) return;
     try {

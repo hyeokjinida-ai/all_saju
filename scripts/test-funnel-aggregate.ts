@@ -244,6 +244,95 @@ const people = (r: ReturnType<typeof report>, key: string) => r.steps.find(s => 
   console.log(`✓ W61 A: 무료 결과 본 시간 가운데값 ${f.medianSec}초·구간·마지막 본 곳 · 기기 ${r.look.devices.length}·앱 ${r.look.apps.length} · 다시 와서 산 1 · 결제창 연 뒤 돌아오지도 사지도 않음 1(모바일 실패 화면은 돌아옴) · 바로 나감 ${r.quick}(광고별 같은 수)`);
 }
 
+// ⑥-5 W61 B·C·D — 새 기록: 화면 뜨기 전 나감 · 첫 화면 · 입력(빈 칸·막힘·기다림) · 무료 결과 지점별 초 · 결제칸(수단 안 누른 사람만) · 결제 뒤 · 오류 · 버린 건수 · 맨 위 요약표
+{
+  const row = (sid: string, event: string, props: Record<string, unknown> = {}, min = 100, extra: Partial<FunnelEventRow> = {}): FunnelEventRow =>
+    ({ event, props: { slug: "saju-grade", utm: "G3", ...props }, session_id: sid, visitor_id: `v-${sid}`, created_at: at(min), path: "/products/saju-grade", ...extra });
+  let m = 100;
+  const go = (sid: string, list: [string, Record<string, unknown>?][]) => list.map(([e, p]) => row(sid, e, p ?? {}, m++));
+  // 입력을 끝내고 무료 결과까지 온 손님의 앞부분
+  const IN: [string, Record<string, unknown>?][] = [["funnel_land", { fb: 1 }], ["funnel_start", { at: "hero" }], ["funnel_step", { n: 2, name: "birth" }],
+    ["funnel_step", { n: 3, name: "time" }], ["funnel_step", { n: 4, name: "name" }], ["grade_lead"], ["teaser_view"]];
+  const ev: FunnelEventRow[] = [
+    // 주소만 열림(첫 화면 전에 나감) · 첫 화면 2초 보고 나감(바로 나감) · 20초 보고 뒤로
+    ...go("h1", [["funnel_hit", { fb: 1 }]]),
+    ...go("L1", [["funnel_hit", { fb: 1 }], ["funnel_land", { fb: 1, ld: 1.5, tf: 0.4 }], ["funnel_land_leave", { how: "hide", sec: 2, pct: 30, pts: "hero", at: "hero" }]]),
+    ...go("L2", [["funnel_hit", { fb: 1 }], ["funnel_land", { fb: 1, ld: 2.5, tf: 0.6 }], ["funnel_land_leave", { how: "back", sec: 20, pct: 100, pts: "hero,cta,live", at: "live", d: "hero:12,cta:5,live:3", tap: "hero:2" }]]),
+    // 입력: 생일 칸에서 숨김(빈 칸 연·월·일) · 성별 칸에서 ✕
+    ...go("I1", [["funnel_land", { fb: 1 }], ["funnel_land_leave", { how: "start", sec: 5, pts: "hero,cta", at: "cta" }], ["funnel_start", { at: "hero" }], ["funnel_step", { n: 1, name: "gender", t: 0 }],
+      ["funnel_step", { n: 2, name: "birth", t: 8 }], ["funnel_input_leave", { how: "hide", n: 2, t: 30, st: 22, miss: "year,month,day" }]]),
+    ...go("I2", [["funnel_land", { fb: 1 }], ["funnel_start", { at: "hero" }], ["funnel_step", { n: 1, name: "gender", t: 0 }], ["funnel_close", { n: 1, how: "x", t: 4, st: 4, miss: "gender" }]]),
+    // 무료 결과까지 · 지점별 초 · 결제 단추 없이 떠남
+    ...go("R1", [...IN, ["funnel_wait", { sec: 4, done: 1, t: 40 }], ["funnel_reach", { pts: "cut01", deep: "cut01" }], ["funnel_reach", { pts: "chart", deep: "chart" }],
+      ["funnel_dwell", { how: "hide", sec: 60, d: "cut01:10,chart:2", tap: "cut01:1", lock: "chart:2" }], ["funnel_leave", { how: "hide", at: "chart", pts: "cut01,chart", sec: 70 }]]),
+    // 결제칸: 뒤로(12초) · 수단 누르고 삼 · 2초 보고 숨김
+    ...go("P1", [...IN, ["funnel_buy", { at: "score" }], ["funnel_pay", { s: "arrive", found: 1 }], ["funnel_paylook", { how: "back", sec: 12, pct: 40, pts: "price,hook,what", at: "what", d: "price:12,hook:6,what:4" }]]),
+    ...go("P2", [...IN, ["funnel_buy", { at: "score" }], ["funnel_pay", { s: "arrive", found: 1 }], ["pay_view", { via: "pay-page", method: "kakaopay" }],
+      ["funnel_paylook", { how: "pay", sec: 25, pts: "price,hook,what,method", at: "method" }], ["funnel_pay", { s: "order", method: "kakaopay" }], ["purchase", { value: 34900 }],
+      ["funnel_after", { s: "wait", sec: 50, done: "ready" }], ["funnel_after", { s: "read", how: "hide", sec: 300, pts: "skim,ch1,ch2", at: "ch2", d: "ch1:100,ch2:40" }],
+      ["wealth_upsell_view", { slug: "saju-grade-wealth", placement: "grade-wait" }], ["wealth_upsell_click", { slug: "saju-grade-wealth", placement: "grade-wait" }]]),
+    ...go("P3", [...IN, ["funnel_buy", { at: "score" }], ["funnel_pay", { s: "arrive", found: 1 }], ["funnel_paylook", { how: "hide", sec: 2, pts: "price", at: "price" }]]),
+    // 오류(사이트 전체): 두 손님 같은 곳 · 시험 방문 하나는 뺌 · 버린 건수(어제 것은 기간 밖)
+    row("R1", "client_error", { slug: undefined, kind: "img", screen: "/products/saju-grade", code: "a1b2c3", src: "hero.webp", ln: 0 }, 400),
+    row("P1", "client_error", { slug: undefined, kind: "img", screen: "/products/saju-grade", code: "a1b2c3", src: "hero.webp", ln: 0 }, 401),
+    row("Q", "client_error", { slug: undefined, kind: "error", screen: "/checkout/success", code: "zz", qa: true }, 402),
+    { event: "track_dropped", props: { ip: 0, sess: 5, bad: 1, win: 60, qa: false }, session_id: null, visitor_id: null, created_at: at(500) },
+    { event: "track_dropped", props: { ip: 9, sess: 9, bad: 9, win: 60, qa: false }, session_id: null, visitor_id: null, created_at: at(-100) },
+  ];
+  const r = report(ev);
+  const L = r.look;
+  assert.equal(r.total, 8, "도착 숫자는 funnel_land 그대로(주소만 열린 h1 은 안 들어감)");
+  assert.equal(L.hitOnly, 1); assert.equal(L.hitSeen, true);
+  assert.equal(r.quick, 1, "첫 화면 2초 L1 만 바로 나감 — 20초 본 L2 는 진짜 손님으로 본다");
+  assert.deepEqual([L.landing.came, L.landing.left, L.landing.medianSec], [3, 2, 11], "시작 누른 I1 은 나감에서 뺌");
+  assert.deepEqual(L.landing.buckets.map(b => b.people), [1, 0, 1, 0]);
+  assert.deepEqual(L.landing.reach.map(x => `${x.key}:${x.people}`), ["hero:2", "cta:1", "live:1"]);
+  assert.deepEqual(L.landing.how.map(x => x.key).sort(), ["back", "hide"]);
+  assert.deepEqual(L.landing.dwell.find(d => d.key === "hero"), { key: "hero", label: "첫 화면 위", people: 1, medianSec: 12, skim: 1 }, "L1 은 첫 화면 위를 3초도 안 봄");
+  assert.deepEqual(L.landing.taps.map(x => `${x.key}:${x.people}`), ["hero:1"]);
+  assert.equal(L.landing.loadMedianSec, 2, "화면 뜬 시간 1.5·2.5 의 가운데");
+  const I = L.input;
+  assert.deepEqual([I.came, I.left, I.leftMedianSec, I.doneMedianSec], [6, 2, 17, 40], JSON.stringify(I));
+  assert.deepEqual(I.lastStep.map(x => x.key).sort(), ["birth", "start"]);
+  assert.deepEqual(I.miss.map(x => x.key).sort(), ["day", "gender", "month", "year"]);
+  assert.deepEqual(I.how.map(x => x.key).sort(), ["hide", "x"]);
+  assert.deepEqual(I.wait, { people: 1, medianSec: 4, left: 0, fail: 0 });
+  assert.equal(L.freeDwell.people, 1);
+  assert.deepEqual(L.freeDwell.dwell.map(d => `${d.key}:${d.people}/${d.medianSec}/${d.skim}`), ["cut01:1/10/0", "chart:1/2/1"]);
+  assert.deepEqual([L.freeDwell.taps.map(x => x.key), L.freeDwell.locks.map(x => x.key)], [["cut01"], ["chart"]]);
+  assert.deepEqual([L.pay.came, L.pay.left, L.pay.medianSec], [3, 2, 7], "수단을 누른 P2 는 결제칸 나감에서 뺌");
+  assert.deepEqual(L.pay.buckets.map(b => b.people), [1, 0, 1, 0], "3초 미만 1 · 3~10초 0 · 10~30초 1 · 30초 이상 0");
+  assert.deepEqual(L.pay.reach.map(x => `${x.key}:${x.people}`), ["price:2", "hook:1", "what:1"]);
+  assert.deepEqual(L.pay.lastSeen.map(x => x.key).sort(), ["price", "what"]);
+  assert.ok(!L.pay.reach.some(x => x.key === "method"), "수단 누른 손님 기록은 안 섞임");
+  assert.equal(L.after.came, 1);
+  assert.deepEqual([L.after.wait.people, L.after.wait.medianSec, L.after.wait.rows.map(x => x.key).join()], [1, 50, "ready"]);
+  assert.deepEqual([L.after.read.came, L.after.read.medianSec, L.after.read.lastSeen[0]?.label], [1, 300, "2장"]);
+  assert.deepEqual(L.after.read.reach.map(x => x.key), ["skim", "ch1", "ch2"]);
+  assert.deepEqual(L.after.upsell, { view: 1, click: 1 }, "재물운 상품 이름으로 남은 업셀도 등급 쪽에서 센다");
+  assert.equal(L.errors.total, 2, "시험 방문 오류는 뺌");
+  assert.deepEqual([L.errors.rows[0].people, L.errors.rows[0].count], [2, 2]);
+  assert.deepEqual(L.drops, { ip: 0, sess: 5, bad: 1, rows: 1 }, "기간 밖 버린 건수는 안 셈");
+  const st = Object.fromEntries(r.stages.map(x => [x.key, `${x.came}/${x.left}/${x.medianSec ?? "-"}`]));
+  assert.deepEqual(st, { open: "9/1/-", landing: "8/2/11", input: "6/2/17", free: "4/1/70", to_pay: "3/0/-", pay: "3/2/7", after: "1/0/50" }, JSON.stringify(st));
+  assert.ok(r.stages.every(x => x.few), "20명 아래는 모두 「아직 적음」");
+  assert.equal(r.stages.find(x => x.key === "after")?.lastSeen, "2장 (1명)");
+  assert.ok(JSON.parse(JSON.stringify(r)).stages.length === 7, "?format=json 도 같은 요약표");
+  // 귀신: 막힘(없는 날짜) · 결제 시트를 닫음 · 요약표엔 「결제 단추 → 결제 화면」 줄이 없다(시트가 바로 열림)
+  const g = (sid: string, event: string, props: Record<string, unknown> = {}, min = 100): FunnelEventRow =>
+    ({ event, props: { slug: "guisin-saju", ...props }, session_id: sid, visitor_id: `v-${sid}`, created_at: at(min), path: "/products/guisin-saju" });
+  const gr = buildFunnelReport({ product: "guisin-saju", periodKey: "today", startedAt: STARTED, fbStartedAt: STARTED, now: NOW, events: [
+    g("G1", "funnel_land", { fb: 1 }, 100), g("G1", "funnel_start", {}, 101), g("G1", "funnel_step", { n: 1, name: "form", t: 0 }, 102),
+    g("G1", "funnel_block", { field: "birth", code: "invalid", t: 9 }, 103), g("G1", "funnel_input_leave", { how: "pagehide", n: 3, t: 15, st: 6, miss: "birth" }, 104),
+    g("G2", "funnel_land", { fb: 1 }, 110), g("G2", "funnel_start", {}, 111), g("G2", "funnel_submit", {}, 112), g("G2", "teaser_view", {}, 113),
+    g("G2", "pay_view", { via: "sheet" }, 114), g("G2", "funnel_paylook", { how: "close", sec: 9, pts: "what,price,method", at: "price" }, 115),
+  ] });
+  assert.deepEqual(gr.look.input.blocks.map(b => `${b.label}:${b.people}`), ["생년월일 · 없는 날짜:1"]);
+  assert.deepEqual([gr.look.pay.left, gr.look.pay.how[0]?.key], [1, "close"]);
+  assert.ok(!gr.stages.some(x => x.key === "to_pay"));
+  console.log(`✓ W61 B·C·D: 화면 뜨기 전 ${L.hitOnly} · 첫 화면 나감 ${L.landing.left}(가운데 ${L.landing.medianSec}초) · 입력 나감 ${I.left}(빈 칸·방법) · 지점별 초·훑음 · 결제칸 수단 안 누르고 나감 ${L.pay.left}(구간 3초·10초·30초) · 결제 뒤 기다림·읽기·업셀 · 오류 ${L.errors.total} · 버린 건수 · 요약표 ${r.stages.length}줄(JSON 같음)`);
+}
+
 // ⑦ 1,000줄 넘는 표: 쪽 나눠 끝까지(첫 쪽 전체 수 → 나머지 나란히), 전체 수 없을 때도
 async function pageTest() {
   const all = Array.from({ length: 2_437 }, (_, i) => i);
@@ -269,6 +358,7 @@ async function pageTest() {
   const r = buildFunnelReport({ product: "saju-grade", periodKey: "7d", events: big.events, purchases: big.purchases, startedAt: big.startedAt, fbStartedAt: big.fbStartedAt, now: NOW });
   const shuffled = buildFunnelReport({ product: "saju-grade", periodKey: "7d", events: [...big.events].reverse(), purchases: big.purchases, startedAt: big.startedAt, fbStartedAt: big.fbStartedAt, now: NOW });
   assert.deepEqual(shuffled.steps, r.steps, "읽는 순서가 달라도 같은 계단");
+  assert.ok(r.look.pay.came > 0 && r.look.landing.came > 0 && r.look.after.read.came > 0 && r.look.hitOnly > 0 && r.stages.length === 7, "가짜 자료에도 W61 기록이 보인다");
   console.log(`✓ 1,000줄 넘는 표: 2,437줄을 3쪽(첫 쪽 전체 수 → 나머지 나란히)으로 빠짐없이 · 가짜 자료 ${big.events.length.toLocaleString()}줄도 순서 무관 같은 결과`);
 }
 

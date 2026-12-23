@@ -12,6 +12,7 @@ import { GUISIN_BRIDGE_LINES, GUISIN_FREE_TALK, GUISIN_REVEAL_TALK, GUISIN_TOC_S
 import { finalGuisinGv, readGuisinGvOverride, type GuisinGv } from "@/lib/saju/guisin-ab";
 import { trackGuisinGhostPay, trackGuisinGhostView, type GuisinGvContext } from "@/lib/guisin-track";
 import { useFunnelDepth } from "@/lib/funnel-track";
+import { useFunnelDwell } from "@/lib/funnel-look";
 import { formatKRW } from "@/lib/utils";
 import styles from "./GuisinSaju.module.css";
 
@@ -297,6 +298,7 @@ export function GuisinSajuTeaser({
   useEffect(() => setMounted(true), []);
   // W53 — 무료 결과 어디까지 봤는지(지점·떠난 자리). 결제 단추 자리는 이미 있는 guisin_ghost_pay(at)가 센다. 자체 DB 전용.
   useFunnelDepth(articleRef, { slug: "guisin-saju", on: !loading && !!reading });
+  useFunnelDwell(articleRef, { slug: "guisin-saju", on: !loading && !!reading }); // W61 B3 — 지점마다 보인 초 · 누름
   // W55 — 고정 바(가격)는 막고 선 자리 셋(⑤)을 다 지나 위로 올라간 뒤부터. 그 전엔 가격이 한 번도 안 보인다(원조 순서: 가린 뒤에 값).
   //   귀신이 없어 ⑤가 없으면 차례(⑥)에 닿은 뒤부터. 큰 결제 단추가 화면에 있을 때와 결과(article)를 벗어나면 숨긴다.
   useEffect(() => {

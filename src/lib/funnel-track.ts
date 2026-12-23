@@ -2,17 +2,19 @@
 
 // W53 — 이탈 지점 기록(브라우저 쪽). 사건 이름·뜻은 funnel-points.ts 맨 위.
 // 전부 trackOwn(자체 DB 전용)으로 보낸다 — 메타 픽셀·Clarity 로는 한 건도 안 나간다.
-// /api/track 은 IP마다 1분 80건이라 컷마다 쏘지 않는다: 무료 결과 지점은 처음 한 건만 바로, 그 뒤는 6초에 한 건으로 묶는다.
+// /api/track 은 손님(세션)마다 1분 60건 한도라(W61 전엔 IP마다 80건) 컷마다 쏘지 않는다: 무료 결과 지점은 처음 한 건만 바로, 그 뒤는 6초에 한 건으로 묶는다.
 // 스크롤은 IntersectionObserver 하나로만 본다(스크롤 이벤트를 걸지 않는다).
-import { useEffect, type RefObject } from "react";
-import { trackOwn } from "@/lib/analytics";
+import { useCallback, useEffect, useRef, type RefObject } from "react";
+import { trackOwn, trackSlotWait } from "@/lib/analytics";
 import { FUNNEL_POINTS, type FunnelBuyAt, type FunnelPayStep, type FunnelSlug, BUY_AT } from "@/lib/funnel-points";
 
 type Params = Record<string, string | number | boolean | undefined>;
 
 export type FunnelEvent =
   | "funnel_land" | "funnel_start" | "funnel_step" | "funnel_close" | "funnel_submit" | "funnel_fail"
-  | "funnel_reach" | "funnel_leave" | "funnel_buy" | "funnel_pay";
+  | "funnel_reach" | "funnel_leave" | "funnel_buy" | "funnel_pay"
+  // W61 — 뜻은 funnel-points.ts 맨 위
+  | "funnel_land_leave" | "funnel_input_leave" | "funnel_block" | "funnel_wait" | "funnel_dwell" | "funnel_paylook" | "funnel_after";
 
 /** 로컬·개발 미리보기에서는 trackOwn 이 안 나가므로 콘솔에만 남긴다(화면 검사용) */
 function devLog(event: string, p: Params) {
@@ -21,11 +23,18 @@ function devLog(event: string, p: Params) {
   }
 }
 
+/** W61 — 주소를 화면 이름으로: 결과지·주문 번호, 긴 토큰 같은 칸은 :id 로 지운다(물음표 뒤·# 뒤는 원래 안 실린다). */
+export function screenPath(pathname: string): string {
+  return pathname.split("/").map(seg =>
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(seg) || /\d{4,}/.test(seg) || (seg.length >= 16 && /\d/.test(seg) && /[a-z]/i.test(seg)) ? ":id" : seg,
+  ).join("/").slice(0, 120);
+}
+
 export function funnel(event: FunnelEvent, slug: FunnelSlug, params: Params = {}): void {
   const p: Params = { slug, ...params };
   try {
     devLog(event, p);
-    trackOwn(event, p);
+    trackOwn(event, p, screenPath(location.pathname));
   } catch { /* 기록 실패가 손님 흐름을 막지 않는다 */ }
 }
 
@@ -54,6 +63,8 @@ export function funnelOnce(seen: Set<string>, key: string, send: () => void): vo
 const FLUSH_MS = 6000;
 const PTS_MAX = 110; // /api/track 의 값 길이 120 안
 const START_DELAY_MS = 500; // 결과가 뜨면 부모가 맨 위로 올린다 — 그 전 자리로 「이미 지나침」을 세지 않게 잠깐 뒤 시작
+// W61 C — 이 페이지가 1분에 보낸 기록이 이만큼이면 지점 묶음은 자리가 날 때까지 기다린다(떠날 때 기록 몫을 남겨 손님당 1분 20건 안)
+const REACH_BUDGET = 14;
 
 /**
  * 무료 결과 깊이 기록. root 안에서 FUNNEL_POINTS[slug] 지점과(있으면) 컷(cutAttr)을 본다.
@@ -117,7 +128,8 @@ export function useFunnelDepth(rootRef: RefObject<HTMLElement | null>, { slug, o
     };
     function schedule() {
       if (timer) return;
-      timer = window.setTimeout(flush, lastSent ? Math.max(0, lastSent + FLUSH_MS - Date.now()) : 0);
+      const now = Date.now();
+      timer = window.setTimeout(flush, Math.max(lastSent ? lastSent + FLUSH_MS - now : 0, trackSlotWait(REACH_BUDGET, now)));
     }
 
     const io = new IntersectionObserver(entries => {
@@ -182,4 +194,85 @@ export function useFunnelDepth(rootRef: RefObject<HTMLElement | null>, { slug, o
       while (pending.length) send();
     };
   }, [rootRef, slug, on, cutAttr]);
+}
+
+/** W61 B2 — 입력 창 시계: 창을 연 뒤 탭이 보이는 동안 흐른 초(t)와 지금 단계에 머문 초(st). 떠나면(숨김·닫힘) funnel_input_leave 한 번.
+ *  miss() = 아직 빈 칸 이름(쉼표) — 값이 아니라 칸 이름만. 기다리는 중(loading)에는 입력 떠남이 아니라 funnel_wait 가 센다. */
+const inputClocks = new Map<FunnelSlug, () => number>();
+export function useInputClock(slug: FunnelSlug, { on, step, loading, miss }: { on: boolean; step: number; loading: boolean; miss: () => string }) {
+  const clock = useRef({ ms: 0, since: 0, stepAt: 0, step: 0, lastKey: "" });
+  const missRef = useRef(miss); missRef.current = miss;
+  const loadingRef = useRef(loading); loadingRef.current = loading;
+  const tNow = useCallback(() => {
+    const c = clock.current;
+    return Math.round((c.ms + (c.since ? Date.now() - c.since : 0)) / 1000);
+  }, []);
+  useEffect(() => {
+    const c = clock.current;
+    if (step !== c.step) { c.step = step; c.stepAt = c.ms + (c.since ? Date.now() - c.since : 0); }
+  }, [step]);
+  useEffect(() => {
+    if (!on || typeof window === "undefined") return;
+    const c = clock.current;
+    if (document.visibilityState === "visible") c.since = Date.now();
+    const pause = () => { if (c.since) { c.ms += Date.now() - c.since; c.since = 0; } };
+    const leave = (how: "hide" | "pagehide") => {
+      pause();
+      if (loadingRef.current) return;
+      const t = Math.round(c.ms / 1000), st = Math.max(0, Math.round((c.ms - c.stepAt) / 1000)), miss = missRef.current() || undefined;
+      const key = `${c.step}|${t}|${miss ?? ""}`;
+      if (key === c.lastKey) return;
+      c.lastKey = key;
+      funnel("funnel_input_leave", slug, { how, n: c.step, t, st, miss });
+    };
+    const onVisibility = () => { if (document.visibilityState === "hidden") leave("hide"); else if (!c.since) c.since = Date.now(); };
+    const onPageHide = () => leave("pagehide");
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("pagehide", onPageHide);
+    return () => { pause(); document.removeEventListener("visibilitychange", onVisibility); window.removeEventListener("pagehide", onPageHide); };
+  }, [on, slug]);
+  useEffect(() => { inputClocks.set(slug, tNow); }, [slug, tNow]);
+  /** 지금 단계에 머문 초 */
+  const stNow = useCallback(() => Math.max(0, tNow() - Math.round(clock.current.stepAt / 1000)), [tNow]);
+  return { t: tNow, st: stNow };
+}
+
+/** W61 B2 — 마지막 단추 뒤 기다림. 결과가 뜨면 done=1(기다린 초), 기다리다 숨기거나 닫으면 done=0. 시계는 벽시계(숨겨도 기다림은 흐른다).
+ *  t = 입력에 쓴 초(있으면). 돌아와 결과를 보면 done=1 로 다시 — 집계는 손님당 마지막 것. */
+export function useWaitClock(slug: FunnelSlug | null, { loading, ready, t }: { loading: boolean; ready: boolean; t?: () => number }) {
+  const w = useRef({ at: 0, input: 0, sentLeft: false });
+  const tRef = useRef(t); tRef.current = t;
+  useEffect(() => {
+    if (!slug || typeof window === "undefined") return;
+    const s = w.current;
+    if (loading && !s.at) { s.at = Date.now(); s.input = (tRef.current ?? inputClocks.get(slug))?.() ?? 0; s.sentLeft = false; }
+    if (!loading && s.at) {
+      const sec = Math.round((Date.now() - s.at) / 1000);
+      funnel("funnel_wait", slug, { sec, done: ready ? 1 : 0, how: ready ? undefined : "fail", t: s.input || undefined });
+      s.at = 0;
+    }
+  }, [slug, loading, ready]);
+  useEffect(() => {
+    if (!slug || !loading || typeof window === "undefined") return;
+    const s = w.current;
+    const left = (how: "hide" | "pagehide") => {
+      if (!s.at || s.sentLeft) return;
+      s.sentLeft = true;
+      funnel("funnel_wait", slug, { sec: Math.round((Date.now() - s.at) / 1000), done: 0, how, t: s.input || undefined });
+    };
+    const onVisibility = () => { if (document.visibilityState === "hidden") left("hide"); };
+    const onPageHide = () => left("pagehide");
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("pagehide", onPageHide);
+    return () => { document.removeEventListener("visibilitychange", onVisibility); window.removeEventListener("pagehide", onPageHide); };
+  }, [slug, loading]);
+}
+
+/** W61 B1 — 화면이 뜰 때까지(초, 소수 한 자리): tf = 첫 응답, ld = 지금(화면이 다 그려져 움직이는 때). 브라우저가 못 주면 빈 값. */
+export function loadTiming(): { tf?: number; ld?: number } {
+  try {
+    const nav = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
+    const r1 = (ms: number) => Math.round(ms / 100) / 10;
+    return { tf: nav && nav.responseStart > 0 ? r1(nav.responseStart) : undefined, ld: r1(performance.now()) };
+  } catch { return {}; }
 }

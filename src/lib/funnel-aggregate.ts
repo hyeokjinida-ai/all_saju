@@ -5,7 +5,8 @@
 // 시험 방문은 뺀다: 그 세션·방문자의 사건 중 하나라도 qa=true(실험 QA·미리보기 배포·/admin/funnel 을 연 브라우저).
 // 광고 클릭 구분(W53 A2): funnel_land.fb 1=주소에 fbclid 있음(광고 클릭) · 0=없음(심사·미리보기로 보임) · 칸 없음=표시 전 기록(구분 못 함).
 // 광고 꼬리표(utm_content)는 대소문자를 가린다(G01 등급 ≠ g01 귀신) — 손대지 않고 그대로 쓴다.
-import { FUNNEL_POINTS, GRADE_WEBTOON_POINTS, GUISIN_POINTS, type FunnelSlug } from "@/lib/funnel-points";
+import { FUNNEL_POINTS, GRADE_WEBTOON_POINTS, GUISIN_POINTS, LANDING_POINTS, PAY_LOOK_POINTS, READ_POINTS, type FunnelSlug } from "@/lib/funnel-points";
+import { GRADE_WEALTH_SKU } from "@/lib/saju/grade-upsell";
 
 export type FunnelEventRow = {
   event: string;
@@ -31,6 +32,9 @@ export const FUNNEL_READ_EVENTS = [
   "pay_leave_ask", "pay_leave_stay", "pay_leave_go", "paid_email_saved",
   // W61 A — 모바일은 결제창을 닫으면 /checkout/fail 로 돌아와 이것만 남는다(상품 이름 없음 · 같은 세션)
   "checkout_fail_view",
+  // W61 B·C — 뜻은 funnel-points.ts 맨 위. 업셀은 재물운 상품 이름(slug)으로 남아 등급 쪽에서 따로 읽는다.
+  "funnel_hit", "funnel_land_leave", "funnel_input_leave", "funnel_block", "funnel_wait", "funnel_dwell", "funnel_paylook", "funnel_after",
+  "client_error", "track_dropped", "wealth_upsell_view", "wealth_upsell_click",
 ] as const;
 
 /** 등급 결제 화면 「나가기 창」을 처음 내보낸 때 — 그 전에 온 손님은 「못 봄」으로 세지 않는다(한국 12/23 12:28) */
@@ -178,7 +182,57 @@ export type FunnelLook = {
   afterOpen: { rows: FunnelCountRow[]; methods: FunnelMethodRow[] };
   /** 한국시간 3시간 단위 */
   hours: FunnelTableRow[];
+  // ── W61 B·C ──
+  /** 주소는 열렸는데(funnel_hit) 랜딩이 뜨기 전에 나간 방문 — 도착(total)에 안 들어 있다 */
+  hitOnly: number;
+  /** funnel_hit 기록이 이 기간에 한 건이라도 있나(없으면 「화면 뜨기 전」 줄을 안 보인다) */
+  hitSeen: boolean;
+  landing: FunnelLookStage & { loadMedianSec: number | null };
+  input: FunnelInputLook;
+  /** 무료 결과 지점마다 화면에 보인 초 · 누름(funnel_dwell, 손님당 마지막 한 건) */
+  freeDwell: { people: number; dwell: FunnelDwellRow[]; taps: FunnelCountRow[]; locks: FunnelCountRow[] };
+  /** 결제칸 보기(funnel_paylook) — left 아래 숫자는 결제수단을 안 누르고 나간 손님만 */
+  pay: FunnelLookStage;
+  after: { came: number; wait: { people: number; medianSec: number | null; rows: FunnelCountRow[] }; read: FunnelLookStage; upsell: { view: number; click: number } };
+  errors: { total: number; rows: (FunnelCountRow & { count: number })[] };
+  drops: { ip: number; sess: number; bad: number; rows: number };
 };
+export type FunnelDwellRow = { key: string; label: string; people: number; medianSec: number | null;
+  /** 이 지점에 닿았는데 화면에 3초도 안 보인 사람(훑고 지나감) */
+  skim: number };
+export type FunnelLookStage = {
+  /** 이 화면 보기 기록이 있는 사람 */
+  came: number;
+  /** 그중 다음으로 안 가고 나간 사람 — 아래 숫자는 전부 이 사람들 것 */
+  left: number;
+  medianSec: number | null; few: boolean;
+  buckets: FunnelCountRow[];
+  /** 지점마다 닿은 사람(어디까지 봤나) */
+  reach: FunnelCountRow[];
+  /** 떠날 때 화면 가운데 있던 지점 */
+  lastSeen: FunnelCountRow[];
+  how: FunnelCountRow[];
+  dwell: FunnelDwellRow[];
+  taps: FunnelCountRow[]; locks: FunnelCountRow[];
+};
+export type FunnelInputLook = {
+  came: number; left: number;
+  /** 나간 사람이 입력 창에 쓴 초(탭이 보이는 동안) */
+  leftMedianSec: number | null;
+  /** 입력을 끝낸 사람이 쓴 초 */
+  doneMedianSec: number | null;
+  few: boolean;
+  /** 나간 사람이 마지막에 있던 단계 */
+  lastStep: FunnelCountRow[];
+  /** 나간 사람의 빈 칸(칸 이름만) */
+  miss: FunnelCountRow[];
+  how: FunnelCountRow[];
+  /** 막힘(없는 날짜 등) — 사람 수 */
+  blocks: FunnelCountRow[];
+  /** 마지막 단추 뒤 기다림 — 손님당 마지막 기록 */
+  wait: { people: number; medianSec: number | null; left: number; fail: number };
+};
+export type FunnelStageRow = { key: string; label: string; came: number; left: number; medianSec: number | null; lastSeen: string | null; few: boolean };
 /** 결제 화면(칸) 계단 열쇠 — 등급은 결제 화면 도착, 귀신은 결제 시트 열림 */
 const PAY_SCREEN_KEY: Record<FunnelSlug, string> = { "saju-grade": "pay", "guisin-saju": "buy" };
 const METHOD_LABEL: Record<string, string> = { kakaopay: "카카오페이", naverpay: "네이버페이", tosspay: "토스페이", card: "카드", widget: "수단 표시 없음(토스 위젯·무통장)" };
@@ -234,12 +288,25 @@ export type FunnelReport = {
   /** W61 — 「바로 나감(심사 방문일 수 있음)」: 도착 뒤 이 상품 사건이 하나도 없는 방문. total 안에 들어 있다(도착 숫자는 그대로). */
   quick: number;
   look: FunnelLook;
+  /** W61 D — 맨 위 요약: 단계 · 온 사람 · 나간 사람 · 나간 사람이 본 시간(중앙값) · 마지막에 본 곳 */
+  stages: FunnelStageRow[];
   note: string[];
 };
 
 type Session = { land: string | null; fb: 0 | 1 | null; utm: string; visitor: string; reached: Set<string>; stops: Map<string, Omit<FunnelPayStop, "people">>; qa: boolean; otherLand: boolean;
   /** W61 A */
-  ua: string; acts: number; freeLeave: Record<string, unknown> | null; method: string; opened: boolean; returned: boolean };
+  ua: string; acts: number; freeLeave: Record<string, unknown> | null; method: string; opened: boolean; returned: boolean;
+  /** W61 B·C — 손님당 마지막 기록(시간 순으로 도니 덮어쓰면 마지막이 남는다) */
+  hit: { at: string; fb: 0 | 1 | null; utm: string } | null; landP: P | null; landLeave: P | null; inputLeave: P | null;
+  inputT: number; lastStep: string; blocks: Set<string>; wait: P | null; dwell: P | null; payLook: P | null; afterWait: P | null; read: P | null;
+  upView: boolean; upClick: boolean };
+type P = Record<string, unknown>;
+const newSession = (visitor: string): Session => ({ land: null, fb: null, utm: "", visitor, reached: new Set(), stops: new Map(), qa: false, otherLand: false,
+  ua: "", acts: 0, freeLeave: null, method: "", opened: false, returned: false,
+  hit: null, landP: null, landLeave: null, inputLeave: null, inputT: 0, lastStep: "", blocks: new Set(), wait: null, dwell: null,
+  payLook: null, afterWait: null, read: null, upView: false, upClick: false });
+/** 손님 흐름이 아닌 사건 — 「바로 나감」 판단에서 뺀다(첫 화면을 보다 나간 기록은 나감 자체다) */
+const PASSIVE = new Set(["funnel_land", "funnel_land_leave", "funnel_hit"]);
 
 export function buildFunnelReport(input: {
   product: FunnelSlug; periodKey: FunnelPeriodKey; ad?: string | null; who?: FunnelWho;
@@ -258,21 +325,36 @@ export function buildFunnelReport(input: {
   // ── 세션 모으기 ──
   const sessions = new Map<string, Session>();
   const qaVisitors = new Set<string>();
+  const errorRows: Ev[] = [];
+  const dropRows: P[] = [];
   const events = [...input.events].sort((a, b) => a.created_at.localeCompare(b.created_at));
+  const fromMs0 = Date.parse(period.from), toMs0 = Date.parse(period.to);
+  const inPeriod = (iso: string) => { const t = Date.parse(iso); return t >= fromMs0 && t < toMs0; };
   for (const e of events) {
+    const p = (e.props ?? {}) as Record<string, unknown>;
+    // W61 C1 — 서버가 버린 건수(세션 없음) · 화면 오류(상품 없음)는 손님 흐름과 따로 센다
+    if (e.event === "track_dropped") { if (inPeriod(e.created_at)) dropRows.push(p); continue; }
+    if (e.event === "client_error") { if (p.qa === true && e.visitor_id) qaVisitors.add(e.visitor_id); if (inPeriod(e.created_at)) errorRows.push(e); continue; }
     const sid = e.session_id;
     if (!sid) continue;
-    const p = (e.props ?? {}) as Record<string, unknown>;
     let s = sessions.get(sid);
     if (!s) {
-      s = { land: null, fb: null, utm: "", visitor: e.visitor_id ?? "", reached: new Set(), stops: new Map(), qa: false, otherLand: false,
-        ua: "", acts: 0, freeLeave: null, method: "", opened: false, returned: false };
+      s = newSession(e.visitor_id ?? "");
       sessions.set(sid, s);
     }
     if (!s.visitor && e.visitor_id) s.visitor = e.visitor_id;
     if (p.qa === true) { s.qa = true; if (e.visitor_id) qaVisitors.add(e.visitor_id); }
     if (e.path && e.path.startsWith("/dev/")) s.qa = true;
     const slug = str(p.slug);
+    if (e.event === "funnel_hit") {
+      if (slug === product && !s.hit) s.hit = { at: e.created_at, fb: p.fb === 1 || p.fb === "1" ? 1 : p.fb === 0 || p.fb === "0" ? 0 : null, utm: str(p.utm) };
+      continue;
+    }
+    // 재물운 업셀은 재물운 상품 이름으로 남는다 — 등급을 산 손님의 결제 뒤 화면이라 등급 쪽에서 센다
+    if (product === "saju-grade" && slug === GRADE_WEALTH_SKU && (e.event === "wealth_upsell_view" || e.event === "wealth_upsell_click")) {
+      if (e.event === "wealth_upsell_view") s.upView = true; else s.upClick = true;
+      continue;
+    }
     if (e.event === "funnel_land") {
       if (slug !== product) { s.otherLand = true; continue; }
       if (!s.land) {
@@ -280,13 +362,25 @@ export function buildFunnelReport(input: {
         s.fb = p.fb === 1 || p.fb === "1" ? 1 : p.fb === 0 || p.fb === "0" ? 0 : null;
         s.utm = str(p.utm);
         s.ua = e.ua ?? "";
+        s.landP = p;
       }
     }
     if (slug && slug !== product) continue; // 다른 상품의 사건(같은 세션에서 두 상품을 본 손님)
     if (!s.utm && str(p.utm)) s.utm = str(p.utm);
     // ── W61 A ──
-    if (e.event !== "funnel_land") s.acts++;
+    if (!PASSIVE.has(e.event)) s.acts++;
     if (e.event === "funnel_leave") s.freeLeave = p; // 시간 순으로 돌므로 마지막 것이 남는다
+    // ── W61 B ──
+    const t = num(p.t);
+    if (t !== null && ["funnel_step", "funnel_close", "funnel_input_leave", "funnel_wait", "funnel_block"].includes(e.event)) s.inputT = Math.max(s.inputT, t);
+    if (e.event === "funnel_step" && str(p.name)) s.lastStep = str(p.name);
+    if (e.event === "funnel_land_leave") s.landLeave = p;
+    else if (e.event === "funnel_close" || e.event === "funnel_input_leave") s.inputLeave = p; // 닫음(✕·뒤로)·숨김 중 마지막
+    else if (e.event === "funnel_block") s.blocks.add(`${str(p.field)}:${str(p.code)}`);
+    else if (e.event === "funnel_wait") s.wait = p;
+    else if (e.event === "funnel_dwell") s.dwell = p;
+    else if (e.event === "funnel_paylook") s.payLook = p;
+    else if (e.event === "funnel_after") { if (p.s === "read") s.read = p; else s.afterWait = p; }
     if (METHOD_EVENTS.has(e.event) && str(p.method)) s.method = str(p.method);
     else if (e.event === "pay_view" && p.via === "pay-page" && !s.method) s.method = "widget";
     if ((e.event === "funnel_pay" && p.s === "order") || e.event === "checkout_pay_request") s.opened = true;
@@ -386,7 +480,8 @@ export function buildFunnelReport(input: {
   }).sort((a, b) => b.arrive - a.arrive || a.tag.localeCompare(b.tag));
 
   // ── W61 A — 더 보이기 ──
-  const look = buildLook({ product, scoped, sessions, qaVisitors, fromMs, toMs, deepest, stepIndex });
+  const look = buildLook({ product, scoped, sessions, qaVisitors, fromMs, toMs, deepest, stepIndex, who, ad, errorRows, dropRows });
+  const stages = buildStages(product, scoped, look, deepest, stepIndex);
 
   // ── 기록 시작 전·표시 전 ──
   const startedMs = input.startedAt ? Date.parse(input.startedAt) : null;
@@ -423,16 +518,18 @@ export function buildFunnelReport(input: {
     adColumns: cols.map(c => c.label),
     ads,
     adOptions: [...byTag.keys()].sort(),
-    groups, quick: scoped.filter(isQuick).length, look, note,
+    groups, quick: scoped.filter(isQuick).length, look, stages, note,
   };
 }
 
-/** 「바로 나감(심사 방문일 수 있음)」 — 랜딩 도착 뒤 이 상품 사건이 하나도 없다 */
-const isQuick = (s: Session) => s.acts === 0;
+/** 「바로 나감(심사 방문일 수 있음)」 — 랜딩 도착 뒤 이 상품 사건이 하나도 없다.
+ *  W61 — 첫 화면 보기 기록이 있으면 3초 넘게 본 방문은 뺀다(읽다 나간 진짜 손님). */
+const QUICK_SEC = 3;
+const isQuick = (s: Session) => s.acts === 0 && !((num(s.landLeave?.sec) ?? 0) > QUICK_SEC);
 
-function buildLook({ product, scoped, sessions, qaVisitors, fromMs, toMs, deepest, stepIndex }: {
+function buildLook({ product, scoped, sessions, qaVisitors, fromMs, toMs, deepest, stepIndex, who, ad, errorRows, dropRows }: {
   product: FunnelSlug; scoped: Session[]; sessions: Map<string, Session>; qaVisitors: Set<string>; fromMs: number; toMs: number;
-  deepest: (s: Session) => number; stepIndex: Map<string, number>;
+  deepest: (s: Session) => number; stepIndex: Map<string, number>; who: FunnelWho; ad: string | null; errorRows: Ev[]; dropRows: P[];
 }): FunnelLook {
   const payAt = stepIndex.get(PAY_SCREEN_KEY[product]) ?? Infinity;
   const buyAt = stepIndex.get("buy") ?? Infinity;
@@ -518,7 +615,211 @@ function buildLook({ product, scoped, sessions, qaVisitors, fromMs, toMs, deepes
       const h = Math.floor(KST_HOUR(s.land!) / 3) * 3;
       return { key: `h${String(h).padStart(2, "0")}`, label: `${h}~${h + 3}시` };
     }, Array.from({ length: 8 }, (_, i) => `h${String(i * 3).padStart(2, "0")}`)),
+    ...buildW61({ product, scoped, sessions, qaVisitors, fromMs, toMs, deepest, stepIndex, who, ad, errorRows, dropRows, bought }),
   };
+}
+
+// ── W61 B·C — 새 기록(첫 화면·입력·무료 결과 초·결제칸·결제 뒤·오류·버린 건수) ──
+type Bucket = { key: string; label: string; max: number };
+const LOOK_BUCKETS: readonly Bucket[] = [
+  { key: "lt3", label: "3초 미만", max: 3 }, { key: "lt10", label: "3~10초", max: 10 },
+  { key: "lt30", label: "10~30초", max: 30 }, { key: "ge30", label: "30초 이상", max: Infinity },
+];
+const bucketRows = (secs: number[], bs: readonly Bucket[]): FunnelCountRow[] => bs.map((b, i) => ({ key: b.key, label: b.label,
+  people: secs.filter(x => x < b.max && (i === 0 || x >= bs[i - 1].max)).length }));
+const HOW_LABEL: Record<string, string> = {
+  start: "시작 단추 누름", close: "닫음(✕·바깥·Esc)", back: "뒤로 가기", pay: "결제수단 누름", nav: "다른 화면으로 넘어감",
+  hide: "탭 숨김(앱 전환·화면 꺼짐)", pagehide: "페이지 닫음", x: "✕ 누름", dim: "바깥 누름", esc: "Esc", fail: "결과 못 받음(오류)",
+};
+const FIELD_LABEL: Record<string, string> = {
+  gender: "성별", rel: "연애 상태", birth: "생년월일", cal: "양력·음력", year: "태어난 해", month: "태어난 달", day: "태어난 날", hour: "태어난 시간",
+};
+const BLOCK_CODE_LABEL: Record<string, string> = { invalid: "없는 날짜" };
+const WAIT_LABEL: Record<string, string> = { ready: "풀이가 뜸", pending: "아직 만드는 중(나중에 받음)", error: "오류", left: "기다리다 나감" };
+/** 「코드:수,코드:수」 묶음(여러 칸으로 나뉘어 올 수 있다) → 코드별 수 */
+export function unpackPairs(p: P | null | undefined, names: readonly string[]): Map<string, number> {
+  const out = new Map<string, number>();
+  if (!p) return out;
+  for (const n of names) for (const item of str(p[n]).split(",")) {
+    const i = item.lastIndexOf(":");
+    if (i <= 0) continue;
+    const v = Number(item.slice(i + 1));
+    if (Number.isFinite(v)) out.set(item.slice(0, i), (out.get(item.slice(0, i)) ?? 0) + v);
+  }
+  return out;
+}
+const countRows = (keys: string[], labelOf: (k: string) => string): FunnelCountRow[] => {
+  const m = new Map<string, FunnelCountRow>();
+  for (const k of keys) { const r = m.get(k) ?? { key: k, label: labelOf(k), people: 0 }; r.people++; m.set(k, r); }
+  return [...m.values()].sort((a, b) => b.people - a.people || a.label.localeCompare(b.label));
+};
+/** 자리마다 누른 사람 수(한 사람이 여러 번 눌러도 한 명) */
+const placeRows = (recs: P[], name: string, labelOf: (k: string) => string) =>
+  countRows(recs.flatMap(p => [...unpackPairs(p, [name]).entries()].filter(([, n]) => n > 0).map(([k]) => k)), labelOf);
+const ptsList = (p: P) => str(p.pts).split(",").filter(Boolean);
+const medianTenth = (xs: (number | null)[]) => {
+  const v = median(xs.filter((x): x is number => x !== null).map(x => Math.round(x * 10)));
+  return v === null ? null : v / 10;
+};
+type Rec = { s: Session; p: P };
+
+/** 지점마다 화면에 보인 초 — 1초 넘게 보인 사람의 중앙값 · 닿았는데 3초도 안 보인 사람(훑음) */
+function dwellRows(recs: Rec[], points: readonly { code: string; label: string }[], names: readonly string[], reached: (r: Rec, code: string) => boolean): FunnelDwellRow[] {
+  const maps = recs.map(r => unpackPairs(r.p, names));
+  return points.map(pt => {
+    const secs = maps.map(m => m.get(pt.code) ?? 0);
+    const seen = secs.filter(x => x >= 1);
+    return { key: pt.code, label: pt.label, people: seen.length, medianSec: median(seen),
+      skim: recs.filter((r, i) => reached(r, pt.code) && secs[i] < 3).length };
+  }).filter(r => r.people > 0 || r.skim > 0);
+}
+
+/** 한 화면 보기 기록(손님당 마지막 한 건) → 나간 사람의 본 시간 · 어디까지 · 마지막 가운데 · 떠난 방법 · 지점별 초 · 누름 */
+function lookStage(recs: Rec[], isLeft: (s: Session) => boolean, points: readonly { code: string; label: string }[], buckets: readonly Bucket[]): FunnelLookStage {
+  const labels = new Map(points.map(p => [p.code, p.label]));
+  const labelOf = (k: string) => labels.get(k) ?? k;
+  const left = recs.filter(r => isLeft(r.s));
+  const secs = left.map(r => Math.max(0, num(r.p.sec) ?? 0));
+  return {
+    came: recs.length, left: left.length, medianSec: median(secs), few: left.length < FEW,
+    buckets: bucketRows(secs, buckets),
+    reach: points.map(pt => ({ key: pt.code, label: pt.label, people: left.filter(r => ptsList(r.p).includes(pt.code)).length })).filter(r => r.people > 0),
+    lastSeen: countRows(left.map(r => str(r.p.at) || "(top)"), k => (k === "(top)" ? "첫 지점 전(맨 위)" : labelOf(k))),
+    how: countRows(left.map(r => str(r.p.how) || "(none)"), k => HOW_LABEL[k] ?? (k === "(none)" ? "기록 없음" : k)),
+    dwell: dwellRows(left, points, ["d", "d2", "d3"], (r, code) => ptsList(r.p).includes(code)),
+    taps: placeRows(left.map(r => r.p), "tap", k => (k === "top" ? "맨 위" : labelOf(k))),
+    locks: placeRows(left.map(r => r.p), "lock", k => (k === "top" ? "맨 위" : labelOf(k))),
+  };
+}
+
+/** 등급은 결제수단을 누르면 pay_view(pay-page), 귀신 자체창은 주문(begin_checkout)이 먼저 생긴다 */
+const METHOD_KEY: Record<FunnelSlug, string> = { "saju-grade": "method", "guisin-saju": "order" };
+
+function buildW61({ product, scoped, sessions, qaVisitors, fromMs, toMs, deepest, stepIndex, who, ad, errorRows, dropRows, bought }: {
+  product: FunnelSlug; scoped: Session[]; sessions: Map<string, Session>; qaVisitors: Set<string>; fromMs: number; toMs: number;
+  deepest: (s: Session) => number; stepIndex: Map<string, number>; who: FunnelWho; ad: string | null; errorRows: Ev[]; dropRows: P[];
+  bought: (s: Session) => boolean;
+}): Pick<FunnelLook, "hitOnly" | "hitSeen" | "landing" | "input" | "freeDwell" | "pay" | "after" | "errors" | "drops"> {
+  const at = (k: string) => stepIndex.get(k) ?? Infinity;
+  const steps = FUNNEL_STEPS[product];
+  const isQaS = (s: Session) => s.qa || (!!s.visitor && qaVisitors.has(s.visitor));
+  const inP = (iso: string) => { const t = Date.parse(iso); return t >= fromMs && t < toMs; };
+
+  // 주소 열림 → 화면 뜨기 전 나감
+  const hits = [...sessions.values()].filter(s => s.hit && inP(s.hit.at) && !isQaS(s) && !s.otherLand);
+  const hitOnly = hits.filter(s => !s.land && (who !== "ad" || s.hit!.fb === 1) && (!ad || (s.hit!.utm || "(꼬리표 없음)") === ad)).length;
+
+  // 첫 화면
+  const landRecs = scoped.filter(s => s.landLeave).map(s => ({ s, p: s.landLeave! }));
+  const landing = {
+    ...lookStage(landRecs, s => !s.reached.has("start") && s.landLeave?.how !== "start", LANDING_POINTS[product], LOOK_BUCKETS),
+    // 화면이 다 떠서 움직이기까지 초(funnel_land.ld, 소수 한 자리)
+    loadMedianSec: medianTenth(scoped.map(s => num(s.landP?.ld))),
+  };
+
+  // 입력
+  const came = scoped.filter(s => s.reached.has("start") || deepest(s) >= at("start"));
+  const resultAt = at("result");
+  const inLeft = came.filter(s => deepest(s) < resultAt);
+  const inDone = came.filter(s => deepest(s) >= resultAt);
+  const waits = came.filter(s => s.wait);
+  const input: FunnelInputLook = {
+    came: came.length, left: inLeft.length,
+    leftMedianSec: median(inLeft.map(s => s.inputT).filter(t => t > 0)),
+    doneMedianSec: median(inDone.map(s => s.inputT).filter(t => t > 0)),
+    few: came.length < FEW,
+    lastStep: countRows(inLeft.map(s => steps[deepest(s)]?.key ?? "land"), k => steps.find(x => x.key === k)?.label ?? k),
+    miss: countRows(inLeft.flatMap(s => str(s.inputLeave?.miss).split(",").filter(Boolean)), k => FIELD_LABEL[k] ?? k),
+    how: countRows(inLeft.map(s => str(s.inputLeave?.how) || "(none)"), k => HOW_LABEL[k] ?? (k === "(none)" ? "기록 없음(옛 기록 등)" : k)),
+    blocks: countRows(came.flatMap(s => [...s.blocks]), k => {
+      const [field, code] = k.split(":");
+      return `${FIELD_LABEL[field] ?? field} · ${BLOCK_CODE_LABEL[code] ?? code}`;
+    }),
+    wait: {
+      people: waits.length,
+      medianSec: median(waits.filter(s => Number(s.wait!.done) === 1).map(s => num(s.wait!.sec) ?? 0)),
+      left: waits.filter(s => Number(s.wait!.done) === 0 && (s.wait!.how === "hide" || s.wait!.how === "pagehide")).length,
+      fail: waits.filter(s => Number(s.wait!.done) === 0 && s.wait!.how === "fail").length,
+    },
+  };
+
+  // 무료 결과 지점마다 초
+  const dwellRecs = scoped.filter(s => s.dwell).map(s => ({ s, p: s.dwell! }));
+  const freeLabels = new Map(FUNNEL_POINTS[product].map(p => [p.code, p.label]));
+  const freeDwell = {
+    people: dwellRecs.length,
+    dwell: dwellRows(dwellRecs, FUNNEL_POINTS[product], ["d", "d2", "d3"], (r, code) => r.s.reached.has(`pt:${code}`)),
+    taps: placeRows(dwellRecs.map(r => r.p), "tap", k => (k === "top" ? "맨 위" : freeLabels.get(k) ?? k)),
+    locks: placeRows(dwellRecs.map(r => r.p), "lock", k => (k === "top" ? "맨 위" : freeLabels.get(k) ?? k)),
+  };
+
+  // 결제칸 — 결제수단을 안 누르고 나간 사람만
+  const pressed = (s: Session) => deepest(s) >= at(METHOD_KEY[product]) || s.payLook?.how === "pay";
+  const payRecs = scoped.filter(s => s.payLook).map(s => ({ s, p: s.payLook! }));
+  const pay = lookStage(payRecs, s => !pressed(s) && !bought(s), PAY_LOOK_POINTS[product], LOOK_BUCKETS);
+
+  // 결제 뒤 — 기다림 · 유료 결과지 읽기 · 재물운 업셀
+  const waitRecs = scoped.filter(s => s.afterWait);
+  const readRecs = scoped.filter(s => s.read).map(s => ({ s, p: s.read! }));
+  const { fixed } = READ_POINTS[product];
+  const chapterCodes = [...new Set(readRecs.flatMap(r => [...ptsList(r.p), ...unpackPairs(r.p, ["d", "d2", "d3"]).keys(), str(r.p.at)])
+    .filter(c => /^ch\d+$/.test(c)))].sort((a, b) => Number(a.slice(2)) - Number(b.slice(2)));
+  const readPoints = [...fixed.map(f => ({ code: f.code, label: f.label })), ...chapterCodes.map(c => ({ code: c, label: `${c.slice(2)}장` }))];
+  const after = {
+    came: scoped.filter(bought).length,
+    wait: {
+      people: waitRecs.length,
+      medianSec: median(waitRecs.filter(s => s.afterWait!.done === "ready").map(s => num(s.afterWait!.sec) ?? 0)),
+      rows: countRows(waitRecs.map(s => str(s.afterWait!.done) || "(none)"), k => WAIT_LABEL[k] ?? k),
+    },
+    read: lookStage(readRecs, () => true, readPoints, FREE_BUCKETS),
+    upsell: { view: scoped.filter(s => s.upView).length, click: scoped.filter(s => s.upClick).length },
+  };
+
+  // 화면 오류(사이트 전체 · 시험 방문 뺌) — 화면 · 종류 · 파일:줄
+  const errs = errorRows.filter(e => (e.props ?? {}).qa !== true && !(e.visitor_id && qaVisitors.has(e.visitor_id)));
+  const errMap = new Map<string, FunnelCountRow & { count: number; sids: Set<string> }>();
+  for (const e of errs) {
+    const p = (e.props ?? {}) as P;
+    const key = `${str(p.screen) || e.path || "?"}|${str(p.kind)}|${str(p.code)}`;
+    const src = str(p.src);
+    const row = errMap.get(key) ?? { key, label: `${str(p.screen) || e.path || "?"} · ${str(p.kind) || "error"}${src ? ` · ${src}${num(p.ln) ? `:${num(p.ln)}` : ""}` : ""}`, people: 0, count: 0, sids: new Set<string>() };
+    row.count++;
+    row.sids.add(e.session_id ?? `row${row.count}`);
+    row.people = row.sids.size;
+    errMap.set(key, row);
+  }
+  const errors = { total: errs.length,
+    rows: [...errMap.values()].sort((a, b) => b.people - a.people || b.count - a.count).slice(0, 10).map(({ sids: _sids, ...r }) => r) };
+
+  const drops = { ip: 0, sess: 0, bad: 0, rows: dropRows.length };
+  for (const p of dropRows) { drops.ip += num(p.ip) ?? 0; drops.sess += num(p.sess) ?? 0; drops.bad += num(p.bad) ?? 0; }
+
+  return { hitOnly, hitSeen: hits.length > 0, landing, input, freeDwell, pay, after, errors, drops };
+}
+
+/** W61 D — 맨 위 요약표. 나간 사람 = 그 단계까지 왔는데 다음 단계로 안 간 사람. 본 시간은 나간 사람 것의 중앙값. */
+function buildStages(product: FunnelSlug, scoped: Session[], look: FunnelLook, deepest: (s: Session) => number, stepIndex: Map<string, number>): FunnelStageRow[] {
+  const at = (k: string) => stepIndex.get(k) ?? Infinity;
+  const reached = (k: string) => scoped.filter(s => deepest(s) >= at(k)).length;
+  const top = (rows: FunnelCountRow[]) => (rows[0] ? `${rows[0].label} (${rows[0].people}명)` : null);
+  const total = scoped.length;
+  const start = reached("start"), result = reached("result"), buy = reached("buy"), payScreen = reached(PAY_SCREEN_KEY[product]);
+  const bought = scoped.filter(s => s.reached.has("purchase")).length;
+  const freeLeftSecs = scoped.filter(s => deepest(s) >= at("result") && deepest(s) < at("buy") && !s.reached.has("purchase") && s.freeLeave)
+    .map(s => Math.max(0, num(s.freeLeave!.sec) ?? 0));
+  const row = (key: string, label: string, came: number, left: number, medianSec: number | null, lastSeen: string | null): FunnelStageRow =>
+    ({ key, label, came, left: Math.max(0, left), medianSec, lastSeen, few: came < FEW });
+  const rows: FunnelStageRow[] = [];
+  if (look.hitSeen) rows.push(row("open", "주소 열림 → 첫 화면 뜸", total + look.hitOnly, look.hitOnly, null, null));
+  rows.push(row("landing", "첫 화면", total, total - start, look.landing.medianSec, top(look.landing.lastSeen)));
+  rows.push(row("input", "입력", start, start - result, look.input.leftMedianSec, top(look.input.lastStep)));
+  rows.push(row("free", "무료 결과", result, result - buy, median(freeLeftSecs), top(look.free.lastSeen)));
+  // 등급은 결제 단추 → 결제 화면이 따로라 그 사이에 나간 사람을 한 줄 더
+  if (PAY_SCREEN_KEY[product] !== "buy") rows.push(row("to_pay", "결제 단추 → 결제 화면 뜸", buy, buy - payScreen, null, null));
+  rows.push(row("pay", "결제칸", payScreen, payScreen - bought, look.pay.medianSec, top(look.pay.lastSeen)));
+  rows.push(row("after", "결제 뒤", bought, look.after.wait.rows.find(r => r.key === "left")?.people ?? 0, look.after.wait.medianSec, top(look.after.read.lastSeen)));
+  return rows;
 }
 
 /**

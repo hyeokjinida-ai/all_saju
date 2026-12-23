@@ -49,21 +49,49 @@ function safeHost(u: string | null | undefined): string {
   }
 }
 
-// IP당 슬라이딩 윈도우(인메모리·인스턴스 로컬). 서버리스 다중 인스턴스에선 완벽하진
-// 않지만, 단일 IP에서의 대량 적재를 막는 1차 속도 방지턱으로 충분하다.
+// 슬라이딩 윈도우(인메모리·인스턴스 로컬). 서버리스 다중 인스턴스에선 완벽하진
+// 않지만, 대량 적재를 막는 1차 속도 방지턱으로 충분하다.
+// W61 C1 — 예전엔 IP당 80건/분 하나였다. 휴대폰 통신사는 여러 손님이 IP 하나를 나눠 쓰는 일이 흔해
+// (공유 IP) 진짜 손님 기록이 말없이 버려질 수 있었다. 이제 IP 는 넉넉히(600), 손님(세션)당 60건/분으로 막는다.
 const WINDOW_MS = 60_000;
-const MAX_PER_WINDOW = 80;
+const MAX_PER_IP = 600;
+const MAX_PER_SESSION = 60;
 const hits = new Map<string, number[]>();
 
-function rateLimited(ip: string): boolean {
+function rateLimited(key: string, max: number): boolean {
   const now = Date.now();
-  const arr = (hits.get(ip) ?? []).filter((t) => now - t < WINDOW_MS);
+  const arr = (hits.get(key) ?? []).filter((t) => now - t < WINDOW_MS);
   arr.push(now);
-  hits.set(ip, arr);
+  hits.set(key, arr);
   if (hits.size > 5000) {
     for (const [k, v] of hits) if (v.every((t) => now - t >= WINDOW_MS)) hits.delete(k);
   }
-  return arr.length > MAX_PER_WINDOW;
+  return arr.length > max;
+}
+
+// W61 C1 — 버린 건수를 센다(ip = IP 한도, sess = 손님 한도, bad = 모양이 틀려 못 받음). 서버 한 대가 1분에 한 번까지
+// track_dropped 한 줄로 남긴다 — /admin/funnel 이 합쳐 「기록이 버려진 건수」로 보인다. 손님 값은 안 싣는다.
+type DropReason = "ip" | "sess" | "bad";
+const drops: Record<DropReason, number> = { ip: 0, sess: 0, bad: 0 };
+let dropsSince = Date.now();
+const DROP_FLUSH_MS = 60_000;
+function noteDrop(reason: DropReason): NextResponse {
+  drops[reason] += 1;
+  flushDrops();
+  return new NextResponse(null, { status: 204 });
+}
+function flushDrops(now = Date.now()): void {
+  if (now - dropsSince < DROP_FLUSH_MS || drops.ip + drops.sess + drops.bad === 0) return;
+  const row = { ...drops, win: Math.round((now - dropsSince) / 1000) };
+  drops.ip = 0; drops.sess = 0; drops.bad = 0; dropsSince = now;
+  after(async () => {
+    try {
+      await createServiceClient().from("analytics_events").insert({
+        event: "track_dropped", path: null, referrer: null, props: { ...row, qa: false } as never,
+        visitor_id: null, session_id: null, ua: "server",
+      });
+    } catch { /* 못 남기면 다음 분에 다시 세지 않는다 — 조용히 */ }
+  });
 }
 
 export async function POST(request: NextRequest) {
@@ -81,14 +109,16 @@ export async function POST(request: NextRequest) {
   if (BOT.test(ua)) return new NextResponse(null, { status: 204 });
 
   const ip = (request.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || "unknown";
-  if (rateLimited(ip)) return new NextResponse(null, { status: 204 });
+  if (rateLimited(`ip:${ip}`, MAX_PER_IP)) return noteDrop("ip");
 
   let body: z.infer<typeof schema>;
   try {
     body = schema.parse(await request.json());
   } catch {
-    return new NextResponse(null, { status: 204 });
+    return noteDrop("bad");
   }
+  if (rateLimited(`s:${body.sessionId || `${ip}|${ua.slice(0, 120)}`}`, MAX_PER_SESSION)) return noteDrop("sess");
+  flushDrops();
 
   // 결제했는데 풀이를 못 받은 주문이 있으면 응답을 보낸 뒤 한 건 다시 만든다 — 이 손님 화면은 기다리지 않는다.
   if (process.env.VERCEL_ENV === "production" && recoverDue()) {

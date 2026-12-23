@@ -11,6 +11,25 @@
 //   funnel_leave   무료 결과를 보다 화면을 떠남(탭 숨김·페이지 닫힘). 돌아와 더 보면 다시 보낸다  props: slug, how(hide|pagehide), last(화면 가운데 컷), at(화면 가운데 지점), deep, n, cut, sec, pct(제일 깊이 내린 %)
 //   funnel_buy     무료 결과(·랜딩)의 결제로 가는 단추를 누름                       props: slug, at(아래 BUY_AT)
 //   funnel_pay     등급 결제 화면(/products/saju-grade/pay) · 귀신사주 결제 시트(W56) 안의 단계   props: slug, s(아래 PAY_STEPS), method, code(막힌 까닭·실패 코드), field
+// W61 — 처음부터 끝까지 빈 곳(역시 자체 DB 전용):
+//   funnel_hit        랜딩 HTML 이 읽히자마자(화면 그리기 전 · 인라인 한 줄) — funnel_land 가 없으면 「화면이 다 뜨기 전에 나감」  props: slug, fb, utm
+//   funnel_land       (위) + ld(화면이 다 뜬 때까지 초, 소수 한 자리) · tf(첫 응답까지 초)
+//   funnel_land_leave 첫 화면을 떠남(시작 단추·탭 숨김·닫힘)        props: slug, how, sec, pct, pts, at, d, tap  ← 아래 「보기 기록」 꼴
+//   funnel_step       (위) + t(입력 창을 연 뒤 초 — 이 단계가 열린 때)
+//   funnel_close      (위) + t · st · miss(아래 funnel_input_leave 와 같은 뜻)
+//   funnel_input_leave 입력 창을 보다 떠남(닫기·탭 숨김)             props: slug, how, n(그 단계), t(연 뒤 초), st(그 단계에서 초), miss(빈 칸 이름,쉼표)
+//   funnel_block      잘못 넣어 막힌 칸(값은 안 실음)                 props: slug, field, code
+//   funnel_wait       마지막 단추 뒤 기다림 — 결과가 뜸(done=1) 또는 기다리다 떠남·못 받음(done=0, how=hide|pagehide|fail)  props: slug, sec, done, how, t(입력에 쓴 초)
+//   funnel_dwell      무료 결과 지점마다 화면에 보인 초 · 단추 아닌 곳/잠긴 칸 누름  props: slug, d, d2, d3(지점:초,…), tap, lock(지점:번,…), sec
+//   funnel_paylook    결제칸(귀신 결제 시트 · 등급 결제 화면)을 떠남  props: slug, how, sec, pct, pts, at, d, tap
+//   funnel_after      결제 뒤 — s=wait(풀이가 뜨기까지 · done=ready|pending|error|left · sec · how) · s=read(결과지를 읽다 떠남 · 보기 기록 꼴)
+//   client_error      잡히지 않은 오류·그림 못 불러옴     props: kind(js|promise|img), screen(주소 꼴 — 번호·토큰은 :id), code(이름:짧은 해시), src(파일 이름), ln
+// 「보기 기록」 꼴: sec(탭이 보이는 동안 본 초) · pct(제일 깊이 내린 %) · pts(닿은 지점 코드,쉼표) · at(떠날 때 화면 가운데 지점)
+//   · d(지점:보인 초,…) · tap(단추 아닌 곳을 누른 지점:번,…) · lock(잠긴 칸을 누른 지점:번,…) · how(start|close|back|pay|nav|hide|pagehide)
+//   how=pay 는 결제수단을 누름 — 결제창으로 넘어가는 동안의 숨김·닫힘은 「나감」으로 안 보낸다(결제창에서 돌아오면 다시 센다).
+// 모든 자체 기록: 칸이 12개·값이 120자를 넘으면 서버가 통째로 버리던 것을 이제 보내기 전에 잘라 clip=1 을 붙인다(analytics.ts).
+// track_dropped(서버가 남김) — /api/track 이 1분 동안 버린 건수  props: ip(IP 한도) · sess(손님 한도) · bad(모양 틀림) · win(초)
+//   한 화면에서 숨겼다 돌아와 더 보면 같은 사건을 최신 값으로 다시 보낸다 — 집계는 손님당 마지막 한 건.
 // 이름·생년월일·시각·성별·이메일 값은 어떤 사건에도 싣지 않는다 — 지점 이름·순번·초·코드만.
 
 export type FunnelSlug = "saju-grade" | "guisin-saju";
@@ -61,6 +80,64 @@ export const GUISIN_POINTS: readonly FunnelPoint[] = [
   { code: "reviews", label: "후기", sel: '[data-guisin-sample="reviews"]' },
   { code: "offer2", label: "마지막 결제 칸", sel: "button[data-guisin-buy]:not([data-pay-visible])" },
 ];
+
+/** W61 — 「보기 기록」 지점. prev=true 면 고른 것 바로 앞 형제(표지 없는 줄을 화면에 아무것도 더하지 않고 고르려고). */
+export type LookPoint = FunnelPoint & { prev?: true };
+
+/** 첫 화면(랜딩) — 화면 순서. cta 에 닿았으면 「시작 단추를 봄」 */
+export const LANDING_POINTS: Record<FunnelSlug, readonly LookPoint[]> = {
+  "saju-grade": [
+    { code: "hero", label: "첫 화면 위", sel: "#grade-hero" },
+    { code: "cta", label: "시작 단추", sel: "[data-grade-hero-cta]" },
+    { code: "live", label: "지금 보는 분들", sel: "[data-grade-live]" },
+    { code: "foot", label: "맨 아래", sel: "footer" },
+  ],
+  "guisin-saju": [
+    { code: "hero", label: "첫 화면 위", sel: "#guisin-hero" },
+    { code: "cta", label: "시작 단추", sel: "[data-guisin-hero-cta]" },
+    { code: "five", label: "다섯 갈래", sel: '[aria-labelledby="guisin-five"]' },
+    { code: "open", label: "무료·열면 보이는 것", sel: '[aria-labelledby="guisin-open"]' },
+    { code: "faq", label: "궁금한 점", sel: '[aria-labelledby="guisin-faq"]' },
+    { code: "foot", label: "맨 아래", sel: "footer" },
+  ],
+};
+
+/** 결제칸 — 귀신은 결제 시트(#pay-sheet), 등급은 결제 화면([data-grade-pay]). 표에 그리는 순서.
+ *  등급 결제 바(가격·간편결제 단추)는 화면 아래에 붙어 있어 들어오자마자 보인다. */
+export const PAY_LOOK_POINTS: Record<FunnelSlug, readonly LookPoint[]> = {
+  "guisin-saju": [
+    { code: "what", label: "받는 것(총 10편 52장 줄)", sel: "[data-guisin-pay-price]", prev: true },
+    { code: "price", label: "가격", sel: "[data-guisin-pay-price], [data-price-amount]" },
+    { code: "email", label: "이메일 칸", sel: 'input[type="email"]' },
+    { code: "method", label: "결제수단(카카오페이 큰 단추)", sel: '[data-payment-method="kakaopay"], [data-payment-method]' },
+    { code: "end", label: "마지막 단추(네이버·토스·카드 줄)", sel: '[data-payment-method="card"]' },
+  ],
+  "saju-grade": [
+    { code: "price", label: "가격(아래 붙은 결제 바)", sel: "[data-grade-paybar]" },
+    { code: "hook", label: "첫 그림(돈 새는 해)", sel: "[data-pay-hook]" },
+    { code: "what", label: "받는 것(항목별 구성표)", sel: 'section[aria-labelledby="pay-s1"]' },
+    { code: "refund", label: "환불 약속", sel: 'section[aria-labelledby="pay-s2"]' },
+    { code: "review", label: "후기", sel: 'section[aria-label="이용 후기"]' },
+    { code: "info", label: "분석 정보(바로결제는 생일 칸)", sel: 'section[aria-labelledby="pay-info"]' },
+    { code: "email", label: "이메일·번호 칸", sel: 'input[type="email"], section[aria-labelledby="pay-phone"]' },
+    { code: "method", label: "결제수단", sel: "[data-grade-pay-methods], [data-grade-paybar] [data-easypay-buttons]" },
+    { code: "end", label: "맨 아래(마지막 단추)", sel: "[data-grade-pay-safe], #saju-grade-pay-agreement, [data-grade-pay-btn]" },
+  ],
+};
+
+/** 유료 결과지 읽기 — 장마다(ch1…). 앞쪽 고정 칸 + 장 번호 속성으로 찾은 장들. */
+export const READ_POINTS: Record<FunnelSlug, { fixed: readonly LookPoint[]; chapterAttr: string }> = {
+  "saju-grade": { fixed: [
+    { code: "skim", label: "바쁘면 여기만", sel: "[data-skim]" },
+    { code: "intro", label: "들어가며", sel: "#intro" },
+    { code: "toc", label: "목차", sel: "[data-toc]" },
+    { code: "letter", label: "편지", sel: "#letter" },
+  ], chapterAttr: "data-chapter" },
+  "guisin-saju": { fixed: [], chapterAttr: "data-guisin-chapter" },
+};
+
+/** 잠긴 칸·가린 글자 — 여기를 누르면 「잠긴 칸 누름」으로 따로 센다 */
+export const LOCK_SEL = "[data-lock-mask], [data-wt-knot-locked], [data-wt-lock-line], [data-wt-card=\"lock4\"], [data-guisin-lock], [data-guisin-name-mask], [data-pay-locked], [data-pay-lock-line]";
 
 export const FUNNEL_POINTS: Record<FunnelSlug, readonly FunnelPoint[]> = {
   "saju-grade": GRADE_WEBTOON_POINTS,

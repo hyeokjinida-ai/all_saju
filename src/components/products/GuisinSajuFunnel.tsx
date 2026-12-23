@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useState, type ComponentProps } from "react";
 import { SajuWizard } from "@/components/saju/SajuWizard";
-import { fromAdClick, funnel } from "@/lib/funnel-track";
+import { fromAdClick, funnel, loadTiming } from "@/lib/funnel-track";
+import { useLandingLook } from "@/lib/funnel-look";
 import styles from "./GuisinSaju.module.css";
 
 type Phase = "intro" | "form" | "result";
@@ -30,8 +31,10 @@ export function GuisinSajuFunnel(props: Props) {
   const [showSticky, setShowSticky] = useState(false);
 
   // W53 — 랜딩 도착 · 시작 단추(첫 화면 / 아래 고정바). 자체 DB 전용.
-  useEffect(() => { if (!props.demo) funnel("funnel_land", "guisin-saju", { fb: fromAdClick() }); }, [props.demo]);
-  const start = useCallback((at: "hero" | "sticky") => { funnel("funnel_start", "guisin-saju", { at }); window.scrollTo({ top: 0, behavior: "instant" }); setPhase("form"); }, []);
+  useEffect(() => { if (!props.demo) funnel("funnel_land", "guisin-saju", { fb: fromAdClick(), ...loadTiming() }); }, [props.demo]);
+  // W61 B1 — 첫 화면을 얼마나·어디까지 보다 떠났나(시작 단추를 봤나). 입력으로 넘어가면 how=start 로 한 번.
+  const landLook = useLandingLook("guisin-saju", phase === "intro" && !props.demo, "[data-guisin-phase]");
+  const start = useCallback((at: "hero" | "sticky") => { funnel("funnel_start", "guisin-saju", { at }); landLook.how("start"); window.scrollTo({ top: 0, behavior: "instant" }); setPhase("form"); }, [landLook]);
 
   useEffect(() => {
     if (phase !== "intro") return;

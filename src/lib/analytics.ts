@@ -92,7 +92,14 @@ const VISITOR_KEY = "mr_vid"; // localStorage — 고유 방문자(영속)
 const SESSION_KEY = "mr_sid"; // sessionStorage — 방문 1회
 
 function uid(): string {
-  return crypto.randomUUID();
+  // W61 — randomUUID 가 없는 브라우저(오래된 iOS·인앱, https 아닌 주소)에서는 예외가 나 그 손님 기록이 통째로 빠졌다.
+  // 같은 꼴(UUID v4)로 만들어 이어 간다. 있는 브라우저는 예전 그대로.
+  try { return crypto.randomUUID(); } catch { /* 아래로 */ }
+  const b = new Uint8Array(16);
+  try { crypto.getRandomValues(b); } catch { for (let i = 0; i < 16; i++) b[i] = Math.floor(Math.random() * 256); }
+  b[6] = (b[6] & 0x0f) | 0x40; b[8] = (b[8] & 0x3f) | 0x80;
+  const h = Array.from(b, x => x.toString(16).padStart(2, "0")).join("");
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
 }
 
 // 스토리지가 차단된 경우(프라이빗·웹뷰 등) 페이지 수명 동안 유지되는 임시 ID로 폴백.
@@ -169,9 +176,40 @@ function creative(): string {
   }
 }
 
+// W61 C — 이 페이지가 지난 1분 동안 /api/track 으로 보낸 때. 묶어 보내는 기록(무료 결과 지점)이 손님당 1분 20건 안에 들게 기다리는 데 쓴다.
+const sentAt: number[] = [];
+function sentLastMinute(now = Date.now()): number {
+  while (sentAt.length && now - sentAt[0] >= 60_000) sentAt.shift();
+  return sentAt.length;
+}
+/** 지난 1분 보낸 수가 limit 아래로 내려갈 때까지 남은 ms(지금 보내도 되면 0) */
+export function trackSlotWait(limit: number, now = Date.now()): number {
+  const n = sentLastMinute(now);
+  return n < limit ? 0 : Math.max(0, sentAt[n - limit] + 60_000 - now);
+}
+const PROP_MAX = 12; // /api/track 의 props 개수 한도(넘으면 서버가 통째로 버렸다)
+const VALUE_MAX = 120; // 값 길이 한도
+/** 한도를 넘는 값은 통째로 버려지지 않게 여기서 잘라 보낸다(잘랐으면 clip=1). 앞쪽 이름(slug 등)을 남긴다. */
+function fitProps(props: EventParams): EventParams {
+  let clip = false;
+  const out: EventParams = {};
+  const keys = [...["slug", "utm"].filter(k => k in props), ...Object.keys(props).filter(k => k !== "slug" && k !== "utm")].filter(k => props[k] !== undefined);
+  const room = keys.length > PROP_MAX ? PROP_MAX - 1 : PROP_MAX;
+  for (const k of keys.slice(0, room)) {
+    const v = props[k];
+    if (typeof v === "string" && v.length > VALUE_MAX) { out[k] = v.slice(0, VALUE_MAX); clip = true; }
+    else out[k] = v;
+  }
+  if (keys.length > room) clip = true;
+  if (clip) out.clip = 1;
+  return out;
+}
+
 // 이벤트 1건을 자체 수집 엔드포인트로 전송(페이지 이탈에도 살아남도록 beacon 우선).
 function send(event: string, params: EventParams, path?: string): void {
   if (typeof window === "undefined") return;
+  sentLastMinute();
+  sentAt.push(Date.now());
   const cr = captureCampaign().utm_content ?? creative();
   try {
     // First-party attribution survives the external payment round trip. No saju
@@ -187,7 +225,7 @@ function send(event: string, params: EventParams, path?: string): void {
       path: path ?? location.pathname,
       referrer: referrerHost(),
       // 소재 꼬리표를 자체 DB 쪽에만 실는다(메타는 sendMeta 가 따로 보낸다).
-      props: cr ? { ...params, utm: cr } : params,
+      props: fitProps(cr ? { ...params, utm: cr } : params),
       visitorId: visitorId(),
       sessionId: sessionId(),
     });
@@ -242,9 +280,10 @@ export function track(event: string, params: EventParams = {}): void {
 
 // 자체 DB 전용 이벤트 — 메타 픽셀·Clarity 로는 아무것도 안 보낸다(W53 이탈 지점 기록).
 // 이름이 META_STANDARD 에 있어도 sendMeta 를 부르지 않으니 메타 쪽 종류·횟수는 그대로다.
-export function trackOwn(event: string, params: EventParams = {}): void {
+// path — 주소 대신 남길 화면 이름(W61 오류 기록: 결과지·주문 번호를 주소에서 지운 꼴). 없으면 지금 주소.
+export function trackOwn(event: string, params: EventParams = {}, path?: string): void {
   if (typeof window !== "undefined" && (location.pathname.startsWith("/dev/") || ["localhost", "127.0.0.1"].includes(location.hostname))) return;
-  send(event, params);
+  send(event, params, path);
 }
 
 // 페이지뷰(라우트 변경 시 호출).

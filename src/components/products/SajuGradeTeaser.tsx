@@ -15,6 +15,7 @@ import { gradeUpsellQuote, type GradePackSelection } from "@/lib/saju/grade-upse
 import { track } from "@/lib/analytics";
 import { gradeSharedFlowEnabled } from "@/lib/saju-grade/shared-flow";
 import { useFunnelDepth } from "@/lib/funnel-track";
+import { useFunnelDwell } from "@/lib/funnel-look";
 import type { FunnelBuyAt } from "@/lib/funnel-points";
 import styles from "./SajuGrade.module.css";
 
@@ -106,6 +107,7 @@ export function SajuGradeTeaser({ grade, loading, name, birthDate, gender, price
   }, [loading, grade, variant]);
   // W53 — 웹툰 무료 결과 어디까지 봤는지(지점·컷·떠난 자리). 자체 DB 전용 — 메타로는 안 나간다.
   useFunnelDepth(articleRef, { slug: "saju-grade", on: variant === "webtoon" && !loading && !!grade, cutAttr: "data-wt-cut" });
+  useFunnelDwell(articleRef, { slug: "saju-grade", on: variant === "webtoon" && !loading && !!grade }); // W61 B3 — 지점마다 보인 초 · 누름
   useEffect(() => {
     setMounted(true);
   }, []);

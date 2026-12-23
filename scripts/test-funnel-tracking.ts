@@ -6,6 +6,8 @@
 //  4) 무료 결과 지점 표(GRADE_WEBTOON_POINTS)가 실제 웹툰 DOM 순서와 같다(만화 손님·아닌 손님·시 모름 원국).
 //  5) /api/track 이 qa 쿠키(mr_qa=1)를 보면 qa=true 로 적는다(코드 확인).
 //  6) W55 귀신사주 무료 결과(원조 순서)도 지점 표(GUISIN_POINTS) 열한 곳이 다 있고 DOM 순서와 같다(귀신 열두 종).
+//  7) W61 — 새 사건 일곱 · 화면 오류(client_error) · 첫 줄 기록(funnel_hit 인라인)도 fbq·clarity 0. 보기 기록 훅·오류 기록·첫 줄 스크립트의 값 이름도 허용 목록 안.
+//     한도를 넘는 값은 통째로 버려지지 않고 잘려 간다(clip=1) · 주소의 결과지·주문 번호는 :id 로 · /api/track 손님(세션) 한도와 버린 건수 기록.
 // 사용: ./node_modules/.bin/tsx scripts/test-funnel-tracking.ts
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -46,7 +48,9 @@ async function metaIsolation() {
 
   const analytics = await import("../src/lib/analytics");
   const ft = await import("../src/lib/funnel-track");
-  const names = ["funnel_land", "funnel_start", "funnel_step", "funnel_close", "funnel_submit", "funnel_fail", "funnel_reach", "funnel_leave", "funnel_buy", "funnel_pay"] as const;
+  const names = ["funnel_land", "funnel_start", "funnel_step", "funnel_close", "funnel_submit", "funnel_fail", "funnel_reach", "funnel_leave", "funnel_buy", "funnel_pay",
+    // W61
+    "funnel_land_leave", "funnel_input_leave", "funnel_block", "funnel_wait", "funnel_dwell", "funnel_paylook", "funnel_after"] as const;
   // 메타 표준 매핑에 있는 이름이라도 trackOwn 은 메타로 안 보낸다
   for (const n of [...names, "purchase", "page_view", "grade_lead", "grade_checkout", "teaser_view"]) analytics.trackOwn(n, { slug: "saju-grade" });
   for (const n of names) ft.funnel(n, "saju-grade", { n: 1 });
@@ -66,6 +70,36 @@ async function metaIsolation() {
   analytics.track("pay_view", { slug: "saju-grade" });
   assert.deepEqual(fbq.map(c => c[1]), ["Lead", "InitiateCheckout"], `기존 메타 매핑: ${JSON.stringify(fbq)}`);
   console.log(`✓ 메타 분리: 새 사건 ${names.length}종 + funnel_pay → fbq 0 · clarity 0 · /api/track ${beacons.length}건(광고 꼬리표 붙음) · 기존 track() 은 그대로 Lead·InitiateCheckout`);
+
+  // W61 — 화면 오류 · 첫 줄 기록(인라인 스크립트) · 값 자르기 · 주소 지우기
+  const fbqBefore = fbq.length, clarityBefore = clarity.length, nBefore = beacons.length;
+  analytics.trackOwn("client_error", { kind: "error", screen: "/results/:id", code: "a1b2c3", src: "page.js", ln: 3 }, "/results/:id");
+  const { funnelHitScript } = await import("../src/lib/funnel-hit");
+  g.location = { hostname: "myeongunrok.com", pathname: "/products/guisin-saju", search: "?utm_content=K05&fbclid=abc" };
+  new Function(funnelHitScript("guisin-saju"))();
+  analytics.trackOwn("funnel_paylook", { slug: "guisin-saju", long: "x".repeat(200), ...Object.fromEntries(Array.from({ length: 14 }, (_, i) => [`k${i}`, i])) });
+  (g.location as { pathname: string }).pathname = "/results/2b1f8c1e-3c4d-4e5f-8a9b-0c1d2e3f4a5b";
+  ft.funnel("funnel_after", "saju-grade", { s: "read", sec: 3 });
+  await new Promise(r => setTimeout(r, 20));
+  assert.equal(fbq.length, fbqBefore, `W61 기록이 fbq 를 불렀다: ${JSON.stringify(fbq.slice(fbqBefore))}`);
+  assert.equal(clarity.length, clarityBefore, "W61 기록이 clarity 를 불렀다");
+  const w61 = beacons.slice(nBefore).map(b => JSON.parse(b.body) as { event: string; path: string; props: Record<string, unknown>; sessionId: string });
+  assert.deepEqual(w61.map(b => b.event), ["client_error", "funnel_hit", "funnel_paylook", "funnel_after"]);
+  assert.equal(w61[0].path, "/results/:id", "오류 기록은 화면 이름으로");
+  const hit = w61[1];
+  assert.deepEqual(hit.props, { slug: "guisin-saju", fb: 1, utm: "K05" }, "첫 줄: slug·fb·주소의 광고 꼬리표만(fbclid 값은 안 남김) — analytics 의 funnel_land 와 같은 꼬리표");
+  ft.funnel("funnel_land", "guisin-saju");
+  assert.equal(hit.sessionId, w61[0].sessionId, "첫 줄도 같은 세션 번호(mr_sid)");
+  const clipped = w61[2].props;
+  assert.ok(Object.keys(clipped).length <= 12 && clipped.clip === 1 && clipped.slug === "guisin-saju" && String(clipped.long).length === 120, `값 자르기: ${JSON.stringify(clipped)}`);
+  assert.equal(w61[3].path, "/results/:id", "결과지 번호는 주소에서 지운다");
+  await new Promise(r => setTimeout(r, 20));
+  assert.equal(JSON.parse(beacons[beacons.length - 1].body).props.utm, "K05", "같은 방문의 funnel_land 도 같은 꼬리표");
+  assert.equal(ft.screenPath("/checkout/success"), "/checkout/success");
+  assert.equal(ft.screenPath("/checkout/ord_20261224abcdef12"), "/checkout/:id");
+  assert.equal(analytics.trackSlotWait(1000), 0, "1분에 보낸 수가 한도 아래면 바로");
+  assert.ok(analytics.trackSlotWait(1) > 0, "한도에 닿으면 기다린다");
+  console.log("✓ W61: 화면 오류·첫 줄 기록·보기 기록 → fbq 0 · clarity 0 · 첫 줄은 같은 세션 · 12칸·120자 넘으면 잘라서(clip=1) · 결과지 번호는 :id");
 
   // 12/23 「결제 시작」 — 두 상품 다 결제 화면·시트를 연 순간 한 번. 같은 방문에서 수단을 누르거나 주문이 생겨도 더 안 나간다.
   const ic = () => fbq.filter(c => c[1] === "InitiateCheckout").map(c => (c[2] as { content_ids?: string[] }).content_ids?.[0]);
@@ -131,7 +165,9 @@ function metaCallSitesUnchanged() {
 
 function payloadKeys() {
   // method = 누른 결제수단 이름(kakaopay·naverpay·tosspay·card) — funnel-points.ts 의 funnel_pay 값 이름(W56 부터 실제로 씀)
-  const ALLOWED = new Set(["at", "n", "name", "how", "code", "s", "direct", "found", "field", "pts", "deep", "cut", "sec", "last", "pct", "slug", "utm", "fb", "method"]);
+  // W61 — t·st 초 · miss 빈 칸 이름 · tf·ld 화면 뜬 초 · d·d2·d3 지점별 초 · tap·lock 누른 자리 · done 기다림 결과 · kind·screen·src·ln 오류 자리
+  const ALLOWED = new Set(["at", "n", "name", "how", "code", "s", "direct", "found", "field", "pts", "deep", "cut", "sec", "last", "pct", "slug", "utm", "fb", "method",
+    "t", "st", "miss", "tf", "ld", "d", "d2", "d3", "tap", "lock", "done", "kind", "screen", "src", "ln"]);
   const PII = /\b(birth|email|mail|gender|nickname|phone|calendar|birthDate|birthTime|form\.|guestEmail|saved\.)/;
   let calls = 0;
   for (const file of walk(SRC)) {
@@ -148,10 +184,36 @@ function payloadKeys() {
   }
   // 깊이 기록 훅이 보내는 값도 같은 규칙
   const hook = fs.readFileSync("src/lib/funnel-track.ts", "utf8");
-  assert.ok(!/from "@\/lib\/analytics";/.test(hook.replace(/import \{ trackOwn \} from "@\/lib\/analytics";/, "")), "funnel-track 은 analytics 에서 trackOwn 만 가져온다");
+  assert.ok(!/from "@\/lib\/analytics";/.test(hook.replace(/import \{ trackOwn(, trackSlotWait)? \} from "@\/lib\/analytics";/, "")), "funnel-track 은 analytics 에서 trackOwn(·보낸 수 세기)만 가져온다");
   assert.ok(!/\btrack\(|sendMeta|fbq|clarity/.test(hook.replace(/\/\/.*$/gm, "")), "funnel-track 이 메타·Clarity 를 건드림");
   assert.ok(calls >= 25, `funnel() 부르는 곳 ${calls}`);
-  console.log(`✓ 새 사건 값 이름: 부르는 곳 ${calls}곳 모두 허용 목록 안(지점·순번·초·코드만, 개인 정보 0)`);
+  // W61 — 상품 이름이 변수인 부르기(보기 기록 훅 · 입력 시계 · 기다림)와 오류 기록도: 괄호 안 객체의 이름(줄임 꼴 포함)을 다 본다
+  const strip = (src: string) => src.replace(/\/\/.*$/gm, "").replace(/`[^`]*`/g, "``").replace(/"[^"\n]*"/g, '""').replace(/'[^'\n]*'/g, "''");
+  const bodies = (src: string, name: string) => [...src.matchAll(new RegExp(`(?<!function )\\b${name}\\(`, "g"))].map(m => {
+    let depth = 0, i = m.index! + m[0].length - 1;
+    for (; i < src.length; i++) { if (src[i] === "(") depth++; else if (src[i] === ")" && --depth === 0) break; }
+    return src.slice(m.index!, i + 1);
+  });
+  let w61Calls = 0;
+  for (const [file, name] of [["src/lib/funnel-look.ts", "funnel"], ["src/lib/funnel-track.ts", "funnel"], ["src/components/analytics/ErrorBeacon.tsx", "trackOwn"]] as const) {
+    const src = strip(fs.readFileSync(file, "utf8"));
+    assert.ok(!/\btrack\(|sendMeta|fbq|clarity|window\.clarity/.test(src), `${file}: 메타·Clarity 를 건드림`);
+    for (const body of bodies(src, name)) {
+      w61Calls++;
+      for (const k of body.matchAll(/[{,]\s*([A-Za-z_][A-Za-z0-9_]*)\s*(?=[:,}])/g)) {
+        if (k[1] === "slug" || k[1] === "event") continue; // 둘째·첫째 자리(상품·사건 이름)
+        assert.ok(ALLOWED.has(k[1]), `${file}: 허용 안 한 값 이름 ${k[1]} (${body.slice(0, 80)})`);
+      }
+      assert.ok(!PII.test(body), `${file}: 개인 정보처럼 보이는 값 ${body.slice(0, 80)}`);
+    }
+  }
+  const look = fs.readFileSync("src/lib/funnel-look.ts", "utf8");
+  assert.ok(!/@\/lib\/analytics/.test(look), "보기 기록 훅은 analytics 를 직접 안 부른다(funnel() 만)");
+  assert.ok(/import \{ trackOwn \} from "@\/lib\/analytics";/.test(fs.readFileSync("src/components/analytics/ErrorBeacon.tsx", "utf8")), "오류 기록은 trackOwn 만");
+  const hitSrc = fs.readFileSync("src/lib/funnel-hit.ts", "utf8");
+  assert.ok(!/fbq|clarity/.test(hitSrc.replace(/\/\/.*$/gm, "")) && /var p=\{slug:\$\{JSON\.stringify\(slug\)\},fb:q\.has\("fbclid"\)\?1:0\};if\(u\)p\.utm=u;/.test(hitSrc), "첫 줄 스크립트는 slug·fb·utm 만 /api/track 으로");
+  assert.ok(w61Calls >= 8, `W61 부르는 곳 ${w61Calls}`);
+  console.log(`✓ 새 사건 값 이름: 부르는 곳 ${calls}곳 + W61 훅·오류 ${w61Calls}곳 모두 허용 목록 안(지점·순번·초·코드만, 개인 정보 0)`);
 }
 
 async function domOrder() {
@@ -243,6 +305,11 @@ function qaCookie() {
   const route = fs.readFileSync("src/app/api/track/route.ts", "utf8");
   assert.ok(/request\.cookies\.get\(FUNNEL_QA_COOKIE\)\?\.value === "1"/.test(route), "/api/track 이 qa 쿠키를 안 본다");
   console.log("✓ /api/track: mr_qa=1 쿠키 → qa=true");
+  // W61 C1 — IP 한도는 넉넉히(공유 IP 손님 보호) · 손님(세션)당 60건/분 · 버린 건수는 track_dropped 한 줄(손님 값 없음)
+  assert.ok(/const MAX_PER_IP = 600;/.test(route) && /const MAX_PER_SESSION = 60;/.test(route), "한도 값");
+  assert.ok(/rateLimited\(`ip:\$\{ip\}`, MAX_PER_IP\)\) return noteDrop\("ip"\)/.test(route) && /return noteDrop\("bad"\)/.test(route) && /MAX_PER_SESSION\)\) return noteDrop\("sess"\)/.test(route), "버릴 때마다 센다");
+  assert.ok(/event: "track_dropped", path: null, referrer: null, props: \{ \.\.\.row, qa: false \} as never,\s*visitor_id: null, session_id: null, ua: "server"/.test(route), "버린 건수 줄에는 손님 값이 없다");
+  console.log("✓ /api/track: IP 600 · 손님 60건/분 · 버린 건수(ip·sess·bad)를 1분에 한 번 track_dropped 로");
 }
 
 async function main() {

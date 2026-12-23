@@ -1,7 +1,8 @@
 // W53 B — /admin/funnel 로컬 가짜 자료(Supabase 가 없을 때만 — 운영에서는 안 쓰인다).
 // 실제 손님 화면이 보내는 것과 같은 사건·값 모양으로, 고정 씨앗이라 늘 같은 그림이 나온다.
 import type { FunnelEventRow, FunnelPurchaseRow } from "@/lib/funnel-aggregate";
-import { GRADE_WEBTOON_POINTS, GUISIN_POINTS, type FunnelSlug } from "@/lib/funnel-points";
+import { GRADE_WEBTOON_POINTS, GUISIN_POINTS, LANDING_POINTS, PAY_LOOK_POINTS, type FunnelSlug } from "@/lib/funnel-points";
+import { GRADE_WEALTH_SKU } from "@/lib/saju/grade-upsell";
 
 function rng(seed: number) {
   return () => {
@@ -72,6 +73,14 @@ const UAS = [
 ];
 const UA_WEIGHT = [5, 2, 4, 1.5, 1, 0.5];
 const METHODS = ["kakaopay", "kakaopay", "kakaopay", "naverpay", "tosspay", "card"];
+// W61 B — 보기 기록 모양: 지점 앞 몇 개 · 마지막 가운데 · 지점별 초
+function lookProps(rand: () => number, codes: string[], how: string, maxSec: number) {
+  const depth = Math.max(1, Math.ceil(rand() * codes.length));
+  const pts = codes.slice(0, depth);
+  return { how, sec: Math.round(rand() * maxSec), pct: Math.round((depth / codes.length) * 100), pts: pts.join(","), at: pts[pts.length - 1],
+    d: pts.map(c => `${c}:${Math.round(1 + rand() * maxSec / depth)}`).join(","), ...(rand() < 0.15 ? { tap: `${pts[0]}:1` } : {}) };
+}
+const LEAVE_HOWS = ["hide", "hide", "back", "pagehide", "nav"];
 
 export function demoFunnelData(product: FunnelSlug, now = Date.now()) {
   const rand = rng(product === "saju-grade" ? 5301 : 5302);
@@ -100,6 +109,7 @@ export function demoFunnelData(product: FunnelSlug, now = Date.now()) {
     const fb = t >= Date.parse(fbStartedAt) ? (rand() < fbRate ? 1 : 0) : undefined;
     let ur = rand() * UA_WEIGHT.reduce((a, b) => a + b, 0), ua = UAS[0];
     for (const [k, w] of UA_WEIGHT.entries()) { if ((ur -= w) <= 0) { ua = UAS[k]; break; } }
+    const first = events.length; // 이 방문의 첫 줄(funnel_land)
     base("funnel_land", fb === undefined ? {} : { fb });
     events[events.length - 1].ua = ua;
     const method = METHODS[Math.floor(rand() * METHODS.length)];
@@ -122,6 +132,63 @@ export function demoFunnelData(product: FunnelSlug, now = Date.now()) {
     // 무료 결과를 보다 결제 단추 없이 떠남 — 마지막 지점 근처를 화면 가운데 두고, 본 초는 깊이 갈수록 길게
     if (result && !buy) base("funnel_leave", { how: "hide", at: lastPt || undefined, deep: lastPt || undefined, sec: Math.round(8 + rand() * (lastPt ? 260 : 25)), pct: Math.round(rand() * 100) });
     if (opened && !bought && rand() < 0.45) base("funnel_pay", { s: "return", code: "USER_CANCEL", method });
+
+    // ── W61 B·C — 새 기록도 실제 모양대로(손님 값 없음 · 지점 코드와 초만) ──
+    const mine = events.slice(first);
+    const seen = new Set(mine.map(e => e.event));
+    const started = seen.has("funnel_start"), submitted = seen.has(product === "saju-grade" ? "grade_lead" : "funnel_submit");
+    const arrived = product === "saju-grade" ? mine.some(e => e.event === "funnel_pay" && e.props?.s === "arrive") : buy;
+    const pressed = seen.has(product === "saju-grade" ? "pay_view" : "begin_checkout");
+    const how = LEAVE_HOWS[Math.floor(rand() * LEAVE_HOWS.length)];
+    events[first].props = { ...events[first].props, tf: Math.round((0.2 + rand() * 0.6) * 10) / 10, ld: Math.round((0.8 + rand() * 3) * 10) / 10 };
+    const landCodes = LANDING_POINTS[product].map(x => x.code);
+    base("funnel_land_leave", started ? { ...lookProps(rand, landCodes.slice(0, 2), "start", 20) } : lookProps(rand, landCodes, how, rand() < 0.3 ? 3 : 60));
+    if (started && !submitted) {
+      const miss = product === "saju-grade" ? ["gender", "year,month,day", "hour"][Math.floor(rand() * 3)] : ["rel", "birth", "birth,cal"][Math.floor(rand() * 3)];
+      base(how === "back" ? "funnel_close" : "funnel_input_leave", { how: how === "back" ? "back" : "hide", n: 1 + Math.floor(rand() * 3), t: Math.round(5 + rand() * 60), st: Math.round(rand() * 20), miss });
+    }
+    if (product === "guisin-saju" && started && rand() < 0.06) base("funnel_block", { field: "birth", code: "invalid", t: Math.round(10 + rand() * 20) });
+    if (submitted) base("funnel_wait", result ? { sec: 4, done: 1, t: Math.round(20 + rand() * 50) } : { sec: Math.round(2 + rand() * 6), done: 0, how: "hide", t: Math.round(20 + rand() * 50) });
+    if (result) {
+      const codes = (product === "saju-grade" ? GRADE_WEBTOON_POINTS : GUISIN_POINTS).map(x => x.code);
+      const upto = Math.max(1, codes.indexOf(lastPt) + 1);
+      base("funnel_dwell", { how: buy ? "nav" : "hide", sec: Math.round(20 + rand() * 200),
+        d: codes.slice(0, Math.min(upto, 8)).map(c => `${c}:${Math.round(rand() * 25)}`).join(","),
+        ...(upto > 8 ? { d2: codes.slice(8, upto).map(c => `${c}:${Math.round(rand() * 25)}`).join(",") } : {}),
+        ...(rand() < 0.2 ? { tap: `${codes[0]}:1` } : {}), ...(rand() < 0.25 ? { lock: `${codes[Math.min(upto, codes.length) - 1]}:${1 + Math.floor(rand() * 3)}` } : {}) });
+    }
+    if (arrived) {
+      const payCodes = PAY_LOOK_POINTS[product].map(x => x.code);
+      base("funnel_paylook", pressed ? { ...lookProps(rand, payCodes, "pay", 40) } : lookProps(rand, payCodes, product === "guisin-saju" && rand() < 0.5 ? "close" : how, rand() < 0.35 ? 3 : 50));
+    }
+    if (bought) {
+      base("funnel_after", rand() < 0.9 ? { s: "wait", sec: Math.round(40 + rand() * 60), done: "ready" } : { s: "wait", sec: Math.round(10 + rand() * 30), done: "left", how: "hide" });
+      if (rand() < 0.7) {
+        const chapters = Array.from({ length: 1 + Math.floor(rand() * 15) }, (_, k) => `ch${k + 1}`);
+        base("funnel_after", { s: "read", how: "hide", sec: Math.round(30 + rand() * 900), pct: Math.round(rand() * 100), pts: ["skim", ...chapters].join(",").slice(0, 110),
+          at: chapters[chapters.length - 1], d: chapters.slice(0, 6).map(c => `${c}:${Math.round(rand() * 120)}`).join(",") });
+      }
+      if (product === "saju-grade" && rand() < 0.7) {
+        base("wealth_upsell_view", { slug: GRADE_WEALTH_SKU, placement: "grade-wait" });
+        if (rand() < 0.12) base("wealth_upsell_click", { slug: GRADE_WEALTH_SKU, placement: "grade-wait" });
+      }
+    }
+    if (rand() < 0.04) {
+      const hsid = `demo-${product}-h${i}`;
+      events.push({ event: "funnel_hit", props: { slug: product, fb: 1, ...(utm ? { utm } : {}) }, session_id: hsid, visitor_id: `demo-vh-${i}`,
+        created_at: new Date(Math.min(Date.parse(startedAt) + rand() * span, now - 1000)).toISOString(), path: `/products/${product}` });
+    }
+    if (rand() < 0.01) {
+      events.push({ event: "client_error", props: { kind: rand() < 0.5 ? "img" : "error", screen: rand() < 0.5 ? `/products/${product}` : "/checkout/success", code: "k3f9a2", src: "page-1a2b.js", ln: 12 },
+        session_id: sid, visitor_id: vid, created_at: new Date(Math.min(t, now - 1000)).toISOString(), path: `/products/${product}` });
+    }
   }
+  // 손님 화면보다 먼저 첫 줄이 오게(세션 첫 사건 = funnel_hit)
+  for (const e of [...events]) {
+    if (e.event !== "funnel_land" || !e.props) continue;
+    events.push({ event: "funnel_hit", props: { slug: product, ...(e.props.fb !== undefined ? { fb: e.props.fb } : {}), ...(e.props.utm ? { utm: e.props.utm } : {}), ...(e.props.qa ? { qa: true } : {}) },
+      session_id: e.session_id, visitor_id: e.visitor_id, created_at: new Date(Date.parse(e.created_at) - 600).toISOString(), path: e.path });
+  }
+  events.push({ event: "track_dropped", props: { ip: 0, sess: 3, bad: 1, win: 61, qa: false }, session_id: null, visitor_id: null, created_at: new Date(now - 3_600_000).toISOString(), path: null });
   return { events, purchases, startedAt, fbStartedAt, now };
 }

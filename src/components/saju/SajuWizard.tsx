@@ -43,7 +43,8 @@ import { GuisinSajuTeaser } from "@/components/products/GuisinSajuTeaser";
 import type { GuisinReading } from "@/lib/saju/guisin";
 import type { GuisinGv } from "@/lib/saju/guisin-ab";
 import guisinStyles from "@/components/products/GuisinSaju.module.css";
-import { funnel, funnelOnce, funnelPay } from "@/lib/funnel-track";
+import { funnel, funnelOnce, funnelPay, useInputClock, useWaitClock } from "@/lib/funnel-track";
+import { usePayLook } from "@/lib/funnel-look";
 import { GUISIN_INPUT_STEPS } from "@/lib/funnel-points";
 import type { PartnerFace } from "@/lib/saju/partner-face";
 import type { ResultView } from "@/lib/saju/result-view";
@@ -659,19 +660,39 @@ export function SajuWizard({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step]);
 
+  // W61 B2 — 귀신 입력 시계(창을 연 뒤 초·지금 단계 초). 단계 = 채운 칸 수 + 1, 떠날 때 빈 칸 이름만(값 아님).
+  const guisinMiss = () => [!form.gender && "gender", !form.relationship && "rel", !form.birthDate && "birth", !form.calendar && "cal"].filter(Boolean).join(",");
+  const guisinClock = useInputClock("guisin-saju", {
+    on: productSlug === "guisin-saju" && !demo && !(step === teaserStep && !teaserLoading),
+    step: 1 + [form.gender, form.relationship, form.birthDate, form.timeUnknown || form.birthTime].filter(Boolean).length,
+    loading: teaserLoading, miss: guisinMiss,
+  });
+  // W61 B2 — 막힘: 생일 여덟 자리를 다 넣었는데 없는 날짜(값은 안 보낸다). 바뀔 때마다 한 번, 한 방문 5번까지.
+  const birthBad = productSlug === "guisin-saju" && !demo && birthRaw.length === 8 && !isValidBirth(birthRaw);
+  const blockCount = useRef(0);
+  useEffect(() => {
+    if (!birthBad || blockCount.current >= 5) return;
+    blockCount.current += 1;
+    funnel("funnel_block", "guisin-saju", { field: "birth", code: "invalid", t: guisinClock.t() });
+  }, [birthBad, guisinClock.t]);
+  // W61 B2 — 마지막 단추 뒤 기다림(결과가 뜨면 done=1, 기다리다 떠나면 done=0)
+  useWaitClock((productSlug === "saju-grade" || productSlug === "guisin-saju") && !demo ? productSlug : null, {
+    loading: teaserLoading, ready: productSlug === "saju-grade" ? !!grade : !!guisin,
+    t: productSlug === "guisin-saju" ? guisinClock.t : undefined,
+  });
   // W53 — 귀신사주 입력(한 화면): 창이 열림 → 칸을 처음 채움(성별·연애 상태·생일·시간). 값은 안 보내고 칸 이름만. 자체 DB 전용.
   const guisinSeen = useRef(new Set<string>());
   useEffect(() => {
     if (productSlug !== "guisin-saju" || demo) return;
     const mark = (name: (typeof GUISIN_INPUT_STEPS)[number], ok: boolean) => {
-      if (ok) funnelOnce(guisinSeen.current, name, () => funnel("funnel_step", "guisin-saju", { n: GUISIN_INPUT_STEPS.indexOf(name) + 1, name }));
+      if (ok) funnelOnce(guisinSeen.current, name, () => funnel("funnel_step", "guisin-saju", { n: GUISIN_INPUT_STEPS.indexOf(name) + 1, name, t: guisinClock.t() }));
     };
     mark("form", true);
     mark("gender", !!form.gender);
     mark("rel", !!form.relationship);
     mark("birth", !!form.birthDate);
     mark("time", form.timeUnknown || !!form.birthTime);
-  }, [productSlug, demo, form.gender, form.relationship, form.birthDate, form.timeUnknown, form.birthTime]);
+  }, [productSlug, demo, form.gender, form.relationship, form.birthDate, form.timeUnknown, form.birthTime, guisinClock.t]);
 
   // 이 상품이 안 묻는 프로필 질문 — 화면에서 통째로 건너뛰고 진행 표시에서도 뺀다
   const skipped = useMemo(() => {
@@ -922,6 +943,10 @@ export function SajuWizard({
   }, [productSlug, guestEmail, guestEmailValid, effectivePrice]);
   // 귀신 결제 시트를 닫거나 뒤로 갈 때 한 번 뜨는 할매 쪽지(12/23)
   const guisinLeave = useGuisinPayLeave({ enabled: guisinSheetPay && payOpen, close: closeGuisinSheet });
+  // W61 B4 — 귀신 결제 시트 보기 기록(funnel_paylook): 본 초 · 닿은 지점 · 끝에 가운데 지점 · 나간 방법. 결제수단을 누르면 pay().
+  const guisinPayLook = usePayLook("guisin-saju", productSlug === "guisin-saju" && payOpen && !demo, () => document.getElementById("pay-sheet"));
+  const requestGuisinSheetClose = guisinSheetPay ? guisinLeave.requestClose : closeGuisinSheet;
+  const onGuisinSheetClose = useCallback(() => { guisinPayLook.how("close"); requestGuisinSheetClose(); }, [guisinPayLook, requestGuisinSheetClose]);
   // 추천 뱃지 — 이미 받아둔 연애 상태로 가른다(타이트가 솔로에게 '솔탈 패키지'를 붙이는 자리).
   // 혼자·정리 중이면 인연 장부, 그 외(만나는 사람 있음·기혼·무응답)는 재물 장부.
   //
@@ -1217,6 +1242,7 @@ export function SajuWizard({
     }
     orderCreationLockRef.current = true;
     setSubmitting(true);
+    if (productSlug === "guisin-saju") guisinPayLook.pay();
     try {
       const json = await fetchOrderWithDiagnostics({
         slug: selected.slug,
@@ -1244,6 +1270,7 @@ export function SajuWizard({
       toast.error(err instanceof Error ? err.message : "오류가 발생했습니다");
       orderCreationLockRef.current = false;
       setSubmitting(false);
+      guisinPayLook.resume();
     }
   }
 
@@ -1260,6 +1287,7 @@ export function SajuWizard({
     orderCreationLockRef.current = true;
     setSubmitting(true);
     setGuisinPayMethod(methodId);
+    guisinPayLook.pay();
     let stage: "order" | "sdk" | "request" = "order";
     let orderId: string | undefined;
     try {
@@ -1331,6 +1359,7 @@ export function SajuWizard({
       orderCreationLockRef.current = false;
       setSubmitting(false);
       setGuisinPayMethod(null);
+      guisinPayLook.resume();
     }
   }
 
@@ -1374,7 +1403,7 @@ export function SajuWizard({
         onSubmit={e => { e.preventDefault(); if (valid && !teaserLoading) { funnel("funnel_submit", "guisin-saju"); void loadTeaser(); } }}>
         <div className={guisinStyles.formHead}>
           <button type="button" className={guisinStyles.formBack} aria-label="처음 화면으로 돌아가기"
-            disabled={teaserLoading} onClick={() => { funnel("funnel_close", "guisin-saju", { n: guisinSeen.current.size, how: "back" }); onGradeBack?.(); }}>‹</button>
+            disabled={teaserLoading} onClick={() => { funnel("funnel_close", "guisin-saju", { n: guisinSeen.current.size, how: "back", t: guisinClock.t(), st: guisinClock.st(), miss: guisinMiss() || undefined }); onGradeBack?.(); }}>‹</button>
           <p className={guisinStyles.eyebrow}>鬼神 · 귀신사주</p>
           <h1 id="guisin-form-title" className={`font-myeongjo ${guisinStyles.formTitle}`}>할매한테 사주 보여주기</h1>
           <p className={guisinStyles.formSubtitle}>생일과 태어난 시간만 알려주면 됩니다. 30초면 끝납니다.</p>
@@ -1435,7 +1464,7 @@ export function SajuWizard({
         {teaserLoading && <p className={guisinStyles.formWait}>촛불 켜고 장부 펴는 중입니더…</p>}
         <p className={guisinStyles.formPrivacy}>{valid ? "입력하신 정보는 사주 풀이에만 씁니더." : "연애 상태와 생년월일까지 고르면 시작할 수 있습니더."}</p>
       </form>}
-      <PaySheet open={payOpen} onClose={guisinSheetPay ? guisinLeave.requestClose : closeGuisinSheet} dark={true} sangun={false} title="귀신사주 풀이"
+      <PaySheet open={payOpen} onClose={onGuisinSheetClose} dark={true} sangun={false} title="귀신사주 풀이"
         totalDiscount={checkoutSummary(selected.price, selected.compareAtPrice, isLoggedIn).totalDiscount}
         busy={submitting}>
         {guisinSheetPay ? (

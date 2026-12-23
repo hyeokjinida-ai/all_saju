@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Toaster } from "sonner";
 import { Analytics } from "@/components/analytics/Analytics";
+import { ErrorBeacon } from "@/components/analytics/ErrorBeacon";
 import { Logo } from "@/components/brand/Logo";
 import { ChromeGate } from "@/components/layout/ChromeGate";
 import { siteConfig, businessInfo } from "@/config/site";
@@ -54,6 +55,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       </head>
       <body suppressHydrationWarning>
         <Analytics />
+        <ErrorBeacon />
         <ChromeGate header={<SiteHeader isLoggedIn={isLoggedIn} />} footer={<SiteFooter />}>
           <main className="min-h-[calc(100vh-7rem)]">{children}</main>
         </ChromeGate>

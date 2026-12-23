@@ -29,6 +29,7 @@ import {
 } from "@/lib/saju/saju-api";
 import { computePrescription } from "@/lib/saju/prescription";
 import { GradePaidResult } from "@/components/saju-grade/GradePaidResult";
+import { ResultReadLook } from "@/components/analytics/ResultReadLook";
 import { gradeFreeSide } from "@/lib/saju-grade/paid/free-side";
 import { parseGradeResult } from "@/lib/saju-grade/paid/markdown";
 import { GRADE_PAID_SLUG } from "@/lib/saju-grade/shared-flow";
@@ -112,6 +113,7 @@ export default async function ResultPage({
       return (
         <div style={{ minHeight: "100vh", width: "100%", background: "#0F0F12" }}>
           <GradePaidResult result={grade} upsell={upsell} free={free} />
+          <ResultReadLook slug="saju-grade" />
         </div>
       );
     }
@@ -299,6 +301,7 @@ export default async function ResultPage({
           </nav>
         )}
 
+        {isGuisin && <ResultReadLook slug="guisin-saju" />}
         {isGuisin ? (
           guisinLookParam === "hp" ? (
             <GuisinResultHp view={view} markdown={result.interpretation_md} reading={guisinReading}

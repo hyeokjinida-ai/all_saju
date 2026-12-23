@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { funnel, funnelOnce } from "@/lib/funnel-track";
+import { funnel, funnelOnce, useInputClock } from "@/lib/funnel-track";
 import { GRADE_INPUT_STEPS } from "@/lib/funnel-points";
 import styles from "./SajuGrade.module.css";
 
@@ -58,11 +58,14 @@ export function SajuGradeStepForm({ gender, calendar, birthDate, birthTime, time
   const [step, setStep] = useState(1);
   // W53 — 단계가 열릴 때마다 한 번(이 창 수명 동안), 닫으면 어느 단계에서 어떻게 닫았는지. 입력 값은 안 보낸다.
   const stepSeen = useRef(new Set<string>());
+  // W61 B2 — 창을 연 뒤 초(t) · 그 단계에 머문 초(st) · 떠날 때 빈 칸 이름(miss, 값 아님)
+  const missRef = useRef<() => string>(() => "");
+  const clock = useInputClock("saju-grade", { on: true, step, loading, miss: () => missRef.current() });
   useEffect(() => {
-    funnelOnce(stepSeen.current, String(step), () => funnel("funnel_step", "saju-grade", { n: step, name: GRADE_INPUT_STEPS[step - 1] }));
-  }, [step]);
+    funnelOnce(stepSeen.current, String(step), () => funnel("funnel_step", "saju-grade", { n: step, name: GRADE_INPUT_STEPS[step - 1], t: clock.t() }));
+  }, [step, clock.t]);
   const close = (how: "x" | "dim" | "esc") => {
-    funnel("funnel_close", "saju-grade", { n: step, how });
+    funnel("funnel_close", "saju-grade", { n: step, how, t: clock.t(), st: clock.st(), miss: missRef.current() || undefined });
     onClose();
   };
   const closeRef = useRef(close);
@@ -103,6 +106,12 @@ export function SajuGradeStepForm({ gender, calendar, birthDate, birthTime, time
 
   const birthOk = !!birthDate && !!calendar;
   const timeOk = timeUnknown || hh !== "";
+  missRef.current = () => {
+    const empty: (string | false)[] = step === 1 ? [!gender && "gender"]
+      : step === 2 ? [!calendar && "cal", !y && "year", !m && "month", !d && "day"]
+      : step === 3 ? [!timeOk && "hour"] : [];
+    return empty.filter(Boolean).join(",");
+  };
   const titleId = `grade-step-title-${step}`;
 
   return <div className={`world-sangun ${styles.stepLayer}`} data-grade-step-form data-grade-step={step}>

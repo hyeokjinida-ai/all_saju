@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState, type ComponentProps } from "react";
 import { SajuWizard } from "@/components/saju/SajuWizard";
 import { useCampaignAttribution } from "@/hooks/useCampaignAttribution";
-import { fromAdClick, funnel } from "@/lib/funnel-track";
+import { fromAdClick, funnel, loadTiming } from "@/lib/funnel-track";
+import { useLandingLook } from "@/lib/funnel-look";
 import { SajuGradeLandingLayer } from "./SajuGradeLandingLayer";
 import { SajuGradeHero, SajuGradeLandingFooter, SajuGradeLiveBoard } from "./SajuGradeLandingParts";
 import styles from "./SajuGrade.module.css";
@@ -19,7 +20,9 @@ export function SajuGradeFunnel(props: Props) {
   const [phase, setPhase] = useState<Phase>(props.demo ? "result" : "intro");
   const opened = useRef(false);
   // W53 — 랜딩 도착(데모 아님) 한 번. 메타로는 안 나간다(funnel-track → trackOwn).
-  useEffect(() => { if (!props.demo) funnel("funnel_land", "saju-grade", { fb: fromAdClick() }); }, [props.demo]);
+  useEffect(() => { if (!props.demo) funnel("funnel_land", "saju-grade", { fb: fromAdClick(), ...loadTiming() }); }, [props.demo]);
+  // W61 B1 — 첫 화면을 얼마나·어디까지 보다 떠났나(시작 단추를 봤나). 입력 창이 열리면 how=start 로 한 번.
+  const landLook = useLandingLook("saju-grade", phase === "intro" && !props.demo, "[data-grade-phase]");
 
   // 입력 창은 랜딩 중간에서도 열릴 수 있다 — 결과가 뜨면 웹툰 첫 칸부터 보이게 맨 위로 올린다.
   useEffect(() => {
@@ -29,7 +32,7 @@ export function SajuGradeFunnel(props: Props) {
 
   return <div className={`world-sangun mx-auto w-full max-w-[560px] ${styles.page}`} data-grade-phase={phase}>
     {phase !== "result" && <>
-      <SajuGradeHero onStart={() => { funnel("funnel_start", "saju-grade", { at: "hero" }); setPhase("form"); }} />
+      <SajuGradeHero onStart={() => { funnel("funnel_start", "saju-grade", { at: "hero" }); landLook.how("start"); setPhase("form"); }} />
       <SajuGradeLiveBoard />
       <SajuGradeLandingFooter />
     </>}

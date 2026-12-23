@@ -13,6 +13,7 @@ import { SAJU_GRADE_WEBTOON_REVIEWS } from "./SajuGradeWebtoonReviews";
 import { readGradeCoupon } from "@/lib/saju-grade/coupon-client";
 import { track } from "@/lib/analytics";
 import { funnelOnce, funnelPay } from "@/lib/funnel-track";
+import { usePayLook } from "@/lib/funnel-look";
 import { gradeSharedFlowEnabled } from "@/lib/saju-grade/shared-flow";
 import { LAST_ORDER_SLUG_KEY } from "@/components/checkout/TossWidget";
 import { PaidReturnBar } from "@/components/checkout/PaidReturnBar";
@@ -126,6 +127,8 @@ export function SajuGradePay() {
   const [fieldErr, setFieldErr] = useState<{ birth?: string }>({});
   // 값에 들어간 쿠폰 종류 — 결제 바 할인 줄 글(천기문: 결제 쿠폰은 「…쿠폰 적용」 줄, 재방문 선물은 맨 위 띠만).
   const [couponKind, setCouponKind] = useState<GradeCouponKind | null>(null);
+  // W61 B4 — 결제 페이지 보기 기록(funnel_paylook): 본 초 · 닿은 지점 · 끝에 가운데 지점 · 나간 방법. 결제 단추를 누르면 pay().
+  const payLook = usePayLook("saju-grade", ready && !!id, () => document.querySelector("[data-grade-pay]"));
   const refresh = useCallback(async (resultId: string, input?: GradeResultInput) => {
     const coupon = readGradeCoupon();
     const token = coupon?.token;
@@ -245,6 +248,7 @@ export function SajuGradePay() {
   async function payNow(methodId?: PayMethodId) {
     if (busy || !id || payLock.current) return;
     payLock.current = true;
+    payLook.pay();
     markAction("pay_button");
     setBusy(true); setError(""); setFieldErr({}); setPayMethod(methodId ?? null);
     // 기존 기록 그대로 + 누른 수단(method)만 더한다. 메타로는 slug·금액만 나간다(analytics sendMeta).
@@ -289,7 +293,7 @@ export function SajuGradePay() {
       const code = (err as { code?: unknown } | null)?.code;
       if (typeof code === "string") funnelPay("return", { code: code.slice(0, 60), method: methodId });
       setError(err instanceof Error ? err.message : "결제를 시작하지 못했어요. 다시 시도해 주세요.");
-    } finally { payLock.current = false; setBusy(false); setPayMethod(null); }
+    } finally { payLock.current = false; setBusy(false); setPayMethod(null); payLook.resume(); }
   }
 
   // 공용 주문 흐름(스위치 켜짐) — 주문은 서버가 쿠폰을 검증해 금액을 정하고, 승인은 /checkout/success 가 한다.
