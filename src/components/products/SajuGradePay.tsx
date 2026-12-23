@@ -621,7 +621,7 @@ export function SajuGradePay({ emailReady = false }: { emailReady?: boolean } = 
           onFocus={() => funnelOnce(paySeen.current, "email_focus", () => funnelPay("email_focus"))} />}
         pill={exit.phase === "mini" && exit.coupon ? <PayExitPill coupon={exit.coupon} onOpen={exit.open} /> : null} />
       {exit.leave && (
-        <PayLeaveSheet ask={exit.leave} applying={exit.applying} front={(saved?.grade?.binderFront ?? "").trim()} onClose={() => exit.stay("close")} onGo={exit.goOut}
+        <PayLeaveSheet ask={exit.leave} applying={exit.applying} onClose={() => exit.stay("close")} onGo={exit.goOut}
           onKeep={() => {
             if (exit.leave?.mode !== "offer") { exit.stay("apply"); return; }
             void exit.apply().then(ok => { exit.stay("apply"); if (!ok) setError("쿠폰을 넣지 못했어요. 원래 값으로는 그대로 결제할 수 있어요."); });

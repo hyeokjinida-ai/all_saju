@@ -12,7 +12,6 @@ import {
   type RevisitOffer,
 } from "@/lib/saju-grade/revisit-offer";
 import { track } from "@/lib/analytics";
-import { BrushMask } from "./GradeLockText";
 import s from "./SajuGradeHiddenCoupons.module.css";
 
 // 숨은 쿠폰 두 가지 — 천기문 v9 실측·번들 코드의 자리·흐름 그대로, 글은 우리 말(2026-12-22 형님 「쿠폰 따라해」, W23g).
@@ -269,9 +268,9 @@ function useDropPrice(from: number, to: number) {
 }
 
 /** 나가려 할 때 묻는 창 — 무료 결과의 「네 앞을 막은 사람」을 다시 세워 불안을 건드리고, 할인은 그 밑에 한 칸(12/23 형님 「할인만 장치로 하는 게 아니라 감정을」 「불안하게」).
- *  front = 그 사람이 자주 하는 말 앞 토막(무료에서 이미 본 것). 없으면 말 없이 그림과 물음만. */
-export function PayLeaveSheet({ ask, applying, front, onKeep, onClose, onGo }: {
-  ask: LeaveAsk; applying: boolean; front: string; onKeep: () => void; onClose: () => void; onGo: () => void;
+ *  그림 위 글자는 가린 말버릇 대신 「내 앞길 막는 사람」 — 바로 알아듣게(12/23 형님 「와닿지 않아 … 직관적으로」). */
+export function PayLeaveSheet({ ask, applying, onKeep, onClose, onGo }: {
+  ask: LeaveAsk; applying: boolean; onKeep: () => void; onClose: () => void; onGo: () => void;
 }) {
   return createPortal(<>
     <button type="button" className={s.pexDim} aria-label="닫기" onClick={onClose} />
@@ -279,7 +278,7 @@ export function PayLeaveSheet({ ask, applying, front, onKeep, onClose, onGo }: {
       <div className={s.leaveArt}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={PAY_LEAVE_ART} alt="" />
-        {front && <p className={s.leaveQuote}>“{front} <BrushMask em={3.2} size="long" />”</p>}
+        <p className={s.leaveWho}>내 앞길 <b>막는 사람</b></p>
       </div>
       <h2 className={s.leaveSay}>누군지 모르고 갈 거야?</h2>
       {ask.coupon && <LeaveDeal coupon={ask.coupon} mode={ask.mode} />}
