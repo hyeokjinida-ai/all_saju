@@ -371,19 +371,26 @@ async function main() {
     }
     const hFree = renderToStaticMarkup(React.createElement(GradePaidResult, { result: r, free }));
     const fillTarget = gradeFillTarget(grade, (view.pillars.find((p) => p.isDay)?.gan.element) as never).target;
-    // W49 — 새 결과(10장 binder)는 머리 줄 = 무료 카드·/pay 와 같은 「잠긴 네 줄」(가림 ██ · 둘째 줄 앞 토막 = 10장 첫 말 머리 · 셋째 줄 해 = 15장 해)
+    // W59 — 새 결과(10장 binder)의 머리 줄 = 무료 카드·/pay 「잠긴 네 줄」과 같은 앞말인데, 가렸던 자리에 진짜 답이 크게 열린다(██ 0)
     const { gradeLockLines } = await import("../src/lib/saju/grade-lock-lines");
-    const lockText = (h: string) => text(h.replace(/<span[^>]*data-lock-mask="\w+"[^>]*><\/span>/g, "██")).trim();
-    const lockHeads = [...hFree.matchAll(/data-promise-lock="\d"[^>]*>([\s\S]*?)<\/h3>/g)].map((m) => lockText(m[1]));
+    const openHeads = (h: string) => [...h.matchAll(/data-promise-open="\d"[^>]*>([\s\S]*?)<\/h3>/g)].map((m) => text(m[1]).trim());
+    const answers = (h: string) => [...h.matchAll(/data-promise-answer[^>]*>([^<]*)</g)].map((m) => m[1]);
     const c15x = chapters.find((c) => c.no === 15)?.extra;
     const y15 = c15x?.kind === "steps" ? Number(/(20\d\d)년/.exec(c15x.title)?.[1]) : NaN;
-    const wantLock = gradeLockLines({ focusYear: Number.isFinite(y15) ? y15 : (await import("../src/lib/saju/grade-paywall")).gradeFocusYear(), fillTarget })
-      .map((l) => l.parts.map((x) => (typeof x === "string" ? (x === "\n" ? " " : x) : "██")).join("").replace(/\s+/g, " ").trim());
-    assert.deepEqual(lockHeads, wantLock, "잠긴 넷 머리 줄 = 무료·/pay 와 같은 잠긴 네 줄");
+    const heads = openHeads(hFree), ans = answers(hFree);
+    assert.equal(heads.length, 4, "잠긴 넷 머리 줄 4");
+    assert.ok(!/data-lock-mask|██/.test(hFree), "돈 낸 화면에 가림이 남지 않는다");
+    const best = facts.wealth.best!.year;
+    assert.equal(ans[0], `${best}년`, "하나 = 가장 큰돈이 들어오는 해");
+    assert.equal(ans[1], facts.binder.where, "둘 = 어디 사람");
+    assert.equal(ans[2], c15x?.kind === "steps" ? c15x.goal : "", "셋 = 15장 할 한 가지");
+    assert.equal(ans[3], chapters.find((c) => c.no === 13)!.todo!.do[0], "넷 = 13장 매일 습관");
+    // 앞말은 무료 줄 그대로(가림 앞까지)
+    const freeLines = gradeLockLines({ focusYear: y15, fillTarget }).map((l) => String(l.parts[0]));
+    for (const [i, pre] of [freeLines[0].slice(0, 4), freeLines[1], freeLines[2], freeLines[3]].entries()) assert.ok(heads[i].startsWith(pre), `${i + 1}번째 줄 앞말 = 무료 줄: ${heads[i]}`);
     const { gradeBinderType: gbt } = await import("../src/lib/saju/grade-binder");
     assert.equal(gbt(analysis, input.gender).front, facts.binder.front, "무료 장면 앞 토막(route 와 같은 함수) = 10장 유형");
     assert.ok(facts.binder.says[0].startsWith(`${facts.binder.front} `), "앞 토막이 10장 첫 말로 그대로 이어진다");
-    assert.equal(wantLock[1], "네 앞 막은 사람은 ██ 쪽 사람이야.", "둘째 줄 = 어디 사람(10장 where)을 가린다");
     // W50 — 「왜 N등급일까?」 답: 무료 쪽 값과 같은 등급 · 물음이 뜨는 손님만 맨 위 카드에
     assert.equal(free!.tier, grade.tier, "무료 쪽 등급 = 무료 grade.tier");
     assert.equal(!!free!.tierWhy, !!grade.tierAsk, "답이 있는 손님 = 무료에서 물음이 뜬 손님");
@@ -394,14 +401,18 @@ async function main() {
       assert.ok(f4 && f4.tier >= 4 && f4.tierWhy === "", "무료에서 등급을 안 보이니 4등급 손님도 답 칸 없음");
       assert.ok(!renderToStaticMarkup(React.createElement(GradePaidResult, { result: r, free: f4 })).includes("data-tier-why"), "유료 맨 위에 「왜 N등급」 없음");
     }
-    assert.ok(Number.isFinite(y15) && wantLock[2].includes(`${y15}년에 풀려`), `셋째 줄 해 = 15장 해(${y15})`);
-    // 무료 쪽 값이 없어도(저장값만) 10장 binder 의 앞 토막으로 같은 줄
-    const lockHeadsSaved = [...html.matchAll(/data-promise-lock="\d"[^>]*>([\s\S]*?)<\/h3>/g)].map((m) => lockText(m[1]));
-    assert.equal(lockHeadsSaved[1], wantLock[1], "저장값만: 둘째 줄 앞 토막");
+    assert.ok(Number.isFinite(y15) && heads[2].includes(`${y15}년에 풀려`), `셋째 줄 해 = 15장 해(${y15})`);
+    assert.deepEqual(answers(html).slice(0, 3), ans.slice(0, 3), "무료 쪽 값이 없어도(저장값만) 같은 답");
+    // W49~W58 저장본(10장 binder 는 있고 why·money 는 없음): 깨지지 않고, 답은 저장된 장에서 연다. 새 큰 장면은 안 그린다
+    {
+      const w49 = { ...r, why: undefined, money: undefined };
+      const h49 = renderToStaticMarkup(React.createElement(GradePaidResult, { result: w49, free }));
+      assert.ok(!/data-why|data-money-scene/.test(h49) && answers(h49)[0] === `${best}년`, "W49 저장본: 새 장면 없이 해를 연다");
+    }
     // 옛 저장본(10장 binder 없음)은 예전 머리 줄 그대로
     const aOld = JSON.parse(fs.readFileSync("src/app/dev/saju-grade-result/fixtures/a.json", "utf8"));
     const hOld = renderToStaticMarkup(React.createElement(GradePaidResult, { result: aOld, free }));
-    assert.ok(!hOld.includes("data-promise-lock"), "옛 저장본에 잠긴 네 줄 머리");
+    assert.ok(!hOld.includes("data-promise-open") && !hOld.includes("data-why") && !hOld.includes("data-money-scene"), "옛 저장본에 새 머리·새 장면 없음");
     assert.deepEqual([...hOld.matchAll(/data-promise-head[^>]*>([^<]+)</g)].map((m) => m[1]), gradeLockedHeads(fillTarget), "옛 저장본 머리 줄 = 예전 잠긴 넷");
     for (const no of [4, 10, 11, 13, 15]) assert.ok(hFree.includes(`→ ${no}장 자세히`), `잠긴 넷 → ${no}장 바로가기`);
     const knotPart = text(/data-promise="knot"[\s\S]*?data-promise="fill"/.exec(hFree)?.[0] ?? "");
@@ -549,11 +560,77 @@ async function main() {
     const c0 = chapters.find((c) => c.no === 2)!;
     const flipped = { ...c0, detail: [`${c0.detail[0]} 버는 사람이 아니라 지키는 사람이에요. 크게 벌이기보다 작게 가요.`, ...c0.detail.slice(1)] };
     assert.ok(checkChapter(flipped, facts, book).hard.some((h) => h.includes("뒤집기")), "뒤집기 2번 → hard");
-    const echoed = { ...c0, one_line: "주말에 할 부업 하나를 정해요" };
+    const echoed = { ...c0, one_line: "선우님은 남이 깐 판에서 제일 먼저 지쳐요" };
     assert.ok(checkChapter(echoed, facts, book).hard.some((h) => h.includes("예시 문장 그대로")), "예시 베낌 → hard");
     assert.ok(!checkChapter(c0, facts, book).hard.some((h) => h.includes("예시 문장 그대로")), "보통 장은 베낌 없음");
     assert.deepEqual(promptEchoes(['친구가 "이번 한 번만"이라고 했어요']), [], "흔한 말은 베낌 아님");
     console.log("10 ✓ 사람 결 검사 — 뒤집기 2번 hard · 「~지 말고」 제외 · 예시 베낌 hard · 흔한 말 통과");
+  }
+
+  // ── 11. W59 「임팩트있게」 — 종이·통장 이야기 · 해 숫자 · 괄호 농담 · 직업 단정 · 큰돈 해 하나 · 겹친 문장 · 그림과 말 ──
+  {
+    const { impactIssues, dropRepeats, paperSentences, wrongMoneyYear, checkFront } = await import("../src/lib/saju-grade/paid/check");
+    const { PAPER_MAX } = await import("../src/lib/saju-grade/paid/outline");
+    const { skimFromChapters } = await import("../src/lib/saju-grade/paid/generate");
+    const { CHAPTER_SCENES, CHAPTER_ART } = await import("../src/lib/saju-grade/paid/art");
+    const { partPrompt, systemPrompt, frontPrompt } = await import("../src/lib/saju-grade/paid/prompt");
+    const { gradeMoneyYear } = await import("../src/lib/saju-grade/paid/money-year");
+    const c = (no: number) => chapters.find((x) => x.no === no)!;
+    const best = facts.wealth.best!.year;
+    const other = facts.years.find((y) => y.year !== best)!.year;
+    for (const no of [1, 2, 4, 5, 9, 15]) assert.deepEqual(impactIssues(c(no), facts), [], `${no}장 가짜 판 통과`);
+    const add = (no: number, t: string) => ({ ...c(no), detail: [`${c(no).detail[0]} ${t}`, ...c(no).detail.slice(1)] });
+    const has = (x: ReturnType<typeof add>, w: string) => impactIssues(x, facts).some((h) => h.includes(w));
+    assert.ok(has(add(2, "계약서를 다시 봐요."), "종이·통장"), "2장 계약서 한 문장도 안 됨");
+    assert.ok(!has(add(9, "통장을 열어 보면 비어 있어요."), "종이·통장"), "9장은 된다");
+    assert.ok(has(add(9, Array(PAPER_MAX[9] + 1).fill("통장을 봐요.").join(" ")), "종이·통장"), "9장도 정한 문장 수까지");
+    assert.equal(paperSentences(["적어도 한 번은 웃어요.", "기록적인 여름이었어요."]).length, 0, "적어도·기록적은 종이 이야기 아님");
+    assert.ok(has(add(2, "2027년엔 쉬어요. 2027년엔 놀아요. 2027년엔 자요."), "해 숫자"), "2장 해 숫자 세 번");
+    assert.ok(has(add(15, Array(6).fill("2027년엔 가요.").join(" ")), "5번까지"), "15장 같은 해 여섯 번");
+    assert.ok(has(add(3, "그 말도 까먹어요(...)."), "괄호 농담") && has(add(3, "아마 그럴걸요(?)."), "괄호 농담"));
+    assert.ok(has(add(3, "팀장이 불렀어요."), "직업"), "직업 단정");
+    assert.deepEqual(wrongMoneyYear([`${best}년에 큰돈이 들어와요.`, "큰돈은 따로 있어요."], best), []);
+    assert.equal(wrongMoneyYear([`${other}년에 큰돈이 들어와요.`], best).length, 1, "큰돈은 한 해에만");
+    assert.ok(impactIssues({ ...c(4), one_line: `${other}년에 돈이 붙어요` }, facts).some((h) => h.includes(`${best}년`)), "4장 결론에 가장 큰 해");
+    assert.ok(impactIssues({ ...c(2), bubbles: c(2).bubbles.filter((b) => b.slot !== 3) }, facts).some((h) => h.includes("3번 그림 칸")), "빈 그림 칸");
+    assert.deepEqual(dropRepeats(["맡는 범위를 먼저 말해요. 그리고 웃어요.", "맡는 범위를 먼저 말해요. 이제 쉬어요."]), ["맡는 범위를 먼저 말해요. 그리고 웃어요.", "이제 쉬어요."], "겹친 문장은 코드가 지운다");
+    // 요약 = 다 쓴 장의 한 줄 · 큰 해 하나를 네 군데가 같이 쓴다
+    assert.deepEqual(r.skim.map((s) => s.text), [4, 5, 15].map((no) => c(no).one_line), "바쁘면 여기만 = 4·5·15장 한 줄");
+    assert.deepEqual(skimFromChapters([], facts).map((s) => s.no), [4, 5, 15], "장이 비어도 코드 문구 세 줄");
+    assert.equal(r.money?.year, best);
+    assert.equal(gradeMoneyYear(r, NOW), best, "재물운 업셀도 같은 해");
+    assert.ok(r.why?.turn.includes(`${best}년`), "맨 위 답에 같은 해");
+    assert.ok(/data-money-year[^>]*>(\d{4})/.exec(html)?.[1] === String(best) && html.includes("data-why-year"), "큰 장면·맨 위 해");
+    assert.ok(html.indexOf("data-why") < html.indexOf("data-skim"), "맨 위 답이 요약보다 먼저");
+    const score = (y: number) => facts.years.find((x) => x.year === y)?.score ?? -999;
+    for (const t of facts.wealth.topYears) assert.ok(score(best) >= score(t.year), "가장 큰 해 = 점수가 가장 높은 해");
+    // 그림과 말 — 장마다 세 칸의 동작이 프롬프트에 그대로 들어간다
+    for (const no of Object.keys(CHAPTER_ART).map(Number)) {
+      assert.equal(CHAPTER_SCENES[no]?.length, 3, `${no}장 그림 동작 셋`);
+      const prompt = partPrompt(facts, Math.ceil(no / 3));
+      for (const x of CHAPTER_SCENES[no]) assert.ok(prompt.includes(x.act) && prompt.includes(x.say), `${no}장 그림 「${x.act}」`);
+    }
+    assert.ok(!/팀장이|계약서 도장|단톡방에/.test(systemPrompt(facts)), "견본에 팀장·계약서 이야기 없음");
+    assert.ok(frontPrompt(facts).includes(`「${best}년」을 꼭 넣는다`));
+    // 3차 시험에서 나온 것 — 「답장부터」는 장부가 아니다 · 「몫」 남발 · 코드가 고치는 말(습니다체·모자라·해 없는 15장 결론)
+    const { toHaeyo, lackWord, withFocusYear } = await import("../src/lib/saju-grade/paid/check");
+    assert.equal(paperSentences(["10월엔 답장부터 보내요."]).length, 0, "답장부터는 종이 이야기 아님");
+    assert.equal(paperSentences(["장부부터 펴요."]).length, 1);
+    assert.ok(has(add(3, "네 몫과 내 몫과 남의 몫이 있어요."), "「몫」"), "몫 세 번");
+    assert.equal(toHaeyo("급한 일로 바뀐 겁니다. 마음이 갑니다. 그럴 수 있습니다."), "급한 일로 바뀐 거예요. 마음이 가요. 그럴 수 있어요.");
+    assert.equal(lackWord("힘이 모자라서 그래요. 틈이 모자랐어요. 모자란 건 하나예요. 모자라지 않아요."), "힘이 부족해서 그래요. 틈이 부족했어요. 부족한 건 하나예요. 부족하지 않아요.");
+    const { yearPlanLabel } = await import("../src/components/saju-grade/GradePaidResult");
+    const plan5 = c(4).extra;
+    assert.deepEqual(plan5?.kind === "yearPlan" ? plan5.items.filter((i) => i.best).map((i) => i.year) : [], [best], "해마다 할 일 표도 가장 큰 해 하나");
+    assert.equal(html.split("가장 큰돈이 들어오는 해</span>").length > 1, true, "표 꼬리표");
+    assert.equal(yearPlanLabel({ tag: "돈이 크게 붙는 해" }, [{ best: true }]), "돈이 붙는 해");
+    assert.equal(yearPlanLabel({ tag: "돈이 크게 붙는 해" }, [{}]), "돈이 크게 붙는 해", "옛 저장본 그대로");
+    assert.equal(withFocusYear("8월에 먼저 알려요", 2027), "2027년 8월에 먼저 알려요");
+    assert.equal(withFocusYear("2029년 8월에 알려요", 2027), "2029년 8월에 알려요");
+    // 옛 저장본도 앞부분 검사를 그대로 지나간다(why 없음)
+    const aOld = JSON.parse(fs.readFileSync("src/app/dev/saju-grade-result/fixtures/a4.json", "utf8"));
+    assert.ok(!checkFront(aOld, facts, book).hard.some((h) => /왜 뒤처지는|종이·통장/.test(h)));
+    console.log(`11 ✓ W59 임팩트 — 종이 이야기·해 숫자·괄호 농담·직업 단정·겹친 문장 · 큰 해 하나(${best}) 네 군데 같음 · 그림 45칸 동작 프롬프트 · 옛 저장본 그대로`);
   }
 
   console.log("\nPASS test-saju-grade-15jang");

@@ -6,11 +6,11 @@ import { GRADE_BLOCKER_TITLE } from "@/lib/saju/grade-blocker-scene";
 import { generateInterpretation, type LlmRequest, type LlmResponse, type LlmUsage } from "@/lib/saju/llm";
 import { dosaFor } from "./art";
 import { calendarCard, cardFor } from "./cards";
-import { chapterChars, checkChapter, checkFront, checkTotal, flipCount, isReask, jargonIn, numberBook, repeatedPhrases, textIssues, totalChars, LIMITS, type CheckResult } from "./check";
+import { chapterChars, checkChapter, checkFront, checkTotal, dropRepeats, lackWord, toHaeyo, withFocusYear, flipCount, PAPER_RE, isReask, jargonIn, numberBook, repeatedPhrases, textIssues, totalChars, LIMITS, type CheckResult } from "./check";
 import { factsBlock, type GradeFacts } from "./facts";
 import { CHAPTER_PLANS, HOWTO_LINES, PART_HANJA, PART_SUB, PART_TITLES, SKIM_LINES, type ChapterPlan } from "./outline";
 import { chaptersPrompt, frontPrompt, frontRewritePrompt, partPrompt, rewritePrompt, systemPrompt } from "./prompt";
-import type { Bubble, GradeChapter, GradeExtra, GradeLetter, GradePaidResult, GradeSecret, GradeSkimLine, GradeTodo } from "./types";
+import type { Bubble, GradeChapter, GradeExtra, GradeLetter, GradePaidResult, GradeSecret, GradeSkimLine, GradeTodo, GradeWhy } from "./types";
 import { hasTodo, isDeep } from "./outline";
 import { plainCopies, plainPhrases } from "./plain";
 
@@ -83,6 +83,7 @@ function buildExtra(no: number, o: Record<string, unknown>, f: GradeFacts): Grad
       kind: "yearPlan", title: "앞으로 5년, 해마다 할 일",
       items: f.years.map((y, i) => ({
         year: y.year, age: y.age, verdict: y.verdict, tone: y.tone,
+        ...(y.year === f.wealth.best?.year ? { best: true } : {}), // W59 — 가장 큰돈이 들어오는 해 하나(화면 꼬리표가 갈린다)
         tag: top.has(y.year) ? "돈이 크게 붙는 해" : leak.has(y.year) ? "돈이 새기 쉬운 해" : y.tone === "up" ? "밀어붙이는 해" : y.tone === "down" ? "지키는 해" : "다지는 해",
         act: str((acts.find((a) => Number(a.year) === y.year) ?? (acts.length === f.years.length ? acts[i] : {}))?.act, 60),
       })),
@@ -117,8 +118,8 @@ export function buildChapter(plan: ChapterPlan, raw: unknown, f: GradeFacts): Gr
   const o = rec(raw);
   // 모델이 본문에 **굵게** 를 직접 넣으면 그 구절을 굵게 목록으로 옮기고 별표는 뗀다(화면이 굵게를 따로 칠한다).
   const marked: string[] = [];
-  const detail = normParas(o.detail).map((p) =>
-    p.replace(/\*\*([^*]{2,30})\*\*/g, (_m, w: string) => { marked.push(w.trim()); return w; }).replace(/\*\*/g, ""));
+  const detail = dropRepeats(normParas(o.detail).map(toHaeyo).map(lackWord).map((p) =>
+    p.replace(/\*\*([^*]{2,30})\*\*/g, (_m, w: string) => { marked.push(w.trim()); return w; }).replace(/\*\*/g, "")));
   const joined = detail.join("\n");
   const bold = [...new Set([...arr(o.bold).map((x) => str(x, 30)), ...marked])]
     .filter((b) => b.length >= 2 && joined.includes(b)).slice(0, 5);
@@ -129,7 +130,7 @@ export function buildChapter(plan: ChapterPlan, raw: unknown, f: GradeFacts): Gr
     no: plan.no, part: plan.part, title: plan.title, star: plan.star,
     bubbles: normBubbles(o.bubbles), card: cardFor(plan.card, f), ...(card2 ? { card2 } : {}),
     ...(todo ? { todo } : {}), ...(extra ? { extra } : {}),
-    one_line: str(o.one_line, 120), jikeon: str(o.jikeon, 160), detail, bold, next: str(o.next, 120),
+    one_line: plan.no === 15 ? withFocusYear(lackWord(str(o.one_line, 120)), f.person.focusYear) : lackWord(str(o.one_line, 120)), jikeon: str(o.jikeon, 160), detail, bold, next: str(o.next, 120),
   };
 }
 
@@ -147,18 +148,43 @@ export const isSevere = (issue: string) => SEVERE.test(issue);
 const severeFirst = (hard: string[]) => [...hard.filter(isSevere), ...hard.filter((h) => !isSevere(h))];
 
 // ── 앞부분 ──────────────────────────────────────────
-type Front = { skim: GradeSkimLine[]; intro: Bubble[]; secrets: GradeSecret[]; letter: GradeLetter };
+type Front = { skim: GradeSkimLine[]; why: GradeWhy; intro: Bubble[]; secrets: GradeSecret[]; letter: GradeLetter };
 
-/** 바쁘면 여기만 — AI 줄이 끝내 걸리면 쓰는 코드 문구(해 + 행동, 사주 용어 없음) */
+/** 바쁘면 여기만 — 장이 비었을 때 쓰는 코드 문구(해 + 행동, 사주 용어 없음) */
 function codeSkim(f: GradeFacts): GradeSkimLine[] {
-  const top = f.wealth.topYears.map((y) => `${y.year}년`).join("·");
+  const top = f.wealth.best ? `${f.wealth.best.year}년` : "";
   const leak = f.wealth.leakYears.map((y) => `${y.year}년`).join("·");
   const push = f.months.find((m) => m.year === f.person.focusYear && m.cls === "추진");
   return [
-    { ...SKIM_LINES[0], text: top ? `${top}에 돈이 크게 붙어요. 그 전엔 모아요` : `${f.person.focusYear}년부터 꾸준히 모으는 쪽이 남아요` },
-    { ...SKIM_LINES[1], text: leak ? `${leak}엔 보증·빌려주기를 멈춰요` : "흉한 해는 없어요. 카드값만 막아요" },
+    { ...SKIM_LINES[0], text: top ? `${top}에 가장 큰돈이 들어와요` : `${f.person.focusYear}년부터 꾸준히 모으는 쪽이 남아요` },
+    { ...SKIM_LINES[1], ...(leak ? {} : { label: LEAK_HABIT_LABEL }), text: leak ? `${leak}엔 보증·빌려주기를 멈춰요` : "미안해서 내주는 돈부터 막아요" },
     { ...SKIM_LINES[2], text: push ? `${f.person.focusYear}년 ${push.month}월에 할 일 하나를 시작해요` : `${f.person.focusYear}년엔 할 일 하나만 끝까지 해요` },
   ];
+}
+
+/** 조심할 해가 없는 손님은 「조심할 해」 자리에 새는 버릇이 들어간다 */
+const LEAK_HABIT_LABEL = "돈이 새는 버릇";
+/** W59 — 「바쁘면 여기만」은 다 쓴 4·5·15장의 한 줄 결론을 그대로 가져온다. 따로 쓰게 하니 요약은 2027년, 4장은 2029년으로 갈렸다(12/23 A 실측). */
+export function skimFromChapters(chapters: GradeChapter[], f: GradeFacts): GradeSkimLine[] {
+  const code = codeSkim(f);
+  return code.map((s) => {
+    const c = chapters.find((x) => x.no === s.no);
+    return c && !c.pending && c.one_line ? { ...s, text: c.one_line } : s;
+  });
+}
+
+/** 맨 위 물음의 답이 끝내 걸리면 쓰는 코드 문구 */
+function codeWhy(f: GradeFacts): GradeWhy {
+  const weak = (f.ilgan.level ?? 4) <= 3 || /신약|극약/.test(f.ilgan.strength);
+  const strong = (f.ilgan.level ?? 4) >= 6 || /태왕|극왕|신강/.test(f.ilgan.strength);
+  const best = f.wealth.best;
+  return {
+    hit: "남들 좋은 소식에 축하한다고 웃어 놓고, 혼자 오래 안 잤지. 네가 게을렀던 적은 없어.",
+    reason: weak ? "넌 혼자 버틸 때 제일 안 풀리는 사주야. 근데 여태 다 혼자 했어. 그래서 늦어 보인 거야."
+      : strong ? "넌 네 뜻대로 할 때만 힘이 나는 사주야. 근데 여태 남 뜻에 맞춰 줬어. 그래서 늦어 보인 거야."
+        : "넌 누구 옆에 서느냐에 따라 달라지는 사주야. 여태 네 자리가 아닌 데 서 있었어.",
+    turn: best ? `${best.year}년. 네 큰돈은 그때 들어와. 거기까지 가는 길, 지금부터 다 열어 줄게.` : `${f.person.focusYear}년부터야. 어디서부터 풀리는지 지금부터 다 열어 줄게.`,
+  };
 }
 
 function codeIntro(f: GradeFacts): Bubble[] {
@@ -171,16 +197,14 @@ function codeIntro(f: GradeFacts): Bubble[] {
 
 function buildFront(raw: Record<string, unknown> | null, f: GradeFacts): Front {
   const o = raw ?? {};
-  const skimRaw = arr(o.skim);
-  const skim = SKIM_LINES.map((s, i) => {
-    const r = skimRaw[i];
-    return { ...s, text: typeof r === "string" ? str(r, 80) : str(rec(r).text, 80) };
-  });
+  const skim = codeSkim(f); // 마감 때 4·5·15장 한 줄로 바뀐다(skimFromChapters)
+  const w = rec(o.why);
+  const why: GradeWhy = { hit: str(w.hit, 160), reason: str(w.reason, 160), turn: str(w.turn, 160) };
   // W26 — 잠긴 풀이는 AI가 따로 쓰지 않는다. 결과 화면이 무료 잠긴 넷을 15장 대목으로 다시 보여 준다(promise.ts).
   const secrets: GradeSecret[] = [];
   const letterBody = Array.isArray(o.letter) ? normParas(o.letter).join(" ") : str(typeof o.letter === "string" ? o.letter : rec(o.letter).body, 700);
   return {
-    skim, intro: normBubbles(rec(o.intro).bubbles), secrets,
+    skim, why, intro: normBubbles(rec(o.intro).bubbles), secrets,
     letter: { greeting: `${f.person.name}에게`, body: letterBody, sign: "명운록 도사", ...(letterBody ? {} : { pending: true }) },
   };
 }
@@ -189,11 +213,12 @@ function buildFront(raw: Record<string, unknown> | null, f: GradeFacts): Front {
 function settleFront(front: Front, f: GradeFacts, book: ReturnType<typeof numberBook>): { front: Front; warn: string[] } {
   const warn: string[] = [];
   const severe = (texts: string[], where: string) => textIssues(texts, f, book, where).hard.filter(isSevere);
-  const fallback = codeSkim(f);
-  const skim = front.skim.map((s, i) => {
-    if (!s.text || s.text.length > LIMITS.skim.max || severe([s.text], s.label).length || jargonIn(s.text).length) { warn.push(`바쁘면 여기만 「${s.label}」 코드 문구로 대체`); return fallback[i]; }
-    return s;
-  });
+  const w = [front.why.hit, front.why.reason, front.why.turn];
+  const best = f.wealth.best?.year;
+  const badWhy = w.some((x) => x.length < LIMITS.why.min || x.length > LIMITS.why.max + 20 || PAPER_RE.test(x)) || (!!best && !front.why.turn.includes(`${best}년`))
+    || severe(w, "왜 뒤처지는 것 같지").length > 0 || jargonIn(w.join("\n")).length > 0;
+  if (badWhy) warn.push("왜 뒤처지는 것 같지 코드 문구로 대체");
+  const why = badWhy ? codeWhy(f) : front.why;
   let intro = front.intro;
   if (intro.length < 2 || intro.some((b) => b.text.length > LIMITS.bubble.max) || severe(intro.map((b) => b.text), "들어가며").length) {
     warn.push("들어가며 말풍선 코드 문구로 대체"); intro = codeIntro(f);
@@ -209,7 +234,7 @@ function settleFront(front: Front, f: GradeFacts, book: ReturnType<typeof number
     const bad = severe([letter.body], "도사의 편지");
     if (bad.length || letter.body.length < 100) { warn.push(`도사의 편지 pending — ${bad[0] ?? "너무 짧음"}`); letter = { ...letter, body: "", pending: true }; }
   }
-  return { front: { skim, intro, secrets, letter }, warn };
+  return { front: { skim: front.skim, why, intro, secrets, letter }, warn };
 }
 
 // ── 본체 ────────────────────────────────────────────
@@ -281,7 +306,7 @@ export async function generateGradePaidResult(opts: {
       if (raw) take(plan, raw);
     });
   });
-  const checkF = (fr: Front) => checkFront({ skim: fr.skim, intro: { bubbles: fr.intro, howto: [] }, secrets: fr.secrets, letter: fr.letter }, f, book);
+  const checkF = (fr: Front) => checkFront({ skim: fr.skim, why: fr.why, intro: { bubbles: fr.intro, howto: [] }, secrets: fr.secrets, letter: fr.letter }, f, book);
   let front = buildFront(frontRaw, f);
   let frontCheck = checkF(front);
   let frontRawLast: unknown = frontRaw;
@@ -329,7 +354,7 @@ export async function generateGradePaidResult(opts: {
 
   // 2b. 분량 채우기(12/22 형님 「한 사람당 1만 자 이상」) — 다시 쓰기 뒤에도 전체가 1만 자에 못 미치면
   //     남은 호출 안에서 자세히 보기가 짧은 장만 부별로 다시 써 늘린다. 더 길고 hard 가 늘지 않은 판만 받는다.
-  const frontChars = () => totalChars({ skim: front.skim, intro: { bubbles: front.intro, howto: [] }, secrets: front.secrets, parts: [], letter: front.letter });
+  const frontChars = () => totalChars({ skim: front.skim, why: front.why, intro: { bubbles: front.intro, howto: [] }, secrets: front.secrets, parts: [], letter: front.letter });
   const estimate = () => [...chapters.values()].reduce((n, x) => n + chapterChars(x.ch), 0) + frontChars();
   const before = estimate();
   if (before < LIMITS.total[0] && calls < maxCalls) {
@@ -350,7 +375,7 @@ export async function generateGradePaidResult(opts: {
       xs.forEach((x) => rewritten.add(`${x.plan.no}장(분량)`));
       const items = xs.map((x) => ({
         plan: x.plan,
-        problems: [`결과지 전체가 ${before}자로 1만 자에 못 미친다 — 이 장 자세히 보기를 ${x.len}자에서 ${x.len + x.room}자 가까이로 늘린다(같은 말 되풀이 말고 이 손님 생활 장면 하나 더). 숫자와 다른 칸은 지난 원고 그대로`],
+        problems: [`결과지 전체가 ${before}자로 1만 자에 못 미친다 — 이 장 자세히 보기를 ${x.len}자에서 ${x.len + x.room}자 가까이로 늘린다(같은 말 되풀이 말고 할 일을 보태지 말고 겪은 하루를 더 자세히). 숫자와 다른 칸은 지난 원고 그대로`],
         previous: x.got.raw,
       }));
       jobs.push(ask(`${part}부(${xs.map((x) => x.plan.no).join("·")}장 분량)`, maxRounds + 1, rewritePrompt(f, items)).then((json) => {
@@ -393,7 +418,9 @@ export async function generateGradePaidResult(opts: {
       rankPercent: f.grade.rankPercent, tierHeadline: f.grade.headline, ilju: f.ilgan.ilju,
       ...(f.grade.totalPotential != null ? { totalPotential: f.grade.totalPotential } : {}),
     },
-    skim: settled.front.skim,
+    skim: skimFromChapters(finalChapters, f),
+    why: settled.front.why,
+    ...(f.wealth.best ? { money: { year: f.wealth.best.year, age: f.wealth.best.age } } : {}),
     intro: { bubbles: settled.front.intro, howto: [...HOWTO_LINES] },
     secrets: settled.front.secrets,
     parts: PART_TITLES.map((title, i) => ({
@@ -516,7 +543,13 @@ export function mergeGradeResults(prev: GradePaidResult | null, next: GradePaidR
     return s.pending && old && !old.pending ? old : s;
   });
   const letter = next.letter.pending && !prev.letter.pending ? prev.letter : next.letter;
-  const merged = { ...next, parts, secrets, letter };
+  // 이번에 빈 4·5·15장을 지난 판으로 채웠으면 「바쁘면 여기만」 줄도 그 장 것으로(요약과 본문의 해가 갈리지 않게)
+  const kept = parts.flatMap((p) => p.chapters);
+  const skim = next.skim.map((s) => {
+    const c = kept.find((x) => x.no === s.no);
+    return next.why && c && !c.pending && c.one_line ? { ...s, text: c.one_line } : s;
+  });
+  const merged = { ...next, skim, parts, secrets, letter };
   const pending = parts.flatMap((p) => p.chapters).filter((c) => c.pending).length + secrets.filter((s) => s.pending).length + (letter.pending ? 1 : 0);
   return { ...merged, qa: next.qa ? { ...next.qa, pending } : next.qa };
 }

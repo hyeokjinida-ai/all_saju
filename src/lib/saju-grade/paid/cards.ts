@@ -42,7 +42,7 @@ export function cardFor(kind: CardKind, f: GradeFacts): GradeCard | null {
       return {
         kind: "timeline", title: "대운 연표",
         items: pick.map((r) => ({ when: `${r.yearStart}`, label: `${r.range} · ${r.favor}`, state: r.when === "past" ? "past" : r.when === "now" ? "now" : "next" })),
-        tip: f.wealth.topYears.length ? `재물이 크게 오르는 해 · ${f.wealth.topYears.map((y) => `${y.year}년`).join(", ")}` : undefined,
+        tip: f.wealth.best ? `가장 큰돈이 들어오는 해 · ${f.wealth.best.year}년` : undefined,
       };
     }
     case "years":
@@ -133,7 +133,7 @@ export function cardFor(kind: CardKind, f: GradeFacts): GradeCard | null {
           [label2, second ? `${name(second)} · ${second.favor}` : "다음 흐름", second ? FAVOR_TODO[second.favor] ?? "흐름을 타는 때" : "흐름을 타는 때"],
           [label3, third ? `${name(third)} · ${third.favor}` : "그다음 흐름", third ? FAVOR_TODO[third.favor] ?? "흐름이 바뀌는 때" : "흐름이 바뀌는 때"],
         ],
-        tip: f.wealth.topYears.length ? `재물이 크게 오르는 해 · ${f.wealth.topYears.map((t) => `${t.year}년`).join(", ")}` : undefined,
+        tip: f.wealth.best ? `가장 큰돈이 들어오는 해 · ${f.wealth.best.year}년` : undefined,
       };
     }
   }

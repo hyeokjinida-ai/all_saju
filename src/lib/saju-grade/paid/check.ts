@@ -9,7 +9,7 @@
 import { binderOverlap } from "@/lib/saju/grade-binder";
 import { findFamilyAssertions } from "@/lib/saju/quality-gate";
 import type { GradeFacts } from "./facts";
-import { DATED_ONE_LINE, hasTodo, isDeep } from "./outline";
+import { DATED_ONE_LINE, hasTodo, isDeep, PAPER_MAX, YEAR_CHAPTERS } from "./outline";
 import type { Bubble, GradeChapter, GradePaidResult } from "./types";
 
 /** 「아들」이 글자로 들어 있지만 가족이 아닌 동사 — 받아들이다·알아듣다·찾아들다·날아들다·몰아들다·모아들이다·잡아들이다·빨아들이다 */
@@ -20,15 +20,16 @@ export type CheckResult = { hard: string[]; warn: string[] };
 /** 분량 기준. 「하한·상한」은 hard(다시 쓴다), 「목표」는 warn. */
 export const LIMITS = {
   bubble: { max: 40 },
-  bubbles: [3, 4] as const,
+  bubbles: [3, 5] as const, // W59 — 세 칸 모두 도사가 말한다(그림 칸이 안 비게)
   oneLine: { max: 40, target: [14, 32] as const },
   jikeon: { min: 12, max: 60 },
-  detail: { min: 220, target: [250, 350] as const, max: 380 },
+  detail: { min: 220, target: [270, 440] as const, max: 490 }, // W59 — 첫 문단은 펼쳐 보이고 나머지만 접으니 조금 길어도 된다(1차 시험에서 420을 넘겨 다시 쓰기만 늘었다)
   deep: { min: 450, target: [500, 700] as const, max: 780 }, // ★ 4·5·15장과 9장(W15)
   todo: { min: 8, target: [14, 30] as const, max: 36 },
   next: { max: 40 },
   skim: { max: 48 },
   secret: { min: 130, target: [150, 200] as const, max: 240 },
+  why: { min: 14, max: 90 }, // W59 맨 위 물음의 답 말풍선 하나
   letter: { min: 180, target: [200, 300] as const, max: 340 },
   total: [10000, 11000] as const, // 12/22 형님: 한 사람당 1만 자 이상(산군 수준) — 미만이면 hard
 };
@@ -69,10 +70,91 @@ const FLIP_RE = /아니라(?![면고])|아니고(?!서)|기보다|보다는|(?<!
 export const flipCount = (texts: string[]) => texts.reduce((n, t) => n + ((t ?? "").match(FLIP_RE)?.length ?? 0), 0);
 /** W33 — 프롬프트 예시·견본 문장이 결과지에 글자 그대로 옮겨지면 다시 쓴다(prompt.ts 예시를 바꾸면 여기도 맞춘다).
  *  「이번 한 번만」처럼 누구나 쓰는 말은 넣지 않는다 — 예시에만 있는 구절만. */
-const PROMPT_ECHOES = ["서랍부터요", "안 쓰는 구독 몇 개", "빈손으로 가면 그냥 지나가", "주말에 할 부업 하나", "토끼가 중간에 자서", "안 자고 가는 사주",
-  "팀 일 열 개면", "석 달이면 뻗어", "지수 씨가 하면 깔끔", "우리 사이에 무슨 계약서", "문서 한 장으로 넘겨", "퇴근 버스에서 휴대폰",
-  "월급날 저녁엔 이 말도 까먹", "대개 세 번까지 가요", "장바구니에 몇 개 담겨", "주말에 돈 들어올 데", "계약서 마지막 장부터"];
+const PROMPT_ECHOES = ["빈손으로 가면 그냥 지나가", "웃고 있을 때 제일 화", "두 쪽 다 쥐고 있으니까", "여기 하나만 둬", "남이 깐 판에서", "박수는 옆 사람이",
+  "옷도 안 갈아입고 한참", "백 점을 받아도 배가 안", "석 달이면 또 똑같이", "판이 안 맞았어요", "그때부터 얼굴이 달라져요", "너 요즘 좋은 일 있어", "이제 그쳤어. 나가", "오늘은 여기까지. 아무도", "남의 생일은 다 챙기고", "오는 길엔 아무 말도 안 했죠",
+  "제일 많이 웃고, 집에 오는 길", "고맙다는 말에 일을 더", "어디까지인지 먼저 물어요", "하나만 골라. 그건 처음부터"];
 export const promptEchoes = (texts: string[]) => { const all = texts.join("\n"); return PROMPT_ECHOES.filter((x) => all.includes(x)); };
+
+// ── W59 「임팩트」 규칙 — 종이·통장 이야기 · 해 숫자 · 괄호 농담 · 큰돈이 들어오는 해 · 겹친 문장 ─────────
+/** 종이·통장 이야기 문장. 전 판은 A 238문장 중 77문장이 이 이야기였다(12/23 실측). 「적어도」·「기록적」은 빼고 잡는다. */
+export const PAPER_RE = /계약서|서류|문서|통장|카드값|카드 내역|영수증|명세서|(?<!답)장부|파일|도장|가계부|엑셀|적어 (?:두|둬|놓|봐)|적어(?:두|둬|놔)|종이에/;
+const sentencesOf = (texts: string[]) => texts.flatMap((t) => (t ?? "").split(/(?<=[.?!…])\s+|\n+/)).map((x) => x.trim()).filter(Boolean);
+export const paperSentences = (texts: string[]) => sentencesOf(texts).filter((x) => PAPER_RE.test(x));
+/** 괄호 농담 「(...)」 「(?)」 */
+export const PAREN_JOKE = /\((?:\.{2,}|…+|\?+|웃음|농담)\)/;
+/** 직업을 정해 놓고 쓰는 말 — 손님 직업은 모른다(52세 손님에게 「팀장이…」가 나왔다) */
+export const JOB_RE = /팀장|부장님|과장님|상사|대리님|회식|퇴근 버스/;
+/** 「큰돈」을 가장 큰 해가 아닌 다른 해에 붙인 문장 */
+export function wrongMoneyYear(texts: string[], best: number | null | undefined): string[] {
+  if (!best) return [];
+  return sentencesOf(texts).filter((x) => /큰돈|돈이 (?:제일|가장) 크게|(?:제일|가장) 큰 돈|돈이 크게/.test(x))
+    .filter((x) => { const ys = [...x.matchAll(/(20\d\d)년/g)].map((m) => Number(m[1])); return ys.length > 0 && !ys.includes(best); });
+}
+const normSentence = (x: string) => x.replace(/[^가-힣0-9a-zA-Z]/g, "");
+/** 한 장 자세히 보기 안에서 같은 문장이 또 나오면 뒤엣것을 지운다(A 실측: 1장 「맡는 범위를 먼저 말해요」 두 번). 코드가 지우고, 짧아지면 분량 검사가 다시 쓰게 한다. */
+export function dropRepeats(paras: string[]): string[] {
+  const seen: Set<string>[] = [];
+  const grams = (x: string) => { const g = new Set<string>(); for (let i = 0; i + 2 <= x.length; i++) g.add(x.slice(i, i + 2)); return g; };
+  return paras.map((p) => p.split(/(?<=[.?!…]["”]?)\s+/).filter((x) => {
+    const n = normSentence(x);
+    if (n.length < 8) return true;
+    const g = grams(n);
+    const dup = seen.some((o) => { let k = 0; for (const y of g) if (o.has(y)) k++; return k / Math.max(g.size, o.size) >= 0.82; });
+    if (!dup) seen.push(g);
+    return !dup;
+  }).join(" ")).filter(Boolean);
+}
+/** 장 하나의 W59 규칙(다시 쓰기 대상) */
+export function impactIssues(c: GradeChapter, f: GradeFacts): string[] {
+  const where = `${c.no}장`;
+  const hard: string[] = [];
+  const binderSays = f.binder ? [...f.binder.says, f.binder.first, f.binder.dont] : [];
+  const texts = [...c.bubbles.map((b) => b.text), c.one_line, c.jikeon, ...c.detail, c.next, ...extraTexts(c)]
+    .map((t) => binderSays.reduce((x, s) => x.split(s).join(""), t));
+  const paper = paperSentences(texts);
+  const max = PAPER_MAX[c.no] ?? 0;
+  if (paper.length > max) hard.push(`${where} 종이·통장 이야기 ${paper.length}문장(${max ? `${max}문장까지` : "금지"}) — 버리고 겪은 일이나 몸으로 하는 일로: ${paper.slice(0, 3).map((x) => x.slice(0, 22)).join(" / ")}`);
+  const all = texts.join("\n");
+  const years = [...all.matchAll(/20\d\d년/g)].map((m) => m[0]);
+  if (!(YEAR_CHAPTERS as readonly number[]).includes(c.no)) {
+    if (years.length > 2) hard.push(`${where} 해 숫자 ${years.length}번(이 장은 한 번까지) — 「그해」도 말고 겪은 일로`);
+  } else {
+    const n = new Map<string, number>();
+    for (const y of years) n.set(y, (n.get(y) ?? 0) + 1);
+    const cap = c.no === 6 || c.no === 11 ? 8 : 5; // 6·11장은 달마다 해가 붙는다
+    const over = [...n].filter(([, k]) => k > cap);
+    if (over.length) hard.push(`${where} 「${over[0][0]}」 ${over[0][1]}번(${cap}번까지) — 두 번째부터 「그해」 「그때」로`);
+  }
+  if (PAREN_JOKE.test(all)) hard.push(`${where} 괄호 농담 「(...)」 「(?)」`);
+  const job = JOB_RE.exec(all);
+  if (job) hard.push(`${where} 직업을 정해 놓고 쓴 말 「${job[0]}」 — 직업은 모른다`);
+  const wrong = wrongMoneyYear(texts, f.wealth.best?.year);
+  if (wrong.length) hard.push(`${where} 「큰돈」은 ${f.wealth.best!.year}년에만: ${wrong[0].slice(0, 30)}`);
+  if (c.no === 4 && f.wealth.best && !c.one_line.includes(`${f.wealth.best.year}년`)) hard.push(`${where} 한 줄 결론에 가장 큰돈이 들어오는 해(${f.wealth.best.year}년) 빠짐`);
+  if (c.no === 15 && !c.one_line.includes(`${f.person.focusYear}년`)) hard.push(`${where} 한 줄 결론에 ${f.person.focusYear}년 빠짐`);
+  if (c.no === 5) {
+    const leak = f.wealth.leakYears.map((y) => y.year);
+    const said = [...c.one_line.matchAll(/(20\d\d)년/g)].map((m) => Number(m[1]));
+    if (leak.length ? !said.some((y) => leak.includes(y)) : said.length > 0) {
+      hard.push(`${where} 한 줄 결론: ${leak.length ? `조심할 해(${leak.join("·")}년)를 넣는다` : "조심할 해가 없는 손님이라 해를 쓰지 않고 새는 버릇으로 쓴다"}`);
+    }
+  }
+  // 「~했을 거예요」로 흐리면 맞힌 느낌이 안 난다 · 「~가 아니에요. ~예요」도 뒤집기다(1차 시험에서 장마다 두세 번)
+  const body = c.detail.map(withoutQuotes).join(" ");
+  const maybe = body.match(/을 거예요|겠죠|겠지요|을 거고요|을지도/g)?.length ?? 0;
+  if (maybe > 2) hard.push(`${where} 「~했을 거예요·~겠죠」 ${maybe}번(1번까지) — 「~했죠」 「~했어요」로 딱 잘라 말하기`);
+  const nots = body.match(/아니에요|아니었어요|아니거든요/g)?.length ?? 0;
+  if (nots > 1) hard.push(`${where} 「~가 아니에요」 ${nots}번(1번까지) — 아닌 말은 빼고 맞는 말만`);
+  // 2차 시험(12/23): 「네 몫을 잡아」 「맡은 자리」가 한 권에 60번 넘게 나와 무슨 말인지 흐려졌다
+  const share = all.match(/몫/g)?.length ?? 0;
+  if (share > 2) hard.push(`${where} 「몫」 ${share}번(한 번까지) — 무엇인지 바로 쓰기`);
+  const seat = all.match(/자리(?!에서 일어)/g)?.length ?? 0;
+  if (seat > 5) hard.push(`${where} 「자리」 ${seat}번(세 번까지) — 무엇인지 바로 쓰기`);
+  for (const slot of [1, 2, 3]) if (!c.bubbles.some((b) => b.slot === slot && b.speaker === "dosa")) hard.push(`${where} ${slot}번 그림 칸에 도사 말풍선 없음(칸이 빈다)`);
+  const asks = c.bubbles.filter((b) => b.speaker === "dosa" && /(?:잖아|아냐|아니야|맞지|그렇지|지)[?？]?[.]?$/.test(b.text.trim()) && /잖아|[?？]|맞지|그렇지/.test(b.text)).length;
+  if (asks >= 3) hard.push(`${where} 확인받는 말(~잖아·~아냐?) ${asks}개 — 단정하는 말로`);
+  return hard;
+}
 /** 따옴표 안 대사(남이 한 말)를 뺀 글 — 대사 속 반말·물음표는 본문 말투 검사에서 보지 않는다. */
 export const withoutQuotes = (t: string) => t.replace(/"[^"\n]{0,120}"|“[^”\n]{0,120}”|「[^」\n]{0,120}」/g, "");
 /** 자세히 보기에 남이 한 말(따옴표 대사)이 몇 줄인가 */
@@ -135,8 +217,8 @@ export const chapterChars = (c: Pick<GradeChapter, "bubbles" | "one_line" | "jik
   sum(c.bubbles.map((b) => b.text)) + c.one_line.length + c.jikeon.length + sum(c.detail) + c.next.length + sum(extraTexts(c));
 
 /** 결과지 전체 글자 수(AI가 쓴 글만). 요약표·검사가 같은 셈을 쓴다. */
-export function totalChars(r: Pick<GradePaidResult, "skim" | "intro" | "secrets" | "parts" | "letter">): number {
-  return sum(r.skim.map((s) => s.text)) + sum(r.intro.bubbles.map((b) => b.text))
+export function totalChars(r: Pick<GradePaidResult, "skim" | "intro" | "secrets" | "parts" | "letter" | "why">): number {
+  return (r.why ? sum([r.why.hit, r.why.reason, r.why.turn]) : 0) + sum(r.skim.map((s) => s.text)) + sum(r.intro.bubbles.map((b) => b.text))
     + r.secrets.reduce((n, s) => n + s.dosa.length + s.body.length, 0)
     + r.parts.reduce((n, p) => n + p.chapters.reduce((m, c) => m + chapterChars(c), 0), 0)
     + r.letter.body.length;
@@ -267,6 +349,17 @@ export function formalSentences(texts: string[]): string[] {
     .filter((s) => FORMAL_END.test(s) && !/하니까[.?!…]*["”')]?$|으니까[.?!…]*["”')]?$/.test(s));
 }
 
+/** 다시 써도 한두 문장씩 남는 습니다체를 코드가 해요체로 — 꼴이 정해진 것만(나머지는 검사에 그대로 걸린다). */
+const FORMAL_TO_HAEYO: [RegExp, string][] = [
+  [/겁니다(?=[.!…]|$)/g, "거예요"], [/합니다(?=[.!…]|$)/g, "해요"], [/됩니다(?=[.!…]|$)/g, "돼요"], [/갑니다(?=[.!…]|$)/g, "가요"],
+  [/옵니다(?=[.!…]|$)/g, "와요"], [/납니다(?=[.!…]|$)/g, "나요"], [/봅니다(?=[.!…]|$)/g, "봐요"], [/([있없했었았였겠])습니다(?=[.!…]|$)/g, "$1어요"],
+];
+export const toHaeyo = (t: string) => FORMAL_TO_HAEYO.reduce((s, [re, to]) => s.replace(re, to), t);
+/** 결핍은 「부족한」으로만(형님 12/5) — 다시 써도 「모자라서」가 남아 코드가 바꾼다. */
+export const lackWord = (t: string) => t.replace(/모자라(?=[서지도요]|$)/g, "부족해").replace(/부족해지 /g, "부족하지 ").replace(/모자랐/g, "부족했").replace(/모자란/g, "부족한");
+/** 15장 한 줄 결론이 「8월에 …」처럼 달로만 열리면 기준 해를 앞에 붙인다(3차 A 실측 — 요약 칸에 해 없이 떠서 언제인지 알 수 없었다). */
+export const withFocusYear = (t: string, year: number) => (/20\d\d년/.test(t) || !/^\d{1,2}월/.test(t) ? t : `${year}년 ${t}`);
+
 /** 존댓말 본문(자세히 보기·잠긴 풀이 본문) — 반말 2인칭이 두 문단 이상이면 hard · 습니다체 한 문장이라도 hard */
 export function bodyTone(paras: string[], where: string): CheckResult {
   const hard: string[] = [];
@@ -354,8 +447,8 @@ export function checkChapter(c: GradeChapter, f: GradeFacts, book: NumberBook): 
   // W50 — 밧줄 그림을 안 쓰기로 해서 10·11장 글에 줄·밧줄 비유가 남으면 다시 쓴다
   const rope = c.no === 10 || c.no === 11 ? ROPE_WORDS.exec(chapterText(c)) : null;
   if (rope) hard.push(`${where} 줄·밧줄 비유(「${rope[0]}」) — 「네 앞을 막은 사람」 말로`);
-  if ((DATED_ONE_LINE as readonly number[]).includes(c.no) && c.one_line && !/\d/.test(c.one_line)) hard.push(`${where} 한 줄 결론에 해·달 숫자 빠짐`);
-  if (c.jikeon && !/\d/.test(c.jikeon)) warn.push(`${where} 직언에 해·달 없음`);
+  if ((DATED_ONE_LINE as readonly number[]).includes(c.no) && !(c.no === 5 && !f.wealth.leakYears.length) && c.one_line && !/\d/.test(c.one_line)) hard.push(`${where} 한 줄 결론에 해·달 숫자 빠짐`);
+  if (c.jikeon && (DATED_ONE_LINE as readonly number[]).includes(c.no) && !/\d/.test(c.jikeon)) warn.push(`${where} 직언에 해·달 없음`);
   if (!c.one_line) hard.push(`${where} 한 줄 결론 없음`);
   else if (c.one_line.length > LIMITS.oneLine.max) hard.push(`${where} 한 줄 결론 ${c.one_line.length}자 > ${LIMITS.oneLine.max}`);
   if (!c.jikeon || c.jikeon.length < LIMITS.jikeon.min) hard.push(`${where} 직언 없음·짧음`);
@@ -370,13 +463,13 @@ export function checkChapter(c: GradeChapter, f: GradeFacts, book: NumberBook): 
   if (POLITE_END.test(c.jikeon.trim())) warn.push(`${where} 직언이 존댓말: …${c.jikeon.slice(-12)}`);
   const ex = extraTexts(c);
   const t = textIssues([...c.bubbles.map((b) => b.text), c.one_line, c.jikeon, ...c.detail, c.next, ...ex], f, book, where);
-  // W33 「사람 결」 — 뒤집기 2번부터 다시 쓰기, 1번은 경고 · 자세히 보기에 남이 한 말(따옴표)이 없으면 경고
+  // W33 「사람 결」 — 뒤집기 2번부터 다시 쓰기, 1번은 경고(W59: 남이 한 말은 어울릴 때만 — 억지로 붙은 대사가 많아 경고를 뺐다)
   const flips = flipCount([...c.bubbles.map((b) => b.text), c.one_line, c.jikeon, ...c.detail, c.next, ...ex]);
   if (flips >= 2) hard.push(`${where} 「~가 아니라」 뒤집기 ${flips}번(장마다 1번까지) — 숫자·물건·남이 한 말로 바로 말하기`);
   else if (flips === 1) warn.push(`${where} 「~가 아니라」 뒤집기 1번`);
-  if (c.detail.length && !quoteCount(c.detail)) warn.push(`${where} 자세히 보기에 남이 한 말(따옴표) 없음`);
   const echo = promptEchoes([...c.bubbles.map((b) => b.text), c.one_line, c.jikeon, ...c.detail, c.next, ...ex]);
   if (echo.length) hard.push(`${where} 프롬프트 예시 문장 그대로: ${echo.join("·")} — 이 손님 생활로 새로 쓰기`);
+  hard.push(...impactIssues(c, f));
   const bt = bubbleTone(c.bubbles, where);
   const dt = bodyTone(c.detail, where);
   const formalRest = formalSentences([c.one_line, c.next, ...(c.todo ? [...c.todo.do, c.todo.dont] : []), ...ex]);
@@ -401,7 +494,7 @@ export function checkChapter(c: GradeChapter, f: GradeFacts, book: NumberBook): 
 
 /** 앞부분(바쁘면 여기만·들어가며·잠긴 풀이)과 편지 */
 export function checkFront(
-  r: Pick<GradePaidResult, "skim" | "intro" | "secrets" | "letter">,
+  r: Pick<GradePaidResult, "skim" | "intro" | "secrets" | "letter" | "why">,
   f: GradeFacts,
   book: NumberBook,
 ): CheckResult {
@@ -421,6 +514,29 @@ export function checkFront(
     if (POLITE_END.test(s.dosa.trim())) warn.push(`${s.label} 도사 한마디가 존댓말`);
     const bt = bodyTone([s.body], s.label);
     hard.push(...bt.hard); warn.push(...bt.warn);
+  }
+  // W59 — 맨 위 「왜 남들보다 뒤처지는 것 같지?」의 답(새 결과만)
+  if (r.why) {
+    const w = [r.why.hit, r.why.reason, r.why.turn];
+    if (w.some((x) => !x || x.length < LIMITS.why.min)) hard.push("왜 뒤처지는 것 같지 답이 비었거나 짧음(hit·reason·turn)");
+    const long = w.find((x) => x.length > LIMITS.why.max);
+    if (long) hard.push(`왜 뒤처지는 것 같지 ${long.length}자 > ${LIMITS.why.max}: ${long.slice(0, 16)}…`);
+    const best = f.wealth.best?.year;
+    if (best && r.why.turn && !r.why.turn.includes(`${best}년`)) hard.push(`왜 뒤처지는 것 같지 turn 에 ${best}년 빠짐`);
+    if (w.some((x) => POLITE_END.test(x.trim()))) hard.push("왜 뒤처지는 것 같지는 도사 반말로");
+    const v = voiceIssues(w, "왜 뒤처지는 것 같지");
+    const t = textIssues(w, f, book, "왜 뒤처지는 것 같지");
+    hard.push(...v.hard, ...t.hard); warn.push(...v.warn, ...t.warn);
+  }
+  {
+    const texts = [...(r.why ? [r.why.hit, r.why.reason, r.why.turn] : []), ...r.intro.bubbles.map((b) => b.text), r.letter.body];
+    const paper = paperSentences(texts);
+    if (r.why && paper.length) hard.push(`앞부분·편지에 종이·통장 이야기 ${paper.length}문장: ${paper[0].slice(0, 24)}`);
+    if (PAREN_JOKE.test(texts.join("\n"))) hard.push("앞부분·편지 괄호 농담 「(...)」 「(?)」");
+    const job = JOB_RE.exec(texts.join("\n"));
+    if (r.why && job) hard.push(`앞부분·편지에 직업을 정해 놓고 쓴 말 「${job[0]}」`);
+    const wrong = wrongMoneyYear(texts, f.wealth.best?.year);
+    if (r.why && wrong.length) hard.push(`앞부분·편지 「큰돈」은 ${f.wealth.best!.year}년에만: ${wrong[0].slice(0, 30)}`);
   }
   const skimFormal = formalSentences(r.skim.map((s) => s.text));
   if (skimFormal.length) hard.push(`바쁘면 여기만 습니다체 ${skimFormal.length}문장 — 해요체로`);
