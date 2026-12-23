@@ -162,7 +162,7 @@ async function main() {
   const mangaPeople: string[] = [];
   const { mangaGroundLine, mangaMemberCounts, pickGradeManga, allMangaEpisodes, GRADE_MANGA_GROUPS, MANGA_SCRIPTS, MANGA_MEMBERS } = await import("../src/lib/saju/grade-manga");
   const { MANGA_SFX, sfxKey } = await import("../src/lib/saju/grade-manga/sfx-manifest");
-  let realKnotPeople = 0, tierAsks = 0;
+  let realKnotPeople = 0;
   for (const p of people) {
     const html = renderToStaticMarkup(React.createElement(SajuGradeWebtoon, {
       grade: p.grade, name: "검수", birthDate: p.birthDate, gender: p.gender, pillars: p.view.pillars, chartRows: p.chartRows ?? [],
@@ -282,27 +282,12 @@ async function main() {
       assert.ok(/data-webtoon-buy="lock4"/.test(lockHtml) && htmlText(lockHtml).includes("네 가지 다 풀어 보기") && htmlText(lockHtml).includes("아직 안 푼 네 가지"), `${p.label} 잠긴 네 가지 제목·버튼`);
       assert.ok(!/줄|묶|쥔/.test(htmlText(lockHtml)), `${p.label} 잠긴 네 가지에 「줄」「묶여」「쥔」: ${htmlText(lockHtml)}`);
     }
-    // W50 — 4등급 아래 · 총 잠재력 80 넘음 · 근거 있음 손님만 점수 아래 물음. 답은 무료 화면에 없다
-    {
-      const ask = /<p[^>]*data-wt-tier-ask[^>]*>([\s\S]*?)<\/p>/.exec(html);
-      const want = !!p.grade.tierAsk && p.grade.tier >= 4;
-      assert.equal(!!ask, want, `${p.label} 점수 아래 물음(${p.grade.tier}등급 · tierAsk ${p.grade.tierAsk})`);
-      if (ask) {
-        assert.equal(htmlText(ask[1]).replace(/\s+/g, " ").trim(), `이만큼 타고났는데 왜 ${p.grade.tier}등급일까?`);
-        const sa = html.indexOf("data-wt-tier-ask");
-        assert.ok(sa > html.indexOf('class="wtScoreNum"') && html.indexOf('class="wtScoreNum"') > 0 && sa < html.indexOf("data-webtoon-buy", sa), `${p.label} 물음 자리 = 점수 아래 · 버튼 위`);
-        tierAsks++;
-      }
-      assert.ok(!/머문 거야|기운이 하나도 없고|귀인 자리가 비어/.test(htmlText(html)), `${p.label} 등급 답이 무료 화면에 샘`);
-    }
+    // 형님 결정(12/22·12/23): 무료에는 등급·상위 %도, 「왜 N등급일까?」 물음도 없다(천기문 그대로)
+    assert.ok(!html.includes("data-wt-tier") && !p.grade.tierAsk, `${p.label} 등급 줄·물음이 남음`);
+    assert.ok(!/머문 거야|기운이 하나도 없고|귀인 자리가 비어/.test(htmlText(html)), `${p.label} 등급 답이 무료 화면에 샘`);
     const text = htmlText(html);
     tiers.add(p.grade.tier);
-    // 12/23 — 광고가 「내 사주 등급 확인」이라 등급·상위 %는 총 잠재력 카드 한 줄에만 나온다. 그 밖에는 여전히 금지.
-    const tierLine = /<p[^>]*data-wt-tier[\s\S]*?<\/p>/.exec(html)?.[0] ?? "";
-    assert.ok(htmlText(tierLine).includes(`${p.grade.tier}등급 ${p.grade.animal}`) && tierLine.includes("상위"), `${p.label} 등급 줄`);
-    // W50 — 점수 아래 물음 「이만큼 타고났는데 왜 N등급일까?」도 등급을 말하는 자리라 뺀다(이 둘 밖에서는 여전히 금지)
-    const askLine = /<p[^>]*data-wt-tier-ask[\s\S]*?<\/p>/.exec(html)?.[0] ?? "";
-    assert.deepEqual(bannedIn(htmlText(html.replace(tierLine, "").replace(askLine, ""))), [], `${p.label}(tier ${p.grade.tier}) 금지어`);
+    assert.deepEqual(bannedIn(htmlText(html)), [], `${p.label}(tier ${p.grade.tier}) 금지어`);
     const total = Number(/총 잠재력[\s\S]{0,400}?(\d{2})<\/strong>/.exec(html)?.[1] ?? /총 잠재력\n*(\d{2})/.exec(text)?.[1]);
     assert.ok(total >= 90 && total <= 98, `${p.label} 총 잠재력 ${total}`);
     if (p.grade.rarity) {
@@ -525,8 +510,6 @@ async function main() {
     assert.equal(new Set(crowdRows.map(r => r?.talk)).size, 5, "뭉친 십성 매듭 다섯 갈래 풀이");
     console.log(`3c ✓ 符 줄·풀이 ${pairs}짝 되풀이 0 · 뭉친 십성 매듭 비겁·식상·재성·관성·인성 다섯 갈래 모두 다름`);
   }
-  assert.ok(tierAsks >= 1, `점수 아래 물음 손님 ${tierAsks}명`);
-  console.log(`W50 ✓ 점수 아래 「이만큼 타고났는데 왜 N등급일까?」 ${tierAsks}명(4등급 아래 · 근거 있음) · 답은 무료 화면 0`);
   console.log(`3b ✓ 마음 구간 ${people.length}명 — 글 캡슐 0 · 만화 ${mangaPeople.length}명(${mangaPeople.join(", ")}: 칭찬 → 겉·속 카드 → 만화(형님 말 세 줄로 끝) → 符, 근거 줄 = 원국 그 갈래 두 십성 개수) · 나머지 ${people.length - mangaPeople.length}명 칭찬 → 돌아서는 말(형님 문장) → 符 · 符 一~三 실제(원국 있는 ${realKnotPeople}명) · 근거 줄 식신만·상관만·둘 다 · 남자·성별 모름·다른 갈래 만화 없음`);
   console.log(`1 ✓ 무료 화면 ${people.length}명(등급 ${[...tiers].sort().join("·")}) — 등급·상위 % 금지어 0 · 칭찬 → (겉·속 카드 → 만화 | 돌아서는 말) → 符 → 채울 기운 → 컷 62 → 아직 안 푼 네 가지 → 총평 · 천 명 중 N명 2~7 · 총 잠재력 90~98 · 符 여섯 줄(셋 흐림)`);
 

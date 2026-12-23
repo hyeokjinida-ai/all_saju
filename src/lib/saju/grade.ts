@@ -352,7 +352,7 @@ export function buildSajuGrade(args: {
     jaeseongCount: typeof summary.jaeseong === "number" && Number.isFinite(summary.jaeseong) && summary.jaeseong >= 0 ? sp.jaeseong : undefined,
     yongsinKey: yongsinKey ?? null,
     rarity, totalPotential, twelveSinsal, chungPairs,
-    tierAsk: tier >= 4 && (totalPotential ?? 0) > 80 && tierDragsOf(inputs).length > 0,
+    tierAsk: false, // 무료에 등급을 안 보여 주므로(형님 결정) 물음도 유료 답도 끈다. 되살릴 조건: tier >= 4 && (totalPotential ?? 0) > 80 && tierDragsOf(inputs).length > 0
     freeReadings: narrative?.freeReadings ?? [],
     variables: narrative?.variables ?? [],
     pivots: narrative?.pivots ?? [],

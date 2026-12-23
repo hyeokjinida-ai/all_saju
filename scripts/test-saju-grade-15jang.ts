@@ -391,12 +391,8 @@ async function main() {
       const { gradeFreeSide: gfs } = await import("../src/lib/saju-grade/paid/free-side");
       const ana4 = JSON.parse(fs.readFileSync("scripts/fixtures/grade-siksang-1978-analysis.json", "utf8"));
       const f4 = gfs({ analysis: ana4, myeongsik: ganjiToMyeongsik(ana4), input: { name: "검수", birthDate: "1978-08-14", birthTime: null, timeUnknown: true, gender: "female", calendar: "solar" } });
-      assert.ok(f4 && f4.tier >= 4 && /^네 팔자엔 .+\. \d+점짜리 힘이 여기서 막혀서 \d등급에 머문 거야\.$/.test(f4.tierWhy) && f4.tierWhy.includes(`${f4.tier}등급`), `4등급 손님 답 두 문장: ${f4?.tierWhy}`);
-      const h4 = renderToStaticMarkup(React.createElement(GradePaidResult, { result: r, free: f4 }));
-      const first4 = /data-first-card[\s\S]*?<nav data-skim/.exec(h4)?.[0] ?? "";
-      assert.ok(first4.includes("data-tier-why") && text(first4).includes(`왜 ${f4!.tier}등급이냐면`) && text(first4).includes(f4!.tierWhy), "맨 위 카드에 「왜 N등급이냐면」");
-      assert.ok(!hFree.includes("data-tier-why") || !!free!.tierWhy, "물음이 없던 손님은 답 칸도 없다");
-      console.log(`W50 ✓ 왜 ${f4!.tier}등급 — ${f4!.tierWhy}`);
+      assert.ok(f4 && f4.tier >= 4 && f4.tierWhy === "", "무료에서 등급을 안 보이니 4등급 손님도 답 칸 없음");
+      assert.ok(!renderToStaticMarkup(React.createElement(GradePaidResult, { result: r, free: f4 })).includes("data-tier-why"), "유료 맨 위에 「왜 N등급」 없음");
     }
     assert.ok(Number.isFinite(y15) && wantLock[2].includes(`${y15}년에 풀려`), `셋째 줄 해 = 15장 해(${y15})`);
     // 무료 쪽 값이 없어도(저장값만) 10장 binder 의 앞 토막으로 같은 줄

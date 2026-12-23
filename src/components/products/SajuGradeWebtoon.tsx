@@ -1060,18 +1060,12 @@ export function SajuGradeWebtoon({
 
       {/* W50 아직 안 푼 네 가지 — 무료 총평 바로 뒤. 앞은 읽히고 핵심만 가린다(답은 화면에 없다).
           가: 한지 P1(매듭 카드와 같은 종이) · 나: 펼친 두루마리 L3 · 다: 봉한 편지 넷 L4 — 그림 자리는 W50_SETS(grade-blocker-scene.ts) */}
-      {/* 符 총 잠재력 카드(천기문판) — 잠재력 상위 넷 평균을 90~98로 + 메인 CTA. 등급·상위 %는 12/23부터 보여 주고, 원국 지표·금액은 안 쓴다(W23: 금액은 /pay 에서 처음) */}
+      {/* 符 총 잠재력 카드(천기문판) — 잠재력 상위 넷 평균을 90~98로 + 메인 CTA. 등급·상위 %는 천기문처럼 무료에 안 보여 준다(형님 결정 12/22·12/23), 원국 지표·금액도 안 쓴다(W23: 금액은 /pay 에서 처음) */}
       <section className={`${styles.wtSection} ${styles.wtPaperSection}`} aria-labelledby="wt-score">
         <div className={`${styles.wtCard} ${styles.wtScoreCard} ${styles.wtPaper} ${styles.wtPaperPotential}`} data-wt-card="score">
           <p className={styles.wtScoreKicker}>{name ? `${name}님의` : "네"} 타고난 사주팔자</p>
-          {/* 12/23 — 광고·버튼이 「내 사주 등급 확인」이라 무료 결과에서 등급을 꼭 알려 준다 */}
-          <p className={`font-myeongjo ${styles.wtScoreTier}`} data-wt-tier><strong>{grade.tier}등급</strong> {grade.animal}<em>상위 {grade.rankPercent}%</em></p>
           <h3 id="wt-score" className={styles.wtScoreTitle}>총 잠재력</h3>
           <p className={styles.wtScoreNum}><strong>{totalPotential}</strong><span>점</span></p>
-          {/* W50 — 점수와 등급이 어긋나 보이는 걸 궁금증으로. 답(어느 기운이 막았는지)은 유료 첫 카드에만 */}
-          {grade.tierAsk && grade.tier >= 4 && totalPotential > 80 && (
-            <p className={`font-myeongjo ${styles.wtScoreAsk}`} data-wt-tier-ask>이만큼 타고났는데 왜 {grade.tier}등급일까?</p>
-          )}
           <button type="button" onClick={() => onBuyClick("score")} className={`${styles.cta} ${styles.wtScoreCta}`} data-webtoon-buy>
             내 사주 전체 풀이 보기 <span aria-hidden="true">→</span>
           </button>
