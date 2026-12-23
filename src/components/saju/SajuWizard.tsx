@@ -744,7 +744,10 @@ export function SajuWizard({
     if (productSlug === "saju-grade") setGrade(null);
     // 웹툰판이면 1컷을 로딩 화면 동안 먼저 받는다 — 결과가 뜨는 순간엔 글꼴 조각이 대역을 다 차지한다(W11b).
     if (productSlug === "saju-grade" && resolveGradeResultVariant() === "webtoon") preloadGradeWebtoonFirstCut(form.gender);
-    if (productSlug === "guisin-saju") setGuisin(null);
+    if (productSlug === "guisin-saju") {
+      setGuisin(null);
+      guisinOrderRef.current = null; // 생일을 바꿔 다시 보면 앞 생일로 만든 주문을 다시 쓰지 않는다
+    }
     setPersonalData(null);
     setPersonalDetailReady(false);
     setDetailFailed(false);
