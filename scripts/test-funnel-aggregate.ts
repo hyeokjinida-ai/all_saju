@@ -151,6 +151,27 @@ const people = (r: ReturnType<typeof report>, key: string) => r.steps.find(s => 
   console.log("✓ 구매 = 장부 세션 잇기 + 브라우저 구매 기록(겹치면 한 번) · 시험(qa)·운영 아닌 주문 뺌");
 }
 
+// ⑥-2 결제 단계 자세히(W59): 막힘·주문 실패·돌아옴은 실제 기록만, 같은 사람이 여러 번 눌러도 한 명
+{
+  const base = visit({ sid: "stuck", utm: "G01", fb: 1, upto: ["land", "start", "n2", "n3", "n4", "lead", "result", "pay"] });
+  const row = (sid: string, event: string, props: Record<string, unknown>): FunnelEventRow => ({ event, props: { slug: "saju-grade", ...props }, session_id: sid, visitor_id: `v-${sid}`, created_at: at(100), path: "/products/saju-grade/pay" });
+  const ev = [
+    ...base, row("stuck", "pay_view", { via: "pay-page", method: "kakaopay" }),
+    row("stuck", "funnel_pay", { s: "blocked", field: "email" }), row("stuck", "funnel_pay", { s: "blocked", field: "email" }),
+    ...visit({ sid: "failed", utm: "G3", fb: 1, upto: ["land", "result", "pay"] }),
+    row("failed", "funnel_pay", { s: "blocked", field: "email", code: "empty" }), row("failed", "funnel_pay", { s: "email_ok" }), row("failed", "funnel_pay", { s: "order_fail", code: 400 }),
+    ...visit({ sid: "closed", utm: "G3", fb: 1, upto: ["land", "result", "pay"] }),
+    row("closed", "funnel_pay", { s: "order" }), row("closed", "funnel_pay", { s: "return", code: "USER_CANCEL" }),
+  ];
+  const r = report(ev);
+  const did = Object.fromEntries(r.pay.did.map(d => [d.key, d.people]));
+  assert.deepEqual([did.pay, did.method, did.email_ok, did.order], [3, 1, 1, 1], JSON.stringify(did));
+  assert.deepEqual(r.pay.stops.map(s => `${s.kind}|${s.code}|${s.people}`).sort(), ["blocked|email:empty|1", "blocked|email|1", "order_fail|400|1", "return|USER_CANCEL|1"].sort());
+  assert.equal(people(report(ev, { ad: "G01" }), "email_ok"), 0, "이메일 없이 결제수단만 누른 손님을 「이메일 적음」으로 세지 않는다");
+  assert.deepEqual(report(ev, { ad: "G01" }).pay.stops.map(s => s.people), [1], "광고별로도 갈린다");
+  console.log("✓ 결제 단계 자세히: 막힘(칸)·주문 실패(코드)·돌아옴(코드)을 실제 사람 수로, 이메일 없이 누른 손님은 「적음」에 안 셈");
+}
+
 // ⑦ 1,000줄 넘는 표: 쪽 나눠 끝까지(첫 쪽 전체 수 → 나머지 나란히), 전체 수 없을 때도
 async function pageTest() {
   const all = Array.from({ length: 2_437 }, (_, i) => i);

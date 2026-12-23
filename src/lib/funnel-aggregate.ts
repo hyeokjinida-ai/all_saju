@@ -59,9 +59,10 @@ export const FUNNEL_STEPS: Record<FunnelSlug, StepDef[]> = {
     ...pointSteps(GRADE_WEBTOON_POINTS),
     { key: "buy", label: "결제 단추 누름", hit: (e, p) => e.event === "funnel_buy" || (e.event === "grade_checkout" && !str(p.method)) },
     { key: "pay", label: "결제 화면 도착", hit: (e, p) => e.event === "funnel_pay" && p.s === "arrive" },
+    // W59 — 결제수단을 먼저 누르고 그 자리에서 이메일을 적는다(예전엔 이메일이 앞이라, 이메일 없이 누른 손님도 「적음」으로 세었다)
+    { key: "method", label: "결제수단 누름", hit: (e, p) => e.event === "pay_view" && p.via === "pay-page" },
     { key: "email", label: "이메일 칸 누름", hit: (e, p) => e.event === "funnel_pay" && p.s === "email_focus" },
     { key: "email_ok", label: "이메일 제대로 적음", hit: (e, p) => e.event === "funnel_pay" && p.s === "email_ok" },
-    { key: "method", label: "결제수단 누름", hit: (e, p) => e.event === "pay_view" && p.via === "pay-page" },
     { key: "order", label: "주문 만들어짐(결제창 열림)", hit: (e, p) => e.event === "funnel_pay" && p.s === "order" },
     { key: "purchase", label: "구매", hit: isEv("purchase") },
   ],
@@ -125,6 +126,30 @@ export function kstLabel(iso: string): string {
   return `${d.getUTCMonth() + 1}/${d.getUTCDate()} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`;
 }
 
+// ── 결제 단계 자세히(W59) — 계단과 달리 「실제로 그 기록이 있는 사람」만 센다 ──
+const PAY_KEYS = ["buy", "pay", "method", "email", "email_ok", "order", "request", "purchase"];
+const BLOCKED_LABEL: Record<string, string> = {
+  "email:empty": "이메일을 안 적고 누름", "email:invalid": "이메일을 덜 적고 누름", email: "이메일이 없거나 덜 적힘", birth: "생일·성별을 안 적고 누름",
+};
+const FAIL_LABEL: Record<string, string> = {
+  network: "인터넷 끊김", not_ready: "결제 준비가 안 됨", no_free_result: "무료 결과 정보 없음", "400": "입력 정보가 안 맞음",
+  "403": "쿠폰·주소 확인 실패", COUPON_INVALID: "쿠폰 확인 실패", PRODUCT_MISSING: "상품 정보 없음", PRICE_CHANGED: "값이 바뀜",
+};
+const RETURN_LABEL: Record<string, string> = {
+  USER_CANCEL: "손님이 창을 닫음", PAY_PROCESS_CANCELED: "손님이 창을 닫음", PAY_PROCESS_ABORTED: "결제 중 멈춤", REJECT_CARD_COMPANY: "카드사 거절",
+};
+export type FunnelPayStop = { kind: "blocked" | "order_fail" | "return"; code: string; label: string; people: number };
+const payStop = (p: Record<string, unknown>): Omit<FunnelPayStop, "people"> | null => {
+  const code = str(p.code) || (typeof p.code === "number" ? String(p.code) : "");
+  if (p.s === "blocked") {
+    const field = str(p.field), key = code ? `${field}:${code}` : field;
+    return { kind: "blocked", code: key, label: `못 넘어감 · ${BLOCKED_LABEL[key] ?? BLOCKED_LABEL[field] ?? key}` };
+  }
+  if (p.s === "order_fail") return { kind: "order_fail", code, label: `주문 실패 · ${FAIL_LABEL[code] ?? `코드 ${code || "없음"}`}` };
+  if (p.s === "return") return { kind: "return", code, label: `결제창에서 돌아옴 · ${RETURN_LABEL[code] ?? `코드 ${code || "없음"}`}` };
+  return null;
+};
+
 export type FunnelStepRow = { key: string; label: string; people: number; keptPct: number | null; few: boolean; left: number | null; biggest: boolean };
 export type FunnelAdRow = { tag: string; arrive: number; few: boolean; cols: number[]; worst: { label: string; left: number } | null };
 export type FunnelReport = {
@@ -137,6 +162,8 @@ export type FunnelReport = {
   headline: string; subline: string | null;
   total: number;
   steps: FunnelStepRow[];
+  /** 결제 단계 실제 기록(사람 수) — did 지나간 칸, stops 막힘·주문 실패·결제창에서 돌아옴(많은 순) */
+  pay: { did: { key: string; label: string; people: number }[]; stops: FunnelPayStop[] };
   adColumns: string[];
   ads: FunnelAdRow[];
   adOptions: string[];
@@ -144,7 +171,7 @@ export type FunnelReport = {
   note: string[];
 };
 
-type Session = { land: string | null; fb: 0 | 1 | null; utm: string; visitor: string; reached: Set<string>; qa: boolean; otherLand: boolean };
+type Session = { land: string | null; fb: 0 | 1 | null; utm: string; visitor: string; reached: Set<string>; stops: Map<string, Omit<FunnelPayStop, "people">>; qa: boolean; otherLand: boolean };
 
 export function buildFunnelReport(input: {
   product: FunnelSlug; periodKey: FunnelPeriodKey; ad?: string | null; who?: FunnelWho;
@@ -169,7 +196,7 @@ export function buildFunnelReport(input: {
     if (!sid) continue;
     const p = (e.props ?? {}) as Record<string, unknown>;
     let s = sessions.get(sid);
-    if (!s) { s = { land: null, fb: null, utm: "", visitor: e.visitor_id ?? "", reached: new Set(), qa: false, otherLand: false }; sessions.set(sid, s); }
+    if (!s) { s = { land: null, fb: null, utm: "", visitor: e.visitor_id ?? "", reached: new Set(), stops: new Map(), qa: false, otherLand: false }; sessions.set(sid, s); }
     if (!s.visitor && e.visitor_id) s.visitor = e.visitor_id;
     if (p.qa === true) { s.qa = true; if (e.visitor_id) qaVisitors.add(e.visitor_id); }
     if (e.path && e.path.startsWith("/dev/")) s.qa = true;
@@ -185,6 +212,8 @@ export function buildFunnelReport(input: {
     if (slug && slug !== product) continue; // 다른 상품의 사건(같은 세션에서 두 상품을 본 손님)
     if (!s.utm && str(p.utm)) s.utm = str(p.utm);
     for (const step of steps) if (step.hit(e, p)) s.reached.add(step.key);
+    const stop = e.event === "funnel_pay" ? payStop(p) : null;
+    if (stop) s.stops.set(`${stop.kind}|${stop.code}`, stop);
   }
   // 구매 장부(purchase_tracking): 결제 때 남긴 세션 번호로 잇는다. 시험 표시(qa)·운영 아닌 주문은 뺀다.
   for (const row of input.purchases ?? []) {
@@ -239,6 +268,17 @@ export function buildFunnelReport(input: {
     biggest: worst?.i === i,
   }));
 
+  // ── 결제 단계 자세히 ──
+  const stopRows = new Map<string, FunnelPayStop>();
+  for (const s of scoped) for (const [k, stop] of s.stops) {
+    const row = stopRows.get(k);
+    if (row) row.people++; else stopRows.set(k, { ...stop, people: 1 });
+  }
+  const pay = {
+    did: steps.filter(s => PAY_KEYS.includes(s.key)).map(s => ({ key: s.key, label: s.label, people: scoped.filter(x => x.reached.has(s.key)).length })),
+    stops: [...stopRows.values()].sort((a, b) => b.people - a.people || a.label.localeCompare(b.label)),
+  };
+
   // ── 광고별 ──
   const byTag = new Map<string, Session[]>();
   for (const s of pool) {
@@ -287,6 +327,7 @@ export function buildFunnelReport(input: {
     startedAt: input.startedAt, fbStartedAt: input.fbStartedAt,
     headline, subline, total,
     steps: stepRows,
+    pay,
     adColumns: cols.map(c => c.label),
     ads,
     adOptions: [...byTag.keys()].sort(),

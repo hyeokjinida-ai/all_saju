@@ -46,6 +46,12 @@
 /* 큰 버튼 바는 위 여백·쿠폰 줄을 조금 줄인다 — 360×640 에서 쿠폰 줄까지 켜져도 화면의 1/3 안 */
 .payBarEasy { padding-top: 10px; }
 .payBarEasy .couponRow { margin-bottom: 6px; padding-top: 7px; padding-bottom: 7px; }
+/* W59 — 결제 바 안 이메일 칸(이메일 없이 결제수단을 눌렀을 때 그 자리에서 받는다) */
+.ask { display: block; text-align: left; }
+.askHead { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.askHead label { font-size: 16px; font-weight: 800; line-height: 1.4; letter-spacing: -.02em; color: #1D1812; }
+.askHead button { flex-shrink: 0; min-height: 32px; padding: 0 2px; border: 0; background: none; color: #8B7355; font-size: 13px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.ask .askInput { margin-top: 6px; border-color: #C29A48; background: #FFFFFF; }
 .safeNote { margin: 14px 0 0; text-align: center; font-size: 10.5px; line-height: 1.65; color: #B8A080; }
 .payErr { margin: 0 0 8px; font-size: 13px; font-weight: 500; line-height: 1.5; color: #C0392B; }
 .couponRow { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 0 0 8px; padding: 9px 12px; border: 1px solid #D4C4AE; border-radius: 10px; background: #FFFFFF; font-size: 13.5px; font-weight: 600; color: #2A2118; }

@@ -34,9 +34,10 @@ const GRADE_STEPS: Step[] = [
   ...GRADE_WEBTOON_POINTS.map(p => ({ keep: GRADE_KEEP[p.code] ?? 0.9, ev: () => reach(p.code) })),
   { keep: 0.3, ev: () => ({ event: "funnel_buy", props: { at: "score" } }) },
   { keep: 0.9, ev: () => ({ event: "funnel_pay", props: { s: "arrive", found: 1 } }) },
+  { keep: 0.7, ev: () => ({ event: "pay_view", props: { via: "pay-page" } }) },
+  { keep: 0.98, ev: () => ({ event: "funnel_pay", props: { s: "blocked", field: "email", code: "empty" } }) },
   { keep: 0.8, ev: () => ({ event: "funnel_pay", props: { s: "email_focus" } }) },
   { keep: 0.85, ev: () => ({ event: "funnel_pay", props: { s: "email_ok" } }) },
-  { keep: 0.7, ev: () => ({ event: "pay_view", props: { via: "pay-page" } }) },
   { keep: 0.92, ev: () => ({ event: "funnel_pay", props: { s: "order" } }) },
   { keep: 0.6, ev: () => ({ event: "purchase", props: { value: 34900, currency: "KRW" } }) },
 ];

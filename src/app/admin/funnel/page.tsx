@@ -108,6 +108,21 @@ export default async function AdminFunnelPage({ searchParams }: { searchParams: 
       )}
 
       {!before && (
+        <section className="mb-5" data-funnel-pay>
+          <h2 className="text-[14px] font-semibold mb-2">결제 단계 자세히 <span className="text-mute text-[11px] font-normal">· 실제로 그렇게 한 사람 수</span></h2>
+          <ul className="rounded-lg border border-hairline divide-y divide-hairline text-[13px]">
+            {r.pay.did.map(d => (
+              <li key={d.key} className="flex justify-between gap-2 px-3 py-1.5"><span className="text-ink">{d.label}</span><b className="tabular-nums shrink-0">{d.people}명</b></li>
+            ))}
+            {r.pay.stops.map(s => (
+              <li key={`${s.kind}|${s.code}`} className="flex justify-between gap-2 px-3 py-1.5" style={{ color: HOT }} data-pay-stop={s.kind}><span>{s.label}</span><b className="tabular-nums shrink-0">{s.people}명</b></li>
+            ))}
+            {r.pay.stops.length === 0 && <li className="px-3 py-1.5 text-mute text-[12px]">막힘·주문 실패·결제창에서 돌아온 기록 없음</li>}
+          </ul>
+        </section>
+      )}
+
+      {!before && (
         <section className="mb-5" data-funnel-ads>
           <h2 className="text-[14px] font-semibold mb-2">광고별 <span className="text-mute text-[11px] font-normal">· 꼬리표 대소문자 구분 · {r.productLabel}만</span></h2>
           <div className="overflow-x-auto rounded-lg border border-hairline">
