@@ -13,6 +13,20 @@
 .heroAskNext { margin-top: 4px; }
 .heroSub { margin: 8px 0 0; font-size: 12.5px; line-height: 1.5; color: #6B6152; }
 
+/* 첫 칸 — 문 뒤 그림자 + 가린 셋(12/23) */
+.hook { overflow: hidden; margin: -14px -14px 0; background: #0B0D16; color: #F7F2E7; word-break: keep-all; }
+.hookArt { position: relative; }
+.hookArt img { display: block; width: 100%; height: 236px; object-fit: cover; object-position: 50% 12%; }
+.hookArt::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(11, 13, 22, 0) 34%, rgba(11, 13, 22, .82) 76%, #0B0D16 100%); }
+.hookWho { position: absolute; z-index: 1; left: 18px; right: 18px; bottom: 4px; margin: 0; font-size: 27px; font-weight: 700; line-height: 1.4; letter-spacing: -.02em; }
+.hookList { display: grid; margin: 10px 18px 0; padding: 0; list-style: none; font-size: 17px; font-weight: 700; }
+.hookList li { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 11px 0; border-top: 1px solid rgba(247, 242, 231, .16); }
+.hookList li span { white-space: nowrap; font-size: 19px; }
+.hookAsk { margin: 0 18px; padding: 13px 0 18px; border-top: 1px solid rgba(247, 242, 231, .16); font-size: 21px; font-weight: 700; line-height: 1.4; letter-spacing: -.02em; color: #F2A093; }
+@media (max-height: 640px) { .hookArt img { height: 176px; } .hookWho { font-size: 24px; } .hookList li { padding: 8px 0; } .hookAsk { padding: 9px 0 14px; } }
+.payPromise { margin: 0 0 8px; font-size: 12.5px; font-weight: 500; line-height: 1.4; letter-spacing: -.02em; color: #4A4034; word-break: keep-all; }
+.payPromise b { font-weight: 700; color: #9E3B2E; }
+
 /* Screen 1 — 항목별 구성표 */
 .table { width: 100%; margin-top: 16px; border-collapse: collapse; font-size: 13px; word-break: keep-all; overflow-wrap: break-word; }
 .table th { padding: 9px 4px; background: #F3EAD7; color: #6B6152; font-size: 12px; font-weight: 700; text-align: left; }
