@@ -41,14 +41,20 @@ function useNow(on: boolean) {
 export type PayAction = "phone" | "saju_info" | "pay_method" | "pay_button";
 type ExitSignal = "dwell" | "return" | "back";
 export type ExitPhase = "none" | "sheet" | "mini" | "applied";
+/** 나가려 할 때 묻는 창(12/23 형님). offer = 지금 나가면 끝나는 15,000원, keep = 이미 값에 들어간 할인이 마감 전. */
+export type LeaveAsk = { mode: "offer" | "keep"; coupon: StoredGradeCoupon };
+const LEFT_KEY = "saju-grade-exit-left"; // 「할인 없이 나갈게」를 누른 기기 — 15,000원은 거기서 정말 끝난다
+const LEAVE_WAIT_MS = 2_500;             // 쿠폰을 못 받아 오면 이만큼만 기다리고 그대로 보낸다
+const leftBefore = () => { try { return !!localStorage.getItem(LEFT_KEY); } catch { return false; } };
 const DWELL_MS = 120_000;       // 아무것도 안 하고 화면이 보이는 시간 2분
 const RETURN_MIN_MS = 3_000;    // 다른 앱 갔다 3초 ~
 const RETURN_MAX_MS = 1_800_000; // ~ 30분 안에 돌아옴
 
 /** 쿠폰을 띄우지 않는 까닭(천기문 판정 순서 그대로). null 이면 띄운다. */
 function exitBlocked(signal: ExitSignal, acted: Set<PayAction>): string | null {
-  if (signal === "back") { if (acted.size === 0) return "no_pay_intent"; }
-  else if (acted.size > 0) return "action";
+  // 뒤로 가기는 아무것도 안 눌렀어도 묻는다(12/23 형님 — 천기문은 누른 손님에게만).
+  if (signal !== "back" && acted.size > 0) return "action";
+  if (leftBefore()) return "left";
   if (readStoredCoupon("exit")) return "excluded_entry";            // 기기당 하나(살아 있는 동안)
   if (readRevisitState().n > 1 || revisitOfferActive()) return "revisit"; // 다시 온 기기는 ② 쪽
   if (readGradeCoupon()) return "other_coupon";                      // 이미 값이 깎인 손님
@@ -63,7 +69,8 @@ export function usePayExitCoupon({ enabled, reprice }: { enabled: boolean; repri
   const [phase, setPhase] = useState<ExitPhase>("none");
   const [coupon, setCoupon] = useState<StoredGradeCoupon | null>(null);
   const [applying, setApplying] = useState(false);
-  const [intent, setIntent] = useState(false);
+  const [leave, setLeave] = useState<LeaveAsk | null>(null);
+  const asked = useRef(false);    // 나갈 때 묻기는 이 화면에서 한 번
   const acted = useRef(new Set<PayAction>());
   const done = useRef(false);     // 이 화면에서 한 번 받으면 끝(천기문 p.current)
   const inflight = useRef(false);
@@ -75,7 +82,6 @@ export function usePayExitCoupon({ enabled, reprice }: { enabled: boolean; repri
   const markAction = useCallback((action: PayAction) => {
     if (acted.current.has(action)) return;
     acted.current.add(action);
-    setIntent(true);
   }, []);
 
   const trigger = useCallback(async (signal: ExitSignal) => {
@@ -126,19 +132,42 @@ export function usePayExitCoupon({ enabled, reprice }: { enabled: boolean; repri
     return () => { window.clearInterval(timer); document.removeEventListener("visibilitychange", onVisibility); };
   }, [enabled, trigger]);
 
-  // 입력을 건드린 뒤 뒤로 가기 — 한 칸을 걸어 두고, 쿠폰을 못 주면 그대로 뒤로 보낸다.
+  /** 나가려는 손님에게 할인 얘기를 꺼낼 수 있으면 창을 띄우고 true. */
+  const askLeave = useCallback(async () => {
+    if (!enabledRef.current || asked.current) return false;
+    const show = (next: LeaveAsk) => { asked.current = true; setLeave(next); track("pay_leave_ask", { mode: next.mode }); return true; };
+    const held = readGradeCoupon();
+    if (held) return Date.parse(held.expiresAt) - Date.now() <= GRADE_HIDDEN_COUPON_MS ? show({ mode: "keep", coupon: held }) : false;
+    let got = readStoredCoupon("exit");
+    if (!got) {
+      const blocked = exitBlocked("back", acted.current);
+      track("pay_exit_signal", { signal: "back", blocked: blocked ?? "none" });
+      if (blocked) return false;
+      got = await Promise.race([
+        claimGradeCoupon("exit", { save: false }).catch(() => null),
+        new Promise<null>(done => window.setTimeout(() => done(null), LEAVE_WAIT_MS)),
+      ]);
+      if (!got) return false;
+      writeStoredCoupon("exit", got);
+    }
+    done.current = true;
+    setCoupon(got); setPhase("mini");
+    return show({ mode: "offer", coupon: got });
+  }, []);
+
+  // 뒤로 가기 — 한 칸을 걸어 두고, 할 말이 없으면 그대로 뒤로 보낸다.
   useEffect(() => {
-    if (!enabled || !intent || done.current) return;
+    if (!enabled) return;
     try { window.history.pushState({ ...(window.history.state ?? {}), __gradePayExit: 1 }, "", window.location.href); } catch { return; }
     let fired = false;
     const onPop = () => {
       if (fired) return;
       fired = true;
-      void trigger("back").then(ok => { if (!ok) window.history.back(); });
+      void askLeave().then(ok => { if (!ok) window.history.back(); });
     };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
-  }, [enabled, intent, trigger]);
+  }, [enabled, askLeave]);
 
   // 3시간이 지나면 쿠폰을 지우고(썼던 쿠폰이면 값도 되돌린다) 화면에서 내린다.
   useEffect(() => {
@@ -169,7 +198,23 @@ export function usePayExitCoupon({ enabled, reprice }: { enabled: boolean; repri
   }, [coupon, applying]);
 
   return {
-    phase, coupon, applying, markAction, apply,
+    phase, coupon, applying, markAction, apply, leave,
+    /** 창을 닫고 남는다 — 안 쓴 할인은 결제 버튼 위 알약으로 */
+    stay: useCallback((how: "apply" | "close") => { track("pay_leave_stay", { how }); setLeave(null); }, []),
+    /** 그대로 나간다 — 안 쓴 15,000원은 여기서 끝난다(창에 적은 그대로) */
+    goOut: useCallback(() => {
+      track("pay_leave_go", { mode: leave?.mode ?? "" });
+      if (leave?.mode === "offer") {
+        writeStoredCoupon("exit", null);
+        try { localStorage.setItem(LEFT_KEY, String(Date.now())); } catch { /* noop */ }
+        setPhase("none"); setCoupon(null);
+      }
+      setLeave(null);
+      const here = window.location.pathname;
+      window.history.back();
+      // 돌아갈 앞 화면이 없는 손님(메일·새 창)은 상품 첫 화면으로
+      window.setTimeout(() => { if (window.location.pathname === here && document.visibilityState === "visible") window.location.assign("/products/saju-grade"); }, 1200);
+    }, [leave]),
     open: useCallback(() => setPhase("sheet"), []),
     close: useCallback(() => { track("pay_exit_closed", {}); setPhase("mini"); }, []),
   };
@@ -196,6 +241,31 @@ export function PayExitSheet({ coupon, applying, onApply, onClose }: {
       <p className={s.pexExpire}><b data-pay-exit-clock>{clock(Date.parse(coupon.expiresAt) - now)}</b> 지나면 쿠폰이 사라져요</p>
       <button type="button" className={s.pexApply} disabled={applying} onClick={onApply} data-pay-exit-apply>{applying ? "쿠폰 넣는 중…" : "지금 쿠폰 쓰기"}</button>
       <button type="button" className={s.pexSkip} onClick={onClose} data-pay-exit-skip>다음에 쓸게요</button>
+    </section>
+  </>, document.body);
+}
+
+/** 나가려 할 때 묻는 창 — 첫 줄은 형님 말 그대로(12/23). 모양은 위 쿠폰 창과 같다. */
+export function PayLeaveSheet({ ask, applying, onKeep, onClose, onGo }: {
+  ask: LeaveAsk; applying: boolean; onKeep: () => void; onClose: () => void; onGo: () => void;
+}) {
+  const { coupon, mode } = ask;
+  const now = useNow(mode === "keep");
+  return createPortal(<>
+    <button type="button" className={s.pexDim} aria-label="닫기" onClick={onClose} />
+    <section className={s.pexSheet} role="dialog" aria-modal="true" aria-label="나가기 전에" data-pay-leave={mode}>
+      <h2 className={`${s.pexTitle} ${s.leaveTitle}`}>{mode === "offer"
+        ? <>지금 나가면 할인이 끝나는데<br />괜찮아?</>
+        : <>할인이 곧 끝나는데<br />지금 나가도 괜찮아?</>}</h2>
+      <div className={s.pexTicket}>
+        <div className={s.pexAmount}><b>{coupon.discount.toLocaleString("ko-KR")}</b>원 할인</div>
+        <div className={s.pexTicketName}><s>{won(coupon.listPrice || SAJU_GRADE_PRICE)}</s> → <b className={s.leavePrice}>{won(coupon.amount)}</b></div>
+      </div>
+      <p className={`${s.pexExpire} ${s.leaveNote}`}>{mode === "offer"
+        ? "나가면 이 할인은 다시 안 나와"
+        : <><b>{clock(Date.parse(coupon.expiresAt) - now)}</b> 뒤에 끝나</>}</p>
+      <button type="button" className={s.pexApply} disabled={applying} onClick={onKeep} data-pay-leave-keep>{applying ? "할인 넣는 중…" : `${won(coupon.amount)}에 마저 볼래`}</button>
+      <button type="button" className={s.pexSkip} onClick={onGo} data-pay-leave-go>{mode === "offer" ? "할인 없이 나갈게" : "그냥 나갈게"}</button>
     </section>
   </>, document.body);
 }

@@ -18,7 +18,7 @@ import { gradeSharedFlowEnabled } from "@/lib/saju-grade/shared-flow";
 import { LAST_ORDER_SLUG_KEY } from "@/components/checkout/TossWidget";
 import { EasyPayLine } from "@/components/checkout/EasyPayLine";
 import { EasyPayButtons, EasyPayContinue, easyPayCard, type PayMethodId } from "@/components/checkout/PayMethods";
-import { PayExitPill, PayExitSheet, SajuGradeRevisitGift, usePayExitCoupon } from "./SajuGradeHiddenCoupons";
+import { PayExitPill, PayExitSheet, PayLeaveSheet, SajuGradeRevisitGift, usePayExitCoupon } from "./SajuGradeHiddenCoupons";
 import styles from "./SajuGradePay.module.css";
 
 // 「사주 등급」 v11.2 /pay 결제 페이지 — 피그마 10_사주등급_v11_상페_디자인 › v11.2_결제페이지_pay_390(146:2) 정본.
@@ -618,7 +618,14 @@ export function SajuGradePay({ emailReady = false }: { emailReady?: boolean } = 
           onChange={changeEmail} onBlur={() => emailOk(email)} onSubmit={() => void payNow(ask)} onBack={() => { setAsk(null); setAskHint(null); }}
           onFocus={() => funnelOnce(paySeen.current, "email_focus", () => funnelPay("email_focus"))} />}
         pill={exit.phase === "mini" && exit.coupon ? <PayExitPill coupon={exit.coupon} onOpen={exit.open} /> : null} />
-      {exit.phase === "sheet" && exit.coupon && (
+      {exit.leave && (
+        <PayLeaveSheet ask={exit.leave} applying={exit.applying} onClose={() => exit.stay("close")} onGo={exit.goOut}
+          onKeep={() => {
+            if (exit.leave?.mode === "keep") { exit.stay("apply"); return; }
+            void exit.apply().then(ok => { exit.stay("apply"); if (!ok) setError("쿠폰을 넣지 못했어요. 원래 값으로는 그대로 결제할 수 있어요."); });
+          }} />
+      )}
+      {!exit.leave && exit.phase === "sheet" && exit.coupon && (
         <PayExitSheet coupon={exit.coupon} applying={exit.applying} onClose={exit.close}
           onApply={() => void exit.apply().then(ok => { if (!ok) setError("쿠폰을 넣지 못했어요. 원래 값으로는 그대로 결제할 수 있어요."); })} />
       )}

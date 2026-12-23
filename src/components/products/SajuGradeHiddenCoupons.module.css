@@ -27,6 +27,11 @@
 .pexApply:disabled { opacity: .6; cursor: default; }
 .pexSkip { display: block; width: 100%; padding: 12px 0 2px; border: 0; background: none; color: #8B7355; font-size: 14.5px; cursor: pointer; }
 
+/* 나가려 할 때 묻는 창(12/23) — 위 시트와 같은 틀 */
+.leaveTitle { margin-top: 4px; font-size: 25px; word-break: keep-all; }
+.leavePrice { color: #2A2118; font-size: 22px; font-weight: 900; }
+.leaveNote { margin-top: 12px; }
+
 /* 결제 버튼 바로 위 알약(천기문 실측 358×43) */
 .pexMini {
   display: flex; align-items: center; justify-content: space-between; gap: 8px; box-sizing: border-box; width: 100%;
