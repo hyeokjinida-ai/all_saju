@@ -55,7 +55,7 @@ export async function loadFunnelReport(q: FunnelQuery): Promise<FunnelReport & {
     return query.order("created_at", { ascending: true }).limit(1);
   };
 
-  const [missing, started, fbStarted, events, purchases] = await Promise.all([
+  const [missing, started, fbStarted, events, purchases, lands] = await Promise.all([
     loadMissing(service),
     firstLand(false),
     firstLand(true),
@@ -79,7 +79,21 @@ export async function loadFunnelReport(q: FunnelQuery): Promise<FunnelReport & {
       if (error) throw new Error(`purchase_tracking: ${error.code}`);
       return { rows: (data ?? []) as FunnelPurchaseRow[], count: count ?? null };
     }),
+    // W61 A — 기기·앱 가르기: 브라우저 이름표(ua)는 랜딩 도착 줄에서만 읽는다(모든 줄에 300자씩 읽지 않게). 실패해도 집계는 그대로(「기록 없음」).
+    readAllPages<{ session_id: string | null; ua: string | null }>(async (a, b, withCount) => {
+      const { data, count, error } = await service.from("analytics_events")
+        .select("session_id, ua", withCount ? { count: "exact" } : undefined)
+        .eq("event", "funnel_land")
+        .gte("created_at", from).lt("created_at", to)
+        .order("id", { ascending: true })
+        .range(a, b);
+      if (error) throw new Error(`analytics_events ua: ${error.code}`);
+      return { rows: (data ?? []) as { session_id: string | null; ua: string | null }[], count: count ?? null };
+    }).catch(e => { console.error("[funnel] ua", e instanceof Error ? e.message : "error"); return { rows: [], capped: false }; }),
   ]);
+  const uaBySession = new Map<string, string>();
+  for (const l of lands.rows) if (l.session_id && l.ua && !uaBySession.has(l.session_id)) uaBySession.set(l.session_id, l.ua);
+  for (const e of events.rows) if (e.event === "funnel_land" && e.session_id) e.ua = uaBySession.get(e.session_id) ?? null;
   // 「처음 기록」 찾기가 실패하면(질의 오류) 0명·「새 기록 시작 전」으로 잘못 보이지 않게, 읽어 온 기록에서 대신 잡는다.
   const firstIn = (withFb: boolean) => events.rows
     .filter(e => e.event === "funnel_land" && e.props?.slug === q.product && (!withFb || e.props?.fb !== undefined))

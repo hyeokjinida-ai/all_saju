@@ -5,7 +5,7 @@
 // 시험 방문은 뺀다: 그 세션·방문자의 사건 중 하나라도 qa=true(실험 QA·미리보기 배포·/admin/funnel 을 연 브라우저).
 // 광고 클릭 구분(W53 A2): funnel_land.fb 1=주소에 fbclid 있음(광고 클릭) · 0=없음(심사·미리보기로 보임) · 칸 없음=표시 전 기록(구분 못 함).
 // 광고 꼬리표(utm_content)는 대소문자를 가린다(G01 등급 ≠ g01 귀신) — 손대지 않고 그대로 쓴다.
-import { GRADE_WEBTOON_POINTS, GUISIN_POINTS, type FunnelSlug } from "@/lib/funnel-points";
+import { FUNNEL_POINTS, GRADE_WEBTOON_POINTS, GUISIN_POINTS, type FunnelSlug } from "@/lib/funnel-points";
 
 export type FunnelEventRow = {
   event: string;
@@ -14,6 +14,8 @@ export type FunnelEventRow = {
   visitor_id: string | null;
   created_at: string;
   path?: string | null;
+  /** 브라우저 이름표(analytics_events.ua, 300자) — 랜딩 도착 줄에만 붙여 읽는다(funnel-report.ts). 기기·앱 가르기에만 쓴다. */
+  ua?: string | null;
 };
 export type FunnelPurchaseRow = { context: Record<string, unknown> | null; product_slug: string | null; paid_at: string | null };
 
@@ -27,6 +29,8 @@ export const FUNNEL_READ_EVENTS = [
   "funnel_buy", "funnel_pay", "teaser_view", "grade_lead", "grade_result_view", "grade_checkout", "pay_view", "purchase",
   "guisin_ghost_pay", "begin_checkout", "checkout_method_select", "checkout_pay_request",
   "pay_leave_ask", "pay_leave_stay", "pay_leave_go", "paid_email_saved",
+  // W61 A — 모바일은 결제창을 닫으면 /checkout/fail 로 돌아와 이것만 남는다(상품 이름 없음 · 같은 세션)
+  "checkout_fail_view",
 ] as const;
 
 /** 등급 결제 화면 「나가기 창」을 처음 내보낸 때 — 그 전에 온 손님은 「못 봄」으로 세지 않는다(한국 12/23 12:28) */
@@ -157,8 +161,60 @@ const payStop = (p: Record<string, unknown>): Omit<FunnelPayStop, "people"> | nu
   return null;
 };
 
+// ── W61 A — 이미 DB 에 있는 기록을 더 보이기(무료 결과 본 시간 · 기기·앱 · 다시 온 손님 · 결제창 연 뒤 · 도착 시간대 · 바로 나감) ──
+export type FunnelCountRow = { key: string; label: string; people: number };
+export type FunnelTableRow = { key: string; label: string; arrive: number; pay: number; purchase: number };
+export type FunnelMethodRow = { key: string; label: string; people: number; bought: number };
+export type FunnelLook = {
+  /** 무료 결과를 보다 떠난 기록(funnel_leave) — 손님당 마지막 한 건 */
+  free: { people: number; medianSec: number | null; few: boolean; buckets: FunnelCountRow[];
+    /** 결제 단추를 안 누르고 나간 손님 수와 그들이 마지막에 화면 가운데 두고 있던 곳(많은 순) */
+    leftPeople: number; lastSeen: FunnelCountRow[] };
+  devices: FunnelTableRow[];
+  apps: FunnelTableRow[];
+  /** 같은 사람(visitor_id) — 이 기간·이 상품 도착 기준 */
+  returns: { visitors: number; rows: FunnelCountRow[] };
+  /** 결제창을 연 뒤(주문 만들어짐·결제창 요청) · 마지막으로 고른 결제수단별 */
+  afterOpen: { rows: FunnelCountRow[]; methods: FunnelMethodRow[] };
+  /** 한국시간 3시간 단위 */
+  hours: FunnelTableRow[];
+};
+/** 결제 화면(칸) 계단 열쇠 — 등급은 결제 화면 도착, 귀신은 결제 시트 열림 */
+const PAY_SCREEN_KEY: Record<FunnelSlug, string> = { "saju-grade": "pay", "guisin-saju": "buy" };
+const METHOD_LABEL: Record<string, string> = { kakaopay: "카카오페이", naverpay: "네이버페이", tosspay: "토스페이", card: "카드", widget: "수단 표시 없음(토스 위젯·무통장)" };
+/** 결제수단 이름이 실리는 사건 — 마지막 것을 그 손님의 수단으로 본다 */
+const METHOD_EVENTS = new Set(["funnel_pay", "pay_view", "grade_checkout", "checkout_method_select", "checkout_pay_request"]);
+const FREE_BUCKETS = [
+  { key: "lt30", label: "30초 미만", max: 30 }, { key: "lt120", label: "30초~2분", max: 120 },
+  { key: "lt300", label: "2~5분", max: 300 }, { key: "ge300", label: "5분 이상", max: Infinity },
+] as const;
+
+/** ua → 기기. iPadOS 사파리는 Macintosh 로 오므로 PC 로 잡힌다. */
+export function deviceOf(ua: string): { key: string; label: string } {
+  if (/iPhone|iPad|iPod/i.test(ua)) return { key: "ios", label: "아이폰" };
+  if (/Android/i.test(ua)) return { key: "android", label: "안드로이드" };
+  if (/Windows|Macintosh|Mac OS X|Linux|CrOS/i.test(ua)) return { key: "pc", label: "PC" };
+  return { key: "other", label: ua ? "그 밖" : "기록 없음" };
+}
+/** ua → 앱. 페이스북 앱은 FBAN/FBAV/FB_IAB 표지, 인스타 앱은 Instagram. */
+export function appOf(ua: string): { key: string; label: string } {
+  if (/Instagram/i.test(ua)) return { key: "instagram", label: "인스타 앱" };
+  if (/FBAN|FBAV|FB_IAB|FBIOS|FB4A/.test(ua)) return { key: "facebook", label: "페이스북 앱" };
+  return { key: "other", label: ua ? "그 밖(브라우저·카톡 등)" : "기록 없음" };
+}
+const median = (xs: number[]): number | null => {
+  if (!xs.length) return null;
+  const a = [...xs].sort((x, y) => x - y), m = Math.floor(a.length / 2);
+  return a.length % 2 ? a[m] : Math.round((a[m - 1] + a[m]) / 2);
+};
+const num = (v: unknown) => (typeof v === "number" ? v : typeof v === "string" && v.trim() !== "" && Number.isFinite(Number(v)) ? Number(v) : null);
+const KST_DAY = (iso: string) => new Date(Date.parse(iso) + 9 * 3_600_000).toISOString().slice(0, 10);
+const KST_HOUR = (iso: string) => new Date(Date.parse(iso) + 9 * 3_600_000).getUTCHours();
+
 export type FunnelStepRow = { key: string; label: string; people: number; keptPct: number | null; few: boolean; left: number | null; biggest: boolean };
-export type FunnelAdRow = { tag: string; arrive: number; few: boolean; cols: number[]; worst: { label: string; left: number } | null };
+export type FunnelAdRow = { tag: string; arrive: number; few: boolean; cols: number[]; worst: { label: string; left: number } | null;
+  /** W61 — 도착 뒤 아무 사건도 없이 나간 방문(심사 방문일 수 있음) — arrive 안에 들어 있다 */
+  quick: number };
 export type FunnelReport = {
   product: FunnelSlug; productLabel: string;
   period: { key: FunnelPeriodKey; label: string; from: string; to: string };
@@ -175,10 +231,15 @@ export type FunnelReport = {
   ads: FunnelAdRow[];
   adOptions: string[];
   groups: { adClick: number; review: number; unknown: number; qa: number };
+  /** W61 — 「바로 나감(심사 방문일 수 있음)」: 도착 뒤 이 상품 사건이 하나도 없는 방문. total 안에 들어 있다(도착 숫자는 그대로). */
+  quick: number;
+  look: FunnelLook;
   note: string[];
 };
 
-type Session = { land: string | null; fb: 0 | 1 | null; utm: string; visitor: string; reached: Set<string>; stops: Map<string, Omit<FunnelPayStop, "people">>; qa: boolean; otherLand: boolean };
+type Session = { land: string | null; fb: 0 | 1 | null; utm: string; visitor: string; reached: Set<string>; stops: Map<string, Omit<FunnelPayStop, "people">>; qa: boolean; otherLand: boolean;
+  /** W61 A */
+  ua: string; acts: number; freeLeave: Record<string, unknown> | null; method: string; opened: boolean; returned: boolean };
 
 export function buildFunnelReport(input: {
   product: FunnelSlug; periodKey: FunnelPeriodKey; ad?: string | null; who?: FunnelWho;
@@ -203,7 +264,11 @@ export function buildFunnelReport(input: {
     if (!sid) continue;
     const p = (e.props ?? {}) as Record<string, unknown>;
     let s = sessions.get(sid);
-    if (!s) { s = { land: null, fb: null, utm: "", visitor: e.visitor_id ?? "", reached: new Set(), stops: new Map(), qa: false, otherLand: false }; sessions.set(sid, s); }
+    if (!s) {
+      s = { land: null, fb: null, utm: "", visitor: e.visitor_id ?? "", reached: new Set(), stops: new Map(), qa: false, otherLand: false,
+        ua: "", acts: 0, freeLeave: null, method: "", opened: false, returned: false };
+      sessions.set(sid, s);
+    }
     if (!s.visitor && e.visitor_id) s.visitor = e.visitor_id;
     if (p.qa === true) { s.qa = true; if (e.visitor_id) qaVisitors.add(e.visitor_id); }
     if (e.path && e.path.startsWith("/dev/")) s.qa = true;
@@ -214,14 +279,22 @@ export function buildFunnelReport(input: {
         s.land = e.created_at;
         s.fb = p.fb === 1 || p.fb === "1" ? 1 : p.fb === 0 || p.fb === "0" ? 0 : null;
         s.utm = str(p.utm);
+        s.ua = e.ua ?? "";
       }
     }
     if (slug && slug !== product) continue; // 다른 상품의 사건(같은 세션에서 두 상품을 본 손님)
     if (!s.utm && str(p.utm)) s.utm = str(p.utm);
+    // ── W61 A ──
+    if (e.event !== "funnel_land") s.acts++;
+    if (e.event === "funnel_leave") s.freeLeave = p; // 시간 순으로 돌므로 마지막 것이 남는다
+    if (METHOD_EVENTS.has(e.event) && str(p.method)) s.method = str(p.method);
+    else if (e.event === "pay_view" && p.via === "pay-page" && !s.method) s.method = "widget";
+    if ((e.event === "funnel_pay" && p.s === "order") || e.event === "checkout_pay_request") s.opened = true;
+    if ((e.event === "funnel_pay" && p.s === "return") || e.event === "checkout_fail_view") s.returned = true;
     for (const step of steps) if (step.hit(e, p)) s.reached.add(step.key);
     if (e.event.startsWith("pay_leave_") || e.event === "paid_email_saved") s.reached.add(e.event);
     if (e.event === "funnel_pay" && p.s === "arrive" && e.created_at >= LEAVE_SINCE) s.reached.add("leave_can");
-    const stop = e.event === "funnel_pay" ? payStop(p) : null;
+    const stop = e.event === "funnel_pay" ? payStop(p) : e.event === "checkout_fail_view" ? payStop({ s: "return", code: p.code }) : null;
     if (stop) s.stops.set(`${stop.kind}|${stop.code}`, stop);
   }
   // 구매 장부(purchase_tracking): 결제 때 남긴 세션 번호로 잇는다. 시험 표시(qa)·운영 아닌 주문은 뺀다.
@@ -308,8 +381,12 @@ export function buildFunnelReport(input: {
       tag, arrive: pp[0], few: pp[0] < FEW,
       cols: cols.map(c => pp[stepIndex.get(c.key) ?? 0]),
       worst: w ? { label: steps[w.i + 1].label, left: w.left } : null,
+      quick: list.filter(isQuick).length,
     };
   }).sort((a, b) => b.arrive - a.arrive || a.tag.localeCompare(b.tag));
+
+  // ── W61 A — 더 보이기 ──
+  const look = buildLook({ product, scoped, sessions, qaVisitors, fromMs, toMs, deepest, stepIndex });
 
   // ── 기록 시작 전·표시 전 ──
   const startedMs = input.startedAt ? Date.parse(input.startedAt) : null;
@@ -346,7 +423,101 @@ export function buildFunnelReport(input: {
     adColumns: cols.map(c => c.label),
     ads,
     adOptions: [...byTag.keys()].sort(),
-    groups, note,
+    groups, quick: scoped.filter(isQuick).length, look, note,
+  };
+}
+
+/** 「바로 나감(심사 방문일 수 있음)」 — 랜딩 도착 뒤 이 상품 사건이 하나도 없다 */
+const isQuick = (s: Session) => s.acts === 0;
+
+function buildLook({ product, scoped, sessions, qaVisitors, fromMs, toMs, deepest, stepIndex }: {
+  product: FunnelSlug; scoped: Session[]; sessions: Map<string, Session>; qaVisitors: Set<string>; fromMs: number; toMs: number;
+  deepest: (s: Session) => number; stepIndex: Map<string, number>;
+}): FunnelLook {
+  const payAt = stepIndex.get(PAY_SCREEN_KEY[product]) ?? Infinity;
+  const buyAt = stepIndex.get("buy") ?? Infinity;
+  const bought = (s: Session) => s.reached.has("purchase");
+  const table = (keyOf: (s: Session) => { key: string; label: string }, order: string[]): FunnelTableRow[] => {
+    const rows = new Map<string, FunnelTableRow>();
+    for (const s of scoped) {
+      const k = keyOf(s);
+      const row = rows.get(k.key) ?? { key: k.key, label: k.label, arrive: 0, pay: 0, purchase: 0 };
+      row.arrive++;
+      if (deepest(s) >= payAt) row.pay++;
+      if (bought(s)) row.purchase++;
+      rows.set(k.key, row);
+    }
+    return [...rows.values()].sort((a, b) => (order.indexOf(a.key) + 1 || 99) - (order.indexOf(b.key) + 1 || 99) || b.arrive - a.arrive);
+  };
+
+  // 무료 결과 본 시간 · 마지막 본 곳 — 손님당 마지막 funnel_leave 한 건
+  const labels = new Map(FUNNEL_POINTS[product].map(p => [p.code, p.label]));
+  const leavers = scoped.filter(s => s.freeLeave);
+  const secs = leavers.map(s => Math.max(0, num(s.freeLeave!.sec) ?? 0));
+  const buckets = FREE_BUCKETS.map((b, i) => ({ key: b.key, label: b.label,
+    people: secs.filter(x => x < b.max && (i === 0 || x >= FREE_BUCKETS[i - 1].max)).length }));
+  const left = leavers.filter(s => deepest(s) < buyAt && !bought(s));
+  const seen = new Map<string, FunnelCountRow>();
+  for (const s of left) {
+    const at = str(s.freeLeave!.at);
+    const key = at || "(top)";
+    const row = seen.get(key) ?? { key, label: at ? labels.get(at) ?? at : "첫 지점 전(맨 위)", people: 0 };
+    row.people++;
+    seen.set(key, row);
+  }
+
+  // 같은 사람 다시 옴 — 이 기간 이 상품에 도착한 같은 방문자(visitor_id)의 세션을 모두 본다(광고 클릭 여부 무관, 시험 방문 뺌)
+  const byVisitor = new Map<string, Session[]>();
+  for (const s of sessions.values()) {
+    if (!s.land || !s.visitor || s.qa || qaVisitors.has(s.visitor)) continue;
+    const t = Date.parse(s.land);
+    if (t < fromMs || t >= toMs) continue;
+    byVisitor.set(s.visitor, [...(byVisitor.get(s.visitor) ?? []), s]);
+  }
+  const visitors = [...new Set(scoped.map(s => s.visitor).filter(Boolean))].map(v => (byVisitor.get(v) ?? []).sort((a, b) => a.land!.localeCompare(b.land!)));
+  const visits = visitors.map(list => list.length);
+  const returns = {
+    visitors: visitors.length,
+    rows: [
+      { key: "once", label: "한 번 옴", people: visits.filter(n => n <= 1).length },
+      { key: "twice", label: "두 번 옴", people: visits.filter(n => n === 2).length },
+      { key: "more", label: "세 번 넘게 옴", people: visits.filter(n => n >= 3).length },
+      { key: "days", label: "다른 날 다시 옴", people: visitors.filter(list => new Set(list.map(s => KST_DAY(s.land!))).size >= 2).length },
+      { key: "back_buy", label: "다시 와서 산 사람(첫 방문엔 안 삼)", people: visitors.filter(list => list.length >= 2 && !bought(list[0]) && list.slice(1).some(bought)).length },
+    ],
+  };
+
+  // 결제창을 연 뒤 — 주문 만들어짐(funnel_pay order)·결제창 요청(checkout_pay_request) 기준
+  const opened = scoped.filter(s => s.opened);
+  const methods = new Map<string, FunnelMethodRow>();
+  for (const s of scoped) {
+    if (!s.method) continue;
+    const row = methods.get(s.method) ?? { key: s.method, label: METHOD_LABEL[s.method] ?? s.method, people: 0, bought: 0 };
+    row.people++;
+    if (bought(s)) row.bought++;
+    methods.set(s.method, row);
+  }
+  const methodOrder = ["kakaopay", "naverpay", "tosspay", "card", "widget"];
+
+  return {
+    free: { people: leavers.length, medianSec: median(secs), few: leavers.length < FEW, buckets, leftPeople: left.length,
+      lastSeen: [...seen.values()].sort((a, b) => b.people - a.people || a.label.localeCompare(b.label)) },
+    devices: table(s => deviceOf(s.ua), ["ios", "android", "pc", "other"]),
+    apps: table(s => appOf(s.ua), ["instagram", "facebook", "other"]),
+    returns,
+    afterOpen: {
+      rows: [
+        { key: "opened", label: "결제창을 염(주문 만들어짐)", people: opened.length },
+        { key: "bought", label: "└ 삼", people: opened.filter(bought).length },
+        { key: "returned", label: "└ 안 사고 돌아옴(창 닫음·실패)", people: opened.filter(s => !bought(s) && s.returned).length },
+        { key: "gone", label: "└ 돌아오지도 사지도 않음", people: opened.filter(s => !bought(s) && !s.returned).length },
+      ],
+      methods: [...methods.values()].sort((a, b) => (methodOrder.indexOf(a.key) + 1 || 99) - (methodOrder.indexOf(b.key) + 1 || 99)),
+    },
+    hours: table(s => {
+      const h = Math.floor(KST_HOUR(s.land!) / 3) * 3;
+      return { key: `h${String(h).padStart(2, "0")}`, label: `${h}~${h + 3}시` };
+    }, Array.from({ length: 8 }, (_, i) => `h${String(i * 3).padStart(2, "0")}`)),
   };
 }
 

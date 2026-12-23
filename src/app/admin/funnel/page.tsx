@@ -27,6 +27,45 @@ function href(q: FunnelQuery, patch: Partial<FunnelQuery>) {
   return `/admin/funnel${s ? `?${s}` : ""}`;
 }
 
+const secLabel = (sec: number | null) => (sec === null ? "—" : sec < 60 ? `${sec}초` : `${Math.floor(sec / 60)}분 ${sec % 60}초`);
+
+/** W61 — 줄마다 「이름 · N명」 */
+function CountList({ rows, empty, hot }: { rows: { key: string; label: string; people: number }[]; empty: string; hot?: boolean }) {
+  return (
+    <ul className="rounded-lg border border-hairline divide-y divide-hairline text-[13px]">
+      {rows.map(r => (
+        <li key={r.key} className="flex justify-between gap-2 px-3 py-1.5" style={hot ? { color: HOT } : undefined}><span className={hot ? "" : "text-ink"}>{r.label}</span><b className="tabular-nums shrink-0">{r.people}명</b></li>
+      ))}
+      {rows.length === 0 && <li className="px-3 py-1.5 text-mute text-[12px]">{empty}</li>}
+    </ul>
+  );
+}
+
+/** W61 — 도착 · 결제 화면 · 구매 표(기기·앱·시간대) */
+function ArriveTable({ head, rows }: { head: string; rows: { key: string; label: string; arrive: number; pay: number; purchase: number }[] }) {
+  return (
+    <div className="overflow-x-auto rounded-lg border border-hairline">
+      <table className="w-full text-[12px] tabular-nums">
+        <thead className="text-mute">
+          <tr className="border-b border-hairline"><th className="text-left px-2 py-1.5 font-normal">{head}</th><th className="text-right px-2 py-1.5 font-normal">도착</th><th className="text-right px-2 py-1.5 font-normal">결제 화면</th><th className="text-right px-2 py-1.5 font-normal">구매</th></tr>
+        </thead>
+        <tbody>
+          {rows.length === 0 && <tr><td colSpan={4} className="px-2 py-3 text-mute">아직 없음</td></tr>}
+          {rows.map(r => (
+            <tr key={r.key} className="border-b border-hairline last:border-0">
+              <td className="px-2 py-1.5 text-ink whitespace-nowrap">{r.label}</td>
+              <td className="text-right px-2 py-1.5 text-ink">{r.arrive}</td>
+              <td className="text-right px-2 py-1.5 text-ink">{r.pay}{r.arrive >= FEW_ROWS ? <span className="text-mute text-[10px]"> {Math.round((r.pay / r.arrive) * 100)}%</span> : null}</td>
+              <td className="text-right px-2 py-1.5 text-ink">{r.purchase}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+const FEW_ROWS = 20;
+
 function Pill({ to, on, children }: { to: string; on: boolean; children: React.ReactNode }) {
   return (
     <Link href={to} className={`px-3 h-8 inline-flex items-center rounded-full text-[13px] border whitespace-nowrap ${on ? "bg-ink text-canvas border-ink" : "border-hairline text-ink"}`}>
@@ -99,6 +138,11 @@ export default async function AdminFunnelPage({ searchParams }: { searchParams: 
             {r.groups.qa ? ` · 우리 시험 방문 ${r.groups.qa}명(뺌)` : ""}
           </p>
         )}
+        {!before && (
+          <p className="text-[12px] text-mute mt-1" data-funnel-quick={r.quick}>
+            바로 나감(심사 방문일 수 있음) {r.quick}명 — 도착하고 아무것도 안 한 방문 · 도착 {r.total}명 안에 들어 있어요
+          </p>
+        )}
       </section>
 
       {!before && (
@@ -137,6 +181,53 @@ export default async function AdminFunnelPage({ searchParams }: { searchParams: 
       )}
 
       {!before && (
+        <section className="mb-5" data-funnel-after-open>
+          <h2 className="text-[14px] font-semibold mb-2">결제창 연 뒤 <span className="text-mute text-[11px] font-normal">· 주문이 만들어진 사람</span></h2>
+          <CountList rows={r.look.afterOpen.rows} empty="아직 없음" />
+          {r.look.afterOpen.methods.length > 0 && (
+            <ul className="mt-2 rounded-lg border border-hairline divide-y divide-hairline text-[13px]" data-funnel-methods>
+              <li className="flex justify-between gap-2 px-3 py-1 text-[11px] text-mute"><span>마지막에 고른 결제수단</span><span>고름 · 삼</span></li>
+              {r.look.afterOpen.methods.map(m => (
+                <li key={m.key} className="flex justify-between gap-2 px-3 py-1.5"><span className="text-ink">{m.label}</span><b className="tabular-nums shrink-0">{m.people}명 · {m.bought}명</b></li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+
+      {!before && (
+        <section className="mb-5" data-funnel-free-look>
+          <h2 className="text-[14px] font-semibold mb-2">무료 결과 본 시간 <span className="text-mute text-[11px] font-normal">· 보다 떠난 기록 {r.look.free.people}명 · 손님당 마지막 기록</span></h2>
+          <p className="text-[13px] text-ink mb-2">가운데값 <b className="tabular-nums">{secLabel(r.look.free.medianSec)}</b>{r.look.free.few ? <span className="text-mute text-[11px]"> · 아직 적음</span> : null}</p>
+          <CountList rows={r.look.free.buckets} empty="아직 없음" />
+          <p className="text-[12px] text-mute mt-3 mb-1">결제 단추를 안 누르고 나간 {r.look.free.leftPeople}명이 마지막에 보던 곳</p>
+          <CountList rows={r.look.free.lastSeen} empty="아직 없음" hot />
+        </section>
+      )}
+
+      {!before && (
+        <section className="mb-5 space-y-2" data-funnel-devices>
+          <h2 className="text-[14px] font-semibold">기기·앱</h2>
+          <ArriveTable head="기기" rows={r.look.devices} />
+          <ArriveTable head="앱" rows={r.look.apps} />
+        </section>
+      )}
+
+      {!before && (
+        <section className="mb-5" data-funnel-returns>
+          <h2 className="text-[14px] font-semibold mb-2">같은 사람 다시 옴 <span className="text-mute text-[11px] font-normal">· 이 기간 {r.look.returns.visitors}명(같은 휴대폰·브라우저)</span></h2>
+          <CountList rows={r.look.returns.rows} empty="아직 없음" />
+        </section>
+      )}
+
+      {!before && (
+        <section className="mb-5" data-funnel-hours>
+          <h2 className="text-[14px] font-semibold mb-2">도착 시간대 <span className="text-mute text-[11px] font-normal">· 한국시간</span></h2>
+          <ArriveTable head="시간" rows={r.look.hours} />
+        </section>
+      )}
+
+      {!before && (
         <section className="mb-5" data-funnel-ads>
           <h2 className="text-[14px] font-semibold mb-2">광고별 <span className="text-mute text-[11px] font-normal">· 꼬리표 대소문자 구분 · {r.productLabel}만</span></h2>
           <div className="overflow-x-auto rounded-lg border border-hairline">
@@ -165,6 +256,7 @@ export default async function AdminFunnelPage({ searchParams }: { searchParams: 
                     <tr className="border-b border-hairline last:border-0">
                       <td colSpan={r.adColumns.length + 1} className="px-2 pb-2 pt-0.5 text-[11px] text-mute">
                         {a.few ? `아직 적음(${a.arrive}명)` : a.worst ? <>제일 많이 나간 곳: 〈{a.worst.label}〉 전 <span style={{ color: HOT }}>{a.worst.left}명</span></> : "—"}
+                        {a.quick > 0 && <span data-ad-quick={a.quick}> · 바로 나감 {a.quick}명</span>}
                       </td>
                     </tr>
                   </Fragment>

@@ -189,6 +189,61 @@ const people = (r: ReturnType<typeof report>, key: string) => r.steps.find(s => 
   console.log("✓ 나가기 창: 봄 2(남음 1·나감 1)·못 봄 1, 산 손님과 창이 생기기 전 손님은 뺌");
 }
 
+// ⑥-4 W61 A — 이미 있는 기록 더 보이기: 무료 결과 본 시간 · 기기·앱 · 다시 온 손님 · 결제창 연 뒤 · 도착 시간대 · 바로 나감
+{
+  const row = (sid: string, event: string, props: Record<string, unknown> = {}, min = 100, extra: Partial<FunnelEventRow> = {}): FunnelEventRow =>
+    ({ event, props: { slug: "saju-grade", ...props }, session_id: sid, visitor_id: `v-${sid}`, created_at: at(min), path: "/products/saju-grade", ...extra });
+  const IG = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/22B83 Instagram 356.0.0.24.110";
+  const FB = "Mozilla/5.0 (Linux; Android 13; SM-A536N; wv) AppleWebKit/537.36 Chrome/130.0 Mobile Safari/537.36 [FB_IAB/FB4A;FBAV/490.0.0.52.82;]";
+  const PC = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36";
+  const land = (sid: string, ua: string, min = 60, vid?: string) => {
+    const ev = visit({ sid, vid, fb: 1, t: min, upto: ["land"] });
+    ev[0].ua = ua;
+    return ev;
+  };
+  const ev = [
+    // 무료 결과를 보다 떠남: 10초(사주표) · 45초(돈 들어오는 해) · 200초 → 다시 와서 400초(마지막 것만) · 결제 단추 누른 손님 20초(마지막 본 곳에서 뺌)
+    ...land("f1", IG), row("f1", "teaser_view"), row("f1", "funnel_leave", { how: "hide", at: "chart", sec: 10, pct: 12 }),
+    ...land("f2", IG), row("f2", "teaser_view"), row("f2", "funnel_leave", { how: "hide", at: "money", sec: 45, pct: 60 }),
+    ...land("f3", FB), row("f3", "teaser_view"), row("f3", "funnel_leave", { how: "hide", at: "lock4", sec: 200 }, 100),
+    row("f3", "funnel_leave", { how: "pagehide", at: "money", sec: 400 }, 140),
+    ...land("f4", PC), row("f4", "teaser_view"), row("f4", "funnel_buy", { at: "score" }), row("f4", "funnel_leave", { how: "hide", at: "score", sec: 20 }),
+    // 결제창: 산 사람 · 창 닫고 돌아옴(PC 기록) · 모바일 실패 화면으로 돌아옴 · 돌아오지도 사지도 않음
+    ...land("o1", IG), row("o1", "funnel_pay", { s: "arrive" }), row("o1", "pay_view", { via: "pay-page", method: "kakaopay" }), row("o1", "funnel_pay", { s: "order", method: "kakaopay" }), row("o1", "purchase", { value: 34900 }),
+    ...land("o2", IG), row("o2", "funnel_pay", { s: "arrive" }), row("o2", "pay_view", { via: "pay-page", method: "naverpay" }), row("o2", "funnel_pay", { s: "order", method: "naverpay" }), row("o2", "funnel_pay", { s: "return", code: "USER_CANCEL", method: "naverpay" }),
+    ...land("o3", FB), row("o3", "funnel_pay", { s: "arrive" }), row("o3", "pay_view", { via: "pay-page", method: "kakaopay" }), row("o3", "funnel_pay", { s: "order", method: "kakaopay" }), row("o3", "checkout_fail_view", { code: "PAY_PROCESS_CANCELED", checkout_mode: "direct" }, 120, { props: { code: "PAY_PROCESS_CANCELED", checkout_mode: "direct" } }),
+    ...land("o4", PC), row("o4", "funnel_pay", { s: "arrive" }), row("o4", "pay_view", { via: "pay-page", method: "card" }), row("o4", "funnel_pay", { s: "order", method: "card" }),
+    // 바로 나감: 도착만 둘(하나는 다른 광고) · 같은 사람이 어제(기간 밖)·오늘 두 번 — 두 번째에 삼
+    ...land("q1", PC, 61), ...visit({ sid: "q2", utm: "G20", fb: 1, t: 62, upto: ["land"] }),
+    ...land("r1", IG, -600, "same"), ...visit({ sid: "r2", vid: "same", fb: 1, t: 300, upto: ["land", "result", "pay", "purchase"] }),
+  ];
+  const r = report(ev, { periodKey: "3d" }); // r1 은 어제(12/23 14시) · r2 는 오늘 5시
+  const f = r.look.free;
+  assert.equal(f.people, 4, "무료 결과를 보다 떠난 손님 넷(f3 은 한 명)");
+  assert.equal(f.medianSec, Math.round((20 + 45) / 2), "가운데값 = 10·20·45·400 의 가운데");
+  assert.deepEqual(f.buckets.map(b => b.people), [2, 1, 0, 1], "30초 미만 2 · 30초~2분 1 · 2~5분 0 · 5분 이상 1(f3 마지막 400초)");
+  assert.equal(f.leftPeople, 3, "결제 단추를 누른 f4 는 뺀다");
+  assert.deepEqual(f.lastSeen.map(x => `${x.label}:${x.people}`), ["돈 들어오는 해:2", "사주팔자 표:1"], "f3 은 마지막 기록(돈 들어오는 해)");
+  const dev = Object.fromEntries(r.look.devices.map(d => [d.key, `${d.arrive}/${d.pay}/${d.purchase}`]));
+  assert.deepEqual(dev, { ios: "5/2/1", android: "2/1/0", pc: "3/1/0", other: "2/1/1" }, JSON.stringify(dev));
+  assert.deepEqual(r.look.devices.map(d => d.key), ["ios", "android", "pc", "other"]);
+  const app = Object.fromEntries(r.look.apps.map(d => [d.key, d.arrive]));
+  assert.deepEqual(app, { instagram: 5, facebook: 2, other: 5 }, JSON.stringify(app));
+  const after = Object.fromEntries(r.look.afterOpen.rows.map(x => [x.key, x.people]));
+  assert.deepEqual(after, { opened: 4, bought: 1, returned: 2, gone: 1 }, JSON.stringify(after));
+  assert.deepEqual(r.look.afterOpen.methods.map(m => `${m.key}:${m.people}/${m.bought}`), ["kakaopay:2/1", "naverpay:1/0", "card:1/0"]);
+  assert.ok(r.pay.stops.some(s => s.kind === "return" && s.code === "PAY_PROCESS_CANCELED"), "모바일 실패 화면도 「결제창에서 돌아옴」으로");
+  const ret = Object.fromEntries(r.look.returns.rows.map(x => [x.key, x.people]));
+  assert.equal(r.look.returns.visitors, 11);
+  assert.deepEqual([ret.once, ret.twice, ret.more, ret.days, ret.back_buy], [10, 1, 0, 1, 1], JSON.stringify(ret));
+  const hours = Object.fromEntries(r.look.hours.map(h => [h.label, h.arrive]));
+  assert.deepEqual(hours, { "0~3시": 10, "3~6시": 1, "12~15시": 1 }, JSON.stringify(hours));
+  assert.equal(r.quick, 3, "도착만 한 q1·q2·r1");
+  assert.equal(r.total, 12, "도착 숫자는 그대로");
+  assert.equal(r.ads.find(a => a.tag === "G20")?.quick, 1, "광고별로도 같은 수");
+  console.log(`✓ W61 A: 무료 결과 본 시간 가운데값 ${f.medianSec}초·구간·마지막 본 곳 · 기기 ${r.look.devices.length}·앱 ${r.look.apps.length} · 다시 와서 산 1 · 결제창 연 뒤 돌아오지도 사지도 않음 1(모바일 실패 화면은 돌아옴) · 바로 나감 ${r.quick}(광고별 같은 수)`);
+}
+
 // ⑦ 1,000줄 넘는 표: 쪽 나눠 끝까지(첫 쪽 전체 수 → 나머지 나란히), 전체 수 없을 때도
 async function pageTest() {
   const all = Array.from({ length: 2_437 }, (_, i) => i);
