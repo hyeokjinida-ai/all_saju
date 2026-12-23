@@ -18,8 +18,11 @@ export const SAMPLE_LEAK = {
   art: "new:D19", // 유료 9장 둘째 칸 그림(장부를 짚는 도사 · 빈 그릇) — art.ts CHAPTER_ART[9].scenes[0]
   say: "번 건 있는데, 담긴 게 없지.", // bubbles[2] (slot 2, 도사) — 위 그림과 짝
   oneLine: "사람들 앞에선 넉넉하고 집에 와서 다시 계산하는 사람이에요", // one_line
-  // detail[0] 첫 세 문장
-  scene: `“${N}님이 먼저 냈네.” 그 말이 나오자마자 ${N}님은 계산대 앞으로 갔어요. 누가 더 먹었는지 하나씩 나누는 게 어색했고, 금액을 말하면 괜히 야박해 보일까 싶었죠.`,
+  // detail[0] 첫 세 문장 = sceneShort(첫 두 문장) + sceneMore(셋째 문장)
+  get scene() { return `${this.sceneShort} ${this.sceneMore}`; },
+  sceneShort: `“${N}님이 먼저 냈네.” 그 말이 나오자마자 ${N}님은 계산대 앞으로 갔어요.`,
+  // (나) 셋째 장은 좁은 화면(≤374px)에서 이 문장을 숨긴다 — 장 높이를 맞추려고
+  sceneMore: "누가 더 먹었는지 하나씩 나누는 게 어색했고, 금액을 말하면 괜히 야박해 보일까 싶었죠.",
   // card(sip5) 그대로
   card: {
     title: "십성으로 본 재물그릇", sub: "사주팔자 기준", tip: "재물그릇 점수 65점",
@@ -29,33 +32,28 @@ export const SAMPLE_LEAK = {
   jikeon: ["다음 계산대에선 ", { mask: 4 }, "부터 말해."] as Parts,
 } as const;
 
-/** 4장 「가장 크게 오르는 대운과 세운」(★) — 보강\A\result.json parts[1].chapters[0](2부 첫 장, no 4). 가리는 낱말 = 큰돈 해(2029) */
+/** 4장 「가장 크게 오르는 대운과 세운」(★) — 보강\A\result.json parts[1].chapters[0](2부 첫 장, no 4). 가리는 낱말 = 큰돈 해(2029)
+ *  (나) 첫 장 — 바로 위 그림 「네 큰돈 들어오는 해 20██년」을 이어받는다. 대운 연표(조심·조심·무거움)는 첫 장이 어두워 뺐다(12/24 고침1). */
 export const SAMPLE_YEAR = {
   no: 4, part: "2부 · 타이밍의 기술", title: "가장 크게 오르는 대운과 세운", star: true,
-  guest: "애쓴 일은 많은데 남은 게 없어서 새해가 겁났어요.", // bubbles[1] (slot 1, 손님)
+  say: ["여기야. 네 돈은 20", Y, "년에 가장 크게 들어와."] as Parts, // bubbles[0] (slot 1, 도사)
   oneLine: ["20", Y, `년, 오래 키운 일이 ${N}님에게 큰돈을 가져와요`] as Parts, // one_line
-  // card(timeline) 그대로 — tip 의 해만 가린다
-  card: {
-    title: "대운 연표",
-    items: [
-      { when: "2014", label: "40~49세 · 유리", state: "past" },
-      { when: "2024", label: "50~59세 · 조심", state: "now" },
-      { when: "2034", label: "60~69세 · 조심", state: "next" },
-      { when: "2044", label: "70~79세 · 무거움", state: "next" },
-    ] as { when: string; label: string; state: "past" | "now" | "next" }[],
-    tip: ["가장 큰돈이 들어오는 해 · 20", Y, "년"] as Parts,
-  },
+  // detail[2] 셋째·넷째 문장 — 한 줄 결론을 그대로 이어 푸는 대목(해만 가림)
+  lines: ["20", Y, `년은 앞선 해들과 달라요. 새로 시작한 일에서 우연히 생기는 돈이 아니라, ${N}님이 오래 해 온 일을 알아보는 사람과 정해진 일에서 가장 큰돈이 들어와요.`] as Parts,
+  // detail[3] 첫 문장(바로 이어지는 문장) — 좁은 화면(≤374px)에서는 숨긴다(첫 장이 결제 바 위에 다 들어오게)
+  linesMore: "그해에는 일을 더 벌이는 손보다 받을 일을 고르는 손이 필요해요.",
 } as const;
 
 /** 10장 앞머리 「네 앞을 막은 사람」 — 가리는 낱말 = 어디 사람(where). 무료 「아직 안 푼 네 가지」 둘째 줄과 같은 자리. */
-export type SampleBlocker = { from: string; front: string; says: string[]; who: string };
+/** first = 같은 칸 다음 줄 「비켜서게 하는 법 · 먼저 「…」」(extra.first) */
+export type SampleBlocker = { from: string; front: string; says: string[]; who: string; first: string };
 const BLOCKERS: SampleBlocker[] = [
   // 보강\C\result.json parts[3].chapters[0](4부 첫 장, no 10) extra(binder)
   { from: "C", front: "이건 너", says: ["이건 너 아니면 안 돼", "이번 것만 끝나면 챙겨 줄게", "다들 그렇게 해"],
-    who: "너를 믿는다며 일을 계속 얹어 주는 사람" },
+    who: "너를 믿는다며 일을 계속 얹어 주는 사람", first: "이번 건 언제까지인지 먼저 정하고 할게요" },
   // 보강\A\result.json parts[3].chapters[0](no 10) — 손님이 위 유형(앞 토막 「이건 너」)일 때만
   { from: "A", front: "오늘", says: ["오늘 잠깐만 나와", "나만 보면 안 돼?", "너 없으면 안 되는 거 알잖아"],
-    who: "만나기만 하면 네 일이 다 뒤로 밀리는 사람" },
+    who: "만나기만 하면 네 일이 다 뒤로 밀리는 사람", first: "오늘은 내 일 먼저 끝내고 연락할게" },
 ];
 export const SAMPLE_BLOCKER_MASK = GRADE_LOCK_MASK.where;
 

@@ -2,14 +2,14 @@
 
 // W62 — 결제 화면 「다른 분 풀이 견본」(첫 그림 칸 바로 아래). 사면 뭘 받는지 보이게, 유료 결과지 한 장을 그 모양 그대로 보여 준다.
 //   (가) "a" 한 장 크게: 9장 돈이 새는 선택 — 그림+말풍선 · 한 줄 결론(형광펜) · 앞 문단 · 재물그릇 숫자 카드 · 직언(낱말 하나 가림)
-//   (나) "b" 옆으로 넘기는 세 장: 9장 → 4장 큰돈 해(★, 해 가림) → 막은 사람(어디 사람 가림)
+//   (나) "b" 옆으로 넘기는 세 장: 4장 큰돈 해(★, 해 가림 — 바로 위 그림 「네 큰돈 들어오는 해」를 잇는다) → 10장 막은 사람(어디 사람 가림) → 9장 돈이 새는 자리(직언 낱말 가림)
 // 글은 전부 실제 생성된 풀이에서 옮겼다(pay-sample.ts 에 원문 위치). 색·칸 모양은 GradePaidResult 와 같다(그 파일은 서버 화면이라 여기서 import 하지 않는다).
-// 기록: 견본 한 줄 결론이 화면에 들어오면 funnel_pay s=sample_view(at=a|b) 한 번, (나)에서 2·3장이 보이면 s=sample_swipe(n=2|3) 장마다 한 번.
+// 기록: 견본 첫 장 한 줄 결론이 화면에 들어오면 funnel_pay s=sample_view(at=a|b) 한 번, (나)에서 2·3장(10장·9장)이 보이면 s=sample_swipe(n=2|3) 장마다 한 번.
 //   자체 DB(trackOwn)로만 — 메타 픽셀·Clarity 로는 안 나간다. 값은 시안 이름과 장 번호뿐(개인정보 없음).
 import { Fragment, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { InkMark } from "@/components/saju/InkMark";
 import { artSrc } from "@/lib/saju-grade/paid/art";
-import { GRADE_BLOCKER_TITLE } from "@/lib/saju/grade-blocker-scene";
+import { GRADE_BLOCKER_FIX, GRADE_BLOCKER_TITLE } from "@/lib/saju/grade-blocker-scene";
 import type { GradeLockPart } from "@/lib/saju/grade-lock-lines";
 import { SAMPLE_BLOCKER_MASK, SAMPLE_LEAK, SAMPLE_YEAR, sampleBlockerFor, type PaySampleVariant, type SampleBlocker } from "@/lib/saju-grade/pay-sample";
 import { funnelPay } from "@/lib/funnel-track";
@@ -58,7 +58,7 @@ function ChapterHead({ no, title, part, star, compact }: { no: number; title: st
   );
 }
 
-function Bubble({ text, guest }: { text: string; guest?: boolean }) {
+function Bubble({ text, guest }: { text: ReactNode; guest?: boolean }) {
   return (
     <div className={`${styles.bubbleRow} ${guest ? styles.bubbleRowGuest : ""}`}>
       <div className={styles.bubbleBox}>
@@ -90,49 +90,31 @@ function LeakCard() {
   );
 }
 
-function YearCard() {
-  const c = SAMPLE_YEAR.card;
-  return (
-    <div className={styles.dataCard} data-card="timeline">
-      <div className={styles.dataInset}>
-        <div className={styles.dataTitle}>{c.title}</div>
-        <div className={styles.timeline}>
-          {c.items.map((it) => (
-            <div key={it.when}>
-              <div className={styles.tlWhen} style={{ color: it.state === "past" ? "#64543E" : "#9E3B2E" }}>{it.when}</div>
-              <div className={styles.tlDot} style={{ borderColor: it.state === "past" ? "#B9AC93" : "#D4A037", background: it.state === "now" ? "#D4A037" : it.state === "next" ? "#F3D99A" : "transparent" }} />
-              <div className={styles.tlLabel} style={it.state === "now" ? { color: "#2A2219", fontWeight: 700 } : undefined}>{it.label}</div>
-            </div>
-          ))}
-        </div>
-        <p className={styles.dataTip}><Parts parts={c.tip} /></p>
-      </div>
-    </div>
-  );
-}
-
 /** 9장 본문(한 줄 결론 → 앞 문단 → [숫자 카드] → 직언). seen = 「봤다」로 세는 줄. short = (나) 한 장 — 숫자 카드 없음 */
-function LeakBody({ short, seen }: { short?: boolean; seen: (el: HTMLElement | null) => void }) {
+function LeakBody({ short, seen }: { short?: boolean; seen?: (el: HTMLElement | null) => void }) {
   return (
     <div className={styles.body}>
       <div className={styles.label}>한 줄 결론</div>
-      <p ref={seen} className={styles.oneLine} data-pay-sample-seen><InkMark style={HL}>{SAMPLE_LEAK.oneLine}</InkMark></p>
-      <p className={styles.scene}><Parts parts={[SAMPLE_LEAK.scene]} /> …</p>
+      <p ref={seen} className={styles.oneLine} data-pay-sample-seen={seen ? "" : undefined}><InkMark style={HL}>{SAMPLE_LEAK.oneLine}</InkMark></p>
+      <p className={styles.scene}>{short
+        ? <><Parts parts={[SAMPLE_LEAK.sceneShort]} /><span className={styles.wideOnly}> <Parts parts={[SAMPLE_LEAK.sceneMore]} /></span></>
+        : <Parts parts={[SAMPLE_LEAK.scene]} />} …</p>
       {!short && <LeakCard />}
       <p className={styles.jikeon} data-pay-sample-masked><span>[도사의 직언]</span> <Parts parts={SAMPLE_LEAK.jikeon} /></p>
     </div>
   );
 }
 
-function YearSlide() {
+/** (나) 첫 장 — 4장 큰돈 해. 도사 말풍선 → 한 줄 결론 → 원문 두 문장(해만 가림). 연표 없음. */
+function YearSlide({ seen }: { seen: (el: HTMLElement | null) => void }) {
   return (
     <>
       <ChapterHead no={SAMPLE_YEAR.no} title={SAMPLE_YEAR.title} part={SAMPLE_YEAR.part} star compact />
-      <div className={styles.bubbleInline}><Bubble text={SAMPLE_YEAR.guest} guest /></div>
+      <div className={styles.bubbleInline}><Bubble text={<Parts parts={SAMPLE_YEAR.say} />} /></div>
       <div className={styles.body}>
         <div className={styles.label}>한 줄 결론</div>
-        <p className={styles.oneLine} data-pay-sample-masked><InkMark style={HL}><Parts parts={SAMPLE_YEAR.oneLine} /></InkMark></p>
-        <YearCard />
+        <p ref={seen} className={styles.oneLine} data-pay-sample-seen data-pay-sample-masked><InkMark style={HL}><Parts parts={SAMPLE_YEAR.oneLine} /></InkMark></p>
+        <p className={styles.scene} data-pay-sample-lines><Parts parts={SAMPLE_YEAR.lines} /><span className={styles.wideOnly}> <Parts parts={[SAMPLE_YEAR.linesMore]} /></span></p>
       </div>
     </>
   );
@@ -155,19 +137,25 @@ function BlockerSlide({ b }: { b: SampleBlocker }) {
             <div>이런 말도 해</div>
             {b.says.slice(1).map((t) => <div key={t} className={styles.chip}>{t}</div>)}
           </div>
+          {/* 유료 칸 다음 줄 그대로 — 「비켜서게 하는 법 · 먼저 「…」」 */}
+          <div className={styles.binderFix} data-pay-sample-first>
+            <div className={styles.binderFixHead}>{GRADE_BLOCKER_FIX}</div>
+            <div className={styles.binderFirst}><span>먼저</span><b>「{b.first}」</b></div>
+          </div>
         </div>
       </div>
     </>
   );
 }
 
-function SampleHead({ variant }: { variant: PaySampleVariant }) {
+/** at = (나) 지금 보이는 장 — 「옆으로 넘기기」는 첫 장에서만 */
+function SampleHead({ variant, at }: { variant: PaySampleVariant; at: number }) {
   return (
     <div className={styles.head}>
       <span className={styles.pill}>다른 분 풀이 · 견본</span>
       <h2 id="pay-sample-h" className={`font-myeongjo ${styles.title}`}>결제하면 이렇게 짚어 줘요</h2>
       <p className={styles.sub}>
-        {variant === "a" ? "전체 풀이 15장 가운데 9장 한 장이에요" : <>전체 풀이 15장 가운데 세 장이에요<span className={styles.swipeHint}>옆으로 넘기기 ›</span></>}
+        {variant === "a" ? "전체 풀이 15장 가운데 9장 한 장이에요" : <>전체 풀이 15장 가운데 세 장이에요{at === 1 && <span className={styles.swipeHint} data-pay-sample-hint>옆으로 넘기기 ›</span>}</>}
       </p>
     </div>
   );
@@ -230,12 +218,13 @@ export function GradePaySample({ variant, dosa, binderFront }: { variant: PaySam
       </article>
     );
   } else {
+    // 12/24 고침1 — 4장(첫 그림의 「네 큰돈 들어오는 해」를 잇는다) → 10장 막은 사람 → 9장 돈이 새는 자리
     const slides: ReactNode[] = [
+      <YearSlide seen={seen} />,
+      <BlockerSlide b={blocker} />,
       <><ChapterHead no={SAMPLE_LEAK.no} title={SAMPLE_LEAK.title} part={SAMPLE_LEAK.part} compact />
         <div className={styles.bubbleInline}><Bubble text={SAMPLE_LEAK.say} /></div>
-        <LeakBody short seen={seen} /></>,
-      <YearSlide />,
-      <BlockerSlide b={blocker} />,
+        <LeakBody short /></>,
     ];
     body = (
       <>
@@ -255,7 +244,7 @@ export function GradePaySample({ variant, dosa, binderFront }: { variant: PaySam
 
   return (
     <section className={styles.sample} data-pay-sample={variant} aria-labelledby="pay-sample-h">
-      <SampleHead variant={variant} />
+      <SampleHead variant={variant} at={at} />
       {body}
       <p className={styles.foot}>내 사주로는 어떻게 나올지, <b>결제하면 바로 열려요</b></p>
     </section>

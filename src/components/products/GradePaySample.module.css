@@ -50,11 +50,6 @@
 .dataNum { width: 28px; text-align: right; font-weight: 700; }
 .dataNote { width: 52px; font-size: 11px; color: #8A7C66; }
 .dataTip { margin: 8px 0 0; font-size: 12.5px; font-weight: 700; line-height: 18px; color: #9E3B2E; }
-.timeline { display: flex; justify-content: space-between; gap: 4px; padding: 4px 0; }
-.timeline > div { flex: 1; text-align: center; }
-.tlWhen { font-family: var(--font-serif-kr), var(--font-myeongjo), 'Noto Serif KR', serif; font-size: 15px; font-weight: 700; }
-.tlDot { width: 14px; height: 14px; margin: 7px auto; border: 2px solid #D4A037; border-radius: 999px; }
-.tlLabel { font-size: 11px; line-height: 15px; color: #64543E; }
 
 /* 막은 사람 칸(유료 BinderBox 와 같은 모양) */
 .binder { padding: 15px 15px 14px; border: 1.5px solid #9E3B2E; border-radius: 11px; background: #F6EDD9; color: #2A2219; }
@@ -65,13 +60,19 @@
 .binderWho { margin: 6px 0 0; font-size: 15px; line-height: 23px; color: #64543E; }
 .binderMore { margin-top: 11px; padding: 11px 11px 7px; border-radius: 9px; background: #EFE6D3; }
 .binderMore > div:first-child { margin-bottom: 7px; font-size: 12px; color: #64543E; }
+.binderFix { margin-top: 11px; }
+.binderFixHead { font-size: 12px; font-weight: 700; color: #9E3B2E; }
+.binderFirst { display: flex; gap: 10px; align-items: flex-start; padding: 5px 0 0; }
+.binderFirst > span { flex: none; font-size: 12px; font-weight: 700; line-height: 22px; color: #2F6B4A; }
+.binderFirst > b { font-size: 15px; line-height: 22px; font-weight: 700; }
 .chip { display: table; max-width: 92%; margin-bottom: 6px; padding: 6px 12px; border: 1px solid #D5AC91; border-radius: 4px 14px 14px 14px; background: #FFFFFF; color: #111111; font-size: 15px; line-height: 22px; font-weight: 700; }
 
 .foot { margin: 12px 4px 0; text-align: center; font-size: 14.5px; font-weight: 600; line-height: 1.5; color: #4A4034; }
 .foot b { font-weight: 800; color: #9E3B2E; }
 
 /* (나) 옆으로 넘기는 세 장 — 다음 장 끝이 살짝 보이게 */
-.track { display: flex; gap: 10px; margin: 12px -14px 0; padding: 0 14px 4px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scroll-padding: 0 14px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+/* 장마다 제 높이(align-items: flex-start) — 짧은 장 카드 아래가 비지 않게(12/24 고침1) */
+.track { display: flex; align-items: flex-start; gap: 10px; margin: 12px -14px 0; padding: 0 14px 4px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scroll-padding: 0 14px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
 .track::-webkit-scrollbar { display: none; }
 .slide { display: flex; flex-direction: column; flex: 0 0 calc(100% - 26px); min-width: 0; overflow: hidden; border-radius: 14px; background: #EFE7D6; box-shadow: 0 2px 10px rgba(40, 28, 10, .16); scroll-snap-align: start; }
 .slide .body { flex: 1; padding: 14px 15px 16px; }
@@ -84,16 +85,42 @@
 .slide .dataCard { padding: 10px; }
 .slide .dataInset { padding: 9px 11px; }
 .slide .bubbleGuest { font-size: 15px; line-height: 22px; }
-.slide .binderMore { margin-top: 10px; }
+.slide .binderMore { margin-top: 9px; padding: 9px 10px 5px; }
+/* (나) 막은 사람 장 — 다른 두 장과 높이가 비슷하게 조금 촘촘히 */
+.slide .binder { padding: 13px 13px 12px; }
+.slide .binderSay { font-size: 21px; line-height: 31px; }
+.slide .binderWhere { margin-top: 8px; }
+.slide .binderWho { margin-top: 4px; }
+.slide .chip { margin-bottom: 5px; padding: 5px 11px; }
+.slide .binderFix { margin-top: 9px; }
 .dots { display: flex; justify-content: center; align-items: center; gap: 4px; margin-top: 8px; }
 .dot { width: 28px; height: 28px; padding: 0; border: 0; background: transparent; cursor: pointer; }
 .dot::before { content: ""; display: block; width: 8px; height: 8px; margin: 0 auto; border-radius: 999px; background: #CDBFA5; transition: width .2s, background .2s; }
 .dotOn::before { width: 20px; background: #9E3B2E; }
 .swipeHint { margin-left: 6px; font-size: 13px; font-weight: 700; color: #9E3B2E; white-space: nowrap; }
 
+.wideOnly { display: inline; }
 @media (max-width: 374px) {
+  .wideOnly { display: none; }
   .title { font-size: 21px; }
   .oneLine { font-size: 19.5px; line-height: 30px; }
   .slide .oneLine { font-size: 18px; line-height: 28px; }
   .binderSay { font-size: 20px; line-height: 30px; }
+  /* 360×560 — (나) 첫 장이 결제 바 위에 다 들어오게(바 위 374px) */
+  .slide .chHeadCompact { padding: 9px 12px 6px; }
+  .slide .chHeadCompact .chTitle { margin-top: 2px; font-size: 17px; line-height: 1.35; }
+  .slide .bubbleInline { padding: 6px 12px 10px; }
+  .slide .bubble { font-size: 16px; line-height: 23px; padding: 7px 12px; }
+  .slide .body { padding: 12px 13px 13px; }
+  .slide .scene { margin-top: 8px; font-size: 14.5px; line-height: 23px; }
+  .slide .jikeon { margin-top: 10px; font-size: 15px; line-height: 24px; }
+  .slide .binder { padding: 12px 12px 11px; }
+  .slide .binderSay { font-size: 19px; line-height: 28px; }
+  .slide .binderWhere { margin-top: 8px; font-size: 15px; line-height: 23px; }
+  .slide .binderWho { margin-top: 4px; font-size: 14px; line-height: 21px; }
+  .slide .binderMore { margin-top: 8px; padding: 8px 9px 4px; }
+  .slide .binderMore > div:first-child { margin-bottom: 5px; }
+  .slide .chip { margin-bottom: 4px; padding: 5px 10px; font-size: 14px; line-height: 20px; }
+  .slide .binderFix { margin-top: 8px; }
+  .slide .binderFirst > b { font-size: 14px; line-height: 21px; }
 }

@@ -31,8 +31,8 @@ export const GRADE_COUPON_KIND_LIST = Object.keys(GRADE_COUPON_KINDS) as GradeCo
 export const gradeCouponPrice = (kind: GradeCouponKind) => SAJU_GRADE_PRICE - GRADE_COUPON_KINDS[kind].discount;
 
 // W62 결제 화면 「다른 분 풀이 견본」(첫 그림 칸 바로 아래, GradePaySample) — "a" 한 장 크게 · "b" 옆으로 넘기는 세 장 · "off" 안 그림.
-// 시안 단계: 형님이 고르면 이 값 하나만 바꾼다. 주소 ?sample=a|b|off 로 어느 판이든 미리 볼 수 있다.
-export const GRADE_PAY_SAMPLE: "a" | "b" | "off" = "a";
+// 12/24 (나) 세 장으로 정함(고침1). 주소 ?sample=a|b|off 로 어느 판이든 미리 볼 수 있다.
+export const GRADE_PAY_SAMPLE: "a" | "b" | "off" = "b";
 
 export const CHECKOUT_MODE: "manual" | "live" = "manual";
 export function gradeCheckoutMode(): "manual" | "live" {
