@@ -79,7 +79,7 @@ export const FUNNEL_STEPS: Record<FunnelSlug, StepDef[]> = {
     { key: "land", label: "랜딩 도착", hit: isEv("funnel_land") },
     { key: "start", label: "시작 단추 누름", hit: isEv("funnel_start") },
     // 귀신 입력은 한 장에 칸이 다 있어 아무 순서로나 채운다 — 번호가 아니라 칸 이름으로 본다
-    { key: "form", label: "안내 확인 → 입력 칸", hit: (e, p) => e.event === "funnel_step" && p.name === "form" },
+    { key: "form", label: "입력 칸 열림", hit: (e, p) => e.event === "funnel_step" && p.name === "form" },
     { key: "gender", label: "성별 고름", hit: (e, p) => e.event === "funnel_step" && p.name === "gender" },
     { key: "rel", label: "연애 상태 고름", hit: (e, p) => e.event === "funnel_step" && p.name === "rel" },
     { key: "birth", label: "생일 적음", hit: (e, p) => e.event === "funnel_step" && p.name === "birth" },

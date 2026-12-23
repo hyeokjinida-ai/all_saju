@@ -267,33 +267,6 @@
 }
 .sticky .cta { min-height: 50px; font-size: 15px; }
 
-/* ───────────────────────── 안내 모달 ───────────────────────── */
-.modalBackdrop {
-  position: fixed;
-  z-index: 70;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 24px;
-  background: rgba(4, 3, 2, .82);
-  backdrop-filter: blur(4px);
-}
-.modalBox {
-  width: 100%;
-  max-width: 360px;
-  padding: 28px 22px 22px;
-  border: 1px solid var(--gold-deep);
-  border-radius: 4px;
-  background: #14110c;
-  box-shadow: 0 30px 80px rgba(0, 0, 0, .8);
-  text-align: center;
-}
-.modalTitle { font-family: var(--font-myeongjo), serif; font-size: 18px; font-weight: 700; color: var(--gold-bright); }
-.modalText { margin-top: 14px; font-size: 13px; line-height: 1.95; color: var(--bone-soft); text-align: left; }
-.modalText p + p { margin-top: 10px; }
-.modalBtn { margin-top: 20px; min-height: 46px; font-size: 15px; }
-
 /* ───────────────────────── 입력 폼(위저드 안) ───────────────────────── */
 .formRoot {
   position: relative;

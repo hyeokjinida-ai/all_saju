@@ -4,7 +4,7 @@
 //   funnel_land    랜딩 도착(입력 창이 아직 안 열린 첫 화면)                     props: slug, fb(1=주소에 fbclid 있음 · 0=없음, 값은 안 남김)
 //   funnel_start   랜딩의 시작 단추를 누름                                         props: slug, at(hero|sticky)
 //   funnel_step    입력 단계가 열림(같은 창에서 단계마다 한 번)                    props: slug, n(1~), name
-//   funnel_close   입력 창을 닫음                                                  props: slug, n(닫을 때 단계), how(x|dim|esc|back|notice)
+//   funnel_close   입력 창을 닫음                                                  props: slug, n(닫을 때 단계), how(x|dim|esc|back)
 //   funnel_submit  귀신사주 입력의 마지막 단추(등급은 이미 있는 grade_lead 가 그 자리)  props: slug
 //   funnel_fail    계산은 됐는데 무료 결과를 못 그림(이유 코드만 · 통신 실패 등은 이미 있는 teaser_fail)  props: slug, code
 //   funnel_reach   무료 결과에서 처음 닿은 지점들(몇 초씩 묶어서 한 건)            props: slug, pts(이번에 새로 닿은 지점 코드,쉼표), deep(제일 깊은 지점), n(그 순번), cut(제일 깊은 컷), sec(본 초)

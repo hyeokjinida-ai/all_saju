@@ -21,19 +21,17 @@ const GUISIN_FAQ: [string, string][] = [
   ["태어난 시각을 몰라도 되나요?", "됩니다. ‘태어난 시간 몰라요’에 체크하시면 여섯 글자로 봅니다. 시각을 아시면 시주까지 더해 더 자세히 봅니다."],
   ["음력 생일만 알아요", "생년월일을 넣을 때 ‘음력’을 고르시면 됩니다. 만세력으로 바꿔서 사주를 세웁니다."],
   ["이거 진짜 할머니가 봤던 건가요?", "안도순 할머니는 명운록이 새로 만든 가상의 인물입니다. 할매의 말투와 세계관으로 정통 명리 계산을 풀어내는 명운록의 창작 상품입니다."],
-  ["결과는 언제 받나요?", "입력을 마치면 무료 풀이를 바로 보여 드립니다. 결제하시면 이메일로 전체 풀이 링크를 보내 드립니다."],
+  ["결과는 언제 받나요?", "입력을 마치면 무료 풀이를 바로 보여 드립니다. 결제하시면 그 화면에서 전체 풀이가 이어서 열리고, 이메일을 남기시면 링크도 보내 드립니다."],
   ["마음에 안 들면요?", "결과지를 열기 전이면 구매 후 7일 안에 취소할 수 있습니다. 결과지가 제대로 만들어지지 않은 경우에는 전액 돌려드립니다."],
 ];
 
 export function GuisinSajuFunnel(props: Props) {
   const [phase, setPhase] = useState<Phase>(props.demo ? "result" : "intro");
-  const [notice, setNotice] = useState(false);
   const [showSticky, setShowSticky] = useState(false);
 
-  // W53 — 랜딩 도착 · 시작 단추(첫 화면 / 아래 고정바) · 안내 창을 확인 없이 닫음. 자체 DB 전용.
+  // W53 — 랜딩 도착 · 시작 단추(첫 화면 / 아래 고정바). 자체 DB 전용.
   useEffect(() => { if (!props.demo) funnel("funnel_land", "guisin-saju", { fb: fromAdClick() }); }, [props.demo]);
-  const start = useCallback((at: "hero" | "sticky") => { funnel("funnel_start", "guisin-saju", { at }); setNotice(true); }, []);
-  const dismissNotice = useCallback(() => { funnel("funnel_close", "guisin-saju", { n: 0, how: "notice" }); setNotice(false); }, []);
+  const start = useCallback((at: "hero" | "sticky") => { funnel("funnel_start", "guisin-saju", { at }); window.scrollTo({ top: 0, behavior: "instant" }); setPhase("form"); }, []);
 
   useEffect(() => {
     if (phase !== "intro") return;
@@ -46,15 +44,6 @@ export function GuisinSajuFunnel(props: Props) {
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
   }, [phase]);
-
-  useEffect(() => {
-    if (!notice) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") dismissNotice();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [notice, dismissNotice]);
 
   return (
     <div className={`world-sangun mx-auto w-full max-w-[560px] ${styles.page}`} data-guisin-phase={phase}>
@@ -194,37 +183,6 @@ export function GuisinSajuFunnel(props: Props) {
         </>
       ) : (
         <SajuWizard {...props} onGradePhase={setPhase} onGradeBack={() => setPhase("intro")} />
-      )}
-
-      {notice && (
-        <div
-          className={styles.modalBackdrop}
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="guisin-notice-title"
-          onClick={(e) => { if (e.target === e.currentTarget) dismissNotice(); }}
-        >
-          <div className={styles.modalBox}>
-            <p id="guisin-notice-title" className={styles.modalTitle}>할매가 보는 법</p>
-            <div className={styles.modalText}>
-              <p>
-                할매가 보는 사주는 정통 명리학을 바탕으로 하되, 사람마다 처한 형편을 곁들여
-                풀어내는 토속 사주입니다.
-              </p>
-              <p>
-                같은 날 태어나도 태어난 시각, 지금 누구 곁에 있는지에 따라 다르게 읽힙니다.
-                재미와 참고로 봐 주십시오.
-              </p>
-            </div>
-            <button
-              type="button"
-              className={`${styles.cta} ${styles.modalBtn}`}
-              onClick={() => { setNotice(false); setPhase("form"); }}
-            >
-              확인
-            </button>
-          </div>
-        </div>
       )}
     </div>
   );
