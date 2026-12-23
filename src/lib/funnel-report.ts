@@ -65,10 +65,16 @@ export async function loadFunnelReport(q: FunnelQuery): Promise<FunnelReport & {
       return { rows: (data ?? []) as FunnelPurchaseRow[], count: count ?? null };
     }),
   ]);
+  // 「처음 기록」 찾기가 실패하면(질의 오류) 0명·「새 기록 시작 전」으로 잘못 보이지 않게, 읽어 온 기록에서 대신 잡는다.
+  const firstIn = (withFb: boolean) => events.rows
+    .filter(e => e.event === "funnel_land" && e.props?.slug === q.product && (!withFb || e.props?.fb !== undefined))
+    .reduce<string | null>((m, e) => (m === null || e.created_at < m ? e.created_at : m), null);
+  const pick = (r: { data: { created_at: string }[] | null; error: unknown }, withFb: boolean) =>
+    r.error ? firstIn(withFb) ?? (withFb ? null : TRACKING_SINCE) : r.data?.[0]?.created_at ?? null;
   const report = buildFunnelReport({
     ...q, events: events.rows, purchases: purchases.rows,
-    startedAt: started.data?.[0]?.created_at ?? null,
-    fbStartedAt: fbStarted.data?.[0]?.created_at ?? null,
+    startedAt: pick(started, false),
+    fbStartedAt: pick(fbStarted, true),
   });
   return { ...report, demo: false, capped: events.capped, rows: events.rows.length };
 }
