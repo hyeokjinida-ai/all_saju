@@ -4,10 +4,12 @@
 //   ?screen=wait&dosa=m|f — 결제 직후 대기 화면(도사가 15장 제목 체크)
 //   W33 — GRADE_PREVIEW_DIR(로컬 폴더)를 env 로 주면 저장소에 사본을 넣지 않고 시험 생성 결과를 바로 본다(개발 전용):
 //   ?file=전/A → <폴더>/전/A/result.json(사주 등급) · ?wealth=재물운/후_A → <폴더>/재물운/후_A.json(scripts/dump-wealth-reading.ts 출력)
+//   ?xsell=guisin  W62 ② — 결과지 끝(재물운 카드 다음)에 귀신사주 권하기 시안. 귀신 값은 &free 사람(없으면 bigyeop)의 원국으로 고른다.
 //   &free=siksang|bigyeop|inseong  W50 — 운영 결과 화면처럼 「무료 쪽 값」을 그 원국으로 다시 돌려 넘긴다(맨 위 「왜 N등급이냐면」 확인용 · siksang 은 4등급)
 import fs from "node:fs";
 import path from "node:path";
 import { notFound } from "next/navigation";
+import type { ReactNode } from "react";
 import { GradeAnalyzingScreen } from "@/components/saju-grade/GradeAnalyzingScreen";
 import { GradePaidResult } from "@/components/saju-grade/GradePaidResult";
 import { WealthResult, wealthBirthLine } from "@/components/saju/WealthResult";
@@ -15,6 +17,9 @@ import { parseWealthMarkdown } from "@/lib/saju/wealth-result";
 import type { GradePaidResult as Result } from "@/lib/saju-grade/paid/types";
 import { gradeFreeSide } from "@/lib/saju-grade/paid/free-side";
 import { ganjiToMyeongsik, type SajuAnalysisResponse } from "@/lib/saju/saju-api";
+import { WealthUpsellCard } from "@/components/products/WealthUpsellCard";
+import { GuisinCrossSellDraft } from "@/components/saju-grade/GuisinCrossSellDraft";
+import { guisinGhostPublic } from "@/lib/saju/guisin";
 import a from "./fixtures/a.json";
 import b from "./fixtures/b.json";
 import c from "./fixtures/c.json";
@@ -42,9 +47,9 @@ function readLocal(rel: string | undefined, suffix: string): unknown | null {
   try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return null; }
 }
 
-export default async function DevSajuGradeResult({ searchParams }: { searchParams: Promise<{ p?: string; screen?: string; dosa?: string; file?: string; wealth?: string; free?: string }> }) {
+export default async function DevSajuGradeResult({ searchParams }: { searchParams: Promise<{ p?: string; screen?: string; dosa?: string; file?: string; wealth?: string; free?: string; xsell?: string }> }) {
   if (process.env.NODE_ENV !== "development") notFound();
-  const { p, screen, dosa, file, wealth, free: freeKey } = await searchParams;
+  const { p, screen, dosa, file, wealth, free: freeKey, xsell } = await searchParams;
   if (screen === "wait") return <GradeAnalyzingScreen dosa={dosa === "f" ? "f" : "m"} name="검수" />;
   const w = readLocal(wealth, ".json") as { markdown: string; facts: Parameters<typeof WealthResult>[0]["facts"]; input: Parameters<typeof wealthBirthLine>[0] } | null;
   if (w) return <div style={{ minHeight: "100vh", background: "#0F0F12" }}><WealthResult preview chapters={parseWealthMarkdown(w.markdown)} facts={w.facts} birthLine={wealthBirthLine(w.input)} /></div>;
@@ -53,9 +58,19 @@ export default async function DevSajuGradeResult({ searchParams }: { searchParam
   const analysis = who ? JSON.parse(fs.readFileSync(path.join(process.cwd(), "scripts/fixtures", who.file), "utf8")) as SajuAnalysisResponse : null;
   const free = who && analysis ? gradeFreeSide({ analysis, myeongsik: ganjiToMyeongsik(analysis),
     input: { name: "검수", birthDate: who.birthDate, birthTime: who.birthTime, timeUnknown: !who.birthTime, gender: "female", calendar: "solar" } }) : null;
+  // W62 ② — 운영 결과 화면처럼 끝에 재물운 카드를 놓고, 그 다음에 귀신사주 시안(결제 안 붙음).
+  let upsell: ReactNode = undefined;
+  let crossSell: ReactNode = undefined;
+  if (xsell === "guisin") {
+    const person = FREE_PEOPLE[freeKey ?? ""] ?? FREE_PEOPLE.bigyeop;
+    const gAnalysis = analysis ?? JSON.parse(fs.readFileSync(path.join(process.cwd(), "scripts/fixtures", person.file), "utf8")) as SajuAnalysisResponse;
+    const input = { name: "검수", birthDate: person.birthDate, birthTime: person.birthTime, timeUnknown: !person.birthTime, gender: "female" as const, calendar: "solar" as const };
+    upsell = <WealthUpsellCard input={input} email="preview@example.com" placement="grade-result-end" />;
+    crossSell = <GuisinCrossSellDraft ghost={guisinGhostPublic(gAnalysis, input.gender)} />;
+  }
   return (
     <div style={{ minHeight: "100vh", background: "#0F0F12" }}>
-      <GradePaidResult result={result} free={free} />
+      <GradePaidResult result={result} free={free} upsell={upsell} crossSell={crossSell} />
     </div>
   );
 }
