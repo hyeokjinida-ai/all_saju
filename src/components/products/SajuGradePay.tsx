@@ -572,23 +572,23 @@ export function SajuGradePay() {
   );
 }
 
-/** 결제 화면 첫 칸(12/23 형님 「결제화면에서도 불안과 궁금증을 증폭」) — 무료 결과에서 가린 것 중 제일 궁금한 셋을 맨 위로.
- *  전부 유료에 있는 답이다: 막은 사람이 어디 사람인지(10장) · 크게 오르는 해(4장) · 돈이 새는 해(5장). 답은 화면에 싣지 않는다(가림은 고정 폭). */
+/** 결제 화면 첫 칸(12/23 형님 「불안과 궁금증을 증폭」 → 「디자인 디벨롭」 → 「인생이 애매한 사람들」) — 애매한 마음을 먼저 짚고, 무료 잠금 칸에서 가린 둘을 다시 보인다.
+ *  답은 둘 다 유료에 있다: 그 해에 할 한 가지(15장, 잠긴 「셋」과 같은 것) · 크게 오르는 해(4장). 풀리는 해는 무료가 이미 알려 줬으니 가리지 않는다. 답은 화면에 싣지 않는다(가림은 고정 폭). */
 function PayHook() {
   const year = gradeFocusYear();
-  const ahead = new Date(Date.now() + 9 * 3600_000).getUTCFullYear() < year;
   return (
     <section className={styles.hook} aria-label="아직 못 들은 것" data-pay-hook>
-      <div className={styles.hookArt}>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/products/saju-grade/webtoon/w51/N2b_pay.webp" alt="" width={780} height={560} />
-        <p className={`font-myeongjo ${styles.hookWho}`}>네 앞길 막는 사람,<br /><BrushMask em={GRADE_LOCK_MASK.where} /> 쪽 사람이야.</p>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img className={styles.hookArt} src="/products/saju-grade/webtoon/w51/N3_pay.webp" alt="" width={780} height={975} />
+      <div className={styles.hookText}>
+        <p className={`font-myeongjo ${styles.hookLead}`}>나쁘진 않은데</p>
+        <p className={`font-myeongjo ${styles.hookBig}`}>늘 문 앞까지만 가지?</p>
+        <p className={styles.hookWhy}>꽉 막힌 데가 있어서야.</p>
+        <dl className={styles.hookGrid}>
+          <div><dt>{year}년에 할 한 가지</dt><dd><BrushMask em={GRADE_LOCK_MASK.knot} /></dd></div>
+          <div><dt>네 큰돈 들어오는 해</dt><dd>20<BrushMask em={GRADE_LOCK_MASK.year} />년</dd></div>
+        </dl>
       </div>
-      <ul className={styles.hookList}>
-        <li>네 큰돈은 <span>20<BrushMask em={GRADE_LOCK_MASK.year} />년</span></li>
-        <li>돈이 새는 해는 <span>20<BrushMask em={GRADE_LOCK_MASK.year} />년</span></li>
-      </ul>
-      <p className={`font-myeongjo ${styles.hookAsk}`}>{ahead ? `모르고 ${year}년 맞을 거야?` : "모르고 올해 보낼 거야?"}</p>
     </section>
   );
 }
