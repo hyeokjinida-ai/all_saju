@@ -142,12 +142,12 @@ export function buildGuisinPlainBlock(analysis: SajuAnalysisResponse, at?: Guisi
 
   // ── 할매 달력 ──
   const C: string[] = [];
-  C.push("[할매 달력 — 해·달·나이를 박을 때는 여기 있는 것만 쓴다. 간지 이름(병오·경자 같은 것)과 「대운·세운」이라는 말은 쓰지 않는다. 나이는 세는나이다]");
+  C.push("[할매 달력 — 해·달·나이를 박을 때는 여기 있는 것만 쓴다. 간지 이름(병오·경자 같은 것)과 「대운·세운」이라는 말은 쓰지 않는다. 나이는 세는나이로 셌다 — 글에는 「59세」「쉰아홉」처럼 숫자만 쓰고 「세는나이」라는 말은 쓰지 않는다]");
   const daeun = rec(a.daeun);
   const curAge = num(daeun.current_age);
   const cs = rec(rec(a.seun).currentSeun);
   const curYear = num(cs.year) || new Date().getFullYear();
-  if (curAge) C.push(`- 지금 니 나이: ${curAge}세(세는나이) · 만 ${curAge - 1}세 — 올해는 ${curYear}년`);
+  if (curAge) C.push(`- 지금 니 나이: ${curAge}세 · 만 ${curAge - 1}세 — 올해는 ${curYear}년`);
 
   const all = Array.isArray(daeun.all_daeun) ? (daeun.all_daeun as unknown[]).map(rec) : [];
   const curStart = num(rec(daeun.current_daeun).age_start);
@@ -160,7 +160,7 @@ export function buildGuisinPlainBlock(analysis: SajuAnalysisResponse, at?: Guisi
       const s0 = num(r.age_start);
       const verdict = str(rec(r.yongsinJudgment).종합판정);
       const when = s0 < curStart ? "지나온 십 년" : s0 === curStart ? "지금 십 년" : "앞으로 올 십 년";
-      const star = best && r === best ? " ★ 판이 제일 크게 벌어지는 십 년" : "";
+      const star = best && r === best ? " ★ 힘이 제일 길게 이어지는 십 년" : "";
       C.push(`  · ${ageWord(s0)}~${ageWord(num(r.age_end))}(${num(r.year_start)}~${num(r.year_end)}년) — ${when} · ${FAVOR_TEN[verdict] ?? "다지는 십 년"}${star}`);
     }
   }

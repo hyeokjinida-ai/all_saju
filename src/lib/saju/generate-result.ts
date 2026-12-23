@@ -527,6 +527,8 @@ async function buildAndSaveOne(args: {
   llm.text = norm.text;
   if (slug === "guisin-saju") {
     // 같은 끝맺음 세 문장 연달아(주로 시키는 말 「~라」)는 가운데 문장만 뜻 같은 사투리로 돌린다(W32, 비용 0).
+    // 나이 뒤에 붙는 셈법 이름표(「59세(세는나이)」「59세 세는나이로」)는 할매 말이 아니다 — 나이만 남긴다(12/23 견본 3권에서 2~6번).
+    llm.text = llm.text.replace(/\s*\(세는나이\)/g, "").replace(/(세|살) 세는나이(?=[로인답의에 ])/g, "$1");
     const kai = fixStemKai(llm.text); // 「있카이」→「있다 카이」
     const runs = breakEndingRuns(kai.text);
     if (runs.fixed || kai.fixed) console.info(`[generate] 끝맺음 끊기(${slug}): ${runs.fixed}문장 · 「~카이」 붙임 ${kai.fixed}곳`);
