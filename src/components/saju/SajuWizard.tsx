@@ -18,6 +18,10 @@ import { PriceExposure } from "@/components/checkout/PriceExposure";
 import { CheckoutOfferSelection, CheckoutPriceSummary } from "@/components/checkout/CheckoutOfferSelection";
 import { CheckoutReviews } from "@/components/checkout/CheckoutReviews";
 import { PaySheet } from "@/components/checkout/PaySheet";
+import { easyPayCard, type PayMethodId } from "@/components/checkout/PayMethods";
+import { LAST_ORDER_SLUG_KEY } from "@/components/checkout/TossWidget";
+import { GuisinPaySheetPanel } from "@/components/products/GuisinPaySheetPanel";
+import { checkoutFailureCode, checkoutFailureMessage, checkoutFailUrl, isCheckoutCancellation, safeCheckoutTrack } from "@/lib/checkout-recovery";
 import { checkoutSummary } from "@/lib/checkout-summary";
 import { observePayPanel } from "@/lib/observe-pay-panel";
 import { observePayAction } from "@/lib/observe-pay-action";
@@ -38,7 +42,7 @@ import { GuisinSajuTeaser } from "@/components/products/GuisinSajuTeaser";
 import type { GuisinReading } from "@/lib/saju/guisin";
 import type { GuisinGv } from "@/lib/saju/guisin-ab";
 import guisinStyles from "@/components/products/GuisinSaju.module.css";
-import { funnel, funnelOnce } from "@/lib/funnel-track";
+import { funnel, funnelOnce, funnelPay } from "@/lib/funnel-track";
 import { GUISIN_INPUT_STEPS } from "@/lib/funnel-points";
 import type { PartnerFace } from "@/lib/saju/partner-face";
 import type { ResultView } from "@/lib/saju/result-view";
@@ -153,6 +157,8 @@ type Props = {
   demo?: DemoPreset | null;
   /** 직녀 에셋 슬롯 — 서버(page.tsx)가 디스크를 훑어 내려보낸다. 없으면 라벨 패널로 선다. */
   jiknyeoAssets?: AssetMap;
+  /** W56 — 귀신사주 결제 시트에서 수단 단추로 토스 자체창을 바로 연다(서버 directPayReady). false 면 시트는 예전 그대로. */
+  guisinDirectPay?: boolean;
   /**
    * `?cold=1` — 산군 티저를 **콜드오픈 판**으로 연다(그림 먼저 · 헤더·제목·하단 고정바는
    * 타이틀 드랍 뒤 · 「복채」 컷 대신 등장 절단). 기본값 false 라 **스위치가 없으면 전과 같다**.
@@ -438,6 +444,7 @@ export function SajuWizard({
   reviews = [],
   onGradePhase,
   onGradeBack,
+  guisinDirectPay = false,
 }: Props) {
   const imm = variant === "immersive";
   const [personalData, setPersonalData] = useState<SangunPersonalData | null>(null);
@@ -545,6 +552,13 @@ export function SajuWizard({
   const [payHint, setPayHint] = useState(false);
   // 결제 팝업 — 풀이 어디서든 구매 버튼을 누르면 여기로 연다(맨 끝까지 안 내려가도 된다).
   const [payOpen, setPayOpen] = useState(false);
+  // W56 — 귀신사주 결제 시트 자체창: 카카오페이·네이버페이·토스페이·카드 단추가 그 결제창을 바로 연다(등급 결제와 같은 식).
+  // 회원·자체창 꺼짐이면 예전 시트 그대로(결제 페이지 /checkout/[orderId] 로 간다).
+  const guisinSheetPay = productSlug === "guisin-saju" && guisinDirectPay && !isLoggedIn;
+  const [guisinPayMethod, setGuisinPayMethod] = useState<PayMethodId | null>(null);
+  // 만든 주문을 기억해 둔다 — 결제창을 닫고 다시 누르면 같은 주문으로 다시 연다. 예전 결제 페이지에서 다시 누를 때처럼
+  // 주문 만들기·begin_checkout(메타 InitiateCheckout)이 한 번 더 나가지 않는다. 이메일을 고치면 새로 만든다.
+  const guisinOrderRef = useRef<{ orderId: string; amount: number; email: string } | null>(null);
   const gradeUpsellVariant = useGradeUpsell(productSlug === "saju-grade"
     && price === GRADE_UPSELL_CATALOG.saju.price && compareAtPrice === GRADE_UPSELL_CATALOG.saju.compareAtPrice);
   const gradeUpsellActive = productSlug === "saju-grade" && gradeUpsellVariant === "variant";
@@ -560,7 +574,8 @@ export function SajuWizard({
     setPayOpen(true);
     if (productSlug === "saju-grade") track("grade_checkout", { slug: productSlug });
     track("pay_view", { slug: productSlug, via: "sheet" });
-  }, [productSlug]);
+    if (productSlug === "guisin-saju") funnelPay("arrive", { direct: guisinSheetPay ? 1 : 0 }, "guisin-saju");
+  }, [productSlug, guisinSheetPay]);
   // 직녀 전용 이메일 화면(확인 → 이메일 → 티저). 단계 인덱스를 늘리지 않는다 —
   // STEPS 배열을 건드리면 산군·존댓말 4종의 건너뛰기 계산이 통째로 밀린다.
   const [emailGate, setEmailGate] = useState(false);
@@ -729,7 +744,10 @@ export function SajuWizard({
     if (productSlug === "saju-grade") setGrade(null);
     // 웹툰판이면 1컷을 로딩 화면 동안 먼저 받는다 — 결과가 뜨는 순간엔 글꼴 조각이 대역을 다 차지한다(W11b).
     if (productSlug === "saju-grade" && resolveGradeResultVariant() === "webtoon") preloadGradeWebtoonFirstCut(form.gender);
-    if (productSlug === "guisin-saju") setGuisin(null);
+    if (productSlug === "guisin-saju") {
+      setGuisin(null);
+      guisinOrderRef.current = null; // 생일을 바꿔 다시 보면 앞 생일로 만든 주문을 다시 쓰지 않는다
+    }
     setPersonalData(null);
     setPersonalDetailReady(false);
     setDetailFailed(false);
@@ -1219,6 +1237,104 @@ export function SajuWizard({
     }
   }
 
+  // W56 — 귀신사주 결제 시트 자체창. 주문은 createOrder 와 같은 길(/api/orders/create · begin_checkout 한 번),
+  // 그다음 결제 페이지를 거치지 않고 누른 수단의 토스 자체창을 바로 연다 — 결제 페이지 PayMethods 가 하던 요청·기록 그대로.
+  // 승인은 예전처럼 /checkout/success, 실패·모바일 취소는 /checkout/fail(다시 결제 → 결제 페이지)로 돌아온다.
+  async function payGuisinSheet(methodId: PayMethodId) {
+    if (orderCreationLockRef.current) return;
+    const mail = guestEmail.trim();
+    if (!guestEmailValid) {
+      // 예전 결제 단추와 같은 기록(pay_blocked_tap) + 결제 단계 기록. 칸으로 데려가고 무엇을 적을지 칸 바로 밑에 보인다.
+      track("pay_blocked_tap", { slug: productSlug });
+      const blockedWhy = mail ? "invalid" : "empty"; // 값은 싣지 않는다 — 비었는지·덜 적혔는지만
+      funnelPay("blocked", { field: "email", code: blockedWhy, method: methodId }, "guisin-saju");
+      setPayHint(true);
+      guestEmailRef.current?.focus({ preventScroll: true });
+      guestEmailRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
+    if (!form.birthDate) {
+      toast.error("생년월일을 입력해 주세요");
+      setStep(1);
+      return;
+    }
+    orderCreationLockRef.current = true;
+    setSubmitting(true);
+    setGuisinPayMethod(methodId);
+    let stage: "order" | "sdk" | "request" = "order";
+    let orderId: string | undefined;
+    try {
+      let order = guisinOrderRef.current;
+      if (!order || order.email !== mail) {
+        const json = await fetchOrderWithDiagnostics({
+          slug: selected.slug,
+          displayedAmount: chargeFor(effectivePrice, false),
+          member: false,
+          track,
+          request: () => fetch("/api/orders/create", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              productId: selected.productId,
+              displayedAmount: chargeFor(effectivePrice, false),
+              ...payload(),
+              email: mail,
+            }),
+          }),
+        });
+        if (!json.ok) {
+          funnelPay("order_fail", { code: (json.code ?? "error").slice(0, 60) }, "guisin-saju");
+          if (json.code === "PRICE_CHANGED") router.refresh();
+          throw new Error(json.error ?? "주문 생성 실패");
+        }
+        try { track("begin_checkout", { slug: selected.slug, value: json.amount, currency: "KRW", orderId: json.orderId }); } catch {}
+        funnelPay("order", { method: methodId }, "guisin-saju");
+        order = { orderId: json.orderId, amount: json.amount, email: mail };
+        guisinOrderRef.current = order;
+      }
+      orderId = order.orderId;
+      // 결제 후 대기 화면 테마 — 결제 페이지(PayMethods)가 심던 값 그대로
+      try { sessionStorage.setItem(LAST_ORDER_SLUG_KEY, "guisin-saju"); } catch { /* 저장 불가 — 기본 테마 */ }
+      safeCheckoutTrack(track, "checkout_method_select", { orderId, method: methodId, checkout_mode: "direct" });
+      safeCheckoutTrack(track, "checkout_pay_click", { orderId, amount: order.amount, method: methodId, ready: true, checkout_mode: "direct" });
+      stage = "sdk";
+      const { loadPayment } = await import("@/lib/toss/client");
+      const payment = await loadPayment(`guest_${orderId}`);
+      const origin = window.location.origin;
+      stage = "request";
+      safeCheckoutTrack(track, "checkout_pay_request", { orderId, method: methodId, variant: "direct", checkout_mode: "direct" });
+      await payment.requestPayment({
+        method: "CARD",
+        amount: { currency: "KRW", value: order.amount },
+        orderId,
+        orderName: productName,
+        successUrl: `${origin}/checkout/success`,
+        failUrl: checkoutFailUrl(origin, orderId, "direct"),
+        customerEmail: mail,
+        card: easyPayCard(methodId),
+      });
+      // 모바일은 여기서 그 회사 결제창으로 넘어간다. PC 는 창이 닫히면 성공 주소로 넘어간다.
+    } catch (err) {
+      if (stage === "order") {
+        toast.error(err instanceof Error ? err.message : "오류가 발생했습니다");
+      } else {
+        const code = checkoutFailureCode(err);
+        funnelPay("return", { code, method: methodId }, "guisin-saju");
+        // 손님이 창을 닫은 건 오류가 아니다 — 빨간 토스트 없이 기록만(결제 페이지와 같다). 단추는 바로 다시 눌린다.
+        if (isCheckoutCancellation(code)) {
+          safeCheckoutTrack(track, "checkout_pay_cancel", { orderId, method: methodId, checkout_mode: "direct" });
+        } else {
+          safeCheckoutTrack(track, "checkout_pay_error", { orderId, method: methodId, code, stage, checkout_mode: "direct" });
+          toast.error(checkoutFailureMessage(code));
+        }
+      }
+    } finally {
+      orderCreationLockRef.current = false;
+      setSubmitting(false);
+      setGuisinPayMethod(null);
+    }
+  }
+
   const cur = steps[step];
 
   // 배경(영상 + 그라데이션 + 유리판)을 담는 홀더.
@@ -1329,7 +1445,36 @@ export function SajuWizard({
       }} dark={true} sangun={false} title="귀신사주 풀이"
         totalDiscount={checkoutSummary(selected.price, selected.compareAtPrice, isLoggedIn).totalDiscount}
         busy={submitting}>
-        {renderPayPanel()}
+        {guisinSheetPay ? (
+          // W56 — 귀신사주만: 할매 한마디 · 값 · 이메일 · 카카오페이 크게 → 네이버페이·토스페이·카드(누르면 그 창이 바로)
+          <PriceExposure slug={selected.slug} basePrice={effectivePrice}
+            displayedAmount={chargeFor(effectivePrice, false)} isMember={false} stage="sheet">
+            <GuisinPaySheetPanel
+              price={chargeFor(effectivePrice, false)}
+              compareAtPrice={selected.compareAtPrice ?? 500000}
+              email={guestEmail}
+              emailRef={guestEmailRef}
+              hint={payHint ? (guestEmail.trim() ? "invalid" : "empty") : null}
+              paying={submitting}
+              method={guisinPayMethod}
+              onEmailChange={(value) => {
+                setGuestEmail(value);
+                if (payHint) setPayHint(false);
+              }}
+              onEmailFocus={() => {
+                track("pay_email_focus", { slug: productSlug });
+                funnelPay("email_focus", {}, "guisin-saju");
+              }}
+              onEmailBlur={() => {
+                if (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(guestEmail.trim())) {
+                  track("pay_email_valid", { slug: productSlug });
+                  funnelPay("email_ok", {}, "guisin-saju");
+                }
+              }}
+              onPay={(methodId) => void payGuisinSheet(methodId)}
+            />
+          </PriceExposure>
+        ) : renderPayPanel()}
       </PaySheet>
     </div>;
   }

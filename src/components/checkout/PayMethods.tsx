@@ -311,7 +311,7 @@ const EASYPAY_TONES: Record<EasyPayTone, { font: string; radius: string; sub: st
  * 누르면 각자 그 회사 창을 바로 연다(easyPayCard). 검사·잠금·기록은 부르는 쪽(onPay)이 지금 하던 대로 한다.
  * 산군 판(SangunPaymentActions)의 수단 목록·공식 로고·카드 아이콘·버튼을 그대로 쓴다 — 배치와 화면 결만 다르다.
  */
-export function EasyPayButtons({ tone, amount, paying, method, onPay, disabled = false }: {
+export function EasyPayButtons({ tone, amount, paying, method, onPay, disabled = false, priceMark = false }: {
   tone: EasyPayTone;
   amount: number;
   paying: boolean;
@@ -320,6 +320,8 @@ export function EasyPayButtons({ tone, amount, paying, method, onPay, disabled =
   onPay: (methodId: MethodId) => void | Promise<void>;
   /** 결제 전 확인(동의 등)이 덜 됐을 때 — 지금 버튼이 잠기던 조건 그대로 */
   disabled?: boolean;
+  /** W56 — 카카오페이 칸에 data-price-amount(결제 단추 노출 기록 pay_action_view · price_view 가 보는 표지). 귀신사주 결제 시트만 켠다. */
+  priceMark?: boolean;
 }) {
   const t = EASYPAY_TONES[tone];
   const [kakao, ...rest] = METHODS;
@@ -331,6 +333,7 @@ export function EasyPayButtons({ tone, amount, paying, method, onPay, disabled =
         onClick={() => onPay(kakao.id)}
         disabled={off}
         data-payment-method={kakao.id}
+        data-price-amount={priceMark ? amount : undefined}
         aria-label={`${kakao.label}로 ${formatKRW(amount)} 결제하기`}
         variant="outline"
         className={`h-[56px] w-full justify-center gap-2.5 border-0 px-4 py-0 shadow-none transition-[filter] hover:border-0 hover:brightness-95 disabled:opacity-60 ${t.radius} ${t.font} ${t.ring}`}

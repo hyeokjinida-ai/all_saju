@@ -25,6 +25,16 @@ import { formatKRW, formatDate } from "@/lib/utils";
 import { isSupabaseConfigured } from "@/lib/env";
 import { productsSeed } from "@/config/products.seed";
 import type { WebtoonCutData } from "@/components/webtoon/WebtoonPage";
+import { directPayReady } from "@/lib/toss/keys";
+
+/** 귀신사주 결제 시트 자체창 판정(W56). 서버 키를 못 읽으면 예전 길(결제 페이지)로 둔다. */
+function guisinDirectPayReady(): boolean {
+  try {
+    return directPayReady();
+  } catch {
+    return false;
+  }
+}
 
 type Product = {
   id: string;
@@ -456,6 +466,9 @@ export default async function ProductDetailPage({
           coldOpen={coldOpen}
           demo={demo}
           jiknyeoAssets={jiknyeoAssets}
+          // W56 — 결제 시트의 카카오페이·네이버페이·토스페이·카드 단추가 토스 자체창을 바로 연다.
+          // 판정은 결제 페이지(/checkout/[orderId])와 같은 directPayReady — 꺼져 있으면 시트는 예전 그대로(결제 페이지로 간다).
+          guisinDirectPay={guisinDirectPayReady()}
         />
       ) : isMarriage ? (
         // 결혼: 청월당 상세페이지 시공법(타입 대비·글로우·네온 가림·크림 밴드)을 그대로 옮긴 랜딩.

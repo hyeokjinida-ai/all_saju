@@ -39,8 +39,9 @@ export function buyAt(at: unknown): FunnelBuyAt {
   return typeof at === "string" && (BUY_AT as readonly string[]).includes(at) ? (at as FunnelBuyAt) : "other";
 }
 
-export function funnelPay(step: FunnelPayStep, params: Params = {}): void {
-  funnel("funnel_pay", "saju-grade", { s: step, ...params });
+/** 결제 단계 기록. 상품을 안 주면 사주 등급(/products/saju-grade/pay) — W56 부터 귀신사주 결제 시트도 같은 단계 이름을 쓴다. */
+export function funnelPay(step: FunnelPayStep, params: Params = {}, slug: FunnelSlug = "saju-grade"): void {
+  funnel("funnel_pay", slug, { s: step, ...params });
 }
 
 /** 같은 화면 수명 동안 한 번만(같은 열쇠로 다시 부르면 무시) */
