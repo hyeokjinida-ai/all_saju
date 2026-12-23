@@ -5,6 +5,7 @@
 //  3) 새 사건에 싣는 값 이름은 정해 둔 것뿐 — 이름·생년월일·시각·성별·이메일 값은 실을 수 없다.
 //  4) 무료 결과 지점 표(GRADE_WEBTOON_POINTS)가 실제 웹툰 DOM 순서와 같다(만화 손님·아닌 손님·시 모름 원국).
 //  5) /api/track 이 qa 쿠키(mr_qa=1)를 보면 qa=true 로 적는다(코드 확인).
+//  6) W55 귀신사주 무료 결과(원조 순서)도 지점 표(GUISIN_POINTS) 열 곳이 다 있고 DOM 순서와 같다(귀신 열두 종).
 // 사용: ./node_modules/.bin/tsx scripts/test-funnel-tracking.ts
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -183,6 +184,39 @@ async function domOrder() {
   }
 }
 
+async function guisinDomOrder() {
+  const React = await import("react");
+  (globalThis as { React?: unknown }).React = React;
+  const { renderToStaticMarkup } = await import("react-dom/server");
+  const { GuisinSajuTeaser } = await import("../src/components/products/GuisinSajuTeaser");
+  const { buildGuisinReading, ghostPublicOf } = await import("../src/lib/saju/guisin");
+  const { GUISIN_GHOST_LIST } = await import("../src/lib/saju/guisin-ghosts");
+  const { buildResultView } = await import("../src/lib/saju/result-view");
+  const { ganjiToMyeongsik } = await import("../src/lib/saju/saju-api");
+  const { GUISIN_POINTS } = await import("../src/lib/funnel-points");
+  type Analysis = import("../src/lib/saju/saju-api").SajuAnalysisResponse;
+  const analysis = JSON.parse(fs.readFileSync("scripts/fixtures/saju-grade-15jang-analysis.json", "utf8")) as Analysis;
+  const input = { name: "검수", birthDate: "1993-04-17", birthTime: "14:20", timeUnknown: false, gender: "female" as const, calendar: "solar" as const, concerns: [] as string[] };
+  const view = buildResultView({ ...input, myeongsik: ganjiToMyeongsik(analysis)!, rawAnalysis: analysis, showScores: false });
+  const base = buildGuisinReading({ ...input, analysis, view, relationship: null });
+  // 선택자 → HTML 표지. 「:scope > header」는 결과(article) 바로 아래 첫 header, offer2 는 data-pay-visible 없는 결제 단추.
+  const at = (html: string, code: string, sel: string): number => {
+    if (code === "top") { const m = /<article[^>]*>(?:<svg[\s\S]*?<\/svg>)?<header/.exec(html); return m ? html.indexOf("<header", m.index) : -1; }
+    if (code === "offer2") { const m = /<button(?=[^>]*data-guisin-buy)(?![^>]*data-pay-visible)[^>]*>/.exec(html); return m ? m.index : -1; }
+    const m = /\[([a-z-]+)(?:="([^"]*)")?\]/.exec(sel);
+    assert.ok(m, `표지로 못 바꾸는 선택자 ${sel}`);
+    return html.indexOf(m[2] !== undefined ? `${m[1]}="${m[2]}"` : m[1]);
+  };
+  for (const g of GUISIN_GHOST_LIST) {
+    const reading = { ...base, ghost: ghostPublicOf(g, { young: "", near: "", hasYear: true }) };
+    const html = renderToStaticMarkup(React.createElement(GuisinSajuTeaser, { reading, loading: false, name: "검수", gv: "a", price: 39900, compareAtPrice: 500000, payInView: false, pillars: view.pillars } as never));
+    const found = GUISIN_POINTS.map((pt) => ({ code: pt.code, i: at(html, pt.code, pt.sel) }));
+    for (const f of found) assert.ok(f.i >= 0, `귀신 ${g.id}: 지점 ${f.code} 이 화면에 없음`);
+    for (let k = 1; k < found.length; k++) assert.ok(found[k].i > found[k - 1].i, `귀신 ${g.id}: ${found[k - 1].code} → ${found[k].code} 순서가 DOM 과 다름`);
+  }
+  console.log(`✓ DOM 순서 귀신사주 ${GUISIN_GHOST_LIST.length}종: ${GUISIN_POINTS.map((p) => p.code).join(" → ")}`);
+}
+
 function qaCookie() {
   const route = fs.readFileSync("src/app/api/track/route.ts", "utf8");
   assert.ok(/request\.cookies\.get\(FUNNEL_QA_COOKIE\)\?\.value === "1"/.test(route), "/api/track 이 qa 쿠키를 안 본다");
@@ -194,6 +228,7 @@ async function main() {
   payloadKeys();
   qaCookie();
   await domOrder();
+  await guisinDomOrder();
   await metaIsolation();
   console.log("PASS test-funnel-tracking");
 }

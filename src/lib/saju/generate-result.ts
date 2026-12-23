@@ -269,6 +269,8 @@ function keyFactsFor(
   input: SajuInputRow,
   /** 재회 확정값 — 비동기(상대 만세력)라 호출자가 미리 받아 넘긴다 */
   reunionFacts?: ReunionFacts | null,
+  /** 귀신사주 ★ 해 기준 시각 = 주문 결제 시각(orders.paid_at). 복구·추가질문으로 나중에 다시 만들어도 같은 해가 나오게(W55) */
+  paidAt?: string | null,
 ): string | undefined {
   const base = chart.baseKeyFacts;
   if (!base || !chart.rawAnalysis) return base;
@@ -285,11 +287,11 @@ function keyFactsFor(
         concerns: input.concerns, showScores: false });
       const reading = buildGuisinReading({ analysis, view, name: input.name, gender: input.gender,
         calendar: input.calendar, birthDate: input.birth_date,
-        relationship: parseProfileTags(input.concerns).relationship ?? null });
-      extra.push(buildGuisinFactsBlock(reading));
+        relationship: parseProfileTags(input.concerns).relationship ?? null, at: paidAt });
+      extra.push(buildGuisinFactsBlock(reading, analysis, paidAt)); // W55: 무료 화면이 가린 답(돈·사람·때)을 같은 값으로
     } catch { console.warn("[generate] 귀신사주 확정값 조립 실패"); }
     // 할매 말 표 · 할매 달력(W18) — 사주 용어 대신 쓸 생활 말과, 편끼리 같은 해·달을 말하게 하는 달력
-    try { extra.push(buildGuisinPlainBlock(analysis)); } catch { console.warn("[generate] 귀신사주 말 표 조립 실패"); }
+    try { extra.push(buildGuisinPlainBlock(analysis, paidAt)); } catch { console.warn("[generate] 귀신사주 말 표 조립 실패"); }
   }
   // "돈 들어오는 달": 점수·좋은/나쁜 달을 확정값으로 주입(챕터 간 모순 방지)
   if (slug === "wealth-saju") extra.push(buildWealthFactsBlock(analysis));
@@ -326,7 +328,7 @@ export async function generateResultForOrder(
   // 1. 주문 — paid 만 생성
   const { data: order } = await service
     .from("orders")
-    .select("id, status, product_id, guest_email, user_id")
+    .select("id, status, product_id, guest_email, user_id, paid_at")
     .eq("id", orderUuid)
     .maybeSingle();
   if (!order) return { ok: false, reason: "no_order" };
@@ -422,6 +424,7 @@ export async function generateResultForOrder(
       input: input as SajuInputRow,
       chart,
       allowPartial: opts?.allowPartial,
+      paidAt: (order as { paid_at?: string | null }).paid_at ?? null,
     });
     outcomes.push({ slug, ...r });
   }
@@ -462,6 +465,8 @@ async function buildAndSaveOne(args: {
   input: SajuInputRow;
   chart: Chart;
   allowPartial?: boolean;
+  /** 주문 결제 시각 — 귀신사주 ★ 해 기준(keyFactsFor) */
+  paidAt?: string | null;
 }): Promise<
   { ok: true; resultId: string; pending?: number } | { ok: false; reason: GenerateReason; detail?: string }
 > {
@@ -472,7 +477,7 @@ async function buildAndSaveOne(args: {
   if (slug === WEALTH_RESULT_SLUG) return saveWealthResult({ service, orderUuid, input, chart });
   // 재회만 확정값이 비동기다(상대 명식 만세력 1콜). 다른 상품은 여기서 아무 일도 안 한다.
   const reunionFacts = slug === REUNION_SLUG ? await fetchReunionFacts(chart, input) : null;
-  const keyFacts = keyFactsFor(slug, chart, input, reunionFacts);
+  const keyFacts = keyFactsFor(slug, chart, input, reunionFacts, args.paidAt);
 
   // 장부 설계도 + 달 배정표 — 챕터들이 병렬이라 서로 못 보는 걸 여기서 조율한다.
   // 산군·인연·결혼·재회만 태운다(확정값이 여러 장에 걸치는 상품). 설계도 실패는 결과지를 막지 않는다.
@@ -660,6 +665,15 @@ export async function answerExtraQuestionById(
   const chart = await fetchChart(input as SajuInputRow);
   if ("error" in chart) return { ok: false, reason: "manseryeok", detail: chart.error };
 
+  // 원 결과지를 만든 기준(원 주문 결제 시각) — 귀신사주 ★ 해가 원 결과지와 같은 해로 답하게(W55)
+  let parentPaidAt: string | null = null;
+  if (parent.product_slug === "guisin-saju") {
+    try {
+      const { data: po } = await service.from("orders").select("paid_at").eq("id", q.parent_order_id).maybeSingle();
+      parentPaidAt = (po as { paid_at?: string | null } | null)?.paid_at ?? null;
+    } catch { /* 못 읽으면 지금 기준 — 답변은 나간다 */ }
+  }
+
   const prompt = buildExtraQuestionPrompt({
     parentSlug: parent.product_slug, // 말투는 원 결과지 상품을 따른다(산군에게 물었으면 산군이 답한다)
     question: q.question,
@@ -677,6 +691,7 @@ export async function answerExtraQuestionById(
       chart,
       input as SajuInputRow,
       parent.product_slug === REUNION_SLUG ? await fetchReunionFacts(chart, input as SajuInputRow) : null,
+      parentPaidAt,
     ),
   });
 
