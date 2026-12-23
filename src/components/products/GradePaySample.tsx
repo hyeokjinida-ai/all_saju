@@ -153,9 +153,9 @@ function SampleHead({ variant, at }: { variant: PaySampleVariant; at: number }) 
   return (
     <div className={styles.head}>
       <span className={styles.pill}>풀이 견본</span>
-      <h2 id="pay-sample-h" className={`font-myeongjo ${styles.title}`}>결제하면 이렇게 짚어 줘요</h2>
+      <h2 id="pay-sample-h" className={`font-myeongjo ${styles.title}`}>돈 내면 뭘 보냐고?<br />여기 세 장 먼저 봐.</h2>
       <p className={styles.sub}>
-        {variant === "a" ? "전체 풀이 15장 가운데 9장 한 장이에요" : <>전체 풀이 15장 가운데 세 장이에요{at === 1 && <span className={styles.swipeHint} data-pay-sample-hint>옆으로 넘기기 ›</span>}</>}
+        {variant === "a" ? "전체 풀이 15장 가운데 9장 한 장이에요" : <>전체 15장 중 세 장이야.{at === 1 && <span className={styles.swipeHint} data-pay-sample-hint>옆으로 넘겨 봐 ›</span>}</>}
       </p>
     </div>
   );
