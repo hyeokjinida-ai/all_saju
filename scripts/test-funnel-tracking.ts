@@ -1,7 +1,7 @@
 // W53 이탈 지점 기록 시험 — DB·네트워크 없이.
 //  1) 새 사건(funnel_*)은 자체 DB(/api/track)로만 간다: trackOwn 은 fbq·clarity 를 한 번도 안 부른다(메타 표준 이름이어도).
 //     이미 있는 track() 의 메타 매핑(grade_lead → Lead 등)은 그대로다.
-//  2) 메타로 가는 부르기(track·pageview·trackConfirmedPurchase·sendMeta·fbq) 줄이 운영본(origin/main)과 한 줄도 안 달라졌다(git diff).
+//  2) 메타로 가는 부르기(track·pageview·trackConfirmedPurchase·sendMeta·fbq) 줄이 W53 직전 운영본(48cf793)과 한 줄도 안 달라졌다(git diff).
 //  3) 새 사건에 싣는 값 이름은 정해 둔 것뿐 — 이름·생년월일·시각·성별·이메일 값은 실을 수 없다.
 //  4) 무료 결과 지점 표(GRADE_WEBTOON_POINTS)가 실제 웹툰 DOM 순서와 같다(만화 손님·아닌 손님·시 모름 원국).
 //  5) /api/track 이 qa 쿠키(mr_qa=1)를 보면 qa=true 로 적는다(코드 확인).
@@ -21,6 +21,8 @@ process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ??= "placeholder";
 };
 
 const SRC = "src";
+// 메타 줄 비교 기준 = W53 직전 운영본(48cf793). origin/main 은 이미 W53 A 를 담고 있어 비교가 비게 된다.
+const BASE = process.env.W53_BASE ?? "48cf793";
 const walk = (dir: string): string[] => fs.readdirSync(dir, { withFileTypes: true })
   .flatMap(d => d.isDirectory() ? walk(path.join(dir, d.name)) : /\.(ts|tsx)$/.test(d.name) ? [path.join(dir, d.name)] : []);
 
@@ -68,7 +70,7 @@ async function metaIsolation() {
 function metaCallSitesUnchanged() {
   let diff = "";
   try {
-    diff = execFileSync("git", ["diff", "-U0", "origin/main", "--", SRC], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+    diff = execFileSync("git", ["diff", "-U0", BASE, "--", SRC], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
   } catch (e) {
     console.log(`… git diff 를 못 읽어 메타 줄 대조는 건너뜀 (${(e as Error).message.slice(0, 60)})`);
     return;
@@ -79,11 +81,11 @@ function metaCallSitesUnchanged() {
     .filter(l => META.test(l.replace(/\/\/.*$/, "")));
   // trackOwn 정의 한 줄만 허용(이름이 track 으로 시작하지만 \btrack\( 는 아니다 — 안전망)
   assert.deepEqual(changed, [], `메타로 가는 부르기 줄이 바뀜:\n${changed.join("\n")}`);
-  console.log("✓ 메타로 가는 부르기 줄(track·pageview·trackConfirmedPurchase·sendMeta·fbq·META_STANDARD): origin/main 대비 바뀐 줄 0");
+  console.log(`✓ 메타로 가는 부르기 줄(track·pageview·trackConfirmedPurchase·sendMeta·fbq·META_STANDARD): ${BASE} 대비 바뀐 줄 0`);
 }
 
 function payloadKeys() {
-  const ALLOWED = new Set(["at", "n", "name", "how", "code", "s", "direct", "found", "field", "pts", "deep", "cut", "sec", "last", "pct", "slug", "utm"]);
+  const ALLOWED = new Set(["at", "n", "name", "how", "code", "s", "direct", "found", "field", "pts", "deep", "cut", "sec", "last", "pct", "slug", "utm", "fb"]);
   const PII = /\b(birth|email|mail|gender|nickname|phone|calendar|birthDate|birthTime|form\.|guestEmail|saved\.)/;
   let calls = 0;
   for (const file of walk(SRC)) {

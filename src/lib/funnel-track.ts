@@ -29,6 +29,11 @@ export function funnel(event: FunnelEvent, slug: FunnelSlug, params: Params = {}
   } catch { /* 기록 실패가 손님 흐름을 막지 않는다 */ }
 }
 
+/** 메타 광고를 눌러 온 손님인지 — 주소에 fbclid 가 있으면 1. 값 자체는 남기지 않는다(심사·미리보기 방문을 가르려는 표시, W53 A2) */
+export function fromAdClick(): 0 | 1 {
+  try { return new URLSearchParams(window.location.search).has("fbclid") ? 1 : 0; } catch { return 0; }
+}
+
 /** 단추 자리 이름을 정해진 값으로만(클릭 이벤트 객체 등이 섞여 들어와도 「other」) */
 export function buyAt(at: unknown): FunnelBuyAt {
   return typeof at === "string" && (BUY_AT as readonly string[]).includes(at) ? (at as FunnelBuyAt) : "other";

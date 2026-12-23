@@ -1,7 +1,7 @@
 // W53 — 이탈 지점 기록의 공용 정의(손님 화면 · /admin/funnel 집계가 같은 표를 쓴다). 서버·브라우저 어디서나 불러도 된다.
 //
 // 새 사건(전부 자체 DB /api/track → analytics_events 로만 간다. 메타 픽셀·Clarity 로는 안 나간다 — analytics.ts trackOwn):
-//   funnel_land    랜딩 도착(입력 창이 아직 안 열린 첫 화면)                     props: slug
+//   funnel_land    랜딩 도착(입력 창이 아직 안 열린 첫 화면)                     props: slug, fb(1=주소에 fbclid 있음 · 0=없음, 값은 안 남김)
 //   funnel_start   랜딩의 시작 단추를 누름                                         props: slug, at(hero|sticky)
 //   funnel_step    입력 단계가 열림(같은 창에서 단계마다 한 번)                    props: slug, n(1~), name
 //   funnel_close   입력 창을 닫음                                                  props: slug, n(닫을 때 단계), how(x|dim|esc|back|notice)

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState, type ComponentProps } from "react";
 import { SajuWizard } from "@/components/saju/SajuWizard";
-import { funnel } from "@/lib/funnel-track";
+import { fromAdClick, funnel } from "@/lib/funnel-track";
 import styles from "./GuisinSaju.module.css";
 
 type Phase = "intro" | "form" | "result";
@@ -31,7 +31,7 @@ export function GuisinSajuFunnel(props: Props) {
   const [showSticky, setShowSticky] = useState(false);
 
   // W53 — 랜딩 도착 · 시작 단추(첫 화면 / 아래 고정바) · 안내 창을 확인 없이 닫음. 자체 DB 전용.
-  useEffect(() => { if (!props.demo) funnel("funnel_land", "guisin-saju"); }, [props.demo]);
+  useEffect(() => { if (!props.demo) funnel("funnel_land", "guisin-saju", { fb: fromAdClick() }); }, [props.demo]);
   const start = useCallback((at: "hero" | "sticky") => { funnel("funnel_start", "guisin-saju", { at }); setNotice(true); }, []);
   const dismissNotice = useCallback(() => { funnel("funnel_close", "guisin-saju", { n: 0, how: "notice" }); setNotice(false); }, []);
 
