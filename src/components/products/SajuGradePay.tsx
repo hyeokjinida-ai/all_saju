@@ -11,7 +11,7 @@ import { BrushMask, GradeLockText } from "./GradeLockText";
 import { SAJU_GRADE_HIDDEN_COUPONS, SAJU_GRADE_PRICE, type GradeCouponKind } from "@/config/saju-grade-checkout";
 import { SAJU_GRADE_WEBTOON_REVIEWS } from "./SajuGradeWebtoonReviews";
 import { readGradeCoupon } from "@/lib/saju-grade/coupon-client";
-import { track } from "@/lib/analytics";
+import { track, uid } from "@/lib/analytics";
 import { funnelOnce, funnelPay } from "@/lib/funnel-track";
 import { usePayLook } from "@/lib/funnel-look";
 import { gradeSharedFlowEnabled } from "@/lib/saju-grade/shared-flow";
@@ -166,7 +166,7 @@ export function SajuGradePay() {
   useEffect(() => {
     if (gradeSharedFlowEnabled() && new URLSearchParams(window.location.search).get("direct") === "1") {
       // 무료 결과 없이 들어온 손님. 세션 키는 토스 customerKey·쿠폰 값 확인(status)에만 쓴다 — 결과는 공용 주문에 붙는다.
-      const sessionId = crypto.randomUUID();
+      const sessionId = uid();
       setDirect(true);
       setId(sessionId);
       funnelPay("arrive", { direct: 1 });

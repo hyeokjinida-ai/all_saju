@@ -87,8 +87,8 @@ export function useScreenLook(opts: ScreenLookOptions): ScreenLook {
   const live = useRef<{ send: (how: LookHow) => void; snap: () => void } | null>(null);
   const api = useRef<ScreenLook>({
     // 닫힘·뒤로는 화면이 내려간 뒤에 보낸다 — 그때는 지점 자리를 못 재니, 누른 순간의 가운데 지점을 먼저 적어 둔다
-    how: (h) => { pendingHow.current = h; live.current?.snap(); },
-    pay: () => { live.current?.send("pay"); paying.current = true; },
+    how: (h) => { pendingHow.current = h; try { live.current?.snap(); } catch { /* 기록 실패가 닫기·결제를 막지 않는다 */ } },
+    pay: () => { paying.current = true; try { live.current?.send("pay"); } catch { /* 위와 같음 */ } },
     resume: () => { paying.current = false; },
   });
   const { on, event, slug, scope } = opts;

@@ -8,7 +8,7 @@ import { useGradeCoupon } from "@/lib/saju-grade/coupon-client";
 import { useGradeResultVariant } from "@/lib/saju-grade/result-variant";
 import { gradeSharedFlowEnabled } from "@/lib/saju-grade/shared-flow";
 import type { GradeResultInput } from "@/lib/saju-grade/schema";
-import { track } from "@/lib/analytics";
+import { track, uid } from "@/lib/analytics";
 import { buyAt, funnel } from "@/lib/funnel-track";
 
 type Props = Omit<ComponentProps<typeof SajuGradeTeaser>, "onBuyClick" | "price" | "compareAtPrice" | "payInView"> & {
@@ -33,7 +33,7 @@ export function SajuGradeUnlockEntry(props: Props) {
     track("grade_checkout", { slug: "saju-grade" });
     setMessage("무료 결과를 저장하고 있어요…");
     try {
-      id.current ??= crypto.randomUUID();
+      id.current ??= uid();
       const input: GradeResultInput = {
         sessionId: id.current, name: props.name, birthDate: props.birthDate,
         birthTime: props.birthTime, timeUnknown: props.timeUnknown,

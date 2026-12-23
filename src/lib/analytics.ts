@@ -91,7 +91,8 @@ export function flushMetaEvents(): void {
 const VISITOR_KEY = "mr_vid"; // localStorage — 고유 방문자(영속)
 const SESSION_KEY = "mr_sid"; // sessionStorage — 방문 1회
 
-function uid(): string {
+/** UUID v4 — randomUUID 가 없는 브라우저에서도 던지지 않는다. 무료 결과 저장·결제 화면도 같이 쓴다. */
+export function uid(): string {
   // W61 — randomUUID 가 없는 브라우저(오래된 iOS·인앱, https 아닌 주소)에서는 예외가 나 그 손님 기록이 통째로 빠졌다.
   // 같은 꼴(UUID v4)로 만들어 이어 간다. 있는 브라우저는 예전 그대로.
   try { return crypto.randomUUID(); } catch { /* 아래로 */ }

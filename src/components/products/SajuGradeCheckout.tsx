@@ -11,7 +11,7 @@ import {
 } from "@/config/saju-grade-checkout";
 import { readGradeCoupon, useGradeCoupon } from "@/lib/saju-grade/coupon-client";
 import type { GradeOrder } from "@/lib/saju-grade/store";
-import { track, trackConfirmedPurchase } from "@/lib/analytics";
+import { track, trackConfirmedPurchase, uid } from "@/lib/analytics";
 import { funnelPay } from "@/lib/funnel-track";
 import type { PurchaseReceipt } from "@/lib/purchase-event";
 import { startPurchaseReceiptPolling } from "@/lib/purchase-receipt-poller";
@@ -176,7 +176,7 @@ export function SajuGradeCheckout({ remote = false }: { remote?: boolean }) {
         // 결제 중이거나 생년월일 입력 전인 선결제 세션이 있으면 이어서 진행한다.
         if (isUuid(latest) && marker && !marker.completedAt) resume = latest;
       } catch { /* 저장소 차단 시 새 세션으로 시작 */ }
-      resultId = resume || crypto.randomUUID();
+      resultId = resume || uid();
     } else if (!isUuid(resultId)) {
       try { resultId = localStorage.getItem("saju-grade-latest") ?? ""; } catch { /* noop */ }
     }
