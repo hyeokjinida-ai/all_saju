@@ -38,6 +38,8 @@ import { GuisinSajuTeaser } from "@/components/products/GuisinSajuTeaser";
 import type { GuisinReading } from "@/lib/saju/guisin";
 import type { GuisinGv } from "@/lib/saju/guisin-ab";
 import guisinStyles from "@/components/products/GuisinSaju.module.css";
+import { funnel, funnelOnce } from "@/lib/funnel-track";
+import { GUISIN_INPUT_STEPS } from "@/lib/funnel-points";
 import type { PartnerFace } from "@/lib/saju/partner-face";
 import type { ResultView } from "@/lib/saju/result-view";
 import { WebtoonPage, type WebtoonCutData } from "@/components/webtoon/WebtoonPage";
@@ -641,6 +643,20 @@ export function SajuWizard({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step]);
 
+  // W53 — 귀신사주 입력(한 화면): 창이 열림 → 칸을 처음 채움(성별·연애 상태·생일·시간). 값은 안 보내고 칸 이름만. 자체 DB 전용.
+  const guisinSeen = useRef(new Set<string>());
+  useEffect(() => {
+    if (productSlug !== "guisin-saju" || demo) return;
+    const mark = (name: (typeof GUISIN_INPUT_STEPS)[number], ok: boolean) => {
+      if (ok) funnelOnce(guisinSeen.current, name, () => funnel("funnel_step", "guisin-saju", { n: GUISIN_INPUT_STEPS.indexOf(name) + 1, name }));
+    };
+    mark("form", true);
+    mark("gender", !!form.gender);
+    mark("rel", !!form.relationship);
+    mark("birth", !!form.birthDate);
+    mark("time", form.timeUnknown || !!form.birthTime);
+  }, [productSlug, demo, form.gender, form.relationship, form.birthDate, form.timeUnknown, form.birthTime]);
+
   // 이 상품이 안 묻는 프로필 질문 — 화면에서 통째로 건너뛰고 진행 표시에서도 뺀다
   const skipped = useMemo(() => {
     const ask = PROFILE_ASK_BY_SLUG[productSlug] ?? [];
@@ -748,6 +764,9 @@ export function SajuWizard({
       if (productSlug === "saju-grade" && json?.ok && json.grade) setGrade(json.grade as SajuGrade);
       if (productSlug === "guisin-saju" && json?.ok && json.guisin) setGuisin(json.guisin as GuisinReading);
       if (productSlug === "guisin-saju" && json?.ok) setGuisinGv(json.guisinGv === "b" ? "b" : json.guisinGv === "a" ? "a" : null);
+      // W53 — 계산은 됐는데 무료 결과를 그릴 값이 없음(통신·서버 실패는 아래 teaser_fail 이 이미 센다)
+      if (json?.ok && productSlug === "saju-grade" && !json.grade) funnel("funnel_fail", "saju-grade", { code: "no_grade" });
+      if (json?.ok && productSlug === "guisin-saju" && !json.guisin) funnel("funnel_fail", "guisin-saju", { code: "no_guisin" });
       if (json?.ok && json.personal) setPersonalData(json.personal as SangunPersonalData);
       if (json?.ok && json.teaser) {
         outcome = "ok";
@@ -1237,10 +1256,10 @@ export function SajuWizard({
         onBuyClick={openPaySheet} payInView={payActionInView} pillars={pillars} />
       : demo ? <p role="status" className={guisinStyles.demoLoading}>할매가 사주를 꺼내 보고 있습니더…</p>
       : <form className={guisinStyles.quickForm} aria-labelledby="guisin-form-title" aria-busy={teaserLoading}
-        onSubmit={e => { e.preventDefault(); if (valid && !teaserLoading) void loadTeaser(); }}>
+        onSubmit={e => { e.preventDefault(); if (valid && !teaserLoading) { funnel("funnel_submit", "guisin-saju"); void loadTeaser(); } }}>
         <div className={guisinStyles.formHead}>
           <button type="button" className={guisinStyles.formBack} aria-label="처음 화면으로 돌아가기"
-            disabled={teaserLoading} onClick={onGradeBack}>‹</button>
+            disabled={teaserLoading} onClick={() => { funnel("funnel_close", "guisin-saju", { n: guisinSeen.current.size, how: "back" }); onGradeBack?.(); }}>‹</button>
           <p className={guisinStyles.eyebrow}>鬼神 · 귀신사주</p>
           <h1 id="guisin-form-title" className={`font-myeongjo ${guisinStyles.formTitle}`}>할매한테 사주 보여주기</h1>
           <p className={guisinStyles.formSubtitle}>생일과 태어난 시간만 알려주면 됩니다. 30초면 끝납니다.</p>

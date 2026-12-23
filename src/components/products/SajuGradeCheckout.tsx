@@ -12,6 +12,7 @@ import {
 import { readGradeCoupon, useGradeCoupon } from "@/lib/saju-grade/coupon-client";
 import type { GradeOrder } from "@/lib/saju-grade/store";
 import { track, trackConfirmedPurchase } from "@/lib/analytics";
+import { funnelPay } from "@/lib/funnel-track";
 import type { PurchaseReceipt } from "@/lib/purchase-event";
 import { startPurchaseReceiptPolling } from "@/lib/purchase-receipt-poller";
 import { SajuGradeDirectBirthForm } from "./SajuGradeDirectBirthForm";
@@ -246,7 +247,10 @@ export function SajuGradeCheckout({ remote = false }: { remote?: boolean }) {
           }
           setMoving(false);
         }
-        if (query.get("tossFailed")) setError("결제가 취소되었거나 승인되지 않았어요. 다시 시도할 수 있습니다.");
+        if (query.get("tossFailed")) {
+          funnelPay("return", { code: (query.get("code") ?? "unknown").slice(0, 60) }); // W53 — 결제창 복귀(코드만)
+          setError("결제가 취소되었거나 승인되지 않았어요. 다시 시도할 수 있습니다.");
+        }
       }).catch(err => { setMoving(false); setError(err.message); });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps

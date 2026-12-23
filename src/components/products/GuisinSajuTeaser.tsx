@@ -11,6 +11,7 @@ import type { GuisinGhostPublic } from "@/lib/saju/guisin-ghosts";
 import { GUISIN_REVEAL_TALK } from "@/lib/saju/guisin-reveal-talk";
 import { finalGuisinGv, readGuisinGvOverride, type GuisinGv } from "@/lib/saju/guisin-ab";
 import { trackGuisinGhostPay, trackGuisinGhostView, type GuisinGvContext } from "@/lib/guisin-track";
+import { useFunnelDepth } from "@/lib/funnel-track";
 import { formatKRW } from "@/lib/utils";
 import styles from "./GuisinSaju.module.css";
 
@@ -237,6 +238,8 @@ export function GuisinSajuTeaser({
   const barRef = useRef<HTMLElement>(null);
 
   useEffect(() => setMounted(true), []);
+  // W53 — 무료 결과 어디까지 봤는지(지점·떠난 자리). 결제 단추 자리는 이미 있는 guisin_ghost_pay(at)가 센다. 자체 DB 전용.
+  useFunnelDepth(articleRef, { slug: "guisin-saju", on: !loading && !!reading });
   // W35 — 고정 바(가격)는 잠금 칸(lockSection)에 닿은 뒤부터. 그 전엔 가격이 한 번도 안 보인다(토속 순서: 잠근 뒤에 값).
   //   잠금 칸이 화면에 들어왔거나 이미 지나 위로 올라갔으면 닿은 것, 결과(article)를 벗어나면 다시 숨긴다.
   useEffect(() => {

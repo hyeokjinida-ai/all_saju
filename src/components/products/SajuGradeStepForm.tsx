@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { funnel, funnelOnce } from "@/lib/funnel-track";
+import { GRADE_INPUT_STEPS } from "@/lib/funnel-points";
 import styles from "./SajuGrade.module.css";
 
 // 사주 등급 입력 — 천기문 랜딩(saju-v9)처럼 버튼을 누르면 뜨는 단계형 창(2026-12-22 형님 지시).
@@ -54,6 +56,17 @@ export function SajuGradeStepForm({ gender, calendar, birthDate, birthTime, time
   onClose: () => void;
 }) {
   const [step, setStep] = useState(1);
+  // W53 — 단계가 열릴 때마다 한 번(이 창 수명 동안), 닫으면 어느 단계에서 어떻게 닫았는지. 입력 값은 안 보낸다.
+  const stepSeen = useRef(new Set<string>());
+  useEffect(() => {
+    funnelOnce(stepSeen.current, String(step), () => funnel("funnel_step", "saju-grade", { n: step, name: GRADE_INPUT_STEPS[step - 1] }));
+  }, [step]);
+  const close = (how: "x" | "dim" | "esc") => {
+    funnel("funnel_close", "saju-grade", { n: step, how });
+    onClose();
+  };
+  const closeRef = useRef(close);
+  useEffect(() => { closeRef.current = close; });
   const [y, setY] = useState(birthDate.slice(0, 4));
   const [m, setM] = useState(birthDate ? String(+birthDate.slice(5, 7)) : "");
   const [d, setD] = useState(birthDate ? String(+birthDate.slice(8, 10)) : "");
@@ -72,7 +85,7 @@ export function SajuGradeStepForm({ gender, calendar, birthDate, birthTime, time
   useEffect(() => {
     const previous = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && !loading) onClose(); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && !loading) closeRef.current("esc"); };
     window.addEventListener("keydown", onKey);
     return () => { document.body.style.overflow = previous; window.removeEventListener("keydown", onKey); };
   }, [loading, onClose]);
@@ -93,7 +106,7 @@ export function SajuGradeStepForm({ gender, calendar, birthDate, birthTime, time
   const titleId = `grade-step-title-${step}`;
 
   return <div className={`world-sangun ${styles.stepLayer}`} data-grade-step-form data-grade-step={step}>
-    <div className={styles.stepDim} role="presentation" onClick={() => { if (!loading) onClose(); }} />
+    <div className={styles.stepDim} role="presentation" onClick={() => { if (!loading) close("dim"); }} />
     <form className={styles.stepPanel} role="dialog" aria-modal="true" aria-labelledby={titleId} aria-busy={loading}
       onSubmit={e => { e.preventDefault(); if (step < TOTAL) return; if (!loading) onSubmit(); }}>
       <div className={styles.stepHead}>
@@ -102,7 +115,7 @@ export function SajuGradeStepForm({ gender, calendar, birthDate, birthTime, time
         <div className={styles.stepDots} aria-label={`${TOTAL}단계 중 ${step}단계`}>
           {Array.from({ length: TOTAL }, (_, i) => <span key={i} className={i + 1 === step ? styles.stepDotOn : styles.stepDot} />)}
         </div>
-        <button type="button" className={styles.stepClose} aria-label={C.close} disabled={loading} onClick={onClose}>✕</button>
+        <button type="button" className={styles.stepClose} aria-label={C.close} disabled={loading} onClick={() => close("x")}>✕</button>
       </div>
 
       {step === 1 && <div className={styles.stepBody}>

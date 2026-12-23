@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import styles from "./SajuGrade.module.css";
 import { claimGradeCoupon, useGradeCoupon } from "@/lib/saju-grade/coupon-client";
 import { track } from "@/lib/analytics";
+import { funnel } from "@/lib/funnel-track";
 import { gradeSharedFlowEnabled } from "@/lib/saju-grade/shared-flow";
 import { SAJU_GRADE_COUPON_UI } from "@/config/saju-grade-checkout";
 import { SajuGradeRevisitGift } from "./SajuGradeHiddenCoupons";
@@ -90,6 +91,7 @@ function SajuGradeCouponLayer() {
   }, []);
 
   const handleBar = useCallback(() => {
+    funnel("funnel_buy", "saju-grade", { at: "landing_bar" });
     if (coupon) { goDirect(); return; }
     openSheet(true);
   }, [coupon, goDirect, openSheet]);

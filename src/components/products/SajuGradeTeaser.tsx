@@ -14,6 +14,8 @@ import type { GradeResultVariant } from "@/lib/saju-grade/result-variant";
 import { gradeUpsellQuote, type GradePackSelection } from "@/lib/saju/grade-upsell";
 import { track } from "@/lib/analytics";
 import { gradeSharedFlowEnabled } from "@/lib/saju-grade/shared-flow";
+import { useFunnelDepth } from "@/lib/funnel-track";
+import type { FunnelBuyAt } from "@/lib/funnel-points";
 import styles from "./SajuGrade.module.css";
 
 const REPORT_TOC = [
@@ -74,7 +76,8 @@ export function SajuGradeTeaser({ grade, loading, name, birthDate, gender, price
   /** 사주 주인의 성별 — 웹툰형(v9)에서 성별 반대 도사 컷을 고른다(male→여자 도사, female·미상→남자 도사). */
   gender?: "male" | "female" | "" | null;
   price: number;
-  compareAtPrice?: number | null; onBuyClick?: () => void; payInView: boolean;
+  /** at — 누른 단추 자리(W53 이탈 기록). 옛 v6판 단추는 넘기지 않는다 */
+  compareAtPrice?: number | null; onBuyClick?: (at?: FunnelBuyAt) => void; payInView: boolean;
   pillars?: ResultView["pillars"] | null; chartRows?: ChartRow[];
   upsellVariant?: boolean; packSelection?: GradePackSelection; onPackChange?: (value: GradePackSelection) => void;
   /** 무료 결과지 판 — control=기존 v6 그래프/카드형, webtoon=웹툰 말풍선형(v9) */
@@ -101,6 +104,8 @@ export function SajuGradeTeaser({ grade, loading, name, birthDate, gender, price
     observer.observe(header);
     return () => observer.disconnect();
   }, [loading, grade, variant]);
+  // W53 — 웹툰 무료 결과 어디까지 봤는지(지점·컷·떠난 자리). 자체 DB 전용 — 메타로는 안 나간다.
+  useFunnelDepth(articleRef, { slug: "saju-grade", on: variant === "webtoon" && !loading && !!grade, cutAttr: "data-wt-cut" });
   useEffect(() => {
     setMounted(true);
   }, []);
@@ -173,7 +178,7 @@ export function SajuGradeTeaser({ grade, loading, name, birthDate, gender, price
       {variant === "webtoon" ? (
         <SajuGradeWebtoon
           grade={grade} name={name} birthDate={birthDate} gender={gender} pillars={pillars} chartRows={chartRows}
-          heroRef={resultHeroRef} person={person} onBuyClick={() => onBuyClick?.()}
+          heroRef={resultHeroRef} person={person} onBuyClick={at => onBuyClick?.(at)}
           ctaLabel={ctaLabel}
           offerPrice={shownPrice} offerRegular={shownRegular} offerDiscount={shownDiscount}
         />
@@ -299,13 +304,13 @@ export function SajuGradeTeaser({ grade, loading, name, birthDate, gender, price
       <section className={styles.proposal} aria-labelledby="grade-secrets">
         <p className={`font-myeongjo ${styles.eyebrow}`}>— 명운록의 마지막 제안 —</p>
         <h3 id="grade-secrets" className={`font-myeongjo mt-5 ${styles.resultTitle}`}>{person}{name ? "님" : ""} 사주엔<br />4가지 비밀이 잠겨 있습니다</h3>
-        <ol className={styles.secretGrid}>{(grade.secrets ?? ["일간의 의미", "오행의 작용", "신살의 발현", "십성의 흐름"]).map((t, i) => <li key={t}><button type="button" onClick={onBuyClick} className={`${styles.secretTile} w-full h-full`}><Image src={SECRET_ICONS[i % SECRET_ICONS.length]} alt="" aria-hidden width={128} height={128} className={styles.secretIcon} /><span className={styles.secretNo}>0{i + 1}</span><span>{t}</span></button></li>)}</ol>
+        <ol className={styles.secretGrid}>{(grade.secrets ?? ["일간의 의미", "오행의 작용", "신살의 발현", "십성의 흐름"]).map((t, i) => <li key={t}><button type="button" onClick={() => onBuyClick?.()} className={`${styles.secretTile} w-full h-full`}><Image src={SECRET_ICONS[i % SECRET_ICONS.length]} alt="" aria-hidden width={128} height={128} className={styles.secretIcon} /><span className={styles.secretNo}>0{i + 1}</span><span>{t}</span></button></li>)}</ol>
         <p className={`mt-5 ${styles.body}`}>이 네 가지가 만드는 이야기는 모두 세 편입니다.<br />1편은 앞부분만 보셨고, 2편과 3편은 한 줄도 못 보셨습니다.</p>
         <div className={styles.proposalOffer}>
           <p className={styles.body}>사주에서 큰 기회는 보통 십 년에 한 번씩 돌아옵니다. 이번 기회를 놓치면 다음은 십 년 뒤입니다.</p>
           <p className={styles.timerPill}>1회 구매 · 결제 확인 후 해금</p>
           <p className={`mt-4 ${styles.body}`}><strong className="text-[24px] text-gold-bright">{formatKRW(shownPrice)}</strong> · 부가세 포함</p>
-          <button type="button" onClick={onBuyClick} className={`mt-4 ${styles.cta}`}>
+          <button type="button" onClick={() => onBuyClick?.()} className={`mt-4 ${styles.cta}`}>
             {ctaLabel} <span aria-hidden="true">→</span></button>
         </div>
       </section>
@@ -318,7 +323,7 @@ export function SajuGradeTeaser({ grade, loading, name, birthDate, gender, price
         </div>
         <p className={`mt-2 ${styles.offerPrice}`}>{formatKRW(price)}</p>
         <p className={`mt-4 ${styles.body}`}>{gradeSharedFlowEnabled() ? "원국에 바탕을 둔 5부 15장 풀이와 실천 방법" : "원국에 바탕을 둔 다섯 장의 풀이와 실천 방법"}</p>
-        <button type="button" onClick={onBuyClick} className={`mt-6 ${styles.cta}`}>{name ? `${name}님, ` : ""}정통 사주 풀이 열기 <span aria-hidden="true">→</span></button>
+        <button type="button" onClick={() => onBuyClick?.()} className={`mt-6 ${styles.cta}`}>{name ? `${name}님, ` : ""}정통 사주 풀이 열기 <span aria-hidden="true">→</span></button>
         <p className={`mt-5 ${styles.note}`}>무료로 본 건 유형까지 — 돈·직업·연애·흉살 대처는 전체 풀이에서 열립니다.</p>
         </>}
       </section>
@@ -331,7 +336,7 @@ export function SajuGradeTeaser({ grade, loading, name, birthDate, gender, price
         <p className={`mt-3 ${styles.body}`}>이 사주 조합은 전체의 상위 {grade.rankPercent}% 구간에 해당합니다</p>
         <p className={styles.tocHeadBadge}>{totalItems}개 항목 · 5개 파트</p>
         <div className={styles.tocList}>{reportParts.map((part, i) => <div key={part.no} className={styles.tocPart}>
-          <button type="button" onClick={onBuyClick} className={`${styles.tocSummary} w-full text-left`} aria-label={`${part.title} 잠금 해제 안내`}>
+          <button type="button" onClick={() => onBuyClick?.()} className={`${styles.tocSummary} w-full text-left`} aria-label={`${part.title} 잠금 해제 안내`}>
             <span className={styles.tocNo}>{part.no}.</span>
             <span className={styles.tocPartTitle}>{part.title}</span>
             <span className={styles.tocCount}>{i === 0 ? 2 : 0} / {part.solved.length}</span>
@@ -354,7 +359,7 @@ export function SajuGradeTeaser({ grade, loading, name, birthDate, gender, price
       {mounted && variant === "webtoon" && !loading && grade && createPortal(<>
         <div aria-hidden="true" data-saju-sticky-spacer style={{ height: barH }} />
         {showBar && <aside ref={barRef} className={`world-sangun ${styles.wtStickyBar}`} aria-label="사주 등급 전체풀이 보기 고정바" data-saju-sticky="webtoon-v112">
-          <button type="button" onClick={onBuyClick} className={styles.wtStickyPill} data-webtoon-sticky>
+          <button type="button" onClick={() => onBuyClick?.("bar")} className={styles.wtStickyPill} data-webtoon-sticky>
             <span aria-hidden="true">⏰</span>&nbsp;<WtCountdown deadline={wtDeadline} />&nbsp;· 사주 등급 전체풀이 보기
           </button>
         </aside>}
@@ -369,7 +374,7 @@ export function SajuGradeTeaser({ grade, loading, name, birthDate, gender, price
               <strong>{formatKRW(shownPrice)}</strong>
               {shownDiscount > 0 && <em>{shownDiscount}%↓</em>}
             </div>
-            <button type="button" onClick={onBuyClick}
+            <button type="button" onClick={() => onBuyClick?.()}
               className={styles.stickyBtn}>{showUpsell ? pack ? "재물운 함께 받기" : "사주 등급 전체 풀이" : "지금 받기"} <span aria-hidden="true">→</span></button>
           </div>
         </aside>

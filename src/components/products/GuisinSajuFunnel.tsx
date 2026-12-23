@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState, type ComponentProps } from "react";
 import { SajuWizard } from "@/components/saju/SajuWizard";
+import { funnel } from "@/lib/funnel-track";
 import styles from "./GuisinSaju.module.css";
 
 type Phase = "intro" | "form" | "result";
@@ -29,7 +30,10 @@ export function GuisinSajuFunnel(props: Props) {
   const [notice, setNotice] = useState(false);
   const [showSticky, setShowSticky] = useState(false);
 
-  const start = useCallback(() => setNotice(true), []);
+  // W53 — 랜딩 도착 · 시작 단추(첫 화면 / 아래 고정바) · 안내 창을 확인 없이 닫음. 자체 DB 전용.
+  useEffect(() => { if (!props.demo) funnel("funnel_land", "guisin-saju"); }, [props.demo]);
+  const start = useCallback((at: "hero" | "sticky") => { funnel("funnel_start", "guisin-saju", { at }); setNotice(true); }, []);
+  const dismissNotice = useCallback(() => { funnel("funnel_close", "guisin-saju", { n: 0, how: "notice" }); setNotice(false); }, []);
 
   useEffect(() => {
     if (phase !== "intro") return;
@@ -46,11 +50,11 @@ export function GuisinSajuFunnel(props: Props) {
   useEffect(() => {
     if (!notice) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setNotice(false);
+      if (e.key === "Escape") dismissNotice();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [notice]);
+  }, [notice, dismissNotice]);
 
   return (
     <div className={`world-sangun mx-auto w-full max-w-[560px] ${styles.page}`} data-guisin-phase={phase}>
@@ -86,7 +90,7 @@ export function GuisinSajuFunnel(props: Props) {
             <p className={styles.heroHook} data-guisin-hero-hook>“돈은 버는데 안 남고,<br />사람은 있는데 내 편은 없제?<br />그거 니 탓 아이다. 붙은 놈이 있데이.”</p>
 
             <div className={styles.heroCtaWrap}>
-              <button type="button" className={styles.cta} onClick={start} data-guisin-hero-cta>
+              <button type="button" className={styles.cta} onClick={() => start("hero")} data-guisin-hero-cta>
                 누가 붙었는지 무료로 보기 <span aria-hidden="true">→</span>
               </button>
               <p className={styles.caption}>생년월일만 있으면 30초 · 무료로 먼저 봅니다</p>
@@ -182,7 +186,7 @@ export function GuisinSajuFunnel(props: Props) {
 
           {showSticky && (
             <aside className={styles.sticky} aria-label="사주 풀이 바로가기">
-              <button type="button" className={styles.cta} onClick={start}>
+              <button type="button" className={styles.cta} onClick={() => start("sticky")}>
                 사주 풀이 보기 <span aria-hidden="true">→</span>
               </button>
             </aside>
@@ -198,7 +202,7 @@ export function GuisinSajuFunnel(props: Props) {
           role="dialog"
           aria-modal="true"
           aria-labelledby="guisin-notice-title"
-          onClick={(e) => { if (e.target === e.currentTarget) setNotice(false); }}
+          onClick={(e) => { if (e.target === e.currentTarget) dismissNotice(); }}
         >
           <div className={styles.modalBox}>
             <p id="guisin-notice-title" className={styles.modalTitle}>할매가 보는 법</p>

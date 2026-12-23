@@ -5,6 +5,7 @@ import { createServiceClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured, publicEnv } from "@/lib/env";
 import { GATE_COOKIE, gateProps, readGateAssignment } from "@/lib/gate-experiment";
 import { DETAIL_COOKIE, detailProps, readDetailAssignment, detailExperimentEnabled } from "@/lib/detail-experiment";
+import { FUNNEL_QA_COOKIE } from "@/lib/funnel-points";
 
 // 퍼스트파티 분석 수집 — 클라이언트가 보낸 비식별 이벤트를 analytics_events 에 적재.
 // 항상 204(빈 응답)로 빠르게 끝낸다(분석이 사용자 경험을 막지 않도록).
@@ -98,7 +99,8 @@ export async function POST(request: NextRequest) {
       path: body.path ?? null,
       referrer: body.referrer || null,
       props: { ...props, ...(assignment ? gateProps(assignment) : {}), ...(detail ? detailProps(detail) : {}), ...(cta ? ctaProps(cta) : {}),
-        qa: assignment?.qa === true || detail?.qa === true || cta?.qa === true || process.env.VERCEL_ENV === "preview" } as never,
+        qa: assignment?.qa === true || detail?.qa === true || cta?.qa === true || process.env.VERCEL_ENV === "preview"
+          || request.cookies.get(FUNNEL_QA_COOKIE)?.value === "1" } as never, // W53 — /admin/funnel 을 연 브라우저
       visitor_id: body.visitorId ?? null,
       session_id: body.sessionId ?? null,
       ua: ua.slice(0, 300),

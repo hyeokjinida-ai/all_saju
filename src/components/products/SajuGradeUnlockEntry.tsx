@@ -9,6 +9,7 @@ import { useGradeResultVariant } from "@/lib/saju-grade/result-variant";
 import { gradeSharedFlowEnabled } from "@/lib/saju-grade/shared-flow";
 import type { GradeResultInput } from "@/lib/saju-grade/schema";
 import { track } from "@/lib/analytics";
+import { buyAt, funnel } from "@/lib/funnel-track";
 
 type Props = Omit<ComponentProps<typeof SajuGradeTeaser>, "onBuyClick" | "price" | "compareAtPrice" | "payInView"> & {
   resultId?: string; birthTime: string; timeUnknown: boolean; gender: "male" | "female"; calendar: "solar" | "lunar";
@@ -23,10 +24,12 @@ export function SajuGradeUnlockEntry(props: Props) {
   const variant = useGradeResultVariant();
   const price = coupon ? coupon.amount : SAJU_GRADE_PRICE;
   const compareAtPrice = coupon ? SAJU_GRADE_PRICE : undefined;
-  async function openUnlock() {
+  async function openUnlock(at?: unknown) {
     if (busy.current || !props.grade) return;
     if (props.upsellVariant && props.packSelection === "wealth") return;
     busy.current = true;
+    // W53 — 어느 단추로 결제에 갔는지(자체 DB 전용). 그 아래 grade_checkout(메타 InitiateCheckout)은 전과 똑같이 한 번.
+    funnel("funnel_buy", "saju-grade", { at: buyAt(at) });
     track("grade_checkout", { slug: "saju-grade" });
     setMessage("무료 결과를 저장하고 있어요…");
     try {
@@ -59,8 +62,8 @@ export function SajuGradeUnlockEntry(props: Props) {
   }
   return <>
     {message && <p role="status" className="fixed left-1/2 top-4 z-50 w-[calc(100%-32px)] max-w-sm -translate-x-1/2 rounded-lg border border-[#E5C16C] bg-[#0D0C0A] p-4 text-sm text-[#F7F2E7]">{message}</p>}
-    <SajuGradeTeaser {...props} variant={variant} gender={props.gender} price={price} compareAtPrice={compareAtPrice} payInView={false} onBuyClick={() => void openUnlock()} />
+    <SajuGradeTeaser {...props} variant={variant} gender={props.gender} price={price} compareAtPrice={compareAtPrice} payInView={false} onBuyClick={at => void openUnlock(at)} />
     {/* 숨은 쿠폰 ② — 결과를 본 시각을 남기고, 30분 넘게 비웠다 다시 온 기기면 봉투 + 하단 선물 바(천기문 그대로, W23g). */}
-    {props.grade && <SajuGradeRevisitGift surface="result" markResult onPay={() => void openUnlock()} />}
+    {props.grade && <SajuGradeRevisitGift surface="result" markResult onPay={() => void openUnlock("gift")} />}
   </>;
 }

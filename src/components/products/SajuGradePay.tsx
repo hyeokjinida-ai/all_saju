@@ -12,6 +12,7 @@ import { SAJU_GRADE_HIDDEN_COUPONS, SAJU_GRADE_PRICE, type GradeCouponKind } fro
 import { SAJU_GRADE_WEBTOON_REVIEWS } from "./SajuGradeWebtoonReviews";
 import { readGradeCoupon } from "@/lib/saju-grade/coupon-client";
 import { track } from "@/lib/analytics";
+import { funnelOnce, funnelPay } from "@/lib/funnel-track";
 import { gradeSharedFlowEnabled } from "@/lib/saju-grade/shared-flow";
 import { LAST_ORDER_SLUG_KEY } from "@/components/checkout/TossWidget";
 import { EasyPayLine } from "@/components/checkout/EasyPayLine";
@@ -126,6 +127,11 @@ export function SajuGradePay({ emailReady = false }: { emailReady?: boolean } = 
   const [fieldErr, setFieldErr] = useState<{ email?: string; birth?: string }>({});
   // 값에 들어간 쿠폰 종류 — 결제 바 할인 줄 글(천기문: 결제 쿠폰은 「…쿠폰 적용」 줄, 재방문 선물은 맨 위 띠만).
   const [couponKind, setCouponKind] = useState<GradeCouponKind | null>(null);
+  // W53 — 결제 화면 안 단계(도착 · 이메일 칸 누름 · 제대로 적음 · 막힘 · 주문 · 결제창 복귀 코드). 자체 DB 전용, 이메일 값은 안 보낸다.
+  const paySeen = useRef(new Set<string>());
+  const emailOk = (value: string) => {
+    if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim())) funnelOnce(paySeen.current, "email_ok", () => funnelPay("email_ok"));
+  };
 
   const refresh = useCallback(async (resultId: string, input?: GradeResultInput) => {
     const coupon = readGradeCoupon();
@@ -167,6 +173,7 @@ export function SajuGradePay({ emailReady = false }: { emailReady?: boolean } = 
       const sessionId = crypto.randomUUID();
       setDirect(true);
       setId(sessionId);
+      funnelPay("arrive", { direct: 1 });
       setSaved({ birthDate: "", birthTime: "", timeUnknown: false, calendar: "solar" });
       try {
         const cachedEmail = localStorage.getItem("saju-grade-pay-email");
@@ -181,7 +188,8 @@ export function SajuGradePay({ emailReady = false }: { emailReady?: boolean } = 
     if (!isUuid(resultId)) {
       try { resultId = localStorage.getItem("saju-grade-latest") ?? ""; } catch { /* noop */ }
     }
-    if (!isUuid(resultId)) { setReady(true); return; }
+    if (!isUuid(resultId)) { funnelPay("arrive", { found: 0 }); setReady(true); return; }
+    funnelPay("arrive", { found: 1 });
     setId(resultId);
     const record = readSaved(resultId);
     setSaved(record);
@@ -262,7 +270,8 @@ export function SajuGradePay({ emailReady = false }: { emailReady?: boolean } = 
         body: JSON.stringify({ action: "order", consent: true, depositor: saved?.name?.trim() || undefined, input, couponToken: token }),
       });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "결제를 시작하지 못했어요.");
+      if (!response.ok) { funnelPay("order_fail", { code: response.status }); throw new Error(data.error || "결제를 시작하지 못했어요."); }
+      funnelPay("order");
       const order = data.order as Snapshot["order"];
       if (!order || order.status === "paid") { window.location.assign(`/products/saju-grade/unlock#${id}`); return; }
       if (order.method === "toss") {
@@ -287,6 +296,9 @@ export function SajuGradePay({ emailReady = false }: { emailReady?: boolean } = 
       // 무통장·수동 모드 등 — 기존 주문 확인 화면으로 이어 준다.
       window.location.assign(`/products/saju-grade/unlock#${id}`);
     } catch (err) {
+      // 토스 결제창이 닫히거나 거절되면 SDK 가 코드(USER_CANCEL 등)를 준다 — 코드만 남긴다
+      const code = (err as { code?: unknown } | null)?.code;
+      if (typeof code === "string") funnelPay("return", { code: code.slice(0, 60) });
       setError(err instanceof Error ? err.message : "결제를 시작하지 못했어요. 다시 시도해 주세요.");
     } finally { payLock.current = false; setBusy(false); setPayMethod(null); }
   }
@@ -296,23 +308,27 @@ export function SajuGradePay({ emailReady = false }: { emailReady?: boolean } = 
     const input = direct ? directInput(saved) : savedInput(id, saved);
     if (!input) {
       if (!direct) throw new Error("먼저 사주 등급 무료 풀이를 본 뒤 결제해 주세요.");
+      funnelPay("blocked", { field: "birth" });
       setFieldErr({ birth: "생년월일과 성별을 적어 주세요." });
       birthRef.current?.scrollIntoView({ block: "center", behavior: "smooth" });
       return;
     }
     const mail = email.trim();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)) {
+      funnelPay("blocked", { field: "email" });
       setFieldErr({ email: "결과 링크를 받을 이메일을 적어 주세요." });
       emailRef.current?.scrollIntoView({ block: "center", behavior: "smooth" });
       return;
     }
     if (!snapshot?.liveReady || snapshot.mode === "manual") throw new Error("카드결제 준비 중이에요. 잠시 후 다시 시도해 주세요.");
+    emailOk(mail);
     const response = await fetch("/api/saju-grade/order", {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ input, email: mail, couponToken: readGradeCoupon()?.token }),
     });
     const data = await response.json();
-    if (!response.ok) throw new Error(data.error || "결제를 시작하지 못했어요.");
+    if (!response.ok) { funnelPay("order_fail", { code: response.status }); throw new Error(data.error || "결제를 시작하지 못했어요."); }
+    funnelPay("order");
     try {
       localStorage.setItem("saju-grade-latest", id);
       sessionStorage.setItem(LAST_ORDER_SLUG_KEY, "saju-grade");
@@ -509,7 +525,8 @@ export function SajuGradePay({ emailReady = false }: { emailReady?: boolean } = 
             : "결제 직후 결과가 바로 열려요. 결과 주소 복사 버튼으로 언제든 다시 열 수 있어요"}
         </p>
         <input ref={emailRef} className={`${styles.phoneInput} ${fieldErr.email ? styles.inputErr : ""}`} type="email" inputMode="email" autoComplete="email" placeholder="you@example.com"
-          aria-label="결과를 받을 이메일" aria-invalid={!!fieldErr.email} aria-describedby={fieldErr.email ? "pay-email-err" : undefined} value={email} onChange={e => {
+          aria-label="결과를 받을 이메일" aria-invalid={!!fieldErr.email} aria-describedby={fieldErr.email ? "pay-email-err" : undefined} value={email}
+          onFocus={() => funnelOnce(paySeen.current, "email_focus", () => funnelPay("email_focus"))} onBlur={() => emailOk(email)} onChange={e => {
             if (fieldErr.email) setFieldErr({});
             markAction("phone");
             const value = e.target.value.slice(0, 200);

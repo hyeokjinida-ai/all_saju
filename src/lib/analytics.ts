@@ -223,6 +223,13 @@ export function track(event: string, params: EventParams = {}): void {
   }
 }
 
+// 자체 DB 전용 이벤트 — 메타 픽셀·Clarity 로는 아무것도 안 보낸다(W53 이탈 지점 기록).
+// 이름이 META_STANDARD 에 있어도 sendMeta 를 부르지 않으니 메타 쪽 종류·횟수는 그대로다.
+export function trackOwn(event: string, params: EventParams = {}): void {
+  if (typeof window !== "undefined" && (location.pathname.startsWith("/dev/") || ["localhost", "127.0.0.1"].includes(location.hostname))) return;
+  send(event, params);
+}
+
 // 페이지뷰(라우트 변경 시 호출).
 export function pageview(path: string): void {
   if (typeof window !== "undefined" && (location.pathname.startsWith("/dev/") || ["localhost", "127.0.0.1"].includes(location.hostname))) return;

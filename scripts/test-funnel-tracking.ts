@@ -1,0 +1,175 @@
+// W53 이탈 지점 기록 시험 — DB·네트워크 없이.
+//  1) 새 사건(funnel_*)은 자체 DB(/api/track)로만 간다: trackOwn 은 fbq·clarity 를 한 번도 안 부른다(메타 표준 이름이어도).
+//     이미 있는 track() 의 메타 매핑(grade_lead → Lead 등)은 그대로다.
+//  2) 메타로 가는 부르기(track·pageview·trackConfirmedPurchase·sendMeta·fbq) 줄이 운영본(origin/main)과 한 줄도 안 달라졌다(git diff).
+//  3) 새 사건에 싣는 값 이름은 정해 둔 것뿐 — 이름·생년월일·시각·성별·이메일 값은 실을 수 없다.
+//  4) 무료 결과 지점 표(GRADE_WEBTOON_POINTS)가 실제 웹툰 DOM 순서와 같다(만화 손님·아닌 손님·시 모름 원국).
+//  5) /api/track 이 qa 쿠키(mr_qa=1)를 보면 qa=true 로 적는다(코드 확인).
+// 사용: ./node_modules/.bin/tsx scripts/test-funnel-tracking.ts
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import Module from "node:module";
+import path from "node:path";
+
+process.env.NEXT_PUBLIC_SITE_URL ??= "http://localhost:3000";
+process.env.NEXT_PUBLIC_TOSS_CLIENT_KEY ??= "placeholder";
+process.env.NEXT_PUBLIC_SUPABASE_URL ??= "https://YOUR_PROJECT.supabase.co";
+process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ??= "placeholder";
+(Module as unknown as { _extensions: Record<string, (m: { exports: unknown }) => void> })._extensions[".css"] = (m) => {
+  m.exports = new Proxy({}, { get: (_t, k) => (k === "__esModule" ? false : String(k)) });
+};
+
+const SRC = "src";
+const walk = (dir: string): string[] => fs.readdirSync(dir, { withFileTypes: true })
+  .flatMap(d => d.isDirectory() ? walk(path.join(dir, d.name)) : /\.(ts|tsx)$/.test(d.name) ? [path.join(dir, d.name)] : []);
+
+async function metaIsolation() {
+  // 브라우저 흉내 — 운영 도메인 · 운영 빌드 · 픽셀 켜짐(test-saju-grade-ads.cjs 와 같은 방식)
+  const storage = () => { const m = new Map<string, string>(); return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k), clear: () => m.clear() }; };
+  const g = globalThis as Record<string, unknown>;
+  const fbq: unknown[][] = [];
+  const clarity: unknown[][] = [];
+  const beacons: { url: string; body: string }[] = [];
+  g.window = { fbq: (...a: unknown[]) => fbq.push(a), clarity: (...a: unknown[]) => clarity.push(a) };
+  g.location = { hostname: "myeongunrok.com", pathname: "/products/saju-grade", search: "?utm_content=G3" };
+  g.document = { referrer: "", cookie: "" };
+  g.localStorage = storage();
+  g.sessionStorage = storage();
+  Object.defineProperty(globalThis, "navigator", { configurable: true, value: { sendBeacon: (url: string, blob: Blob) => { const rec = { url, body: "" }; beacons.push(rec); void blob.text().then(t => { rec.body = t; }); return true; } } });
+  (process.env as Record<string, string>).NODE_ENV = "production";
+  process.env.NEXT_PUBLIC_META_PIXEL_ID = "123456789012345";
+  delete process.env.NEXT_PUBLIC_VERCEL_ENV;
+
+  const analytics = await import("../src/lib/analytics");
+  const ft = await import("../src/lib/funnel-track");
+  const names = ["funnel_land", "funnel_start", "funnel_step", "funnel_close", "funnel_submit", "funnel_fail", "funnel_reach", "funnel_leave", "funnel_buy", "funnel_pay"] as const;
+  // 메타 표준 매핑에 있는 이름이라도 trackOwn 은 메타로 안 보낸다
+  for (const n of [...names, "purchase", "page_view", "grade_lead", "grade_checkout", "teaser_view"]) analytics.trackOwn(n, { slug: "saju-grade" });
+  for (const n of names) ft.funnel(n, "saju-grade", { n: 1 });
+  ft.funnelPay("arrive", { found: 1 });
+  await new Promise(r => setTimeout(r, 20));
+  assert.equal(fbq.length, 0, `trackOwn·funnel 이 fbq 를 불렀다: ${JSON.stringify(fbq)}`);
+  assert.equal(clarity.length, 0, `trackOwn·funnel 이 clarity 를 불렀다: ${JSON.stringify(clarity)}`);
+  assert.equal(beacons.length, names.length + 5 + names.length + 1, "자체 DB 로는 한 건씩 다 가야 한다");
+  for (const b of beacons) {
+    assert.equal(b.url, "/api/track");
+    const body = JSON.parse(b.body) as { props: Record<string, unknown> };
+    assert.equal(body.props.utm, "G3", "광고 꼬리표가 붙어야 한다");
+  }
+  // 이미 있는 track() 은 그대로 메타로 간다(바뀐 게 없다는 대조군)
+  analytics.track("grade_lead", { slug: "saju-grade" });
+  analytics.track("grade_checkout", { slug: "saju-grade" });
+  analytics.track("pay_view", { slug: "saju-grade" });
+  assert.deepEqual(fbq.map(c => c[1]), ["Lead", "InitiateCheckout"], `기존 메타 매핑: ${JSON.stringify(fbq)}`);
+  console.log(`✓ 메타 분리: 새 사건 ${names.length}종 + funnel_pay → fbq 0 · clarity 0 · /api/track ${beacons.length}건(광고 꼬리표 붙음) · 기존 track() 은 그대로 Lead·InitiateCheckout`);
+}
+
+function metaCallSitesUnchanged() {
+  let diff = "";
+  try {
+    diff = execFileSync("git", ["diff", "-U0", "origin/main", "--", SRC], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+  } catch (e) {
+    console.log(`… git diff 를 못 읽어 메타 줄 대조는 건너뜀 (${(e as Error).message.slice(0, 60)})`);
+    return;
+  }
+  const META = /\b(track|pageview|trackConfirmedPurchase|sendMeta|flushMetaEvents)\(|\bfbq\b|META_STANDARD|metaPurchaseEvent|metaPixelEnabled/;
+  const changed = diff.split("\n").filter(l => /^[+-]/.test(l) && !/^(\+\+\+|---) /.test(l))
+    .map(l => l.slice(1)).filter(l => !/^\s*(\/\/|\*|\/\*)/.test(l)) // 주석 줄 제외
+    .filter(l => META.test(l.replace(/\/\/.*$/, "")));
+  // trackOwn 정의 한 줄만 허용(이름이 track 으로 시작하지만 \btrack\( 는 아니다 — 안전망)
+  assert.deepEqual(changed, [], `메타로 가는 부르기 줄이 바뀜:\n${changed.join("\n")}`);
+  console.log("✓ 메타로 가는 부르기 줄(track·pageview·trackConfirmedPurchase·sendMeta·fbq·META_STANDARD): origin/main 대비 바뀐 줄 0");
+}
+
+function payloadKeys() {
+  const ALLOWED = new Set(["at", "n", "name", "how", "code", "s", "direct", "found", "field", "pts", "deep", "cut", "sec", "last", "pct", "slug", "utm"]);
+  const PII = /\b(birth|email|mail|gender|nickname|phone|calendar|birthDate|birthTime|form\.|guestEmail|saved\.)/;
+  let calls = 0;
+  for (const file of walk(SRC)) {
+    const src = fs.readFileSync(file, "utf8");
+    if (/\btrack\(\s*"funnel_/.test(src)) assert.fail(`${file}: funnel_* 를 track() 으로 보냄(메타·Clarity 로 샌다) — funnel()/trackOwn 을 써야 한다`);
+    for (const m of src.matchAll(/\bfunnel(?:Pay)?\(\s*"([a-z_]+)"(?:\s*,\s*"[a-z-]+")?(?:\s*,\s*\{([^}]*)\})?\s*\)/g)) {
+      calls++;
+      const body = m[2] ?? "";
+      for (const k of body.matchAll(/([A-Za-z_]+)\s*:/g)) assert.ok(ALLOWED.has(k[1]), `${file}: 허용 안 한 값 이름 ${k[1]} (${m[0]})`);
+      // 값 자리의 식(따옴표 글자는 뺀다 — "birth"·"email" 은 막힌 칸 이름이지 값이 아니다)에 입력 값 변수가 들어가면 실패
+      assert.ok(!PII.test(body.replace(/"[^"]*"/g, '""')), `${file}: 개인 정보처럼 보이는 값 ${m[0]}`);
+    }
+  }
+  // 깊이 기록 훅이 보내는 값도 같은 규칙
+  const hook = fs.readFileSync("src/lib/funnel-track.ts", "utf8");
+  assert.ok(!/from "@\/lib\/analytics";/.test(hook.replace(/import \{ trackOwn \} from "@\/lib\/analytics";/, "")), "funnel-track 은 analytics 에서 trackOwn 만 가져온다");
+  assert.ok(!/\btrack\(|sendMeta|fbq|clarity/.test(hook.replace(/\/\/.*$/gm, "")), "funnel-track 이 메타·Clarity 를 건드림");
+  assert.ok(calls >= 25, `funnel() 부르는 곳 ${calls}`);
+  console.log(`✓ 새 사건 값 이름: 부르는 곳 ${calls}곳 모두 허용 목록 안(지점·순번·초·코드만, 개인 정보 0)`);
+}
+
+async function domOrder() {
+  const React = await import("react");
+  (globalThis as { React?: unknown }).React = React;
+  const { renderToStaticMarkup } = await import("react-dom/server");
+  const { SajuGradeWebtoon } = await import("../src/components/products/SajuGradeWebtoon");
+  const { buildSajuGrade } = await import("../src/lib/saju/grade");
+  const { buildResultView } = await import("../src/lib/saju/result-view");
+  const { ganjiToMyeongsik } = await import("../src/lib/saju/saju-api");
+  const { buildChartRows } = await import("../src/lib/saju/teaser");
+  const { GRADE_WEBTOON_POINTS } = await import("../src/lib/funnel-points");
+  type Analysis = import("../src/lib/saju/saju-api").SajuAnalysisResponse;
+  // manga: 만화 지점이 있어야 하는지(null = 원국 따라 — 확인 안 함). 남자 손님은 만화가 없다.
+  const people: { label: string; file: string; gender: "male" | "female"; birthDate: string; birthTime: string | null; manga: boolean | null }[] = [
+    { label: "식상78 여(만화)", file: "grade-siksang-1978-analysis.json", gender: "female", birthDate: "1978-08-14", birthTime: null, manga: true },
+    { label: "식상78 남", file: "grade-siksang-1978-analysis.json", gender: "male", birthDate: "1978-08-14", birthTime: null, manga: false },
+    { label: "15장 원국 여", file: "saju-grade-15jang-analysis.json", gender: "female", birthDate: "1993-04-17", birthTime: "14:20", manga: null },
+    { label: "데모 남", file: "grade-demo-analysis.json", gender: "male", birthDate: "1993-04-17", birthTime: "14:20", manga: false },
+  ];
+  // 선택자 → HTML 안 표지 문자열(마지막 단순 선택자). 「A B」 꼴은 A 다음에 오는 B.
+  const markers = (sel: string) => sel.split(",").map(part => part.trim().split(/\s+/).map(s => {
+    const m = /\[([a-z-]+)(?:="([^"]*)")?\]/.exec(s);
+    assert.ok(m, `표지로 못 바꾸는 선택자 ${s}`);
+    return m[2] !== undefined ? `${m[1]}="${m[2]}"` : m[1];
+  }));
+  const at = (html: string, sel: string) => {
+    let best = -1;
+    for (const chain of markers(sel)) {
+      let from = 0, idx = -1;
+      for (const mk of chain) { idx = html.indexOf(mk, from); if (idx < 0) break; from = idx; }
+      if (idx >= 0 && (best < 0 || idx < best)) best = idx;
+    }
+    return best;
+  };
+  const MUST = ["cut01", "chart", "sipseong", "sinsal", "mind", "knot", "ohaeng", "yongsin", "potential", "blocker", "money", "lock4", "summary", "score", "toc", "end", "reviews"];
+  for (const p of people) {
+    const analysis = JSON.parse(fs.readFileSync(`scripts/fixtures/${p.file}`, "utf8")) as Analysis;
+    const myeongsik = ganjiToMyeongsik(analysis)!;
+    const view = buildResultView({ myeongsik, rawAnalysis: analysis, name: "검수", birthDate: p.birthDate, birthTime: p.birthTime, timeUnknown: !p.birthTime,
+      gender: p.gender, calendar: "solar", concerns: [], showScores: true, showDaeun: false });
+    const grade = buildSajuGrade({ analysis, view, name: "검수", gender: p.gender, birthDate: p.birthDate, birthTime: p.birthTime, calendar: "solar" });
+    const html = renderToStaticMarkup(React.createElement(SajuGradeWebtoon, {
+      grade: { ...grade, binderFront: "역시" }, name: "검수", birthDate: p.birthDate, gender: p.gender, pillars: view.pillars, chartRows: buildChartRows(analysis),
+      person: "검수", onBuyClick: () => {}, ctaLabel: "",
+    }));
+    const found = GRADE_WEBTOON_POINTS.map(pt => ({ code: pt.code, i: at(html, pt.sel) })).filter(x => x.i >= 0);
+    for (const code of MUST) assert.ok(found.some(f => f.code === code), `${p.label}: 지점 ${code} 이 화면에 없음`);
+    if (p.manga !== null) assert.equal(found.some(f => f.code === "manga1") && found.some(f => f.code === "manga2"), p.manga, `${p.label}: 만화 지점 있음/없음`);
+    for (let k = 1; k < found.length; k++) assert.ok(found[k].i > found[k - 1].i, `${p.label}: ${found[k - 1].code} → ${found[k].code} 순서가 DOM 과 다름`);
+    console.log(`✓ DOM 순서 ${p.label}: ${found.map(f => f.code).join(" → ")}`);
+  }
+}
+
+function qaCookie() {
+  const route = fs.readFileSync("src/app/api/track/route.ts", "utf8");
+  assert.ok(/request\.cookies\.get\(FUNNEL_QA_COOKIE\)\?\.value === "1"/.test(route), "/api/track 이 qa 쿠키를 안 본다");
+  console.log("✓ /api/track: mr_qa=1 쿠키 → qa=true");
+}
+
+async function main() {
+  metaCallSitesUnchanged();
+  payloadKeys();
+  qaCookie();
+  await domOrder();
+  await metaIsolation();
+  console.log("PASS test-funnel-tracking");
+}
+
+main().catch(e => { console.error(e); process.exit(1); });

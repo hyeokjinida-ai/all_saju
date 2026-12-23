@@ -15,6 +15,7 @@ import { GRADE_LOCK_CTA, GRADE_LOCK_HEAD, gradeLockLines, type GradeLockLine } f
 import { gradeTotalPotential } from "@/lib/saju/grade-potential";
 import type { ChartRow } from "@/lib/saju/teaser";
 import { SajuGradeManga } from "./SajuGradeManga";
+import type { FunnelBuyAt } from "@/lib/funnel-points";
 import { SajuGradeMoneyYear, SajuGradeMoneyYearSlot } from "./SajuGradeMoneyYear";
 import { BrushMask, GradeLockText } from "./GradeLockText";
 import { WtBubbleTail } from "./SajuGradeWtBubbleTail";
@@ -297,7 +298,8 @@ export type SajuGradeWebtoonProps = {
   chartRows?: ChartRow[];
   heroRef?: Ref<HTMLElement>;
   person: string;
-  onBuyClick: () => void;
+  /** at — 누른 단추 자리(W53 이탈 기록: money·lock4·score·end) */
+  onBuyClick: (at?: FunnelBuyAt) => void;
   ctaLabel: string;
   /** W23 — 무료 화면엔 금액을 그리지 않는다(천기문처럼 /pay 에서 처음 본다). 부르는 쪽 호환으로만 남긴다. */
   offerPrice?: number;
@@ -343,8 +345,8 @@ function BlockerSay({ front, art }: { front: string; art: (typeof W50_SETS)[Grad
 }
 
 /** W50 아직 안 푼 네 가지 — 가: 한지 P1(매듭 카드 종이) · 나: 펼친 두루마리 L3 · 다: 봉한 편지 넷 L4(칸마다 한 줄씩 얹는다) */
-function BlockerLockCard({ lines, art, onBuyClick }: { lines: GradeLockLine[]; art: (typeof W50_SETS)[GradeW50Set]["lock"]; onBuyClick: () => void }) {
-  const cta = <button type="button" onClick={onBuyClick} className={styles.wtLockCta} data-webtoon-buy="lock4">{GRADE_LOCK_CTA}</button>;
+function BlockerLockCard({ lines, art, onBuyClick }: { lines: GradeLockLine[]; art: (typeof W50_SETS)[GradeW50Set]["lock"]; onBuyClick: (at?: FunnelBuyAt) => void }) {
+  const cta = <button type="button" onClick={() => onBuyClick("lock4")} className={styles.wtLockCta} data-webtoon-buy="lock4">{GRADE_LOCK_CTA}</button>;
   if (!art) {
     return (
       <section className={`${styles.wtSection} ${styles.wtPaperSection} ${styles.wtLockSection}`} data-wt-card="lock4" aria-labelledby="wt-lock4">
@@ -478,7 +480,7 @@ export function SajuGradeWebtoon({
   // W41 「돈이 크게 붙는 해」 장면(형님 확정 12/23) — 컷 32 「그게 언제 터지는지는… 아직 안 봤지.」를 받는다. 유료 4장에 그 해가 서는 손님(grade.moneyAhead)에게만,
   // 나머지 손님은 자리 기록만(비율 재기). W50부터 컷 61 「그게 누군지는…」 → 돈 장면 → 컷 62 → 아직 안 푼 네 가지(조정자 12/23). 장면을 끄면 예전대로 컷 62 뒤.
   const moneyEl = (moneyScene ?? MONEY_SCENE_ON)
-    ? grade.moneyAhead ? <SajuGradeMoneyYear onBuyClick={onBuyClick} /> : <SajuGradeMoneyYearSlot money={grade.moneyAhead === false ? 0 : "na"} />
+    ? grade.moneyAhead ? <SajuGradeMoneyYear onBuyClick={() => onBuyClick("money")} /> : <SajuGradeMoneyYearSlot money={grade.moneyAhead === false ? 0 : "na"} />
     : null;
   const lockLines = gradeLockLines({ focusYear, fillTarget });
 
@@ -664,7 +666,7 @@ export function SajuGradeWebtoon({
                   ))}
                 </div>
                 <span className={styles.wtGoldCtaGlow} aria-hidden="true" />
-                <button type="button" onClick={onBuyClick} className={styles.wtGoldCta} data-webtoon-buy data-webtoon-gold-cta>
+                <button type="button" onClick={() => onBuyClick("end")} className={styles.wtGoldCta} data-webtoon-buy data-webtoon-gold-cta>
                   <span className={styles.wtGoldCtaCore}>네 사주 전체 풀이, 열어봐.</span>
                 </button>
               </div>
@@ -1070,7 +1072,7 @@ export function SajuGradeWebtoon({
           {grade.tierAsk && grade.tier >= 4 && totalPotential > 80 && (
             <p className={`font-myeongjo ${styles.wtScoreAsk}`} data-wt-tier-ask>이만큼 타고났는데 왜 {grade.tier}등급일까?</p>
           )}
-          <button type="button" onClick={onBuyClick} className={`${styles.cta} ${styles.wtScoreCta}`} data-webtoon-buy>
+          <button type="button" onClick={() => onBuyClick("score")} className={`${styles.cta} ${styles.wtScoreCta}`} data-webtoon-buy>
             내 사주 전체 풀이 보기 <span aria-hidden="true">→</span>
           </button>
           <p className={styles.wtScoreNote}>1회 결제 · 결제 확인 후 전체 열람</p>
