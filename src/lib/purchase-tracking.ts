@@ -99,6 +99,10 @@ export function buildMetaEvent(row: PurchaseTrackingRow) {
 // Compare-and-swap lease prevents concurrent confirm/webhook/cron sends. Meta's stable
 // event_id covers an ambiguous timeout; all automatic retries stop within 24 hours.
 export async function dispatchPurchases(service: Service, limit = 5, onlyOrderId?: string) {
+  // 2026-12-24 멈춤: 이 전송은 결제 승인 직후라 늘 브라우저 Purchase 보다 먼저 닿고, 메타는 서버가 먼저 온 짝을
+  // 합치지 않는다(이벤트 관리자 「Purchase 중복 제거되지 않음」). 브라우저 픽셀과 메타 호스팅 전환 API 는 그대로 간다.
+  // 다시 켤 때는 META_CAPI_DIRECT_PURCHASE=1 — 브라우저 신호가 빠진 구매만 나중에 보내게 만든 뒤에.
+  if (process.env.META_CAPI_DIRECT_PURCHASE !== "1") return { state: "disabled" };
   if (process.env.VERCEL_ENV !== "production" || process.env.META_CAPI_ENABLED !== "1") return { state: "disabled" };
   const token = process.env.META_CAPI_ACCESS_TOKEN;
   const pixel = process.env.NEXT_PUBLIC_META_PIXEL_ID;
