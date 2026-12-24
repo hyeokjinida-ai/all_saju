@@ -95,7 +95,7 @@ async function main() {
   assert.equal(JSON.stringify(event).includes('ord_TEST'),false,'raw order ID stays first-party');
   assert.equal(tracking.buildMetaEvent(base({context:{ua:'Only UA'}})),null);
 
-  Object.assign(process.env,{VERCEL_ENV:'production',META_CAPI_ENABLED:'1',META_CAPI_ACCESS_TOKEN:'TEST_ONLY_NOT_REAL',
+  Object.assign(process.env,{VERCEL_ENV:'production',META_CAPI_ENABLED:'1',META_CAPI_DIRECT_PURCHASE:'1',META_CAPI_ACCESS_TOKEN:'TEST_ONLY_NOT_REAL',
     NEXT_PUBLIC_META_PIXEL_ID:'123456',META_CAPI_API_VERSION:'v99.0',META_CAPI_START_AT:new Date(Date.now()-3600000).toISOString()});
   let sends=[];
   global.fetch=async(url,options)=>{sends.push({url,body:JSON.parse(options.body)});return{ok:true,status:200,json:async()=>({events_received:1})};};
@@ -153,7 +153,11 @@ async function main() {
   await tracking.dispatchPurchases(db); assert.equal(db.rows[0].state,'suppressed');
   db=new MemoryDb([base()]); process.env.VERCEL_ENV='preview';
   assert.equal((await tracking.dispatchPurchases(db)).state,'disabled'); assert.equal(db.rows[0].attempts,0);
-  process.env.VERCEL_ENV='production'; delete process.env.META_CAPI_ACCESS_TOKEN;
+  process.env.VERCEL_ENV='production'; delete process.env.META_CAPI_DIRECT_PURCHASE;
+  const before=sends.length;
+  assert.equal((await tracking.dispatchPurchases(db)).state,'disabled','direct purchase send stays paused by default');
+  assert.equal(sends.length,before); assert.equal(db.rows[0].attempts,0); process.env.META_CAPI_DIRECT_PURCHASE='1';
+  delete process.env.META_CAPI_ACCESS_TOKEN;
   assert.equal((await tracking.dispatchPurchases(db)).state,'unconfigured'); assert.equal(db.rows[0].attempts,0);
 
   // Exercise the actual confirm handler with simulated Toss/DB/LLM boundaries.

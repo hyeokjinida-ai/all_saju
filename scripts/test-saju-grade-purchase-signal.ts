@@ -62,7 +62,7 @@ assert.equal(buildGradeMetaEvent(receipt, { qa: false }), null, "매칭 키가 �
 
 // 5. 보내기 — 켜는 조건·QA·매칭·기간
 const prodEnv = {
-  VERCEL_ENV: "production", META_CAPI_ENABLED: "1", META_CAPI_ACCESS_TOKEN: "test-token",
+  VERCEL_ENV: "production", META_CAPI_ENABLED: "1", META_CAPI_DIRECT_PURCHASE: "1", META_CAPI_ACCESS_TOKEN: "test-token",
   NEXT_PUBLIC_META_PIXEL_ID: "1234567890", META_CAPI_API_VERSION: "v21.0", META_CAPI_START_AT: new Date(now - 86_400_000).toISOString(),
 } as unknown as NodeJS.ProcessEnv;
 const calls: { url: string; body: { data: unknown[]; access_token: string } }[] = [];
@@ -75,6 +75,7 @@ const badFetch = (async () => new Response(JSON.stringify({ error: { message: "x
 (async () => {
   assert.equal((await sendGradePurchase(receipt, ctx, { env: { ...prodEnv, VERCEL_ENV: "preview" }, fetch: okFetch, now })).state, "disabled");
   assert.equal((await sendGradePurchase(receipt, ctx, { env: { ...prodEnv, META_CAPI_ENABLED: "0" }, fetch: okFetch, now })).state, "disabled");
+  assert.equal((await sendGradePurchase(receipt, ctx, { env: { ...prodEnv, META_CAPI_DIRECT_PURCHASE: undefined }, fetch: okFetch, now })).state, "disabled", "기본은 멈춤");
   assert.equal((await sendGradePurchase(receipt, ctx, { env: { ...prodEnv, META_CAPI_ACCESS_TOKEN: "" }, fetch: okFetch, now })).state, "unconfigured");
   assert.equal((await sendGradePurchase(receipt, qaCtx, { env: prodEnv, fetch: okFetch, now })).state, "qa");
   assert.equal((await sendGradePurchase(receipt, { qa: false }, { env: prodEnv, fetch: okFetch, now })).state, "no_match");

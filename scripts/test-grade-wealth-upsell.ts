@@ -34,6 +34,7 @@ Object.assign(process.env, {
   LLM_MODEL: "must-not-be-called",
   VERCEL_ENV: "production", // 구매 영수증·CAPI 는 운영 환경에서만 나간다
   META_CAPI_ENABLED: "1",
+  META_CAPI_DIRECT_PURCHASE: "1",
   META_CAPI_ACCESS_TOKEN: "fake-capi-token",
   META_CAPI_API_VERSION: "v21.0",
   META_CAPI_START_AT: new Date(Date.now() - 3600_000).toISOString(),
