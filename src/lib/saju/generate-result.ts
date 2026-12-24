@@ -324,9 +324,12 @@ function keyFactsFor(
 // paid 주문 1건의 결과지를 생성/저장(멱등). 호출자는 결제 승인 책임만 진다.
 // allowPartial: 기본 false → 챕터의 80% 이상 성공해야 저장(부분 결과는 보류 후 재시도).
 //   복구 크론이 여러 번 실패한 주문(attempts↑)엔 true 로 호출해, 끝내 부분 결과라도 제공한다.
+// deferAddons(W63): 넘기면 같이 산 풀이(등급 묶음의 재물운)는 지금 만들지 않고 이 함수에 「뒤에서 할 일」로 넘긴다.
+//   대표(등급)가 저장되는 즉시 답을 돌려줘 대기 화면이 등급을 먼저 연다. 결제 승인·자가복구 라우트가 next/server after() 로 받는다.
+//   뒤 일이 서버와 함께 끊기면 복구 크론이 빈 쪽만 채운다(재물운 저장은 order_id+product_slug 로 덮어써 두 줄이 안 생긴다).
 export async function generateResultForOrder(
   orderUuid: string,
-  opts?: { service?: SupabaseClient; allowPartial?: boolean },
+  opts?: { service?: SupabaseClient; allowPartial?: boolean; deferAddons?: (task: () => Promise<void>) => void },
 ): Promise<GenerateOutcome> {
   const service = opts?.service ?? createServiceClient();
 
@@ -421,59 +424,84 @@ export async function generateResultForOrder(
   //    나눠 던지는 마당에 구성품까지 겹치면 순간 토큰이 그만큼 배가 되어, 429 로 **둘 다** 죽는다.
   //    confirm 은 300초까지 동기로 기다리고 대기 화면이 그 시간을 받아 준다(폴링은 폴백일 뿐).
   //    번들은 드물고, 늦게 받는 것보다 못 받는 게 나쁘다.
-  const outcomes: { slug: string; ok: boolean; resultId?: string; reason?: GenerateReason; detail?: string; pending?: number }[] = [];
-  for (const slug of targets) {
-    if (done.has(slug)) {
-      outcomes.push({ slug, ok: true, resultId: done.get(slug)! });
-      continue;
+  type Outcome = { slug: string; ok: boolean; resultId?: string; reason?: GenerateReason; detail?: string; pending?: number };
+  const runTargets = async (slugs: string[]): Promise<Outcome[]> => {
+    const out: Outcome[] = [];
+    for (const slug of slugs) {
+      if (done.has(slug)) {
+        out.push({ slug, ok: true, resultId: done.get(slug)! });
+        continue;
+      }
+      const r = await buildAndSaveOne({
+        service,
+        orderUuid,
+        slug,
+        productName: nameBySlug.get(slug) ?? product.name,
+        input: input as SajuInputRow,
+        chart,
+        allowPartial: opts?.allowPartial,
+        paidAt: (order as { paid_at?: string | null }).paid_at ?? null,
+      });
+      out.push({ slug, ...r });
     }
-    const r = await buildAndSaveOne({
-      service,
-      orderUuid,
-      slug,
-      productName: nameBySlug.get(slug) ?? product.name,
-      input: input as SajuInputRow,
-      chart,
-      allowPartial: opts?.allowPartial,
-      paidAt: (order as { paid_at?: string | null }).paid_at ?? null,
-    });
-    outcomes.push({ slug, ...r });
-  }
+    return out;
+  };
 
   // W63 — 등급 묶음 주문의 재물운(addons)만 실패했으면 등급 풀이는 먼저 내보낸다(손님은 대표 풀이부터 받는다).
   //   못 만든 재물운은 pending 에 한 장으로 세어 「미완」으로 남긴다 → 복구(recover-results)가 다시 잡아 채우고, 메일은 둘 다 된 뒤 간다.
   //   DB 묶음 상품(bundle_slugs)은 예전 그대로 — 하나라도 실패하면 주문 전체를 보류한다.
-  const failed = outcomes.find((o) => !o.ok && !addons.has(o.slug));
-  if (failed && !failed.ok) {
-    return { ok: false, reason: failed.reason ?? "llm", detail: `${failed.slug}: ${failed.detail ?? ""}` };
-  }
-  const addonFailed = outcomes.filter((o) => !o.ok);
-  for (const o of addonFailed) console.error("[generate] 같이 산 풀이 보류(등급은 먼저 나감):", orderUuid, o.slug, o.reason ?? "", o.detail ?? "");
-
-  const primary = outcomes.find((o) => o.slug === targets[0]);
-  if (!primary || !primary.ok || !primary.resultId) return { ok: false, reason: "save", detail: "primary missing" };
-  // 구성품 중 하나라도 미완이면 주문 전체가 미완이다 — 크론이 계속 잡아야 한다.
-  const pending = outcomes.reduce((n, o) => n + (o.pending ?? 0), 0) + addonFailed.length;
-  const also = alsoOf(new Map(outcomes.filter((o) => o.ok && o.resultId).map((o) => [o.slug, o.resultId!])));
-
-  // 결과 링크를 이메일로 발송(베스트 에포트 — 실패해도 결과는 이미 저장됨).
-  // 비회원은 적은 이메일, 회원은 적은 이메일이 있으면 그 주소·없으면 계정 주소(12/23 형님 — 회원도 메일을 받는다).
-  // 패키지는 대표 결과지 링크 하나만 보낸다 — 그 화면에서 나머지 장부로 넘어갈 수 있다.
-  // 아직 채우는 중인 장이 있으면 **부르지 않는다** — 「결과지가 나왔어요」 메일을 받고 들어와
-  // 「준비 중」 자리표시를 보면 그게 첫인상이 된다. 다 채워진 뒤 크론이 같은 자리에서 보낸다.
-  if (!pending) {
-    try {
-      // 이메일은 풀이를 만드는 동안 들어온다(결제 뒤 대기 화면) — 처음 읽은 주문이 아니라 지금 값을 다시 읽는다.
-      const { data: now } = await service.from("orders").select("user_id, guest_email").eq("id", orderUuid).maybeSingle();
-      const target = await resultMailTarget(service, (now ?? order) as { user_id?: string | null; guest_email?: string | null });
-      // W63 묶음 주문은 대표(등급) 단추 아래 재물운 단추를 하나 더 싣는다(이 자리는 둘 다 다 된 뒤에만 온다).
-      if (target) await deliverResultMail(service, { ...target, order: orderUuid, resultId: primary.resultId, productName: product.name, from: "generate", ...(also.length ? { also } : {}) });
-    } catch {
-      /* 발송 실패는 무시 — 결과 생성은 성공 */
+  //   waiting = 뒤로 미룬(deferAddons) 풀이 수. 아직 안 만들었으니 미완으로 세고 메일도 보내지 않는다.
+  const settle = async (outcomes: Outcome[], waiting: number): Promise<GenerateOutcome> => {
+    const failed = outcomes.find((o) => !o.ok && !addons.has(o.slug));
+    if (failed && !failed.ok) {
+      return { ok: false, reason: failed.reason ?? "llm", detail: `${failed.slug}: ${failed.detail ?? ""}` };
     }
-  }
+    const addonFailed = outcomes.filter((o) => !o.ok);
+    for (const o of addonFailed) console.error("[generate] 같이 산 풀이 보류(등급은 먼저 나감):", orderUuid, o.slug, o.reason ?? "", o.detail ?? "");
 
-  return { ok: true, resultId: primary.resultId, reused: false, pending, ...(also.length ? { also } : {}) };
+    const primary = outcomes.find((o) => o.slug === targets[0]);
+    if (!primary || !primary.ok || !primary.resultId) return { ok: false, reason: "save", detail: "primary missing" };
+    // 구성품 중 하나라도 미완이면 주문 전체가 미완이다 — 크론이 계속 잡아야 한다.
+    const pending = outcomes.reduce((n, o) => n + (o.pending ?? 0), 0) + addonFailed.length + waiting;
+    const also = alsoOf(new Map(outcomes.filter((o) => o.ok && o.resultId).map((o) => [o.slug, o.resultId!])));
+
+    // 결과 링크를 이메일로 발송(베스트 에포트 — 실패해도 결과는 이미 저장됨).
+    // 비회원은 적은 이메일, 회원은 적은 이메일이 있으면 그 주소·없으면 계정 주소(12/23 형님 — 회원도 메일을 받는다).
+    // 패키지는 대표 결과지 링크 하나만 보낸다 — 그 화면에서 나머지 장부로 넘어갈 수 있다.
+    // 아직 채우는 중인 장이 있으면 **부르지 않는다** — 「결과지가 나왔어요」 메일을 받고 들어와
+    // 「준비 중」 자리표시를 보면 그게 첫인상이 된다. 다 채워진 뒤 크론이 같은 자리에서 보낸다.
+    if (!pending) {
+      try {
+        // 이메일은 풀이를 만드는 동안 들어온다(결제 뒤 대기 화면) — 처음 읽은 주문이 아니라 지금 값을 다시 읽는다.
+        const { data: now } = await service.from("orders").select("user_id, guest_email").eq("id", orderUuid).maybeSingle();
+        const target = await resultMailTarget(service, (now ?? order) as { user_id?: string | null; guest_email?: string | null });
+        // W63 묶음 주문은 대표(등급) 단추 아래 재물운 단추를 하나 더 싣는다(이 자리는 둘 다 다 된 뒤에만 온다).
+        if (target) await deliverResultMail(service, { ...target, order: orderUuid, resultId: primary.resultId, productName: product.name, from: "generate", ...(also.length ? { also } : {}) });
+      } catch {
+        /* 발송 실패는 무시 — 결과 생성은 성공 */
+      }
+    }
+
+    return { ok: true, resultId: primary.resultId, reused: false, pending, ...(also.length ? { also } : {}) };
+  };
+
+  // W63 — 뒤로 미룰 풀이: 호출자가 deferAddons 를 줬을 때, 아직 없는 같이 산 풀이(재물운)만.
+  //   대표(등급)를 먼저 만들어 답하고, 재물운은 같은 명식으로 뒤에서 만든 뒤 둘 다 됐으면 메일 한 통(위 settle 이 같은 자리에서).
+  //   등급이 실패해도 재물운은 뒤에서 만들어 둔다 — 복구 크론은 빈 등급만 채운다(예전 순차 흐름과 같은 결과).
+  const later = opts?.deferAddons ? targets.filter((s) => addons.has(s) && !done.has(s)) : [];
+  const outcomes = await runTargets(targets.filter((s) => !later.includes(s)));
+  const outcome = await settle(outcomes, later.length);
+  if (later.length) {
+    opts!.deferAddons!(async () => {
+      try {
+        const rest = await runTargets(later);
+        await settle([...outcomes, ...rest], 0);
+      } catch (e) {
+        console.error("[generate] 같이 산 풀이 뒤 작업 실패(복구가 채움):", orderUuid, e instanceof Error ? e.message : e);
+      }
+    });
+  }
+  return outcome;
 }
 
 /** 구성품 1개 몫의 결과지를 만들어 저장한다. 명식은 호출자가 한 번 받아 넘긴다. */

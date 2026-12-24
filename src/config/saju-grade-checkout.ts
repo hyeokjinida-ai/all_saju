@@ -40,13 +40,15 @@ export const GRADE_PAY_SAMPLE: "a" | "b" | "off" = "b";
 //   이미 결제된 묶음 주문의 두 풀이·복구·메일은 이 값과 상관없이 그대로 나간다.
 export const GRADE_WEALTH_ADDON = true;
 /** W63 체크 줄 큰 글 후보(도사 말투). 재물운 8부(wealth-toc.ts · wealth-result.ts)에 실제로 있는 것만 말한다.
- *  a·b = 2부·7부 「돈이 들어오는 달 / 돈이 새는 달」 + 8부 열두 달 달력, c = 6부 「앞으로 다섯 해의 재물 흐름」. 바꿀 땐 PICK 만. */
+ *  a·b = 2부·7부 「돈이 들어오는 달 / 돈이 새는 달」 + 8부 열두 달 달력, c = 6부 「앞으로 다섯 해의 재물 흐름」. 바꿀 땐 PICK 만.
+ *  한 후보 = 뜻 단위 조각들. 한 줄에 다 들어가면 한 줄, 좁으면 조각 사이에서만 줄이 바뀐다(조각 안은 안 끊긴다).
+ *  12/24 뮤즈 의견으로 b. */
 export const GRADE_WEALTH_ADDON_COPY = {
-  a: "돈 들어오는 달, 새는 달까지 같이 봐 줄게",
-  b: "열두 달 중 돈 들어오는 달·새는 달 짚어 줄게",
-  c: "앞으로 다섯 해 돈 흐름까지 같이 볼래?",
+  a: ["돈 들어오는 달, 새는 달까지", "같이 봐 줄게"],
+  b: ["열두 달 중", "돈 들어오는 달·새는 달 짚어 줄게"],
+  c: ["앞으로 다섯 해", "돈 흐름까지 같이 볼래?"],
 } as const;
-export const GRADE_WEALTH_ADDON_PICK: keyof typeof GRADE_WEALTH_ADDON_COPY = "a";
+export const GRADE_WEALTH_ADDON_PICK: keyof typeof GRADE_WEALTH_ADDON_COPY = "b";
 
 export const CHECKOUT_MODE: "manual" | "live" = "manual";
 export function gradeCheckoutMode(): "manual" | "live" {

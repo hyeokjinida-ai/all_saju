@@ -220,10 +220,11 @@ export function SuccessClient({
     const gradeShell = (top: ReactNode) => (
       <div style={{ minHeight: "100vh", background: "#0F0F12", color: "#F6EDD9" }} data-grade-shell>
         {top}
-        {/* W63 재물운까지 같이 산 손님 — 카드 대신 「재물운 보기」. 등급 풀이가 나오기 전엔 단추 없이 「바로 이어서 열려」. */}
+        {/* W63 재물운까지 같이 산 손님 — 카드 대신 「재물운 보기」. 등급 풀이가 나오기 전엔 「바로 이어서 열려」,
+            등급이 열린 뒤 재물운이 아직이면 「지금 이어서 풀고 있어」 → 다 되면 그 자리에서 단추(WealthOwnedLink 가 묻는다). */}
         {gradeWealthIncluded && (
           <div style={{ maxWidth: 390, margin: "0 auto", padding: "4px 20px 48px" }} data-grade-wait-wealth>
-            <WealthOwnedCard resultId={state === "ready" ? wealthId : null} waiting={state !== "ready"} placement="grade-wait" />
+            <WealthOwnedCard resultId={state === "ready" ? wealthId : null} gradeResultId={state === "ready" ? resultId : null} waiting={state !== "ready"} placement="grade-wait" />
           </div>
         )}
         {!gradeWealthIncluded && gradeUpsell ? (

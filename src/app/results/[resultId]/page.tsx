@@ -100,7 +100,7 @@ export default async function ResultPage({
         ? await service.from("saju_results").select("id").eq("order_id", result.order_id).eq("product_slug", WEALTH_RESULT_SLUG).maybeSingle()
         : { data: null };
       const upsell = bundled ? (
-        <WealthOwnedCard resultId={(wealthRow as { id?: string } | null)?.id ?? null} placement="grade-result-end" />
+        <WealthOwnedCard resultId={(wealthRow as { id?: string } | null)?.id ?? null} gradeResultId={resultId} placement="grade-result-end" />
       ) : gradeInput ? (
         <WealthUpsellCard
           input={{ name: gradeInput.name, birthDate: gradeInput.birth_date, birthTime: gradeInput.birth_time,

@@ -689,16 +689,21 @@ function WealthAddonLine({ on, disabled, onChange }: { on: boolean; disabled: bo
       <span className={styles.addonBox} aria-hidden="true">
         {on && <svg viewBox="0 0 20 20" width="14" height="14"><path d="M4.5 10.5l3.6 3.4 7.4-8" fill="none" stroke="#FFFFFF" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" /></svg>}
       </span>
-      {/* 큰 글은 한 줄 전체를 쓴다(360 폭에서도 한 줄) — 값은 아랫줄 오른쪽 */}
+      {/* 큰 글은 한 줄 전체를 쓴다 — 좁으면 뜻 단위 조각 사이에서만 두 줄. 값(+9,900원)은 아랫줄 오른쪽에 고정(줄지 않고 안 가려진다) */}
       <span className={styles.addonText}>
-        <span className={styles.addonTitle}>{GRADE_WEALTH_ADDON_COPY[GRADE_WEALTH_ADDON_PICK]}</span>
+        <span className={styles.addonTitle}><Units parts={GRADE_WEALTH_ADDON_COPY[GRADE_WEALTH_ADDON_PICK]} /></span>
         <span className={styles.addonRow}>
-          <span className={styles.addonSub}>재물운 8부 · 따로 사면 {won(GRADE_UPSELL_CATALOG.wealth.price)}</span>
+          <span className={styles.addonSub}><Units parts={["재물운 풀이 8부 추가 ·", `따로 사면 ${won(GRADE_UPSELL_CATALOG.wealth.price)}`]} /></span>
           <b className={styles.addonPrice} data-grade-addon-price>+{won(GRADE_WEALTH_ADDON_PRICE)}</b>
         </span>
       </span>
     </button>
   );
+}
+
+/** 뜻 단위 조각 — 조각 안은 끊지 않고, 줄은 조각 사이(띄어쓰기)에서만 바뀐다. */
+function Units({ parts }: { parts: readonly string[] }) {
+  return <>{parts.map((t, i) => <Fragment key={i}>{i > 0 && " "}<span className={styles.unit}>{t}</span></Fragment>)}</>;
 }
 
 function PayBar({ price, total = price, listPrice, couponKind, busy, error, onPay, pill, addonLine = null, easyLine = false, easyPay = false, payMethod = null, onPayMethod }: {

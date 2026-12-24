@@ -2,6 +2,7 @@
 //
 //   값: 서버 견적 여섯 조합(34,900·24,900·19,900 × 같이/안 같이) · 위조(화면 금액·쿠폰·표시 직접 넣기) 거절
 //   주문(/api/saju-grade/order) → 승인(/api/orders/confirm) → 등급·재물운 두 장 저장 → 메일 한 통(단추 둘)
+//   순서: 승인 응답은 등급이 저장되는 즉시(재물운은 after 로 이어서) · 재물운이 느려도 등급 응답은 안 늦음 · 겹쳐 불려도 한 장·한 통
 //   한쪽만 실패: 재물운 실패면 등급은 먼저 나감 → 복구가 재물운만 채움 · 등급 실패면 재물운은 저장 → 복구가 등급만
 //   화면: 등급 결과지(재물운 사기 카드 대신 「재물운 보기」) · 대기 화면 · 재물운 결과지 「돌아가기」
 //   돈: 구매 장부·CAPI·손익 = 실제 결제액 44,800 한 번
@@ -151,6 +152,8 @@ class FakePostgrest {
   seq = 0;
   /** 시험용 고장 — true 를 돌려주는 줄은 쓰기를 거절한다(저장 실패 흉내) */
   failWrite: ((name: string, row: Row) => boolean) | null = null;
+  /** 시험용 느림 — 돌려준 밀리초만큼 쓰기 전에 기다린다(느린 저장 흉내) */
+  delayWrite: ((name: string, row: Row) => number) | null = null;
   table(name: string): Row[] {
     if (!this.tables.has(name)) this.tables.set(name, []);
     return this.tables.get(name)!;
@@ -228,6 +231,8 @@ class FakePostgrest {
       const keys = (url.searchParams.get("on_conflict") ?? PRIMARY_KEY[name] ?? "id").split(",").map((s) => s.trim());
       for (const raw of list) {
         if (this.failWrite?.(name, raw)) return json({ code: "XX000", message: "가짜 저장 실패" }, 500);
+        const wait = this.delayWrite?.(name, raw) ?? 0;
+        if (wait) await new Promise((r) => setTimeout(r, wait));
         const row = this.withDefaults(name, raw);
         const broken = this.violates(name, row);
         if (broken) return json(broken, 400);
@@ -280,6 +285,7 @@ const tossCalls: { paymentKey: string; orderId: string; amount: number; auth: st
 const capiBodies: { data: Row[]; access_token: string }[] = [];
 const blocked: string[] = [];
 const mails: { to: string | string[]; subject: string; html: string }[] = [];
+const mailKeys = new Set<string>();
 const realFetch = globalThis.fetch;
 globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   const req = input instanceof Request && !init ? input : new Request(input, init);
@@ -292,6 +298,10 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
       approvedAt: new Date().toISOString(), method: "카드", easyPay: null });
   }
   if (url.href === "https://api.resend.com/emails") {
+    // Resend 처럼 같은 Idempotency-Key 는 다시 보내지 않는다(겹치면 409 → deliverResultMail 이 dup 으로 받는다)
+    const key = req.headers.get("idempotency-key");
+    if (key && mailKeys.has(key)) return json({ name: "concurrent_idempotent_requests" }, 409);
+    if (key) mailKeys.add(key);
     mails.push((await req.json()) as { to: string | string[]; subject: string; html: string });
     return json({ id: `mail_${mails.length}` });
   }
@@ -304,11 +314,13 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
 }) as typeof fetch;
 
 // Next 라우트·페이지를 요청 범위 안에서 부른다(cookies()·after() 가 요청 밖이면 던진다).
-async function inRequest<T>(route: string, run: () => Promise<T>): Promise<T> {
+// between: 응답이 나간 순간(after() 로 미룬 일이 돌기 전)에 부른다 — 「응답 때 무엇이 이미 있었나」를 본다.
+async function inRequest<T>(route: string, run: () => Promise<T>, between?: (result: T) => unknown): Promise<T> {
   const { workAsyncStorage } = await import("next/dist/server/app-render/work-async-storage.external.js");
   const tasks: unknown[] = [];
   const store = { route, forceStatic: true, dynamicShouldError: false, afterContext: { after: (task: unknown) => { tasks.push(task); } } };
   const result = await workAsyncStorage.run(store as never, run);
+  if (between) await between(result);
   for (const task of tasks) await (typeof task === "function" ? (task as () => Promise<unknown>)() : task);
   return result;
 }
@@ -365,6 +377,7 @@ async function main() {
   const orderRoute = await import("../src/app/api/saju-grade/order/route");
   const createRoute = await import("../src/app/api/orders/create/route");
   const confirmRoute = await import("../src/app/api/orders/confirm/route");
+  const alsoRoute = await import("../src/app/api/results/[resultId]/also/route");
   const resultPage = (await import("../src/app/results/[resultId]/page")).default;
   const successPage = (await import("../src/app/checkout/success/page")).default;
 
@@ -384,8 +397,13 @@ async function main() {
   db.table("saju_analysis_cache").push({ birth_key: birthCacheKey({ birthYear: "1993", birthMonth: "4", birthDay: "17", birthHour: "14", birthMinute: "20", calendarType: "양력", gender: "female" }, []), analysis: full });
 
   const headers = { "content-type": "application/json", origin: "https://myeongunrok.com", host: "myeongunrok.com", cookie: `_fbp=${FBP}`, "user-agent": "W63-test/1.0 (iPhone)" };
-  const post = (path: string, body: unknown, handler: (r: InstanceType<typeof NextRequest>) => Promise<Response>) =>
-    inRequest(path, () => handler(new NextRequest(`https://myeongunrok.com${path}`, { method: "POST", body: JSON.stringify(body), headers })));
+  const post = (path: string, body: unknown, handler: (r: InstanceType<typeof NextRequest>) => Promise<Response>, between?: (res: Response) => unknown) =>
+    inRequest(path, () => handler(new NextRequest(`https://myeongunrok.com${path}`, { method: "POST", body: JSON.stringify(body), headers })), between);
+  // 재물운 다 됐나 묻는 자리(GET /api/results/<등급>/also) — 대기 화면·결과지 카드가 몇 초마다 부른다
+  const askAlso = async (resultId: string) => {
+    const r = await inRequest("/api/results/[resultId]/also", () => alsoRoute.GET(new NextRequest(`https://myeongunrok.com/api/results/${resultId}/also`), { params: Promise.resolve({ resultId }) }));
+    return { status: r.status, body: (await r.json()) as { wealthId?: string | null }, cache: r.headers.get("cache-control") };
+  };
   let n = 0;
   const order = async (body: Row) => {
     const res = await post("/api/saju-grade/order", { input: BUYER, email: `w63-${++n}@example.com`, ...body }, orderRoute.POST);
@@ -441,16 +459,33 @@ async function main() {
   db.table("products")[0].is_active = false;
 
   // 4-5. 묶음 결제 → 승인 → 두 장 · 메일 한 통 · 돈 한 번
-  const confirm = (body: unknown) => post("/api/orders/confirm", body, confirmRoute.POST);
+  const confirm = (body: unknown, between?: (res: Response) => unknown) => post("/api/orders/confirm", body, confirmRoute.POST, between);
+  const slugsOf = (orderUuid: unknown) => db.table("saju_results").filter((r) => r.order_id === orderUuid).map((r) => String(r.product_slug)).sort();
+  const mailsTo = (email: unknown) => mails.filter((m) => String(m.to).includes(String(email)));
   const bundle = await order({ addon: "wealth", displayedAmount: 44800 });
   const bundleOrder = bundle.row!;
-  let res = await confirm({ paymentKey: "tpk_w63_a", orderId: bundle.data.orderId, amount: 44800, purchaseTrackingVersion: 2 });
+  // 응답이 나간 순간의 모습 — 등급은 있고 재물운·메일은 아직(뒤에서 이어서)
+  let atReply: { slugs: string[]; mails: number; also: { status: number; body: { wealthId?: string | null } } | null } = { slugs: [], mails: -1, also: null };
+  let res = await confirm({ paymentKey: "tpk_w63_a", orderId: bundle.data.orderId, amount: 44800, purchaseTrackingVersion: 2 }, async (r) => {
+    const j = (await r.clone().json()) as { resultId?: string };
+    atReply = { slugs: slugsOf(bundleOrder.id), mails: mailsTo(bundleOrder.guest_email).length, also: j.resultId ? await askAlso(j.resultId) : null };
+  });
   const okA = (await res.json()) as { resultId: string; productSlug: string; also?: { slug: string; resultId: string }[]; purchase: { value: number; slug: string } | null };
   const rowsA = db.table("saju_results").filter((r) => r.order_id === bundleOrder.id);
   const gradeA = rowsA.find((r) => r.product_slug === "saju-grade"), wealthA = rowsA.find((r) => r.product_slug === GRADE_WEALTH_SKU);
-  check("승인: 토스 44,800 한 번 · 대표 결과 = 등급 · also = 재물운", res.status === 200 && tossCalls.filter((c) => c.orderId === bundle.data.orderId).length === 1 &&
-    tossCalls.at(-1)?.amount === 44800 && okA.resultId === gradeA?.id && okA.productSlug === "saju-grade" &&
-    okA.also?.length === 1 && okA.also[0].slug === GRADE_WEALTH_SKU && okA.also[0].resultId === wealthA?.id, okA);
+  check("승인: 토스 44,800 한 번 · 대표 결과 = 등급 · also 없음(재물운은 응답 뒤에 이어서)", res.status === 200 && tossCalls.filter((c) => c.orderId === bundle.data.orderId).length === 1 &&
+    tossCalls.at(-1)?.amount === 44800 && okA.resultId === gradeA?.id && okA.productSlug === "saju-grade" && okA.also === undefined, okA);
+  check("등급이 재물운보다 먼저 열림: 응답 순간 등급만 저장 · 재물운 0장 · 메일 0 · 묻는 자리 wealthId null", JSON.stringify(atReply.slugs) === JSON.stringify(["saju-grade"]) &&
+    atReply.mails === 0 && atReply.also?.status === 200 && atReply.also.body.wealthId === null, atReply);
+  const alsoAfterA = await askAlso(String(gradeA?.id));
+  check("뒤 일 끝: 묻는 자리가 재물운 id 를 줌 · no-store", alsoAfterA.status === 200 && alsoAfterA.body.wealthId === wealthA?.id && alsoAfterA.cache === "no-store", alsoAfterA);
+  bundleOrder.user_id = randomUUID(); // 회원 주문이면 본인만(결과지 화면과 같은 규칙) — 로그인 없이 물으면 404
+  const alsoMember = await askAlso(String(gradeA?.id));
+  bundleOrder.user_id = null;
+  check("묻는 자리: 회원 주문은 로그인 안 한 사람에게 안 알려 줌(404)", alsoMember.status === 404 && alsoMember.body.wealthId === undefined, alsoMember);
+  const alsoOther = await askAlso(String(wealthA?.id)), alsoBad = await askAlso("not-a-uuid"), alsoNone = await askAlso(randomUUID());
+  check("묻는 자리: 재물운 id 로 물으면 404 · 엉터리 400 · 없는 id 404(아무것도 안 만듦)", alsoOther.status === 404 && alsoBad.status === 400 && alsoNone.status === 404 &&
+    db.table("saju_results").filter((r) => r.order_id === bundleOrder.id).length === 2, { other: alsoOther.status, bad: alsoBad.status, none: alsoNone.status });
   check("결과 두 장: 등급(가짜 생성기) + 재물운 8부(진짜 · 규칙 기반 · 8장)", rowsA.length === 2 && gradeA?.interpretation_md === gradeGen.md &&
     wealthA?.llm_provider === W.WEALTH_RULES_PROVIDER && W.parseWealthMarkdown(String(wealthA?.interpretation_md)).length === 8,
     rowsA.map((r) => ({ slug: r.product_slug, provider: r.llm_provider, len: String(r.interpretation_md ?? "").length })));
@@ -505,6 +540,33 @@ async function main() {
   check("등급만 산 주문: 한 장 · also 없음 · 결과지 사기 카드 두 자리 그대로 · 대기 화면 사기 카드 그대로", singleRows.length === 1 && okS.also === undefined &&
     (singleHtml.match(/data-wealth-buy/g) ?? []).length === 2 && !singleHtml.includes("data-wealth-owned") && singleWait.includes('data-wealth-upsell="grade-wait"') && !singleWait.includes("data-grade-wait-wealth"));
 
+  // 4-6b. 재물운이 느려도 등급은 안 늦는다 · 승인이 겹쳐 불려도(손님 새로고침) 재물운 한 장 · 메일 한 통
+  const SLOW = 1500;
+  const d = await order({ addon: "wealth", displayedAmount: 44800 });
+  const gradeCallsD = gradeGen.calls;
+  db.delayWrite = (name, row) => (name === "saju_results" && row.product_slug === GRADE_WEALTH_SKU ? SLOW : 0);
+  const t0 = Date.now();
+  let replyMs = -1, slugsAtReplyD: string[] = [];
+  let second: Promise<Response> | null = null;
+  res = await confirm({ paymentKey: "tpk_w63_d", orderId: d.data.orderId, amount: 44800, purchaseTrackingVersion: 2 }, () => {
+    replyMs = Date.now() - t0;
+    slugsAtReplyD = slugsOf(d.row!.id);
+    // 첫 뒤 일(재물운 저장 중)과 겹치게 같은 승인을 한 번 더 — alreadyPaid 길도 재물운을 뒤로 미룬다
+    second = confirm({ paymentKey: "tpk_w63_d", orderId: d.data.orderId, amount: 44800, purchaseTrackingVersion: 2 });
+  });
+  const totalMs = Date.now() - t0;
+  const okD = (await res.json()) as { resultId: string; also?: unknown };
+  const againD = (await (await second!).json()) as { resultId: string; alreadyPaid?: boolean };
+  db.delayWrite = null;
+  const gradeD = db.table("saju_results").find((r) => r.order_id === d.row!.id && r.product_slug === "saju-grade");
+  const wealthD = db.table("saju_results").filter((r) => r.order_id === d.row!.id && r.product_slug === GRADE_WEALTH_SKU);
+  check(`재물운이 느려도(저장 ${SLOW}ms) 등급 응답은 안 늦음: 응답 ${replyMs}ms < ${SLOW}ms · 응답 순간 등급만`, replyMs >= 0 && replyMs < SLOW && totalMs >= SLOW &&
+    okD.resultId === gradeD?.id && okD.also === undefined && JSON.stringify(slugsAtReplyD) === JSON.stringify(["saju-grade"]), { replyMs, totalMs, slugsAtReplyD });
+  check("겹쳐 불려도 두 번 안 만듦: 재물운 1장 · 등급 생성기 1번 · 메일 한 통 단추 둘", againD.alreadyPaid === true && againD.resultId === gradeD?.id && wealthD.length === 1 &&
+    gradeGen.calls === gradeCallsD + 1 &&
+    db.table("saju_results").filter((r) => r.order_id === d.row!.id).length === 2 && mailsTo(d.row!.guest_email).length === 1 &&
+    mailsTo(d.row!.guest_email)[0].html.includes(`/results/${wealthD[0]?.id}`), { wealth: wealthD.length, gradeCalls: gradeGen.calls - gradeCallsD, mails: mailsTo(d.row!.guest_email).length });
+
   // 4-7. 한쪽 실패 ① 재물운 저장 실패 → 등급 먼저 · 복구가 재물운만
   const later = Date.now() + MIN_AGE_MS + 60_000;
   const service = createServiceClient();
@@ -517,6 +579,10 @@ async function main() {
   const gradeB = rowsB().find((r) => r.product_slug === "saju-grade");
   check("재물운 저장 실패: 등급은 바로 나감(resultId = 등급) · 재물운 0장 · 메일 아직 0(둘 다 된 뒤)", res.status === 200 && okB.resultId === gradeB?.id && !okB.also && rowsB().length === 1 &&
     mails.filter((m) => String(m.to).includes(String(b.row!.guest_email))).length === 0, okB);
+  const gradeHtmlB = await draw("/results/[resultId]", resultPage({ params: Promise.resolve({ resultId: String(gradeB?.id) }) }));
+  const makingB = [...gradeHtmlB.matchAll(/data-wealth-making="([^"]+)"/g)].map((m) => m[1]);
+  check("재물운이 실패해도 등급 결과지는 열림 · 재물운 두 자리 = 「지금 이어서 풀고 있어」(단추 없음)", (gradeHtmlB.match(/data-chapter="/g) ?? []).length === 15 &&
+    makingB.join(",") === "live,live" && !gradeHtmlB.includes("data-wealth-open") && (gradeHtmlB.match(/지금 이어서 풀고 있어/g) ?? []).length === 2, makingB);
   let unfinished = await findUnfinishedOrders(service as never, later);
   check("복구 대상에 잡힘(두 장 중 한 장)", unfinished.some((u) => u.id === b.row!.id), unfinished.map((u) => u.id));
   const gradeCallsB = gradeGen.calls;
@@ -537,7 +603,7 @@ async function main() {
   gradeGen.fail = false;
   const rowsC = () => db.table("saju_results").filter((r) => r.order_id === c.row!.id);
   const wealthC = rowsC().find((r) => r.product_slug === GRADE_WEALTH_SKU);
-  check("등급 실패: 승인은 됨(대기 화면이 기다림) · 재물운 1장은 저장 · 메일 0", res.status === 200 && okC.resultId === null && okC.pending === true && rowsC().length === 1 && !!wealthC &&
+  check("등급 실패: 승인은 됨(대기 화면이 기다림) · 재물운 1장은 뒤에서 저장 · 메일 0", res.status === 200 && okC.resultId === null && okC.pending === true && rowsC().length === 1 && !!wealthC &&
     mails.filter((m) => String(m.to).includes(String(c.row!.guest_email))).length === 0, okC);
   unfinished = await findUnfinishedOrders(service as never, later);
   check("복구 대상에 잡힘", unfinished.some((u) => u.id === c.row!.id));
