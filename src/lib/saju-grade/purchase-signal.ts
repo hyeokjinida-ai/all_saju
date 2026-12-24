@@ -90,6 +90,8 @@ export async function sendGradePurchase(
   deps: { env?: NodeJS.ProcessEnv; fetch?: typeof fetch; now?: number } = {},
 ): Promise<{ state: GradeSignalState; status?: number }> {
   const env = deps.env ?? process.env;
+  // 2026-12-24 멈춤 — 이유와 다시 켜는 법은 purchase-tracking.ts dispatchPurchases.
+  if (env.META_CAPI_DIRECT_PURCHASE !== "1") return { state: "disabled" };
   if (env.VERCEL_ENV !== "production" || env.META_CAPI_ENABLED !== "1") return { state: "disabled" };
   const token = env.META_CAPI_ACCESS_TOKEN;
   const pixel = env.NEXT_PUBLIC_META_PIXEL_ID;
