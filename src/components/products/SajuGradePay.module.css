@@ -13,26 +13,27 @@
 .heroAskNext { margin-top: 4px; }
 .heroSub { margin: 8px 0 0; font-size: 12.5px; line-height: 1.5; color: #6B6152; }
 
-/* 맨 위 — 넷 중 너는 어느 자리?(12/24) */
-.tier { margin: -14px -14px 0; padding: 20px 14px 16px; background: linear-gradient(180deg, rgba(13, 11, 12, .4), rgba(13, 11, 12, .78) 45%, #080A12), #0D0B0C url(/products/saju-grade/tier/bg.webp) center top / 100% auto no-repeat; color: #F6EDD9; text-align: center; word-break: keep-all; }
-.tierTitle { margin: 0 0 12px; font-size: 32px; font-weight: 800; line-height: 1.28; letter-spacing: -.02em; }
+/* 맨 위 — 평범한 손님 뒤로 큰 짐승 그림자(12/24). 결제 바(약 186px) 위에 카드까지 한 번에 보이게 높이를 맞춘다. */
+.tier { position: relative; margin: -14px -14px 0; height: clamp(368px, calc(100svh - 188px), 520px); background: linear-gradient(180deg, rgba(8, 7, 8, .8), rgba(8, 7, 8, .35) 17%, rgba(8, 7, 8, 0) 26%, rgba(8, 7, 8, 0) 62%, rgba(8, 7, 8, .86) 88%), #0D0B0C url(/products/saju-grade/tier/shadow.webp) 50% 6% / cover no-repeat; color: #F6EDD9; word-break: keep-all; }
+.tierTitle { margin: 0; padding: 20px 8px 0; font-size: 33px; font-weight: 800; line-height: 1.28; letter-spacing: -.02em; text-align: center; text-shadow: 0 2px 12px #000; }
 .tierTitle em { font-style: normal; color: #F5C76B; }
-.tierRow { display: flex; justify-content: center; gap: 16px; margin: 0; padding: 0; list-style: none; }
-.tierRow li { flex: 0 0 58px; }
-.tierRow img { display: block; width: 100%; height: auto; filter: brightness(1.4); }
-.tierRow b { display: block; margin-top: 5px; white-space: nowrap; }
-.tierRow b { font-size: 16px; font-weight: 800; line-height: 1.35; }
-.tierCard { margin-top: 12px; padding: 10px 14px 2px; border-radius: 12px; background: #F6EDD9; color: #2A2219; text-align: left; }
-.tierCard p { margin: 0; font-size: 14px; font-weight: 700; color: #9E3B2E; }
+.tierCard { position: absolute; right: 14px; bottom: 12px; left: 14px; padding: 9px 14px 4px; border-radius: 12px; background: #F6EDD9; color: #2A2219; }
+.tierCard p { margin: 0 0 2px; font-size: 19px; font-weight: 700; line-height: 1.4; letter-spacing: -.02em; color: #9E3B2E; }
 .tierCard dl { margin: 0; }
-.tierCard dl div { display: grid; grid-template-columns: 74px 1fr; gap: 8px; padding: 7px 0; border-bottom: 1px solid #DCC9A6; }
+.tierCard dl div { display: grid; grid-template-columns: 70px 1fr; gap: 8px; padding: 5px 0; border-bottom: 1px solid #DCC9A6; }
 .tierCard dl div:last-child { border: 0; }
 .tierCard dt { font-size: 14px; line-height: 27px; color: #64543E; }
 .tierCard dd { margin: 0; font-size: 17px; font-weight: 700; line-height: 27px; }
 .nowrap { white-space: nowrap; }
-@media (max-width: 375px) { .tierTitle { font-size: 29px; } }
-/* 키 작은 폰(360×560 안팎) — 제목을 한 줄로 줄여 「왜 그 자리」까지 결제 바 위에 다 보이게 한다. */
-@media (max-height: 640px) { .tier { padding-top: 12px; } .tierTitle { margin-bottom: 9px; font-size: 25px; } .tierTitle br { display: none; } .tierRow li { flex-basis: 54px; } .tierRow b { margin-top: 3px; font-size: 15px; } .tierCard { margin-top: 9px; padding-top: 7px; } .tierCard dl div { padding: 4px 0; } }
+.tier + .hook { margin-top: 0; }
+@media (max-width: 375px) { .tierTitle { font-size: 30px; } }
+@media (max-height: 640px) { .tierTitle { padding-top: 13px; font-size: 27px; } .tierCard { bottom: 8px; padding-top: 6px; } .tierCard p { font-size: 17.5px; } .tierCard dl div { padding: 3px 0; } }
+
+/* 가림 — 이 화면은 붉은 붓자국 대신 흐린 글자(12/24 형님 「빨간색하지말고 흐리게」 「조금 덜 흐리게」). 답이 아니라 채움 글자라 화면을 뜯어도 답은 없다. */
+.page [data-lock-mask] { background-image: none !important; }
+.page [data-lock-mask]::after { display: block; overflow: hidden; width: 100%; font-weight: 700; line-height: calc(.95em + 6px); letter-spacing: 0; white-space: nowrap; filter: blur(2.6px); content: "나머지는 풀이에 적혀 있어"; }
+.page [data-lock-mask="short"]::after { content: "언제"; }
+.tierCard dd > span [data-lock-mask]::after { content: "비밀인"; }
 
 /* 첫 칸 — 문 뒤 그림자 + 가린 셋(12/23) */
 .hook { position: relative; overflow: hidden; height: 480px; margin: -14px -14px 0; background: #080A12; color: #FBF5E8; letter-spacing: -.02em; word-break: keep-all; }

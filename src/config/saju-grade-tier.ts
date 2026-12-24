@@ -1,4 +1,4 @@
-// 등급 자리 넷 — 결제 화면 맨 위(PayTier)와 산 뒤 첫 화면(GradeTierOpen)이 같이 쓴다. 순서·이름은 lib/saju/grade.ts TIERS 의 앞 넷과 같다(시험이 맞춰 본다).
+// 등급 자리 넷 — 산 뒤 첫 화면(GradeTierOpen)이 쓴다. 순서·이름은 lib/saju/grade.ts TIERS 의 앞 넷과 같다(시험이 맞춰 본다).
 // 12/24 형님 「최소한 3등급은 나와야」 + 뮤즈 안(실제로 나오는 자리만 걸고, 숫자 대신 이름을 앞세운다).
 export const SAJU_GRADE_ANIMALS = ["용", "봉황", "호랑이", "거북"] as const;
 
@@ -18,4 +18,4 @@ export function gradeOpenTier(score: number): number {
   return i < 0 ? 4 : i + 1;
 }
 /** 이 시각 전에 만들어진 풀이는 그때 본 등급 그대로 연다. 올릴 때 배포 시각으로 맞춘다. */
-export const GRADE_OPEN_FROM = "2026-12-24T14:20:00+09:00";
+export const GRADE_OPEN_FROM = "2026-12-24T14:22:00+09:00";
