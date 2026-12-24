@@ -72,6 +72,8 @@ export async function generateMetadata({
   if (!p && (slug === "saju-grade" || slug === "guisin-saju")) {
     p = productsSeed.find(x => x.slug === slug && x.is_active) ?? null;
   }
+  // 12/24 — 여는 등급이 넷이라 저장된 상품 설명의 「1~7등급」은 링크 미리보기에 쓰지 않는다.
+  if (p && slug === "saju-grade") p = { ...p, description: p.description.replace("1~7등급", "등급") };
   if (!p) return { title: "상품" };
   // 공유 썸네일 — 없으면 카톡·메타에 링크가 **그림 없이 글자만** 뜬다(2026-09-06 운영 실측: og:image 0건).
   // 유입이 광고라 링크가 사람 손으로 돌아다니는데, 그 자리에서 상품이 안 보이면 클릭이 안 산다.

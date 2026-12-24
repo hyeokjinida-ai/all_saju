@@ -55,6 +55,8 @@ export type SajuGrade = {
   /** W50 — 4등급 아래인데 총 잠재력이 80 넘고, 등급을 깎은 자리를 코드로 댈 수 있을 때만 true → 무료 점수 아래 「이만큼 타고났는데 왜 N등급일까?」.
    *  답(어느 기운이 막았는지)은 유료 첫 카드에만(gradeTierDrags → paid/tier-why.ts). */
   tierAsk?: boolean;
+  /** /pay 「왜 그 등급」 줄 — 앞 토막 + 가림(paid/tier-why.ts gradeTierHint). 무료 결과에는 그리지 않는다. */
+  tierHint?: import("./grade-lock-lines").GradeLockPart[];
   /** W17 符 「팔자에 걸린 매듭」 재료 — 원국의 살 이름(역마살·흉살 먼저) */
   twelveSinsal?: string[];
   /** W17 符 재료 — 원국 지지끼리 충(한글 글자 → 화면에서 한자 병기) */
@@ -352,7 +354,7 @@ export function buildSajuGrade(args: {
     jaeseongCount: typeof summary.jaeseong === "number" && Number.isFinite(summary.jaeseong) && summary.jaeseong >= 0 ? sp.jaeseong : undefined,
     yongsinKey: yongsinKey ?? null,
     rarity, totalPotential, twelveSinsal, chungPairs,
-    tierAsk: false, // 무료에 등급을 안 보여 주므로(형님 결정) 물음도 유료 답도 끈다. 되살릴 조건: tier >= 4 && (totalPotential ?? 0) > 80 && tierDragsOf(inputs).length > 0
+    tierAsk: false, // 무료에 등급을 안 보여 주므로(형님 결정) 물음은 끈다(등급은 산 뒤 첫 화면에서만 연다). 되살릴 조건: tier >= 4 && (totalPotential ?? 0) > 80 && tierDragsOf(inputs).length > 0
     freeReadings: narrative?.freeReadings ?? [],
     variables: narrative?.variables ?? [],
     pivots: narrative?.pivots ?? [],

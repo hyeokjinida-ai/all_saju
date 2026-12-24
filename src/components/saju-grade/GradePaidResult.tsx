@@ -8,6 +8,7 @@
 // 색·글꼴은 W5 spec.md 토큰. 숫자는 전부 저장된 JSON(코드 계산값)에서 온다 — 이 화면은 계산하지 않는다.
 //
 // 서버 컴포넌트다. 접힘은 <details>, 형광펜은 InkMark(클라이언트 조각), 주소 복사만 GradeSaveLink(클라이언트).
+import { GradeTierOpen } from "./GradeTierOpen";
 import type { CSSProperties, ReactNode } from "react";
 import { InkMark } from "@/components/saju/InkMark";
 import { artRatio, artSrc, CHAPTER_ART, HERO_ART, INTRO_ART, LETTER_ART, MONEY_BG, SECRETS_ART, WHY_ART } from "@/lib/saju-grade/paid/art";
@@ -638,6 +639,9 @@ export function GradePaidResult({ result, upsell, free, crossSell }: { result: R
         <p style={{ margin: "10px 0 0", fontSize: 14, lineHeight: "22px", color: C.onDarkSoft }}>무료에서 멈췄던 자리부터 이어서,<br />다섯 부 열다섯 장을 끝까지 풀어 줄게.</p>
       </div>
 
+      {/* 12/24 — 결제 화면에서 가린 「내 등급」을 맨 먼저 연다. 무료 쪽 값이 없으면(원국 없음) 그리지 않는다. */}
+      {free && <GradeTierOpen name={name} tier={free.tier} why={free.tierWhy} moneyYear={result.money?.year ?? null} />}
+
       {/* 총 잠재력 — 무료 결과 「총 잠재력」 카드와 같은 숫자·같은 이름(W26). 원국 지표 총점·상위 %는 무료에 없던 숫자라 쓰지 않는다. */}
       <div data-first-card style={{ margin: "20px 20px 0", background: C.leaf, borderRadius: 14, padding: "22px 18px", color: C.text, textAlign: "center" }}>
         <div style={{ width: 40, height: 40, margin: "0 auto", border: `1.5px solid ${C.seal}`, borderRadius: 4, color: C.seal, fontFamily: SERIF,
@@ -646,13 +650,6 @@ export function GradePaidResult({ result, upsell, free, crossSell }: { result: R
         <div style={{ fontFamily: SERIF, fontSize: 20, fontWeight: 700, marginTop: 4 }}>총 잠재력</div>
         {totalPotential != null && <div data-total-potential style={{ fontFamily: SERIF, fontSize: 56, lineHeight: "64px", fontWeight: 700 }}>{totalPotential}<span style={{ fontSize: 18 }}> 점</span></div>}
         <div style={{ fontSize: 12, fontWeight: 700, color: C.desc }}>{typeName}</div>
-        {/* W50 — 무료 점수 아래 물음 「이만큼 타고났는데 왜 N등급일까?」의 답(코드가 고른 근거 두 개, 두 문장) */}
-        {free?.tierWhy && (
-          <div data-tier-why style={{ margin: "14px 0 2px", padding: "12px 14px", background: "#FFFDF7", border: `1px solid ${C.stroke}`, borderRadius: 10, textAlign: "left" }}>
-            <div style={{ fontSize: 12, fontWeight: 700, color: C.seal }}>왜 {free.tier}등급이냐면</div>
-            <p style={{ margin: "4px 0 0", fontSize: 15, lineHeight: "24px", fontWeight: 700, color: C.text, wordBreak: "keep-all" }}>{free.tierWhy}</p>
-          </div>
-        )}
         {bars.length > 0 && (
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px 18px", marginTop: 14, textAlign: "left" }}>
             {bars.map(([label, score]) => (

@@ -47,17 +47,19 @@ function readLocal(rel: string | undefined, suffix: string): unknown | null {
   try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return null; }
 }
 
-export default async function DevSajuGradeResult({ searchParams }: { searchParams: Promise<{ p?: string; screen?: string; dosa?: string; file?: string; wealth?: string; free?: string; xsell?: string }> }) {
+export default async function DevSajuGradeResult({ searchParams }: { searchParams: Promise<{ p?: string; screen?: string; dosa?: string; file?: string; wealth?: string; free?: string; xsell?: string; tier?: string; money?: string }> }) {
   if (process.env.NODE_ENV !== "development") notFound();
-  const { p, screen, dosa, file, wealth, free: freeKey, xsell } = await searchParams;
+  const { p, screen, dosa, file, wealth, free: freeKey, xsell, tier, money } = await searchParams;
   if (screen === "wait") return <GradeAnalyzingScreen dosa={dosa === "f" ? "f" : "m"} name="검수" />;
   const w = readLocal(wealth, ".json") as { markdown: string; facts: Parameters<typeof WealthResult>[0]["facts"]; input: Parameters<typeof wealthBirthLine>[0] } | null;
   if (w) return <div style={{ minHeight: "100vh", background: "#0F0F12" }}><WealthResult preview chapters={parseWealthMarkdown(w.markdown)} facts={w.facts} birthLine={wealthBirthLine(w.input)} /></div>;
-  const result = (readLocal(file, "/result.json") as Result | null) ?? SAMPLES[p ?? "a"] ?? SAMPLES.a;
+  const loaded = (readLocal(file, "/result.json") as Result | null) ?? SAMPLES[p ?? "a"] ?? SAMPLES.a;
+  const result = /^20\d\d$/.test(money ?? "") ? { ...loaded, money: { year: Number(money), age: null } } : loaded;
   const who = FREE_PEOPLE[freeKey ?? ""];
   const analysis = who ? JSON.parse(fs.readFileSync(path.join(process.cwd(), "scripts/fixtures", who.file), "utf8")) as SajuAnalysisResponse : null;
-  const free = who && analysis ? gradeFreeSide({ analysis, myeongsik: ganjiToMyeongsik(analysis),
+  const base = who && analysis ? gradeFreeSide({ analysis, myeongsik: ganjiToMyeongsik(analysis),
     input: { name: "검수", birthDate: who.birthDate, birthTime: who.birthTime, timeUnknown: !who.birthTime, gender: "female", calendar: "solar" } }) : null;
+  const free = base && /^[1-4]$/.test(tier ?? "") ? { ...base, tier: Number(tier) } : base; // ?tier=1~4 · &money=해 등급 첫 화면 보기
   // W62 ② — 운영 결과 화면처럼 끝에 재물운 카드를 놓고, 그 다음에 귀신사주 시안(결제 안 붙음).
   let upsell: ReactNode = undefined;
   let crossSell: ReactNode = undefined;

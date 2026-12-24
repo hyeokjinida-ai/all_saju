@@ -31,6 +31,7 @@ import { computePrescription } from "@/lib/saju/prescription";
 import { GradePaidResult } from "@/components/saju-grade/GradePaidResult";
 import { ResultReadLook } from "@/components/analytics/ResultReadLook";
 import { gradeFreeSide } from "@/lib/saju-grade/paid/free-side";
+import { GRADE_OPEN_FROM } from "@/config/saju-grade-tier";
 import { parseGradeResult } from "@/lib/saju-grade/paid/markdown";
 import { GRADE_PAID_SLUG } from "@/lib/saju-grade/shared-flow";
 import { WealthUpsellCard } from "@/components/products/WealthUpsellCard";
@@ -109,6 +110,7 @@ export default async function ResultPage({
         myeongsik: result.myeongsik as unknown as Myeongsik,
         input: { name: gradeInput.name, birthDate: gradeInput.birth_date, birthTime: gradeInput.birth_time, timeUnknown: !!gradeInput.time_unknown,
           gender: gradeInput.gender as "male" | "female", calendar: gradeInput.calendar as "solar" | "lunar" },
+        oldTier: !!result.created_at && Date.parse(result.created_at as string) < Date.parse(GRADE_OPEN_FROM),
       }) : null;
       return (
         <div style={{ minHeight: "100vh", width: "100%", background: "#0F0F12" }}>

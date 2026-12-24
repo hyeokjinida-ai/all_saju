@@ -3,7 +3,8 @@
 //   총 잠재력(grade-potential.ts gradeTotalPotential) · 유형 이름·한 줄 · 잠긴 넷 머리 줄(grade-paywall.ts) · 符 매듭 여섯 줄(grade-knots.ts)
 // 무료 /api/saju/chart 와 유료 save.ts 가 같은 입력(birthTime 앞 다섯 자)으로 buildSajuGrade 를 부르므로 같은 결과면 같은 값이 나온다.
 import { buildSajuGrade, gradeTierDrags } from "@/lib/saju/grade";
-import { gradeTierWhy } from "@/lib/saju-grade/paid/tier-why";
+import { gradeOpenTier } from "@/config/saju-grade-tier";
+import { gradeTierReason } from "@/lib/saju-grade/paid/tier-why";
 import { buildGradeKnots, chartSipseongCounts, type GradeKnot } from "@/lib/saju/grade-knots";
 import { gradeFillTarget, gradeLockedHeads } from "@/lib/saju/grade-paywall";
 import type { Myeongsik } from "@/lib/saju/manseryeok";
@@ -23,9 +24,9 @@ export type GradeFreeInput = {
 export type GradeFreeSide = {
   /** 무료 「총 잠재력」 카드의 숫자 */
   totalPotential: number | null;
-  /** 무료 등급 줄의 N(○등급) */
+  /** 산 뒤 첫 화면에 여는 등급(gradeOpenTier) */
   tier: number;
-  /** W50 — 무료 점수 아래 「이만큼 타고났는데 왜 N등급일까?」의 답 두 문장(물음이 안 뜬 손님은 "") */
+  /** 왜 그 등급인지 한 문장 — 산 뒤 첫 화면(GradeTierOpen) */
   tierWhy: string;
   typeName: string;
   typeLine: string;
@@ -43,6 +44,8 @@ export function gradeFreeSide(args: {
   myeongsik: Myeongsik | null | undefined;
   input: GradeFreeInput;
   nowYear?: number;
+  /** 점수선을 넓히기 전에 산 풀이 — 그때 본 등급 그대로 */
+  oldTier?: boolean;
 }): GradeFreeSide | null {
   const { analysis, myeongsik, input } = args;
   if (!analysis || !myeongsik) return null;
@@ -61,8 +64,8 @@ export function gradeFreeSide(args: {
     const chartRows = buildChartRows(analysis);
     return {
       totalPotential: grade.totalPotential ?? null,
-      tier: grade.tier,
-      tierWhy: grade.tierAsk ? gradeTierWhy({ drags: gradeTierDrags({ analysis, view }), tier: grade.tier, totalPotential: grade.totalPotential }) : "",
+      tier: args.oldTier ? Math.min(4, grade.tier) : gradeOpenTier(grade.score),
+      tierWhy: gradeTierReason(gradeTierDrags({ analysis, view })),
       typeName: grade.typeName,
       typeLine: grade.typeLine,
       heads: gradeLockedHeads(fill.target),

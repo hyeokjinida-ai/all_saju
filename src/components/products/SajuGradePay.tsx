@@ -6,7 +6,8 @@ import type { TossPaymentsWidgets } from "@tosspayments/tosspayments-sdk";
 import type { GradeResultInput } from "@/lib/saju-grade/schema";
 import type { SajuGrade } from "@/lib/saju/grade";
 import { gradeFillTarget, gradeFocusYear, gradePart2Asks, gradeTocAsk, gradeTocHeadline } from "@/lib/saju/grade-paywall";
-import { GRADE_LOCK_HEAD, GRADE_LOCK_MASK, gradeLockLines } from "@/lib/saju/grade-lock-lines";
+import { SAJU_GRADE_ANIMALS } from "@/config/saju-grade-tier";
+import { GRADE_LOCK_HEAD, GRADE_LOCK_MASK, gradeLockLines, type GradeLockPart } from "@/lib/saju/grade-lock-lines";
 import { BrushMask, GradeLockText } from "./GradeLockText";
 import { GRADE_PAY_SAMPLE, SAJU_GRADE_HIDDEN_COUPONS, SAJU_GRADE_PRICE, type GradeCouponKind } from "@/config/saju-grade-checkout";
 import { SAJU_GRADE_WEBTOON_REVIEWS } from "./SajuGradeWebtoonReviews";
@@ -368,6 +369,7 @@ export function SajuGradePay() {
       {/* 숨은 쿠폰 ② — 다시 온 손님 선물이 살아 있으면 맨 위 붉은 띠(천기문 결제 단계 그대로). */}
       <SajuGradeRevisitGift surface="pay" />
       <PaidReturnBar slug="saju-grade" />
+      {!direct && <PayTier name={personLabel} hint={saved?.grade?.tierHint} />}
       {!direct && <PayHook />}
       {/* W62 — 첫 그림 칸 바로 아래: 실제 유료 풀이 한 장(다른 분 견본). 도사는 이 손님이 받을 도사(성별 반대), 막은 사람 견본은 손님 유형과 겹치지 않게. */}
       {!direct && sample && <GradePaySample variant={sample} dosa={dosaFor(saved?.gender)} binderFront={saved?.grade?.binderFront} />}
@@ -584,6 +586,32 @@ export function SajuGradePay() {
   );
 }
 
+/** 결제 화면 맨 위(12/24) — 광고가 물은 「너 몇 등급?」을 받는다. 실제로 나오는 자리 넷은 다 보여 주고(숫자는 산 뒤에) 「어느 게 나인지」와 「왜」만 가린다(형님 「뒤에 뭐가 숨어있는건지 잘 모르겠어」).
+ *  답은 산 뒤 첫 화면(GradeTierOpen). 상위 %는 쓰지 않는다. */
+function PayTier({ name, hint }: { name: string; hint?: GradeLockPart[] }) {
+  return (
+    <section className={styles.tier} aria-label="넷 중 너는 어느 자리?" data-pay-tier>
+      <h2 className={`font-myeongjo ${styles.tierTitle}`}>넷 중{" "}<br /><em>너는 어느 자리?</em></h2>
+      <ol className={styles.tierRow}>
+        {SAJU_GRADE_ANIMALS.map((animal, i) => (
+          <li key={animal}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={`/products/saju-grade/tier/${i + 1}_s.webp`} alt="" width={150} height={412} decoding="async" />
+            <b>{animal}</b>
+          </li>
+        ))}
+      </ol>
+      <div className={styles.tierCard}>
+        <p>{name} 풀이 첫 화면에 적혀 있어</p>
+        <dl>
+          <div><dt>내 자리</dt><dd><span className={styles.nowrap}><BrushMask em={3} /> 자리</span></dd></div>
+          <div><dt>왜 그 자리</dt><dd data-pay-tier-hint>{(hint?.length ? hint : [{ mask: 6 }]).map((p, i) => typeof p === "string" ? p : <BrushMask key={i} em={p.mask} />)}</dd></div>
+        </dl>
+      </div>
+    </section>
+  );
+}
+
 /** 결제 화면 첫 칸(12/23 형님 「불안과 궁금증을 증폭」 → 「너 이렇지?」 → 「돈 쓸 데가 생기지?」) — 두 손으로 붙잡아도 밑으로 돈이 새는 항아리로 자기 얘기임을 짚고, 바로 밑에 가린 해 둘을 둔다.
  *  답은 둘 다 유료에 있다: 돈이 새는 해(5장) · 크게 오르는 해(4장). 답은 화면에 싣지 않는다(가림은 고정 폭). */
 function PayHook() {
@@ -653,7 +681,7 @@ function PayBar({ price, listPrice, couponKind, busy, error, onPay, pill, easyLi
       )}
       {error && <p role="alert" className={styles.payErr}>{error}</p>}
       {easyLine && <EasyPayLine tone="grade" />}
-      {easyPay && <p className={styles.payPromise} data-pay-promise>결제하면 바로 열려요 · <b>마음에 안 들면 7일 안에 전액 환불</b></p>}
+      {easyPay && <p className={styles.payPromise} data-pay-promise>결제하면 <b>네 자리부터</b> 열려요 · <b>7일 안에 전액 환불</b></p>}
       {easyPay && onPayMethod ? (
         <EasyPayButtons tone="grade" amount={price} paying={busy} method={payMethod} onPay={onPayMethod} />
       ) : (

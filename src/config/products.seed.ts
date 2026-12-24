@@ -34,7 +34,7 @@ export const productsSeed: ProductSeed[] = [
   {
     slug: "saju-grade",
     name: "사주 등급 확인",
-    description: "사주팔자로 매기는 1~7등급 — 같은 날 태어나도 등급은 다릅니다",
+    description: "사주팔자로 매기는 등급 — 같은 날 태어나도 등급은 다릅니다",
     // 2026-12-20: 천기문 동일가 34,900원 · 정가 54,600원(36%↓) — 형님 지시.
     price: 34900,
     compare_at_price: 54600,

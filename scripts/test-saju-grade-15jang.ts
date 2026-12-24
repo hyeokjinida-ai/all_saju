@@ -392,14 +392,33 @@ async function main() {
     assert.equal(gbt(analysis, input.gender).front, facts.binder.front, "무료 장면 앞 토막(route 와 같은 함수) = 10장 유형");
     assert.ok(facts.binder.says[0].startsWith(`${facts.binder.front} `), "앞 토막이 10장 첫 말로 그대로 이어진다");
     // W50 — 「왜 N등급일까?」 답: 무료 쪽 값과 같은 등급 · 물음이 뜨는 손님만 맨 위 카드에
-    assert.equal(free!.tier, grade.tier, "무료 쪽 등급 = 무료 grade.tier");
-    assert.equal(!!free!.tierWhy, !!grade.tierAsk, "답이 있는 손님 = 무료에서 물음이 뜬 손님");
+    const { gradeOpenTier } = await import("../src/config/saju-grade-tier");
+    assert.equal(free!.tier, gradeOpenTier(grade.score), "여는 등급 = 넓힌 점수선");
+    assert.deepEqual([98, 90, 89, 82, 81, 72, 71, 61, 60, 49, 48, 37, 36, 28, 27, 20].map(gradeOpenTier), [1, 1, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4], "점수선");
+    assert.ok(free!.tierWhy, "산 손님은 모두 왜 그 등급인지 듣는다");
     {
       const { gradeFreeSide: gfs } = await import("../src/lib/saju-grade/paid/free-side");
       const ana4 = JSON.parse(fs.readFileSync("scripts/fixtures/grade-siksang-1978-analysis.json", "utf8"));
       const f4 = gfs({ analysis: ana4, myeongsik: ganjiToMyeongsik(ana4), input: { name: "검수", birthDate: "1978-08-14", birthTime: null, timeUnknown: true, gender: "female", calendar: "solar" } });
-      assert.ok(f4 && f4.tier >= 4 && f4.tierWhy === "", "무료에서 등급을 안 보이니 4등급 손님도 답 칸 없음");
-      assert.ok(!renderToStaticMarkup(React.createElement(GradePaidResult, { result: r, free: f4 })).includes("data-tier-why"), "유료 맨 위에 「왜 N등급」 없음");
+      const f4old = gfs({ analysis: ana4, myeongsik: ganjiToMyeongsik(ana4), input: { name: "검수", birthDate: "1978-08-14", birthTime: null, timeUnknown: true, gender: "female", calendar: "solar" }, oldTier: true });
+      assert.ok(f4 && f4.tier === 3 && f4.tierWhy, "옛 4등급 점수는 3등급으로 열리고 까닭이 있다");
+      assert.ok(f4old && f4old.tier === 4 && f4old.typeName === f4.typeName, "전에 산 풀이는 본 등급 그대로 · 유형 이름은 같다");
+      const { SAJU_GRADE_ANIMALS, GRADE_TIER_SAY } = await import("../src/config/saju-grade-tier");
+      const { SAJU_GRADE_LADDER, gradeTierDrags } = await import("../src/lib/saju/grade");
+      const { gradeTierHint, gradeTierReason } = await import("../src/lib/saju-grade/paid/tier-why");
+      assert.deepEqual([...SAJU_GRADE_ANIMALS], SAJU_GRADE_LADDER.slice(0, 4).map((t) => t.animal), "등급 이름 순서 = 계산표");
+      assert.equal(GRADE_TIER_SAY.length, 4);
+      const h4 = renderToStaticMarkup(React.createElement(GradePaidResult, { result: r, free: f4 }));
+      assert.ok(h4.includes(`data-tier-open="${f4!.tier}"`) && h4.includes(f4!.tierWhy), "산 뒤 첫 화면 = 내 등급과 까닭");
+      for (let t = 1; t <= 4; t++) assert.ok(renderToStaticMarkup(React.createElement(GradePaidResult, { result: r, free: { ...f4!, tier: t } })).includes(SAJU_GRADE_ANIMALS[t - 1]), `${t}등급 첫 화면`);
+      assert.ok(!renderToStaticMarkup(React.createElement(GradePaidResult, { result: r, free: null })).includes("data-tier-open"), "원국 값이 없으면 등급을 지어내지 않는다");
+      // 결제 화면 앞 토막에는 까닭 전체가 실리지 않는다
+      type Drag = ReturnType<typeof gradeTierDrags>[number];
+      const kinds: Drag[] = [{ kind: "missing", els: ["목"], pts: 3 }, { kind: "harm", names: ["겁살"], pts: 3 }, { kind: "crowd", pts: 4 }, { kind: "chung", n: 2, pts: 4 }, { kind: "weak", pts: 2.5 }, { kind: "noGuiin", pts: 2 }];
+      for (const drags of [[], ...kinds.map((k) => [k]), ...kinds.slice(1).map((k) => [kinds[0], k])]) {
+        const parts = gradeTierHint(drags), shown = parts.filter((x) => typeof x === "string").join("");
+        assert.ok(parts.some((x) => typeof x !== "string") && !shown.includes(gradeTierReason(drags).replace(/\.$/, "")), "앞 토막에 가림이 있고 답은 없다");
+      }
     }
     assert.ok(Number.isFinite(y15) && heads[2].includes(`${y15}년에 풀려`), `셋째 줄 해 = 15장 해(${y15})`);
     assert.deepEqual(answers(html).slice(0, 3), ans.slice(0, 3), "무료 쪽 값이 없어도(저장값만) 같은 답");

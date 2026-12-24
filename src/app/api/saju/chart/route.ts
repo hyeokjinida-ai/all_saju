@@ -9,7 +9,8 @@ import { computeReunionFacts, type ReunionFacts } from "@/lib/saju/reunion";
 import { REUNION_SLUG, hasPartnerChart, parseReunionTags, partnerBirthInfo } from "@/lib/saju/reunion-input";
 import { publicEnv } from "@/lib/env";
 import { buildSangunPersonalPreview } from "@/lib/saju/sangun-personal-preview";
-import { buildSajuGrade, type SajuGrade } from "@/lib/saju/grade";
+import { buildSajuGrade, gradeTierDrags, type SajuGrade } from "@/lib/saju/grade";
+import { gradeTierHint } from "@/lib/saju-grade/paid/tier-why";
 import { gradeMoneyAhead } from "@/lib/saju/grade-money-ahead";
 import { gradeBinderType } from "@/lib/saju/grade-binder";
 import { createHash } from "node:crypto";
@@ -179,7 +180,8 @@ export async function POST(request: NextRequest) {
           birthTime: body.timeUnknown ? null : body.birthTime, calendar: body.calendar });
         // W41 — 「돈이 크게 붙는 해」 장면은 그 해가 유료 4장에 실제로 서는 손님에게만. 해 숫자는 보내지 않고 있다/없다만.
         // W49·W50 — 무료 장면 「이 말을 자주 해. “{앞 토막} ██”」는 「네 앞을 막은 사람」 유형의 앞 토막만(유료 10장 맨 앞이 이 말 전체로 시작한다). 유형 이름·나머지 말·어디 사람은 안 보낸다.
-        grade = { ...grade, moneyAhead: gradeMoneyAhead(analysis), binderFront: gradeBinderType(analysis, body.gender === "male" ? "male" : "female").front };
+        grade = { ...grade, moneyAhead: gradeMoneyAhead(analysis), binderFront: gradeBinderType(analysis, body.gender === "male" ? "male" : "female").front,
+          tierHint: gradeTierHint(gradeTierDrags({ analysis, view })) };
       } catch {
         // 등급 계산 실패가 기존 명식·티저 응답을 막지 않게 한다.
       }
