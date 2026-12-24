@@ -9,8 +9,8 @@ import styles from "./PaidEmailBar.module.css";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const SAY = {
-  grade: { ask: "다시 볼 수 있게 메일로도 보내 줄게", go: "받기", empty: "이메일을 적어 줘. 예) you@naver.com", bad: "주소를 끝까지 적어 줘. 예) you@naver.com", fail: "저장이 안 됐어. 한 번만 더 눌러 줘.", later: "다 되면 여기로 보내 줄게", sent: "곧 여기로 갈 거야. 안 보이면 스팸함도 봐 줘", edit: "고치기" },
-  ledger: { ask: "다시 볼 수 있게 메일로도 보내 주꾸마", go: "받기", empty: "이메일을 적어 주이소. 예) you@naver.com", bad: "주소를 끝까지 적어 주이소. 예) you@naver.com", fail: "저장이 안 됐습니더. 한 번만 더 눌러 주이소.", later: "다 되면 여기로 보내 주꾸마", sent: "곧 여기로 갈 낍니더. 안 보이면 스팸함도 보이소", edit: "고치기" },
+  grade: { ask: "다시 볼 수 있게 메일로도 보내 줄게", go: "받기", empty: "이메일을 적어 줘. 예) you@naver.com", bad: "주소를 끝까지 적어 줘. 예) you@naver.com", fail: "저장이 안 됐어. 한 번만 더 눌러 줘.", later: "다 되면 여기로 보내 줄게", sent: "여기로 보내는 중이야. 안 보이면 스팸함도 봐 줘", edit: "고치기" },
+  ledger: { ask: "다시 볼 수 있게 메일로도 보내 주꾸마", go: "받기", empty: "이메일을 적어 주이소. 예) you@naver.com", bad: "주소를 끝까지 적어 주이소. 예) you@naver.com", fail: "저장이 안 됐습니더. 한 번만 더 눌러 주이소.", later: "다 되면 여기로 보내 주꾸마", sent: "곧 여기로 보내 주꾸마. 안 보이면 스팸함도 봐 보이소", edit: "고치기" },
 } as const;
 
 export function PaidEmailBar({ tone, slug, orderId, paymentKey, finished, onSaved }: {
