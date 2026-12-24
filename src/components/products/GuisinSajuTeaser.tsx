@@ -8,7 +8,7 @@ import type { ResultView } from "@/lib/saju/result-view";
 import type { ChartRow } from "@/lib/saju/teaser";
 import type { GuisinReading } from "@/lib/saju/guisin";
 import type { GuisinGhostPublic } from "@/lib/saju/guisin-ghosts";
-import { GUISIN_BRIDGE_LINES, GUISIN_FREE_TALK, GUISIN_REVEAL_TALK, GUISIN_TOC_SHORT } from "@/lib/saju/guisin-reveal-talk";
+import { GUISIN_BRIDGE_LINES, GUISIN_FREE_TALK, GUISIN_REVEAL_TALK, GUISIN_STORY_TALK, GUISIN_TOC_SHORT } from "@/lib/saju/guisin-reveal-talk";
 import { finalGuisinGv, readGuisinGvOverride, type GuisinGv } from "@/lib/saju/guisin-ab";
 import { trackGuisinGhostPay, trackGuisinGhostView, type GuisinGvContext } from "@/lib/guisin-track";
 import { useFunnelDepth } from "@/lib/funnel-track";
@@ -21,7 +21,7 @@ import styles from "./GuisinSaju.module.css";
 //   ② 낡은 장부 종이 「니 넋에 박힌 결」(추켜세움 셋 → 붉은 「근데 …제?」) ③ 「그거 니 탓 아이다 … 그놈이 누구냐면—」
 //   ④ 귀신 그림 화면 가득 + 귀신 목소리 + 「이놈 이름은 ██」 ⑤ 막고 선 자리 셋(돈·사람·때) + 붙은 날
 //      → 장부를 손으로 덮은 그림 + 「이놈 이름 들어보기」(12/23 형님 ㄱㄱ)
-//   ⑥ 유료 차례 열 편(세 편만 먼저) → 할매 한마디 + 값 + 결제 단추. 값은 ⑥에서 처음 보이고, 고정 바는 ⑤를 지난 뒤부터.
+//   ⑥ 유료 차례 열 편(12/24 다 펼친다) → 할매 한마디 + 값 + 결제 단추. 값은 ⑥에서 처음 보이고, 고정 바는 ⑤를 지난 뒤부터.
 //   시안: D:\saju_funnel_1222\귀신_새순서_시안\s2.html · 전체2.png. 가린 자리의 답은 유료 입력값(guisin-prompt.ts)에 같은 값으로 들어간다.
 // ─────────────────────────────────────────────────────────────────────────────
 // ─────────────────────────────────────────────────────────────────────────────
@@ -135,9 +135,9 @@ function TornPaperDefs() {
 const SEAL_CUT = [styles.sealCutA, styles.sealCutB, styles.sealCutC];
 /**
  * 붉은 종이 가림 — 글자는 응답에 없고 글자 수만 온다(칸 안의 「█」는 투명). 가장자리를 거칠게 오려 글자 위에 종이를 붙인 것처럼.
- * 다섯 글자 넘는 가림(돈·사람 답)은 네 칸씩 조각 내 붙여, 좁은 화면에서 줄이 바뀌어도 옆으로 넘치지 않게 한다.
+ * 이름과 붙은 날에만 쓴다. 돈·사람·때는 흐린 채움말(SeatBlur). 다섯 글자 넘는 이름은 네 칸씩 조각 내 붙인다.
  */
-function Seal({ len, label, attr, before = "", after = "" }: { len: number; label: string; attr?: Record<string, string | boolean>; before?: string; after?: string }) {
+function Seal({ len, label, attr }: { len: number; label: string; attr?: Record<string, string | boolean> }) {
   const n = Math.max(2, len);
   const pieces: number[] = [];
   if (n <= 5) pieces.push(n);
@@ -148,9 +148,7 @@ function Seal({ len, label, attr, before = "", after = "" }: { len: number; labe
         <Fragment key={i}>
           {i > 0 && "\u200b"}
           <span className={styles.sealPiece}>
-            {i === 0 && before}
             <span className={`${styles.seal} ${SEAL_CUT[(i + n) % SEAL_CUT.length]}`} style={{ "--n": k } as CSSProperties}>{"█".repeat(k)}</span>
-            {i === pieces.length - 1 && after}
           </span>
         </Fragment>
       ))}
@@ -192,16 +190,26 @@ function GhostRevealA({ ghost }: { ghost: Pick<GuisinGhostPublic, "image" | "lin
   );
 }
 
+/** 돈·사람·때 가림 — 결제창과 같은 흐림. 깔린 글자는 채움말이고 진짜 답은 응답에도 없다. 앞뒤 따옴표·문장부호와 한 덩이로 묶어 줄이 안 갈린다. */
+function SeatBlur({ fill, label, before = "", after = "" }: { fill: string; label: string; before?: string; after?: string }) {
+  return <span className={styles.sealPiece}>{before}<i className={styles.payBlur} role="img" aria-label={label} data-guisin-seat-blur>{fill}</i>{after}</span>;
+}
+
 /** 가림 앞뒤 말 — 따옴표·문장부호는 가림에 바로 붙이고(줄 앞에 「”」가 떨어지지 않게), 한두 글자 첫 낱말은 다음 낱말과 묶는다. */
-function SeatLine({ pre, len, post, label }: { pre: string; len: number; post: string; label: string }) {
+function SeatLine({ pre, fill, post, label }: { pre: string; fill: string; post: string; label: string }) {
   const open = /[“"‘(]$/.test(pre) ? pre.slice(-1) : "";
   const head = open ? pre.slice(0, -1) : `${pre} `;
   const close = post.match(/^[”"’),.?!]+/)?.[0] ?? "";
   const tail = (close ? post.slice(close.length) : ` ${post}`).replace(/^(\s*\S{1,2}) /, "$1\u00a0");
-  return <>{head}<Seal len={len} label={label} before={open} after={close} />{tail}</>;
+  return <>{head}<SeatBlur fill={fill} label={label} before={open} after={close} />{tail}</>;
 }
 
-/** ⑤ 막고 선 자리 셋 — 앞말은 읽히고 끝 핵심만 붉은 종이로 가린다. 「때」는 할매 달력 ★ 해가 있을 때만(없으면 줄을 뺀다). */
+/** 가린 답이 유료 몇 편에 있는지 — 장부 쪽수처럼 오른쪽 아래 작은 붉은 글씨 */
+function ChapterNote({ no }: { no: number }) {
+  return <span className={styles.chapterNote} data-guisin-chapter-note={no}>{GUISIN_STORY_TALK.inChapter(no)}</span>;
+}
+
+/** ⑤ 막고 선 자리 셋 — 앞말은 읽히고 끝 핵심만 흐리게 가린다. 「때」는 할매 달력 ★ 해가 있을 때만(없으면 줄을 뺀다). */
 function GhostSeats({ ghost }: { ghost: Pick<GuisinGhostPublic, "seats" | "since"> }) {
   const { money, people, time } = ghost.seats;
   return (
@@ -212,16 +220,16 @@ function GhostSeats({ ghost }: { ghost: Pick<GuisinGhostPublic, "seats" | "since
       <dl className={styles.seatList}>
         <div className={styles.seatRow} data-guisin-seat="money">
           <dt>돈</dt>
-          <dd><SeatLine pre={money.pre} len={money.len} post={money.post} label="가린 말" /></dd>
+          <dd><SeatLine pre={money.pre} fill={money.fill ?? "요럴 때마다"} post={money.post} label="가린 말" /><ChapterNote no={3} /></dd>
         </div>
         <div className={styles.seatRow} data-guisin-seat="people">
           <dt>사람</dt>
-          <dd><SeatLine pre={people.pre} len={people.len} post={people.post} label="가린 말" /></dd>
+          <dd><SeatLine pre={people.pre} fill={people.fill ?? "요래 하는"} post={people.post} label="가린 말" /><ChapterNote no={8} /></dd>
         </div>
         {time && (
           <div className={styles.seatRow} data-guisin-seat="time">
             <dt>때</dt>
-            <dd>{time} 20<Seal len={2} label="가린 해" />년</dd>
+            <dd>{time} <SeatBlur before="20" fill="○○" label="가린 해" after="년" /><ChapterNote no={10} /></dd>
           </div>
         )}
       </dl>
@@ -229,15 +237,12 @@ function GhostSeats({ ghost }: { ghost: Pick<GuisinGhostPublic, "seats" | "since
       {ghost.since?.scene && (
         <div className={styles.sinceSlip} data-guisin-ghost-since>
           <p className={styles.sinceHead}>{GUISIN_REVEAL_TALK.since}</p>
-          <p className={styles.sinceText}>{ghost.since.scene} {ghost.since.lead} <Seal len={5} label="가린 말" /></p>
+          <p className={styles.sinceText}>{ghost.since.scene} {ghost.since.lead} <Seal len={5} label="가린 말" /><ChapterNote no={1} /></p>
         </div>
       )}
     </>
   );
 }
-
-/** 유료 차례는 먼저 세 편만 — 나머지는 눌러서 펼친다(값 칸까지 거리를 줄인다) */
-const TOC_FIRST = 3;
 
 export function GuisinSajuTeaser({
   reading,
@@ -289,7 +294,6 @@ export function GuisinSajuTeaser({
   };
   const [barH, setBarH] = useState(0);
   const [showBar, setShowBar] = useState(false);
-  const [tocOpen, setTocOpen] = useState(false);
   const articleRef = useRef<HTMLElement>(null);
   const lockRef = useRef<HTMLElement>(null);
   const tocRef = useRef<HTMLElement>(null);
@@ -389,19 +393,29 @@ export function GuisinSajuTeaser({
       <section className={styles.sPaper} aria-labelledby="guisin-spirit">
         <h2 id="guisin-spirit" className={styles.paperTitle}>{reading.spiritTitle}</h2>
         <div className={styles.paperPraise}>
-          {reading.paragraphs.map((line, i) => <p key={i}>{line}</p>)}
+          {reading.paragraphs.map((line, i) => <p key={i}><Lines text={line} /></p>)}
         </div>
         {ghost?.sting && (
           <>
             <span className={styles.paperRule} aria-hidden="true" />
             <p className={styles.paperSting} data-guisin-sting><Lines text={ghost.sting} /></p>
+            {ghost.sting2 && <p className={styles.paperSting2}><Lines text={ghost.sting2} /></p>}
           </>
         )}
       </section>
 
-      {/* ③ 니 탓 아이다 — 그놈이 누구냐면— */}
-      <section className={styles.sBridge} aria-label="그놈이 누구냐면" data-guisin-bridge>
-        {GUISIN_BRIDGE_LINES.map((line, i) => (
+      {/* ③ 귀신마다 다른 장면 → 니 탓 아이다 → 등 뒤 → 그놈이 누구냐면— (옛 저장 응답은 공통 넉 줄) */}
+      <section className={`${styles.sBridge} ${ghost?.bridge ? styles.sBridgeStory : ""}`} aria-label="그놈이 누구냐면" data-guisin-bridge>
+        {ghost?.bridge ? (
+          <>
+            <p><Lines text={ghost.bridge.open} /></p>
+            <p className={styles.gold}><Lines text={GUISIN_STORY_TALK.gold} /></p>
+            <p className={styles.red}><Lines text={ghost.bridge.red} /></p>
+            <p className={styles.gold}><Lines text={GUISIN_STORY_TALK.notYourFault} /></p>
+            <p><Lines text={ghost.bridge.back} /></p>
+            <p className={styles.bridgeLast}><Lines text={GUISIN_STORY_TALK.whoIsIt} /></p>
+          </>
+        ) : GUISIN_BRIDGE_LINES.map((line, i) => (
           <p key={line} className={i === 1 ? styles.gold : i === 2 ? styles.red : i === GUISIN_BRIDGE_LINES.length - 1 ? styles.bridgeLast : undefined}><Lines text={line} /></p>
         ))}
       </section>
@@ -411,6 +425,15 @@ export function GuisinSajuTeaser({
         <section ref={ghostRef} className={styles.sGhost} aria-labelledby="guisin-reveal" data-guisin-ghost-slot data-gv={board.gv}>
           {/* 2차: board.gv === "b" 이면 여기에 <GhostRevealB …/>(천기문식 장면 넷). 지금은 GUISIN_GV_READY 가 A뿐이다. */}
           <GhostRevealA ghost={ghost} />
+        </section>
+      )}
+
+      {/* 와 하필 니한테 붙었노 — 이름 가림 바로 아래 */}
+      {ghost?.why && (
+        <section className={styles.sWhy} aria-labelledby="guisin-why" data-guisin-why>
+          <h2 id="guisin-why" className={styles.whyHead}>{GUISIN_STORY_TALK.whyHead}</h2>
+          <p><Lines text={ghost.why.lead} /></p>
+          <p className={styles.red}><Lines text={ghost.why.red} /></p>
         </section>
       )}
 
@@ -440,8 +463,8 @@ export function GuisinSajuTeaser({
           <p className={styles.tocBadge}>총 {reading.totalPages}장 · {reading.chapters.length}편</p>
         </div>
         <ol className={styles.tocList}>
-          {reading.chapters.map((ch, i) => (
-            <li key={ch.no} className={styles.tocItem} hidden={!tocOpen && i >= TOC_FIRST}>
+          {reading.chapters.map((ch) => (
+            <li key={ch.no} className={styles.tocItem}>
               <span className={styles.tocNo}>{String(ch.no).padStart(2, "0")}</span>
               <div className={styles.tocBody}>
                 <div className={styles.tocTop}>
@@ -453,11 +476,6 @@ export function GuisinSajuTeaser({
             </li>
           ))}
         </ol>
-        {!tocOpen && reading.chapters.length > TOC_FIRST && (
-          <button type="button" className={styles.tocMore} onClick={() => setTocOpen(true)}>
-            나머지 {reading.chapters.length - TOC_FIRST}편 펼쳐 보기
-          </button>
-        )}
       </section>
 
       <section className={styles.sOffer} aria-label="귀신사주 풀이 구매">

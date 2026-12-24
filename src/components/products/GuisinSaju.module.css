@@ -368,7 +368,7 @@
 .portraitSmImg { object-fit: cover; object-position: center 22%; filter: grayscale(1) contrast(1.04) sepia(.10) brightness(.95); }
 
 .sealWrap { white-space: normal; }
-/* 조각 하나 안(앞 따옴표 + 종이 + 닫는 따옴표·마침표)은 줄이 안 갈린다 — 줄 앞에 「”」가 혼자 떨어지지 않게 */
+/* 조각 하나 안(앞 따옴표 + 가림 + 닫는 따옴표·마침표)은 줄이 안 갈린다 — 줄 앞에 「”」가 혼자 떨어지지 않게 */
 .sealPiece { white-space: nowrap; }
 .seal {
   display: inline-block;
@@ -432,6 +432,7 @@
 .paperPraise { display: grid; gap: 16px; margin-top: 22px; font-size: clamp(19px, 5.4vw, 21px); font-weight: 600; line-height: 1.7; letter-spacing: -.015em; }
 .paperRule { display: block; height: 2px; margin: 40px 0 30px; background: var(--ju); }
 .paperSting { font-family: var(--brush); font-size: clamp(25px, 7.2vw, 31px); font-weight: 700; line-height: 1.5; color: var(--ju); }
+.paperSting2 { margin-top: 22px; font-size: clamp(18px, 5.2vw, 21px); font-weight: 600; line-height: 1.65; }
 
 /* ③ 니 탓 아이다 */
 .sBridge {
@@ -447,6 +448,8 @@
   font-weight: 700;
   line-height: 1.5;
 }
+/* 귀신마다 다른 이야기는 한 줄이 길다 — 360~430 폭에서 낱말 하나만 떨어지지 않는 크기(12종 전부 잼) */
+.sBridgeStory { font-size: clamp(20px, 6vw, 27px); line-height: 1.55; }
 .sBridge .bridgeLast { margin-top: auto; padding-top: 20px; font-size: clamp(25px, 7.7vw, 30px); }
 
 /* ④ 귀신 그림 화면 가득 — 「?」·어두운 덮개 없음. 글자 자리 위·아래만 어둡게 받친다 */
@@ -472,6 +475,10 @@
 /* 이름 칸이 네 글자(무주고혼·달걀귀신)여도 「이놈 이름은 ██」가 한 줄에 들게 글자 수로 크기를 줄인다 */
 .ghostName { font-family: var(--brush); font-size: min(40px, 10vw, calc((min(100vw, 560px) - 56px) / (6.2 + var(--name-n, 2)))); font-weight: 700; line-height: 1.3; color: var(--hanji); white-space: nowrap; }
 
+/* 와 하필 니한테 붙었노 — 그림 아래 어둠에서 바로 이어진다 */
+.sWhy { display: flex; flex-direction: column; gap: 18px; padding: 34px 24px 40px; background: #080604; color: var(--hanji); font-family: var(--brush); font-size: clamp(19px, 5.6vw, 23px); font-weight: 700; line-height: 1.6; }
+.whyHead { font-size: 17px; font-weight: 700; color: var(--gold-bright); }
+
 /* ⑤ 막고 선 자리 셋 */
 .sSeats { min-height: var(--scene-h); padding: 40px 24px 52px; background: var(--dusk); color: var(--hanji); }
 .seatsTitle { font-family: var(--brush); font-size: clamp(25px, 7.7vw, 30px); font-weight: 700; line-height: 1.42; }
@@ -479,6 +486,7 @@
 .seatRow { padding: 17px 0; border-top: 1px solid var(--ledger-line); }
 .seatRow dt { margin-bottom: 7px; font-size: 15px; font-weight: 700; color: var(--ju-bright); }
 .seatRow dd { font-family: var(--brush); font-size: clamp(19px, 5.7vw, 22px); font-weight: 700; line-height: 1.55; }
+.chapterNote { display: block; margin-top: 8px; font-family: var(--brush); font-size: 15px; font-weight: 700; line-height: 1.4; text-align: right; color: var(--ju-bright); }
 /* 붙은 날 — 자리 셋과 떼어 읽히게 테두리 친 장부 쪽지로 */
 .sinceSlip { margin-top: 30px; padding: 16px 16px 18px; border: 1px solid var(--ledger-line); border-left: 3px solid var(--ju); background: rgba(142, 47, 34, .09); }
 .sinceHead { margin: 0 0 8px; font-size: 15px; font-weight: 700; color: var(--ju-bright); }
@@ -491,8 +499,6 @@
 .tocBadge { margin-top: 6px; font-size: 15px; color: #CFC4AE; }
 .tocList { margin-top: 18px; border-top: 1px solid var(--ledger-line); }
 .tocItem { display: flex; align-items: flex-start; gap: 12px; padding: 15px 0; border-bottom: 1px solid var(--ledger-line); }
-.tocItem[hidden] { display: none; }
-.tocMore { width: 100%; min-height: 52px; border: 0; border-bottom: 1px solid var(--ledger-line); background: none; color: #CFC4AE; font-size: 16px; cursor: pointer; }
 .tocNo { flex-shrink: 0; width: 26px; padding-top: 1px; font-family: var(--brush); font-size: 18px; font-weight: 700; color: var(--ju-bright); }
 .tocBody { flex: 1; min-width: 0; }
 .tocTop { display: flex; align-items: baseline; gap: 10px; }
@@ -627,6 +633,8 @@
 .payLocks b { flex-shrink: 0; color: var(--hanji); }
 .payLocks span { color: var(--bone-soft); text-align: right; white-space: pre-line; word-break: keep-all; }
 .payBlur { display: inline-block; font-style: normal; color: var(--seal-light); filter: blur(2.6px); user-select: none; }
+/* 막고 선 자리 셋은 글자가 커서 같은 흐림이면 채움말이 읽힌다 */
+.seatRow .payBlur { filter: blur(5.6px); }
 .payLedger { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-top: 12px; padding: 9px 2px; border-top: 3px double var(--seal-deep); border-bottom: 1px solid var(--seal-deep); }
 .payLedgerItem { min-width: 0; font-size: 12.5px; line-height: 1.5; color: var(--bone-faint); word-break: keep-all; }
 .payLedgerItem del { color: rgba(184, 173, 152, .75); }

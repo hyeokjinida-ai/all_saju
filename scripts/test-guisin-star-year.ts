@@ -18,7 +18,7 @@ process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ??= "placeholder";
 
 const OCT31 = "2026-10-31T23:59:59+09:00"; // = 14:59:59Z
 const NOV01 = "2026-11-01T00:00:00+09:00"; // = 15:00:00Z (UTC 로는 아직 10월 31일)
-const YEAR_SEAL = / 20<span[^>]*role="img" aria-label="가린 해"/; // 「때」 줄의 「20██년」
+const YEAR_SEAL = />20<i[^>]*role="img" aria-label="가린 해"/; // 「때」 줄의 흐린 「20○○년」
 
 async function main() {
   const React = await import("react");
@@ -68,7 +68,7 @@ async function main() {
     const html = render(reading);
     assert.ok(html.includes("막고 선 자리 셋") && html.includes('data-guisin-seat="time"'), `${at} 화면 「셋」·때 줄`);
     assert.ok(!html.includes(String(year)), `${at} 화면에 가린 해 ${year}`);
-    assert.ok(YEAR_SEAL.test(html), `${at} 화면에 「20██년」 가림이 있다`);
+    assert.ok(YEAR_SEAL.test(html), `${at} 화면에 「20○○년」 흐린 가림이 있다`);
     const plain = buildGuisinPlainBlock(analysis, at);
     const stars = starLines(plain);
     assert.equal(stars.length, 1, `${at} 할매 달력 ★ 해는 하나`);
@@ -91,7 +91,7 @@ async function main() {
     assert.ok(html.includes("막고 선 자리 둘"), "제목이 「막고 선 자리 둘」");
     assert.ok(!html.includes("막고 선 자리 셋") && !html.includes('data-guisin-seat="time"'), "「셋」·때 줄이 없다");
     assert.ok(html.includes('data-guisin-seat="money"') && html.includes('data-guisin-seat="people"') && html.includes("data-guisin-ghost-since"), "돈·사람·붙은 날은 그대로");
-    assert.ok(!YEAR_SEAL.test(html), "「20██년」 가림이 없다");
+    assert.ok(!YEAR_SEAL.test(html), "「20○○년」 가림이 없다");
     const facts = buildGuisinFactsBlock(reading, onlyThisYear, NOV01);
     assert.ok(!facts.includes("- 때 —") && !facts.includes("가린 해"), "유료 입력에 때 답이 없다");
     assert.equal(starLines(buildGuisinPlainBlock(onlyThisYear, NOV01)).length, 0, "할매 달력에도 ★ 해가 없다");
