@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 Object.assign(process.env, { NEXT_PUBLIC_SITE_URL: "https://example.invalid", RESEND_API_KEY: "test", EMAIL_FROM: "a@example.invalid" });
 const realSet = globalThis.setTimeout;
 globalThis.setTimeout = ((f: () => void, ms?: number) => realSet(f, (ms ?? 0) >= 1000 && (ms ?? 0) < 9000 ? 0 : ms)) as never;
-const { deliverResultMail, retryResultMails, mailBackoffMs, mailStates, MAX_MAIL_TRIES } = await import("../src/lib/result-mail");
+const { countUnsentMails, deliverResultMail, retryResultMails, mailBackoffMs, mailStates, MAX_MAIL_TRIES } = await import("../src/lib/result-mail");
 
 type Row = Record<string, unknown>;
 const now = Date.parse("2026-12-24T09:00:00Z"), ago = (m: number) => new Date(now - m * 60_000).toISOString();
@@ -52,7 +52,7 @@ console.log("2 ✓ 잠깐 막히면 바로 두 번 더 · 끝내 안 되면 이�
 const run = () => retryResultMails(service, { limit: 5, now });
 seed(); T.analytics_events = [fail("500 application_error", 5)]; assert.equal((await run()).tried, 0, "10분은 쉰다");
 seed(); T.analytics_events = [fail("500 application_error", 11)]; assert.deepEqual(await run(), { failed: 1, tried: 1, sent: 1 }); assert.equal(box[0].to, m.to); assert.equal((await run()).tried, 0, "간 뒤엔 안 보낸다");
-seed(); T.analytics_events = [fail("422 validation_error", 600)]; assert.deepEqual(await run(), { failed: 1, tried: 0, sent: 0 });
+seed(); T.analytics_events = [fail("422 validation_error", 600)]; assert.deepEqual(await run(), { failed: 1, tried: 0, sent: 0 }); assert.deepEqual(await countUnsentMails(service, now), { count: 1, stuck: 1 });
 seed(); T.analytics_events = Array.from({ length: MAX_MAIL_TRIES }, (_, i) => fail("500 x", 2000 + i)); assert.equal((await run()).tried, 0, "여덟 번이면 멈춘다");
 seed(); T.analytics_events = [fail("network", 11)]; used.add([...(await (async () => { await deliverResultMail(service, { ...m, from: "generate" }); T.analytics_events = [fail("network", 11)]; return used; })())][0]); box = [];
 assert.equal((await run()).sent, 1); assert.equal(box.length, 0, "답만 못 들은 메일은 두 통 안 간다"); assert.equal((await run()).tried, 0);

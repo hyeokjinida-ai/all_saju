@@ -203,6 +203,14 @@ export default async function AdminFunnelPage({ searchParams }: { searchParams: 
       ) : (
         <p className="text-[12px] text-mute mb-3" data-missing="0">최근 3일 결제한 분은 모두 풀이를 받았습니다.</p>
       )}
+      {r.mail === null ? (
+        <p className="text-[12px] text-mute mb-3" data-mail="unknown">결과 메일을 못 받은 주문: 지금은 확인하지 못했습니다.</p>
+      ) : r.mail.count > 0 ? (
+        <div className="rounded-lg p-4 mb-3 text-white" style={{ background: "#B91C1C" }} role="alert" data-mail={r.mail.count}>
+          <p className="text-[17px] font-bold">결과 메일을 못 받은 손님 {r.mail.count}명</p>
+          <p className="text-[13px] mt-1">{r.mail.stuck > 0 ? `${r.mail.stuck}명은 자동으로는 더 안 보냅니다. 결제 내역에서 직접 챙겨야 합니다.` : "자동으로 다시 보내고 있습니다."}</p>
+        </div>
+      ) : null}
 
       <section className="rounded-lg border border-hairline p-4 mb-3" data-funnel-headline>
         <p className="text-[12px] text-mute mb-1">{r.productLabel} · {r.period.label}{q.ad ? ` · ${q.ad}` : ""}</p>

@@ -69,14 +69,27 @@ export function toMailLogs(rows: { props: unknown; created_at: string }[] | null
   }).filter((l) => l.order);
 }
 
-/** 못 보낸 결과 메일 중 때가 된 것을 limit 건까지 다시 보낸다(최근 3일). */
-export async function retryResultMails(service: SupabaseClient, opts: { limit: number; now?: number }): Promise<{ failed: number; tried: number; sent: number }> {
-  const now = opts.now ?? Date.now();
+const givenUp = (s: { fails: number; code: string | null }) => s.fails >= MAX_MAIL_TRIES || isBadAddress(s.code);
+
+/** 최근 3일 결과 메일을 못 받은 주문 */
+async function unsentMails(service: SupabaseClient, now: number) {
   const { data, error } = await service.from("analytics_events").select("props, created_at").eq("event", MAIL_EVENT)
     .gte("created_at", new Date(now - WINDOW_MS).toISOString()).order("created_at", { ascending: false }).limit(1000);
   if (error) throw new Error(`mail logs: ${error.code}`);
-  const failed = [...mailStates(toMailLogs(data))].filter(([, s]) => !s.sentAt);
-  const due = failed.filter(([, s]) => s.fails < MAX_MAIL_TRIES && !isBadAddress(s.code) && now - Date.parse(s.lastAt) >= mailBackoffMs(s.fails));
+  return [...mailStates(toMailLogs(data))].filter(([, s]) => !s.sentAt);
+}
+
+/** 이탈 화면·매일 점검용 숫자. stuck = 자동으로는 더 안 보내니 사람이 챙겨야 한다 */
+export async function countUnsentMails(service: SupabaseClient, now = Date.now()): Promise<{ count: number; stuck: number }> {
+  const left = await unsentMails(service, now);
+  return { count: left.length, stuck: left.filter(([, s]) => givenUp(s)).length };
+}
+
+/** 못 보낸 결과 메일 중 때가 된 것을 limit 건까지 다시 보낸다(최근 3일). */
+export async function retryResultMails(service: SupabaseClient, opts: { limit: number; now?: number }): Promise<{ failed: number; tried: number; sent: number }> {
+  const now = opts.now ?? Date.now();
+  const failed = await unsentMails(service, now);
+  const due = failed.filter(([, s]) => !givenUp(s) && now - Date.parse(s.lastAt) >= mailBackoffMs(s.fails));
   let tried = 0, sent = 0;
   for (const [order, s] of due) {
     if (tried >= opts.limit) break;
