@@ -13,8 +13,9 @@
 
 import type { SajuAnalysisResponse } from "./saju-api";
 import type { ResultView, ElementKey } from "./result-view";
-import { pickGhostFromPillars, pillarsFromAnalysisGanji, SIP_PLAIN, type GhostPick } from "./guisin-ghost-rule";
+import { pickGhostFromPillars, pillarsFromAnalysisGanji, SIP_PLAIN, type GhostFeatures, type GhostPick } from "./guisin-ghost-rule";
 import { GUISIN_GHOSTS, type GuisinGhost, type GuisinGhostPublic } from "./guisin-ghosts";
+import { guisinGhostCopy, guisinPraise } from "./guisin-free-copy";
 import { guisinStarYear, type GuisinYearAt } from "./guisin-year";
 
 /** 명운록 고유 가상 캐릭터 — 광고·신년사주로 확장할 때도 이 값 하나만 바꾸면 된다. */
@@ -51,7 +52,7 @@ export type GuisinReading = {
   spiritTitle: string;
   /** W55 — 화면에 안 나간다(「물 같은 사람」 비유는 뺐다). 유료 생성·옛 화면 호환용으로만 남긴다. */
   lead: string;
-  /** W55 무료 2번 장부 종이 — 손님 사주에서 나온 추켜세우는 생활 모습 세 줄(제일 센 기운 · 타고난 바탕 · 기운 세기) */
+  /** 무료 2번 장부 종이 — 손님 사주에서 나온 추켜세우는 말 다섯(센 기운 · 생활 모습 둘 · 타고난 바탕 · 기운 세기). \n 은 화면 줄바꿈(guisin-free-copy.ts) */
   paragraphs: string[];
   closing: string;
   dayPillar: string;
@@ -77,11 +78,13 @@ export function guisinGhostPublic(analysis: SajuAnalysisResponse, gender?: "male
     young: SIP_PLAIN[pick.features.youngSip],
     near: SIP_PLAIN[pick.features.nearSip],
     hasYear: guisinStarYear(analysis, at) != null,
+    features: pick.features,
+    gender,
   });
 }
 
 /** 귀신 사전 값 → 무료 응답에 싣는 값. 이름·한자·버릇·정체·가린 답(ans)·해 숫자는 여기서 걸러진다(W55: 미리 보기 화면도 이 함수로 갈아 끼운다). */
-export function ghostPublicOf(ghost: GuisinGhost, extra: { young: string; near: string; hasYear: boolean }): GuisinGhostPublic {
+export function ghostPublicOf(ghost: GuisinGhost, extra: { young: string; near: string; hasYear: boolean; features?: GhostFeatures | null; gender?: "male" | "female" | null }): GuisinGhostPublic {
   const { money, people, time } = ghost.seats;
   return {
     id: ghost.id,
@@ -99,6 +102,7 @@ export function ghostPublicOf(ghost: GuisinGhost, extra: { young: string; near: 
       time: extra.hasYear ? time : null,
     },
     frame: ghost.frame,
+    ...guisinGhostCopy(ghost.id, extra.features ?? null, extra.gender),
   };
 }
 
@@ -121,35 +125,6 @@ const ELEMENT_LEAD: Record<ElementKey, string> = {
 };
 
 type SipKey = "bigyeop" | "siksang" | "jaeseong" | "gwanseong" | "inseong";
-
-// ── W55 무료 2번 「니 넋에 박힌 결」 — 추켜세우는 생활 모습 세 줄(손님 사주에서 고른다) ──
-// 비유(「물 같은 사람」)와 「○·○ 기운이 비어 있다」는 뺐다. 첫째 줄 끝 「~아이가」 · 둘째 줄 「~제」 · 셋째 줄 「~데이/~카이」로 끝맺음을 돌린다.
-/** 제일 센 기운(십성)별 — 남들 눈에 비친 니 모습 */
-const SIP_PRAISE: Record<SipKey, string> = {
-  bigyeop: "한번 하겠다 카믄 누가 말려도 기어이 해낸다 아이가.",
-  siksang: "니가 말 한번 꺼내믄 다들 니 쪽을 쳐다본다 아이가.",
-  jaeseong: "돈 되는 자리는 남보다 니 눈에 먼저 들어온다 아이가.",
-  gwanseong: "일 터지믄 다들 니한테 먼저 전화한다 아이가.",
-  inseong: "누가 말 안 해도 남 속을 훤히 읽는다 아이가.",
-};
-/** 타고난 바탕(일간 오행)별 — 비유 없이 하는 짓으로 */
-const ELEMENT_PRAISE: Record<ElementKey, string> = {
-  wood: "처음 해 보는 일도 몇 달이믄 손에 익히제.",
-  fire: "니가 들어서믄 썰렁하던 자리도 금방 데워지제.",
-  earth: "옆에서 난리가 나도 니는 꿈쩍 않고 자리를 지키제.",
-  metal: "싫은 건 싫다고 그 자리서 말할 줄 알제.",
-  water: "막히믄 딴 길도 잘 찾아내제.",
-};
-/** 기운 세기별 */
-const STRENGTH_PRAISE: Record<"strong" | "neutral" | "weak", string> = {
-  strong: "남들 다 지쳐 나가떨어져도 니는 끝까지 버틴데이.",
-  neutral: "어디 데려다 놔도 제 앞가림은 한다 카이.",
-  weak: "남 사정부터 헤아리니 니 곁엔 사람이 모인데이.",
-};
-/** 제일 센 기운이 없을 때(십성 값이 비었을 때) 첫째 줄 */
-const SIP_PRAISE_NONE = "맡긴 일은 어떻게든 해내고 온다 아이가.";
-/** 검사기(scripts/guisin-ghost-check.ts)가 말투·겹침을 보는 추켜세움 줄 전부 */
-export const GUISIN_PRAISE_LINES: string[] = [...Object.values(SIP_PRAISE), SIP_PRAISE_NONE, ...Object.values(ELEMENT_PRAISE), ...Object.values(STRENGTH_PRAISE)];
 
 const ZODIAC = ["쥐", "소", "호랑이", "토끼", "용", "뱀", "말", "양", "원숭이", "닭", "개", "돼지"] as const;
 
@@ -195,13 +170,6 @@ export function buildGuisinReading(args: {
     gwanseong: count(summary.gwanseong),
     inseong: count(summary.inseong),
   };
-  const sipKeys: SipKey[] = ["bigyeop", "siksang", "jaeseong", "gwanseong", "inseong"];
-  const topSip = sipKeys.reduce<SipKey | null>((best, k) => {
-    if (sipseong[k] <= 0) return best;
-    if (best === null) return k;
-    return sipseong[k] > sipseong[best] ? k : best;
-  }, null);
-
   const strengthRaw = text(obj(raw.sinStrength).strength);
   const strengthKind: "strong" | "neutral" | "weak" = /약/.test(strengthRaw)
     ? "weak"
@@ -213,13 +181,12 @@ export function buildGuisinReading(args: {
   const elementKey: ElementKey = (day?.gan?.element ?? args.view.ilgan?.element ?? "earth") as ElementKey;
   const safeElement: ElementKey = ELEMENT_ORDER.includes(elementKey) ? elementKey : "earth";
 
-  // W55 — 원조 순서: 추켜세우는 생활 장면 셋(제일 센 십성·일간 오행·신강약). 「물 같은 사람」 비유와
-  // 「○ 기운이 비어 있다」는 무료 화면에서 뺐다(빠진 기운은 유료 풀이 입력값에만 남는다).
-  const paragraphs: string[] = [
-    topSip ? SIP_PRAISE[topSip] : SIP_PRAISE_NONE,
-    ELEMENT_PRAISE[safeElement],
-    STRENGTH_PRAISE[strengthKind],
-  ];
+  // 원조 순서의 추켜세우는 말 — 칸 수는 귀신을 고른 규칙이 센 값으로 말한다(「왜 붙었나」의 칸 수와 같아야 한다).
+  const found = (() => { try { return guisinGhostOf(args.analysis, args.gender); } catch { return null; } })();
+  const paragraphs = guisinPraise({
+    counts: found?.pick.features.group ?? sipseong, chars: found?.pick.features.chars ?? 8, ghostId: found?.ghost.id,
+    element: safeElement, strength: strengthKind, gender: args.gender,
+  });
 
   const birthDate = args.birthDate ?? "";
   const [yy, mm, dd] = birthDate.split("-");

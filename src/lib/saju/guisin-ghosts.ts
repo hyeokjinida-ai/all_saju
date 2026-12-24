@@ -366,4 +366,8 @@ export type GuisinGhostPublic = {
   };
   /** W55 — 4번 그림 자리·목소리 줄 자리 */
   frame: { pos: string; voice: "top" | "bottom"; zoom?: { scale: number; origin: string } };
+  /** 12/24 — 귀신마다 다른 이야기(guisin-free-copy.ts). 옛 저장 응답엔 없어서 화면은 없으면 옛 공통 줄로 그린다. */
+  sting2?: string;
+  bridge?: { open: string; red: string; back: string };
+  why?: { lead: string; red: string };
 };

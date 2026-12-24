@@ -1,6 +1,6 @@
 import type { GuisinReading } from "./guisin";
 import { GUISIN_GHOSTS, ghostNameDeyi } from "./guisin-ghosts";
-import { GUISIN_BRIDGE_LINES } from "./guisin-reveal-talk";
+import { GUISIN_BRIDGE_LINES, GUISIN_STORY_TALK } from "./guisin-reveal-talk";
 import { guisinStarYear, type GuisinYearAt } from "./guisin-year";
 
 /** 풀어 주는 잠금의 이름은 상품 메타데이터다(생성 문구 아님). */
@@ -142,11 +142,14 @@ ${lines.join("\n")}`;
 
 export function buildGuisinFactsBlock(reading: GuisinReading, analysis?: unknown, at?: GuisinYearAt): string {
   const g = reading.ghost ? GUISIN_GHOSTS[reading.ghost.id] : null;
-  const bridge = GUISIN_BRIDGE_LINES.map((l) => l.replace(/\n/g, " ")).join(" ");
+  const flat = (t: string) => t.replace(/\n/g, " ");
+  const story = reading.ghost?.bridge;
+  const bridge = (story ? [story.open, GUISIN_STORY_TALK.gold, story.red, GUISIN_STORY_TALK.notYourFault, story.back, GUISIN_STORY_TALK.whoIsIt] : [...GUISIN_BRIDGE_LINES]).map(flat).join(" ");
+  const why = reading.ghost?.why;
   return `[귀신사주 확정값 — 무료 풀이 「魂 니 넋에 박힌 결」]
 - 손님이 결제 전에 이미 읽은 무료 화면(같은 문장을 되풀이하지 말고 이어받아 쓴다):
-  · 할매가 추켜세운 말: ${reading.paragraphs.join(" ")}
-${g ? `  · 그 뒤 붉은 글씨로 찌른 말: 「${g.sting.replace(/\n/g, " ")}」\n` : ""}  · 이어서: 「${bridge}」${g ? `\n  · 귀신 그림 위 한 줄: 「${g.line}」` : ""}
+  · 할매가 추켜세운 말: ${reading.paragraphs.map(flat).join(" ")}
+${g ? `  · 그 뒤 붉은 글씨로 찌른 말: 「${flat(g.sting)}${reading.ghost?.sting2 ? ` ${flat(reading.ghost.sting2)}` : ""}」\n` : ""}  · 이어서: 「${bridge}」${g ? `\n  · 귀신 그림 위 한 줄: 「${g.line}」` : ""}${why ? `\n  · 왜 붙었나: 「${flat(why.lead)} ${flat(why.red)}」` : ""}
 - 나이·연도·시기는 [할매 달력]·[확정 사실]에 있는 것만 쓰고, 없는 것을 지어내지 않는다.
 - 무료 풀이의 판정(타고난 바탕·제일 센 기운·기운 세기)과 어긋나는 말을 하지 않는다.${buildGuisinAnswerBlock(reading, analysis, at)}${buildGuisinGhostBlock(reading)}`;
 }
