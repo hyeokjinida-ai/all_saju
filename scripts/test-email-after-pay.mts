@@ -16,7 +16,7 @@ globalThis.fetch = (async (url: unknown, init: { body: string }) => {
 }) as never;
 
 type Row = Record<string, unknown>;
-const db: Record<string, Row[]> = { products: [], orders: [], saju_inputs: [], saju_results: [] };
+const db: Record<string, Row[]> = { products: [], orders: [], saju_inputs: [], saju_results: [], analytics_events: [] };
 let user: { id: string } | null = null;
 const service = {
   auth: { admin: { getUserById: async () => ({ data: { user: { email: "acc@example.com" } } }) } },
@@ -94,6 +94,7 @@ const late = db.orders[1]; Object.assign(late, { status: "paid", toss_payment_ke
 db.saju_results.push({ id: "r2", order_id: late.id, interpretation_md: `## 1장\n${"풀이 글이 이어진다. ".repeat(400)}` });
 assert.equal((await call(save, { orderId: late.order_id, paymentKey: "pk2", email: "late@example.com" })).sent, true); assert.deepEqual(mails, ["late@example.com"]);
 await call(save, { orderId: late.order_id, paymentKey: "pk2", email: "other@example.com" }); assert.deepEqual(mails, ["late@example.com"], "보낸 뒤에는 다른 곳으로 또 안 보낸다");
+assert.deepEqual(db.analytics_events.map(e => e.props), [{ order: late.id, ok: true, from: "email" }], "보낸 기록이 한 줄 남고 주소는 없다");
 console.log("✓ 결제 뒤 이메일: 승인 중 409 · 남의 키 404 · 풀이 전 저장·고치기 · 풀이 뒤엔 바로 한 번 발송");
 
 // ④ 표시 주소로는 메일이 안 간다

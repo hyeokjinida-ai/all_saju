@@ -35,7 +35,8 @@ import {
 import { parseProfileTags } from "@/lib/saju/profile-tags";
 import { generateByChapters, generateInterpretation } from "@/lib/saju/llm";
 import { normalizeResultVoice } from "@/lib/saju/normalize-voice";
-import { resultMailTarget, sendResultEmail } from "@/lib/email";
+import { resultMailTarget } from "@/lib/email";
+import { deliverResultMail } from "@/lib/result-mail";
 import {
   isSajuApiConfigured,
   fetchSajuAnalysis,
@@ -449,7 +450,7 @@ export async function generateResultForOrder(
       // 이메일은 풀이를 만드는 동안 들어온다(결제 뒤 대기 화면) — 처음 읽은 주문이 아니라 지금 값을 다시 읽는다.
       const { data: now } = await service.from("orders").select("user_id, guest_email").eq("id", orderUuid).maybeSingle();
       const target = await resultMailTarget(service, (now ?? order) as { user_id?: string | null; guest_email?: string | null });
-      if (target) await sendResultEmail({ ...target, resultId: primary.resultId, productName: product.name });
+      if (target) await deliverResultMail(service, { ...target, order: orderUuid, resultId: primary.resultId, productName: product.name, from: "generate" });
     } catch {
       /* 발송 실패는 무시 — 결과 생성은 성공 */
     }

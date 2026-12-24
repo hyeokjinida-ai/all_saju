@@ -73,9 +73,14 @@ function resultEmailHtml(url: string, productName: string, member: boolean) {
   </body></html>`;
 }
 
+/** code: 실패 갈래(관리자 화면·다시 보내기용, 주소는 안 담는다) · dup: 같은 메일이 이미 나갔거나 나가는 중 */
+export type MailOutcome = { ok: boolean; skipped?: boolean; dup?: boolean; code?: string; error?: string };
+const RETRY_WAITS = [1000, 3000]; // 잠깐 막힌 것(서버 오류·몰림·끊김)은 그 자리에서 두 번 더
+
 // 결과지 링크를 이메일로 발송. 베스트 에포트(실패해도 throw 안 함).
-export async function sendResultEmail(opts: { to: string; resultId: string; productName: string; member?: boolean }): Promise<{ ok: boolean; skipped?: boolean; error?: string }> {
-  if (!isEmailConfigured()) return { ok: false, skipped: true };
+// key: Resend 가 24시간 동안 같은 key 를 한 번만 보낸다 — 풀이가 끝난 순간과 손님이 이메일을 적은 순간이 겹치면 두 통 나갔다(12/24).
+export async function sendResultEmail(opts: { to: string; resultId: string; productName: string; member?: boolean; key?: string }): Promise<MailOutcome> {
+  if (!isEmailConfigured()) return { ok: false, skipped: true, code: "off" };
   const base = siteUrl();
   // 운영에서 NEXT_PUBLIC_SITE_URL 이 비었거나 localhost 면 링크가 죽은 메일이 나간다.
   // 그런 메일은 "결과지 왔다"고 해놓고 안 열리는 것이라 아무것도 안 보내느니만 못하다 —
@@ -83,27 +88,39 @@ export async function sendResultEmail(opts: { to: string; resultId: string; prod
   if (!base || /localhost|127\.0\.0\.1/.test(base)) {
     const msg = `NEXT_PUBLIC_SITE_URL 이 '${base || "(비어 있음)"}' — 링크가 죽은 메일이라 발송을 막았다`;
     console.error("[email] " + msg);
-    return { ok: false, error: msg };
+    return { ok: false, code: "site_url", error: msg };
   }
   const url = `${base}/results/${opts.resultId}`;
   const from = process.env.EMAIL_FROM || "명운록 <onboarding@resend.dev>";
+  const body = JSON.stringify({
+    from,
+    to: opts.to,
+    subject: `[명운록] ${opts.productName} 결과지가 도착했어요`,
+    html: resultEmailHtml(url, opts.productName, !!opts.member),
+  });
+  for (let i = 0; ; i++) {
+    const r = await postMail(body, opts.key);
+    if (r.ok || !r.again || i >= RETRY_WAITS.length) return { ok: r.ok, dup: r.dup, code: r.code, error: r.error };
+    await new Promise((done) => setTimeout(done, RETRY_WAITS[i]));
+  }
+}
+
+async function postMail(body: string, key?: string): Promise<MailOutcome & { again?: boolean }> {
   try {
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
-      headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        from,
-        to: opts.to,
-        subject: `[명운록] ${opts.productName} 결과지가 도착했어요`,
-        html: resultEmailHtml(url, opts.productName, !!opts.member),
-      }),
+      headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json", ...(key ? { "Idempotency-Key": key } : {}) },
+      body,
+      signal: AbortSignal.timeout(10_000),
     });
-    if (!res.ok) {
-      const t = await res.text().catch(() => "");
-      return { ok: false, error: `resend ${res.status} ${t.slice(0, 200)}` };
-    }
-    return { ok: true };
+    if (res.ok) return { ok: true };
+    const t = await res.text().catch(() => "");
+    const name = /"name"\s*:\s*"([a-z_]{1,40})"/.exec(t)?.[1] ?? "";
+    // 같은 key 로 이미 보냈거나 지금 보내는 중 — 손님은 그 한 통을 받는다
+    if (res.status === 409 && key) return { ok: true, dup: true };
+    const again = res.status >= 500 || (res.status === 429 && !name.includes("quota"));
+    return { ok: false, again, code: `${res.status}${name ? ` ${name}` : ""}`, error: `resend ${res.status} ${t.slice(0, 200)}` };
   } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : String(e) };
+    return { ok: false, again: true, code: "network", error: e instanceof Error ? e.message : String(e) };
   }
 }

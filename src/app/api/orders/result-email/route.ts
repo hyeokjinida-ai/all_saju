@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { createServiceClient } from "@/lib/supabase/server";
 import { realEmail } from "@/lib/no-email";
-import { sendResultEmail } from "@/lib/email";
+import { deliverResultMail } from "@/lib/result-mail";
 import { countPendingChapters, hasRealInterpretation } from "@/lib/saju/chapters";
 
 // 결제 뒤 대기 화면에서 받은 이메일을 주문에 적는다(12/23 — 이메일을 결제 앞에서 뒤로 옮김).
@@ -10,6 +10,7 @@ import { countPendingChapters, hasRealInterpretation } from "@/lib/saju/chapters
 // 풀이가 아직이면 적어만 두고 generate-result 가 다 만든 뒤 보낸다. 이미 나왔으면 여기서 바로 보낸다.
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+export const maxDuration = 60; // 메일 서버가 막히면 그 자리에서 두 번 더 보낸다(길어야 35초)
 
 const body = z.object({ orderId: z.string().min(1).max(80), paymentKey: z.string().min(1).max(300), email: z.string().trim().email().max(200) });
 const reply = (data: unknown, status = 200) => NextResponse.json(data, { status, headers: { "Cache-Control": "private, no-store" } });
@@ -43,7 +44,7 @@ export async function POST(request: NextRequest) {
   const resultId = await finished();
   if (!resultId) return reply({ saved: true, sent: false });
   const { data: product } = await service.from("products").select("name").eq("id", order.product_id).maybeSingle();
-  const mail = await sendResultEmail({ to: email, resultId, productName: product?.name ?? "사주" });
-  if (!mail.ok) console.error("[result-email] 발송 실패", mail.error ?? "skipped");
+  const mail = await deliverResultMail(service, { order: order.id, to: email, member: false, resultId, productName: product?.name ?? "사주", from: "email" });
+  if (!mail.ok) console.error("[result-email] 발송 실패", mail.code ?? "skipped");
   return reply({ saved: true, sent: mail.ok });
 }
