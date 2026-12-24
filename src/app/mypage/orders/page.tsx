@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { formatKRW, formatDate } from "@/lib/utils";
 import { cookies } from "next/headers";
 import { previewEnabled, listPreviewOrders, PREVIEW_COOKIE } from "@/lib/saju/wealth-preview-store";
+import { resultLinksByOrder } from "@/lib/saju/grade-wealth-addon";
 
 export const metadata = { title: "결제 내역" };
 
@@ -51,9 +52,10 @@ export default async function MyOrdersPage() {
 
   const orderIds = (orders ?? []).map((o) => o.id);
   const { data: results } = orderIds.length
-    ? await service.from("saju_results").select("id, order_id").in("order_id", orderIds)
+    ? await service.from("saju_results").select("id, order_id, product_slug").in("order_id", orderIds)
     : { data: [] };
-  const resultMap = new Map((results ?? []).map((r) => [r.order_id, r.id]));
+  // W63 — 등급과 재물운을 한 주문으로 산 손님은 「결과 보기」(등급) + 「재물운 보기」 둘 다
+  const resultLinks = resultLinksByOrder((results ?? []) as { id: string; order_id: string; product_slug?: string | null }[]);
   const { data: reviews } = orderIds.length
     ? await service.from("reviews").select("order_id").in("order_id", orderIds)
     : { data: [] };
@@ -74,7 +76,8 @@ export default async function MyOrdersPage() {
       ) : (
         <ul className="divide-y divide-hairline border-y border-hairline">
           {orders.map((o) => {
-            const resultId = resultMap.get(o.id);
+            const resultId = resultLinks.get(o.id)?.main;
+            const wealthResultId = resultLinks.get(o.id)?.wealth;
             const canReview = o.status === "paid" && o.user_id === user.id && !reviewedSet.has(o.id);
             return (
               <li key={o.id} className="py-5 flex items-center justify-between gap-4">
@@ -105,6 +108,11 @@ export default async function MyOrdersPage() {
                   {resultId && (
                     <Link href={`/results/${resultId}`} className="text-sm font-medium underline underline-offset-4 text-ink">
                       결과 보기
+                    </Link>
+                  )}
+                  {wealthResultId && (
+                    <Link href={`/results/${wealthResultId}`} className="text-sm font-medium underline underline-offset-4 text-ink" data-wealth-open>
+                      재물운 보기
                     </Link>
                   )}
                   {canReview && (

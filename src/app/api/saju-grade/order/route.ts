@@ -7,6 +7,9 @@ import { gradeCouponTokenField, gradePriceFor } from "@/lib/saju-grade/coupon";
 import { resultInput } from "@/lib/saju-grade/schema";
 import { noEmailFor } from "@/lib/no-email";
 import { GRADE_PAID_SLUG, gradeSharedFlowEnabled } from "@/lib/saju-grade/shared-flow";
+import { GRADE_WEALTH_ADDON } from "@/config/saju-grade-checkout";
+import { gradeWealthAddonQuote } from "@/lib/saju/grade-upsell";
+import { GRADE_WEALTH_ADDON_TAG } from "@/lib/saju/grade-wealth-addon";
 
 // 사주 등급 — 공용 주문 만들기(스위치 SAJU_GRADE_15JANG=1 일 때만).
 //
@@ -28,6 +31,9 @@ const body = z.object({
   email: z.string().trim().email().max(200).optional(),
   // 토큰 하나 또는 여러 개 — 서버가 서명·종류·만료를 보고 할인이 가장 큰 하나로 값을 정한다.
   couponToken: gradeCouponTokenField,
+  // W63 「재물운 같이 보기」 체크 — 값은 서버가 정한다. displayedAmount 는 손님 화면에 보인 합계(비교용일 뿐, 청구에 안 쓴다).
+  addon: z.literal("wealth").optional(),
+  displayedAmount: z.number().int().nonnegative().optional(),
 });
 
 const noStore = { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" };
@@ -48,11 +54,23 @@ export async function POST(request: NextRequest) {
   if (!sameOrigin(request)) return reply({ error: "허용되지 않은 요청입니다." }, 403);
   const parsed = body.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return reply({ error: "입력 정보를 확인해 주세요." }, 400);
-  const { input, email, couponToken } = parsed.data;
+  const { input, email, couponToken, displayedAmount } = parsed.data;
 
   // 금액은 서버에서만 — 유효한 쿠폰 토큰이면 그 종류의 값(19,900·24,900), 아니면 34,900(기존 /api/saju-grade 와 같은 함수).
-  const price = gradePriceFor(couponToken);
-  if (!price.ok) return reply({ error: price.error, code: "COUPON_INVALID" }, 403);
+  const gradePrice = gradePriceFor(couponToken);
+  if (!gradePrice.ok) return reply({ error: gradePrice.error, code: "COUPON_INVALID" }, 403);
+  // W63 재물운 같이 — 쿠폰은 등급 값에만, 재물운은 언제나 +9,900(묶음 견적). 스위치가 꺼져 있으면 묶음을 안 받는다.
+  const wantsAddon = parsed.data.addon === "wealth";
+  const quote = gradeWealthAddonQuote(gradePrice.amount, wantsAddon && GRADE_WEALTH_ADDON);
+  // 묶음은 화면에 보인 합계가 서버 합계와 같아야 받는다(위조·옛 값·쿠폰 만료). 다르면 주문을 안 만들고 새 값을 알려 준다.
+  // 등급만 사는 주문은 예전처럼 화면 값을 안 받는다 — 결제창은 응답 금액(서버 값)으로 열린다.
+  if (wantsAddon && (!quote.addon || displayedAmount !== quote.total)) {
+    return reply({
+      error: quote.addon ? "금액이 바뀌었어요. 새 금액을 확인하고 한 번만 더 눌러 주세요." : "재물운 같이 보기는 지금 쉬고 있어요. 등급 풀이만 결제할 수 있어요.",
+      code: quote.addon ? "PRICE_MISMATCH" : "ADDON_OFF", amount: quote.total, grade: quote.grade, addon: quote.addon,
+    }, 409);
+  }
+  const price = { amount: quote.total };
 
   const service = createServiceClient();
   const [{ data: { user } }, { data: product }] = await Promise.all([
@@ -68,10 +86,13 @@ export async function POST(request: NextRequest) {
     time_unknown: input.timeUnknown || !/^\d{2}:\d{2}$/.test(input.birthTime),
     gender: input.gender,
     calendar: input.calendar,
-    concerns: [] as string[],
+    // W63 — 묶음 주문 표시(서버만 쓴다). 결과 생성·복구·메일이 이 표시를 보고 재물운 풀이를 같이 만든다(grade-wealth-addon.ts).
+    concerns: quote.addon ? [GRADE_WEALTH_ADDON_TAG] : [] as string[],
   };
 
   // 이중 결제 방지 — 같은 손님·같은 금액의 30분 안 pending 주문은 다시 쓴다(공용 create 와 같은 규칙).
+  // 묶음 합계(44,800·34,800·29,800)와 등급만(34,900·24,900·19,900)은 겹치지 않아, 같은 금액이면 같은 구성이다.
+  // 다시 쓸 때도 표시(concerns)를 이번 요청 값으로 덮어써 금액과 표시가 어긋나지 않게 한다.
   // 이메일 없는 비회원은 같은 손님인지 알 수 없어 새로 만든다 — 남의 주문을 덮어쓰지 않게.
   const since = new Date(Date.now() - 30 * 60 * 1000).toISOString();
   const same = user ? { by: "user_id", value: user.id } as const : email ? { by: "guest_email", value: email } as const : null;
@@ -88,7 +109,7 @@ export async function POST(request: NextRequest) {
     // 회원이 이메일을 고쳐 적고 다시 누른 경우 — 결과 메일은 마지막에 적은 주소로 간다(비회원은 이 주소로 찾은 주문이라 같다).
     if (user && email) await service.from("orders").update({ guest_email: email }).eq("id", existing.id);
     await capturePurchaseContext(service, request, existing.id);
-    return reply({ orderId: existing.order_id, amount: existing.amount });
+    return reply({ orderId: existing.order_id, amount: existing.amount, addon: quote.addon });
   }
 
   const orderId = `ord_${nanoid(20)}`;
@@ -105,5 +126,5 @@ export async function POST(request: NextRequest) {
     return reply({ error: "사주 정보를 저장하지 못했습니다. 다시 시도해 주세요." }, 500);
   }
   await capturePurchaseContext(service, request, order.id, false, { id: order.id, order_id: orderId, status: "pending" });
-  return reply({ orderId, amount: price.amount });
+  return reply({ orderId, amount: price.amount, addon: quote.addon });
 }

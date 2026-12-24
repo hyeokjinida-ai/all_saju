@@ -6,8 +6,10 @@ import { GRADE_WEALTH_SKU } from "@/lib/saju/grade-upsell";
 import { dosaFor } from "@/lib/saju-grade/paid/art";
 import { isEmailConfigured } from "@/lib/email";
 import { EMAIL_LATER_SLUGS, realEmail } from "@/lib/no-email";
+import { hasGradeWealthAddon } from "@/lib/saju/grade-wealth-addon";
 
-type OrderLook = { world: World | null; slug: string | null; dosa: "m" | "f" | null; name: string | null; upsell: GradeWaitUpsell | null; askEmail: boolean };
+/** wealthIncluded = W63 등급 묶음 주문(결제 화면에서 「재물운 같이」) — 재물운 추가 판매 카드 대신 「재물운 보기」 */
+type OrderLook = { world: World | null; slug: string | null; dosa: "m" | "f" | null; name: string | null; upsell: GradeWaitUpsell | null; askEmail: boolean; wealthIncluded: boolean };
 
 // 결제 후 대기 화면의 세계관을 **서버에서** 정한다 (2026-09-07).
 //
@@ -43,6 +45,7 @@ async function worldOfOrder(orderId?: string): Promise<OrderLook | null> {
     let dosa: "m" | "f" | null = null;
     let name: string | null = null;
     let upsell: GradeWaitUpsell | null = null;
+    let wealthIncluded = false;
     // 재물운(사주 등급 추가 상품) — 대기 화면도 도사 컷과 손님 이름을 쓴다(W28). 재물운 카드는 없다.
     if (slug === GRADE_WEALTH_SKU) {
       const { data: input } = await service
@@ -56,15 +59,17 @@ async function worldOfOrder(orderId?: string): Promise<OrderLook | null> {
     if (slug === GRADE_PAID_SLUG) {
       const { data: input } = await service
         .from("saju_inputs")
-        .select("name, gender, birth_date, birth_time, time_unknown, calendar")
+        .select("name, gender, birth_date, birth_time, time_unknown, calendar, concerns")
         .eq("order_id", order.id)
         .maybeSingle();
       dosa = dosaFor(input?.gender);
       name = input?.name ?? null;
+      // W63 재물운까지 같이 산 주문은 재물운을 또 권하지 않는다 — 대신 「재물운 보기」(등급 풀이 다음에 열림).
+      wealthIncluded = hasGradeWealthAddon((input as { concerns?: string[] | null } | null)?.concerns);
       // 재물운 카드는 사주 등급 주문일 때만. 회원 주문은 이메일 없이 계정으로 받는다.
       const member = !!(order as { user_id?: string | null }).user_id;
       const email = realEmail((order as { guest_email?: string | null }).guest_email);
-      if (input?.birth_date && (input.gender === "male" || input.gender === "female")) {
+      if (!wealthIncluded && input?.birth_date && (input.gender === "male" || input.gender === "female")) {
         upsell = {
           input: { name: input.name, birthDate: input.birth_date, birthTime: input.birth_time, timeUnknown: input.time_unknown,
             gender: input.gender, calendar: input.calendar === "lunar" ? "lunar" : "solar" },
@@ -75,7 +80,7 @@ async function worldOfOrder(orderId?: string): Promise<OrderLook | null> {
     }
     // 이메일을 아직 안 받은 비회원이면 대기 화면이 묻는다(12/23 — 결제 앞에서 뒤로 옮김).
     const askEmail = !order.user_id && !!slug && EMAIL_LATER_SLUGS.includes(slug) && !realEmail(order.guest_email);
-    return { world: worldOfSlug(slug), slug, dosa, name, upsell, askEmail };
+    return { world: worldOfSlug(slug), slug, dosa, name, upsell, askEmail, wealthIncluded };
   } catch {
     // 키 누락·네트워크 등 — 화면은 폴백으로 서고 결제 흐름은 그대로 간다
     return null;
@@ -104,6 +109,7 @@ export default async function CheckoutSuccessPage({
       dosa={look?.dosa ?? null}
       customerName={look?.name ?? null}
       gradeUpsell={look?.upsell ?? null}
+      gradeWealthIncluded={!!look?.wealthIncluded}
       askEmail={emailReady && !!look?.askEmail}
       paymentKey={paymentKey}
       orderId={orderId}

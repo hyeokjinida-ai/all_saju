@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { formatKRW, formatDate } from "@/lib/utils";
 import { isBadAddress, MAIL_EVENT, mailStates, MAX_MAIL_TRIES, toMailLogs } from "@/lib/result-mail";
 import { resendResultMail } from "./actions";
+import { resultLinksByOrder } from "@/lib/saju/grade-wealth-addon";
 
 export const metadata = { title: "관리자 - 결제 내역" };
 
@@ -39,6 +40,7 @@ export default async function AdminOrdersPage({ searchParams }: { searchParams: 
   let orders: OrderRow[] = [];
   let productMap = new Map<string, string>();
   let resultMap = new Map<string, string>();
+  let wealthMap = new Map<string, string>();
   let mailMap: ReturnType<typeof mailStates> = new Map();
   let mailUnknown = false;
 
@@ -64,9 +66,12 @@ export default async function AdminOrdersPage({ searchParams }: { searchParams: 
 
     const orderIds = orders.map((o) => o.id);
     const { data: results } = orderIds.length
-      ? await service.from("saju_results").select("id, order_id").in("order_id", orderIds)
+      ? await service.from("saju_results").select("id, order_id, product_slug").in("order_id", orderIds)
       : { data: [] };
-    resultMap = new Map((results ?? []).map((r) => [r.order_id, r.id]));
+    // W63 — 등급과 재물운을 한 주문으로 산 주문은 등급을 대표로, 재물운은 옆에 「+재물운」. 금액은 결제액 한 번 그대로.
+    const links = resultLinksByOrder((results ?? []) as { id: string; order_id: string; product_slug?: string | null }[]);
+    resultMap = new Map([...links].map(([order, l]) => [order, l.main]));
+    wealthMap = new Map([...links].filter(([, l]) => l.wealth).map(([order, l]) => [order, l.wealth!]));
 
     const paidIds = orders.filter((o) => o.status === "paid").map((o) => o.id);
     if (paidIds.length) {
@@ -157,9 +162,16 @@ export default async function AdminOrdersPage({ searchParams }: { searchParams: 
                 </td>
                 <td className="px-4 py-3">
                   {resultMap.get(o.id) ? (
-                    <Link href={`/results/${resultMap.get(o.id)}`} className="text-xs underline underline-offset-2">
-                      보기
-                    </Link>
+                    <>
+                      <Link href={`/results/${resultMap.get(o.id)}`} className="text-xs underline underline-offset-2">
+                        보기
+                      </Link>
+                      {wealthMap.get(o.id) && (
+                        <Link href={`/results/${wealthMap.get(o.id)}`} className="ml-2 text-xs underline underline-offset-2" data-admin-wealth>
+                          +재물운
+                        </Link>
+                      )}
+                    </>
                   ) : (
                     <span className="text-xs text-mute">-</span>
                   )}

@@ -18,6 +18,8 @@ import { GRADE_PAID_SLUG } from "@/lib/saju-grade/shared-flow";
 import { LAST_ORDER_SLUG_KEY } from "@/components/checkout/TossWidget";
 import { worldOfSlug, type World } from "@/lib/world";
 import { WealthUpsellCard } from "@/components/products/WealthUpsellCard";
+import { WealthOwnedCard } from "@/components/products/WealthOwnedCard";
+import { GRADE_WEALTH_SKU } from "@/lib/saju/grade-upsell";
 import { useAfterWait } from "@/lib/funnel-look";
 import type { WealthUpsellInput } from "@/lib/saju/wealth-order";
 
@@ -38,6 +40,7 @@ export function SuccessClient({
   dosa = null,
   customerName = null,
   gradeUpsell = null,
+  gradeWealthIncluded = false,
   askEmail = false,
   paymentKey,
   orderId,
@@ -51,6 +54,8 @@ export function SuccessClient({
   customerName?: string | null;
   /** 사주 등급 주문일 때만 서버가 채운다 — 대기·완료 화면 아래 재물운 카드. */
   gradeUpsell?: GradeWaitUpsell | null;
+  /** W63 재물운까지 같이 산 사주 등급 주문 — 재물운 카드 대신 「재물운 보기」(결제 없이) */
+  gradeWealthIncluded?: boolean;
   /** 이메일을 아직 안 받은 비회원 주문(메일을 보낼 수 있을 때만) — 화면 맨 아래에서 받는다 */
   askEmail?: boolean;
   paymentKey?: string;
@@ -60,6 +65,12 @@ export function SuccessClient({
   const [state, setState] = useState<"loading" | "ready" | "ok" | "error">("loading");
   const [message, setMessage] = useState("");
   const [resultId, setResultId] = useState<string | null>(null);
+  // W63 같이 산 재물운 결과지 id — 승인·자가복구 응답의 also 에서 받는다
+  const [wealthId, setWealthId] = useState<string | null>(null);
+  const takeAlso = useCallback((also: unknown) => {
+    const hit = Array.isArray(also) ? (also as { slug?: string; resultId?: string }[]).find((a) => a?.slug === GRADE_WEALTH_SKU && typeof a.resultId === "string") : null;
+    if (hit?.resultId) setWealthId(hit.resultId);
+  }, []);
   // 비회원은 마이페이지에 못 들어간다. 결과지가 보류된 채 이 탭을 닫으면 돌아올 길이
   // 완전히 사라진다(메일도 RESEND 미설정이면 안 감) — 돈만 내고 아무것도 못 받는 상태.
   // 그래서 비회원에겐 마이페이지 대신 **이 페이지 주소**를 쥐여 준다.
@@ -136,6 +147,7 @@ export function SuccessClient({
           const j = await r.json();
           if (typeof j.guest === "boolean") setIsGuest(j.guest);
           if (j.resultId) {
+            takeAlso(j.also);
             setResultId(j.resultId);
             setState("ready");
             return true;
@@ -175,6 +187,7 @@ export function SuccessClient({
         const guest = json.guest === true;
         if (guest) setIsGuest(true);
         if (json.resultId) {
+          takeAlso(json.also);
           setResultId(json.resultId);
           setState("ready");
           return;
@@ -195,7 +208,7 @@ export function SuccessClient({
       }
     })();
     return () => { receiptPolling.stop(); };
-  }, [paymentKey, orderId, amount, sendPurchase]);
+  }, [paymentKey, orderId, amount, sendPurchase, takeAlso]);
 
   // 화면(대기·완료·보류)은 screen() 이 고르고, 이메일 칸은 그 아래 같은 자리에 하나만 둔다 — 화면이 바뀌어도 적던 글이 남는다.
   const screen = () => {
@@ -207,7 +220,13 @@ export function SuccessClient({
     const gradeShell = (top: ReactNode) => (
       <div style={{ minHeight: "100vh", background: "#0F0F12", color: "#F6EDD9" }} data-grade-shell>
         {top}
-        {gradeUpsell ? (
+        {/* W63 재물운까지 같이 산 손님 — 카드 대신 「재물운 보기」. 등급 풀이가 나오기 전엔 단추 없이 「바로 이어서 열려」. */}
+        {gradeWealthIncluded && (
+          <div style={{ maxWidth: 390, margin: "0 auto", padding: "4px 20px 48px" }} data-grade-wait-wealth>
+            <WealthOwnedCard resultId={state === "ready" ? wealthId : null} waiting={state !== "ready"} placement="grade-wait" />
+          </div>
+        )}
+        {!gradeWealthIncluded && gradeUpsell ? (
           <div style={{ maxWidth: 390, margin: "0 auto", padding: "4px 20px 48px" }} data-grade-wait-upsell>
             {state === "ready" && isGuest && (
               <p style={{ fontSize: 12, lineHeight: "18px", color: "#C9BFA9", textAlign: "center", marginBottom: 4 }} data-copy-first>

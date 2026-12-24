@@ -28,6 +28,18 @@ export function gradeUpsellQuote(selection: GradePackSelection) {
   };
 }
 
+/** W63 등급 결제 화면 「재물운 같이」 — 재물운에 얹는 값 9,900원 = 재물운 단품 14,900 − 묶음 추가 할인 5,000(위 묶음 견적과 같은 값). */
+export const GRADE_WEALTH_ADDON_PRICE = GRADE_UPSELL_CATALOG.wealth.price - GRADE_UPSELL_CATALOG.pack.additionalDiscount;
+
+/**
+ * W63 묶음 견적 — 등급 값(서버가 쿠폰 토큰으로 정한 34,900 · 24,900 · 19,900)에 재물운을 얹은 합계.
+ * 쿠폰은 등급 값에만 걸리고 재물운은 언제나 +9,900원이다. 화면과 서버(/api/saju-grade/order)가 같은 함수를 쓴다.
+ */
+export function gradeWealthAddonQuote(gradeAmount: number, addon: boolean) {
+  const wealth = addon ? GRADE_WEALTH_ADDON_PRICE : 0;
+  return { addon, grade: gradeAmount, wealth, wealthListPrice: GRADE_UPSELL_CATALOG.wealth.price, total: gradeAmount + wealth };
+}
+
 /** Stable, non-security allocation: a visitor keeps their group when the page reloads. */
 export function assignGradeUpsell(unit: string): GradeUpsellVariant {
   let bucket = 0;

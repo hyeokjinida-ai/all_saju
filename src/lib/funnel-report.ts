@@ -10,6 +10,7 @@ import { demoFunnelData } from "@/lib/funnel-demo";
 import type { FunnelSlug } from "@/lib/funnel-points";
 import { findUnfinishedOrders, MAX_ATTEMPTS, MIN_AGE_MS } from "@/lib/recover-results";
 import { countUnsentMails } from "@/lib/result-mail";
+import { hasGradeWealthAddon } from "@/lib/saju/grade-wealth-addon";
 
 /** 이탈 기록(W53 A)을 처음 내보낸 날 — 「처음 기록」 찾기를 이 뒤로만 훑게 해 옛 줄 전체를 훑지 않는다 */
 const TRACKING_SINCE = "2026-12-22T15:00:00.000Z"; // 2026-12-23 00:00 한국시간
@@ -78,7 +79,7 @@ export async function loadFunnelReport(q: FunnelQuery): Promise<FunnelReport & {
     }),
     readAllPages<FunnelPurchaseRow>(async (a, b, withCount) => {
       const { data, count, error } = await service.from("purchase_tracking")
-        .select("context, product_slug, paid_at", withCount ? { count: "exact" } : undefined)
+        .select("order_id, context, product_slug, paid_at", withCount ? { count: "exact" } : undefined)
         .eq("product_slug", q.product)
         .gte("paid_at", from).lt("paid_at", until)
         .order("order_id", { ascending: true })
@@ -107,10 +108,28 @@ export async function loadFunnelReport(q: FunnelQuery): Promise<FunnelReport & {
     .reduce<string | null>((m, e) => (m === null || e.created_at < m ? e.created_at : m), null);
   const pick = (r: { data: { created_at: string }[] | null; error: unknown }, withFb: boolean) =>
     r.error ? firstIn(withFb) ?? (withFb ? null : TRACKING_SINCE) : r.data?.[0]?.created_at ?? null;
+  if (q.product === "saju-grade") await markAddonPurchases(service, purchases.rows as (FunnelPurchaseRow & { order_id?: string })[]);
   const report = buildFunnelReport({
     ...q, events: events.rows, purchases: purchases.rows,
     startedAt: pick(started, false),
     fbStartedAt: pick(fbStarted, true),
   });
   return { ...report, demo: false, capped: events.capped, rows: events.rows.length, missing, mail };
+}
+
+/** W63 — 등급 구매 중 재물운을 같이 담은 주문 표시(saju_inputs.concerns). 읽기 실패면 표시 없이 그대로 간다(이탈 화면은 계속 뜬다). */
+async function markAddonPurchases(service: ReturnType<typeof createServiceClient>, rows: (FunnelPurchaseRow & { order_id?: string })[]): Promise<void> {
+  const ids = [...new Set(rows.map(r => r.order_id).filter((v): v is string => !!v))];
+  const bundled = new Set<string>();
+  try {
+    for (let i = 0; i < ids.length; i += 100) {
+      const { data, error } = await service.from("saju_inputs").select("order_id, concerns").in("order_id", ids.slice(i, i + 100));
+      if (error) throw new Error(`saju_inputs: ${error.code}`);
+      for (const r of (data ?? []) as { order_id: string; concerns: string[] | null }[]) if (hasGradeWealthAddon(r.concerns)) bundled.add(r.order_id);
+    }
+  } catch (e) {
+    console.error("[funnel] addon purchases", e instanceof Error ? e.message : "error");
+    return;
+  }
+  for (const r of rows) if (r.order_id && bundled.has(r.order_id)) r.addon = true;
 }

@@ -328,7 +328,12 @@ export default async function AdminFunnelPage({ searchParams }: { searchParams: 
       )}
 
       {!before && (
-        <LookSection id="pay" title="결제칸 본 시간" sub="결제수단을 안 누르고 나간 사람만 · 결제창으로 넘어간 건 나감이 아님" look={r.look.pay} leftLabel="수단 안 누르고 나감" />
+        <LookSection id="pay" title="결제칸 본 시간" sub="결제수단을 안 누르고 나간 사람만 · 결제창으로 넘어간 건 나감이 아님" look={r.look.pay} leftLabel="수단 안 누르고 나감">
+          {/* W63 — 결제수단 위 「재물운 같이 보기」 체크 줄(우리 DB 기록만 · 묶음 구매는 구매 장부 + 주문 표시) */}
+          {q.product === "saju-grade" && (
+            <p className="text-[12px] text-mute" data-funnel-addon>재물운 같이 담기 — 체크 줄 봄 <b className="tabular-nums text-ink">{r.look.addon.view}명</b> · 체크 <b className="tabular-nums text-ink">{r.look.addon.on}명</b> · 체크 풀기 <b className="tabular-nums text-ink">{r.look.addon.off}명</b> · 묶음 구매 <b className="tabular-nums text-ink">{r.look.addon.paid}명</b></p>
+          )}
+        </LookSection>
       )}
 
       {!before && (

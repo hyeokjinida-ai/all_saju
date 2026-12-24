@@ -34,6 +34,20 @@ export const gradeCouponPrice = (kind: GradeCouponKind) => SAJU_GRADE_PRICE - GR
 // 12/24 (나) 세 장으로 정함(고침1). 주소 ?sample=a|b|off 로 어느 판이든 미리 볼 수 있다.
 export const GRADE_PAY_SAMPLE: "a" | "b" | "off" = "b";
 
+// W63 결제 화면 「재물운 같이 보기」 체크 한 줄(결제수단 바로 위, 처음엔 체크 안 됨) — 12/24 형님 「재물운 같이 파는거 언제 묶을거야」.
+// 체크하면 등급 값(쿠폰가 그대로) + 9,900원. 값은 서버가 정한다(grade-upsell.ts gradeWealthAddonQuote).
+// false = 체크 줄을 안 그리고, 서버(/api/saju-grade/order)도 묶음 주문을 안 받는다(옛 화면이 보내면 409 로 새 값 안내).
+//   이미 결제된 묶음 주문의 두 풀이·복구·메일은 이 값과 상관없이 그대로 나간다.
+export const GRADE_WEALTH_ADDON = true;
+/** W63 체크 줄 큰 글 후보(도사 말투). 재물운 8부(wealth-toc.ts · wealth-result.ts)에 실제로 있는 것만 말한다.
+ *  a·b = 2부·7부 「돈이 들어오는 달 / 돈이 새는 달」 + 8부 열두 달 달력, c = 6부 「앞으로 다섯 해의 재물 흐름」. 바꿀 땐 PICK 만. */
+export const GRADE_WEALTH_ADDON_COPY = {
+  a: "돈 들어오는 달, 새는 달까지 같이 봐 줄게",
+  b: "열두 달 중 돈 들어오는 달·새는 달 짚어 줄게",
+  c: "앞으로 다섯 해 돈 흐름까지 같이 볼래?",
+} as const;
+export const GRADE_WEALTH_ADDON_PICK: keyof typeof GRADE_WEALTH_ADDON_COPY = "a";
+
 export const CHECKOUT_MODE: "manual" | "live" = "manual";
 export function gradeCheckoutMode(): "manual" | "live" {
   const mode = process.env.SAJU_GRADE_CHECKOUT_MODE;

@@ -46,6 +46,6 @@ export async function POST(request: NextRequest) {
   }
 
   const outcome = await generateResultForOrder(order.id, { service });
-  if (outcome.ok) return NextResponse.json({ resultId: outcome.resultId });
+  if (outcome.ok) return NextResponse.json({ resultId: outcome.resultId, ...(outcome.also ? { also: outcome.also } : {}) });
   return NextResponse.json({ resultId: null, pending: true, reason: outcome.reason });
 }

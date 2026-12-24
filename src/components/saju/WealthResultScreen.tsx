@@ -8,6 +8,7 @@ import {
   wealthViewFor,
   type WealthInputRow,
 } from "@/lib/saju/wealth-result";
+import Link from "next/link";
 import { WealthResult, wealthBirthLine } from "@/components/saju/WealthResult";
 
 /**
@@ -20,7 +21,10 @@ export async function WealthResultScreen({
   myeongsik,
   rawAnalysis,
   recordedAt,
+  gradeResultId = null,
 }: {
+  /** W63 같은 주문의 사주 등급 결과지(재물운을 결제 화면에서 같이 산 주문) — 있으면 맨 위에 「사주 등급 풀이로」 */
+  gradeResultId?: string | null;
   orderId: string;
   markdown: string;
   myeongsik: Myeongsik;
@@ -43,6 +47,13 @@ export async function WealthResultScreen({
   }
   return (
     <div style={{ minHeight: "100vh", background: "#0F0F12" }}>
+      {gradeResultId && (
+        <div style={{ maxWidth: 390, margin: "0 auto", padding: "14px 20px 0", textAlign: "right" }} data-wealth-back-grade>
+          <Link href={`/results/${gradeResultId}`} style={{ fontSize: 13, fontWeight: 700, color: "#F5C76B", textDecoration: "underline", textUnderlineOffset: 3 }}>
+            ← 사주 등급 전체 풀이로 돌아가기
+          </Link>
+        </div>
+      )}
       <WealthResult
         chapters={parseWealthMarkdown(markdown)}
         facts={facts}

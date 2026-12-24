@@ -69,7 +69,8 @@ export async function POST(request: NextRequest) {
     after(async () => { await dispatchPurchases(service, 2); });
     // idempotent: 이미 결제된 주문 — 결과가 있으면 그대로, 없으면 재생성 시도(자가복구)
     const outcome = await generateResultForOrder(order.id, { service });
-    if (outcome.ok) return NextResponse.json({ resultId: outcome.resultId, alreadyPaid: true, productSlug, purchase });
+    // also = 같이 산 풀이(W63 등급 묶음 주문의 재물운) — 대기 화면이 「재물운 보기」로 잇는다
+    if (outcome.ok) return NextResponse.json({ resultId: outcome.resultId, alreadyPaid: true, productSlug, purchase, ...(outcome.also ? { also: outcome.also } : {}) });
     return NextResponse.json({ resultId: null, alreadyPaid: true, pending: true, orderId, guest: isGuest, reason: outcome.reason, productSlug, purchase });
   }
 
@@ -145,7 +146,7 @@ export async function POST(request: NextRequest) {
   //    클라 자가복구 폴링 + 복구 크론 + 토스 웹훅이 백업으로 마무리한다.
   const outcome = await generateResultForOrder(order.id, { service });
   if (outcome.ok) {
-    return NextResponse.json({ resultId: outcome.resultId, productSlug, purchase });
+    return NextResponse.json({ resultId: outcome.resultId, productSlug, purchase, ...(outcome.also ? { also: outcome.also } : {}) });
   }
 
   console.error("[confirm] 결과 생성 보류:", order.id, outcome.reason, outcome.detail ?? "");
