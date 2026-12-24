@@ -13,13 +13,20 @@ import { TrustStrip } from "@/components/saju/TrustStrip";
 import { formatKRW } from "@/lib/utils";
 import styles from "./GuisinSaju.module.css";
 
+// 12/24 — 가격보다 먼저 「뭘 알게 되나」 세 줄(이름 · 붙은 날 · 부리는 법). 앞은 읽히고 뒤만 흐리게 한다.
+// 흐린 글자는 채움말이다. 진짜 답은 화면에 싣지 않는다(이름 글자 수·붙은 날 앞부분은 무료 결과에 이미 나온 값).
+const NAME_FILL = "가려둔이름";
+const Blur = ({ text }: { text: string }) => <i className={styles.payBlur} data-lock-mask aria-label="가린 말">{text}</i>;
+
 export function GuisinPaySheetPanel({
+  ghost,
   price,
   compareAtPrice,
   paying,
   method,
   onPay,
 }: {
+  ghost: { nameLength: number; particle: string; since: { lead: string; short?: string } } | null;
   price: number;
   compareAtPrice: number;
   paying: boolean;
@@ -32,8 +39,14 @@ export function GuisinPaySheetPanel({
         <span className={styles.payHalmaeFace}>
           <Image src="/products/guisin-saju/halmae.webp" alt="안도순 할머니의 흑백 초상" fill sizes="56px" className={styles.portraitSmImg} />
         </span>
-        <p className={`font-myeongjo ${styles.payHalmaeSay}`}>그놈 이름부터 바로 불러 주꾸마.</p>
+        <p className={`font-myeongjo ${styles.payHalmaeSay}`}>그놈 이름부터 불러 주꾸마.</p>
       </div>
+
+      <ul className={`font-myeongjo ${styles.payLocks}`} data-guisin-pay-locks>
+        <li><b>그놈 이름</b><span><Blur text={NAME_FILL.slice(0, Math.max(2, ghost?.nameLength ?? 2))} />{ghost ? `${ghost.particle} 카는 놈` : ""}</span></li>
+        {ghost?.since.lead && <li><b>언제 붙었나</b><span>{ghost.since.short ?? ghost.since.lead} <Blur text="그때부터데이" /></span></li>}
+        <li><b>부리는 법</b><span>쫓지 말고 <Blur text="이래 하믄 된데이" /></span></li>
+      </ul>
 
       <div className={styles.payLedger}>
         <p className={styles.payLedgerItem}>

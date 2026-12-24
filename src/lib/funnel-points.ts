@@ -106,6 +106,7 @@ export const LANDING_POINTS: Record<FunnelSlug, readonly LookPoint[]> = {
  *  등급 결제 바(가격·간편결제 단추)는 화면 아래에 붙어 있어 들어오자마자 보인다. */
 export const PAY_LOOK_POINTS: Record<FunnelSlug, readonly LookPoint[]> = {
   "guisin-saju": [
+    { code: "locks", label: "가린 세 줄(이름·붙은 날·부리는 법)", sel: "[data-guisin-pay-locks]" },
     { code: "what", label: "받는 것(총 10편 52장 줄)", sel: "[data-guisin-pay-price]", prev: true },
     { code: "price", label: "가격", sel: "[data-guisin-pay-price], [data-price-amount]" },
     { code: "email", label: "이메일 칸", sel: 'input[type="email"]' },

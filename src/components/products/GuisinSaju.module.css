@@ -622,6 +622,11 @@
 .payHalmae { display: flex; align-items: center; gap: 12px; padding: 2px 2px 0; }
 .payHalmaeFace { position: relative; flex-shrink: 0; width: 52px; height: 52px; border-radius: 999px; overflow: hidden; background: #1a1712; box-shadow: 0 0 0 1px var(--seal-deep), 0 0 0 4px rgba(var(--seal-rgb), .10); }
 .payHalmaeSay { font-size: 17px; font-weight: 700; line-height: 1.45; letter-spacing: -.02em; color: var(--hanji); word-break: keep-all; }
+.payLocks { margin-top: 12px; }
+.payLocks li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 2px; border-top: 1px solid var(--seal-deep); font-size: 16px; font-weight: 700; line-height: 1.4; }
+.payLocks b { flex-shrink: 0; color: var(--hanji); }
+.payLocks span { color: var(--bone-soft); text-align: right; white-space: pre-line; word-break: keep-all; }
+.payBlur { display: inline-block; font-style: normal; color: var(--seal-light); filter: blur(2.6px); user-select: none; }
 .payLedger { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-top: 12px; padding: 9px 2px; border-top: 3px double var(--seal-deep); border-bottom: 1px solid var(--seal-deep); }
 .payLedgerItem { min-width: 0; font-size: 12.5px; line-height: 1.5; color: var(--bone-faint); word-break: keep-all; }
 .payLedgerItem del { color: rgba(184, 173, 152, .75); }

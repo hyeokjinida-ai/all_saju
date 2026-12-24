@@ -1472,6 +1472,7 @@ export function SajuWizard({
           <PriceExposure slug={selected.slug} basePrice={effectivePrice}
             displayedAmount={chargeFor(effectivePrice, false)} isMember={false} stage="sheet">
             <GuisinPaySheetPanel
+              ghost={guisin?.ghost ?? null}
               price={chargeFor(effectivePrice, false)}
               compareAtPrice={selected.compareAtPrice ?? 500000}
               paying={submitting}

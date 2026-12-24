@@ -39,7 +39,7 @@ export type GuisinGhost = {
     howTo: string;
   };
   /** W36 무료 A판 — 언제부터(paid.since)의 장면만 보이고, lead 뒤는 가린다(유료 1편이 푼다). 이름·한자는 넣지 않는다. */
-  free: { scene: string; lead: string };
+  free: { scene: string; lead: string; /** 결제창 「언제 붙었나」 줄 — 위 장면을 짧게(\n 뒤에 흐린 말이 붙는다) */ short: string };
   /** W55 무료 2번(장부 종이) 끝의 붉은 큰 글씨 「근데 …제?」 — 버릇·정체에서 나온 생활 모습. \n 은 화면 줄바꿈 — 뜻 단위로 끊고 한 줄 열 글자 안팎(360 폭에서 한 줄에 든다). 이름은 안 넣는다. */
   sting: string;
   /** W55 무료 5번 「이놈이 니 앞에서 막고 선 자리 셋」 — pre·post 는 화면에 나가고 ans 는 붉은 종이로 가린다(무료 응답엔 글자 수만).
@@ -72,7 +72,7 @@ export const GUISIN_GHOSTS: Record<GhostId, GuisinGhost> = {
       since: "첫 월급 받던 달, 통장 찍어 보고 한참 들여다봤제? 그날 이놈이 니 어깨에 올라탔데이.",
       howTo: "쫓을수록 더 목말라 하는 놈이데이. 달마다 들어온 돈을 공책에 적어 놓고 소리 내 읽어 봐라. 찬 독을 눈으로 봐야 이놈 목도 좀 축여진다 카이.",
     },
-    free: { scene: "첫 월급 받던 달, 통장 찍어 보고 한참 들여다봤제?", lead: "그날 이놈이 니" },
+    free: { scene: "첫 월급 받던 달, 통장 찍어 보고 한참 들여다봤제?", lead: "그날 이놈이 니", short: "첫 월급 통장 보던\n그날 이놈이" },
     sting: "근데\n월급이 통장에 꽂혀도\n자다 깨믄\n잔고부터 다시 보제?",
     seats: {
       money: { pre: "버는 재주는 있는데, 꼭", ans: "놓친 거 메우려다", post: "더 새 나간다 카이." },
@@ -94,7 +94,7 @@ export const GUISIN_GHOSTS: Record<GhostId, GuisinGhost> = {
       since: "누구 밑에서 처음 꾸중 듣고 화장실 가서 이 악물던 날 있제? 할매 장부엔 그날로 적혀 있데이.",
       howTo: "이놈한테 보초 설 시간을 따로 정해 줘라. 하루 한 시간은 일 얘기 안 하는 때로 박아 두믄 된데이. 그라믄 쉴 땐 니가 쉬고, 싸울 땐 이놈이 앞장선다 카이.",
     },
-    free: { scene: "누구 밑에서 처음 꾸중 듣고 화장실 가서 이 악물던 날 있제?", lead: "할매 장부엔 그날" },
+    free: { scene: "누구 밑에서 처음 꾸중 듣고 화장실 가서 이 악물던 날 있제?", lead: "할매 장부엔 그날", short: "처음 꾸중 듣고\n이 악물던 날" },
     sting: "근데\n식구들 다 잠들고 나서야\n니 어깨에 힘이 빠지제?",
     seats: {
       money: { pre: "니 돈은 니 쓸 데서는 안 샌다. 꼭", ans: "남 대신 책임지는 데로", post: "나가제." },
@@ -116,7 +116,7 @@ export const GUISIN_GHOSTS: Record<GhostId, GuisinGhost> = {
       since: "밤을 꼴딱 새운 겨울, 책상 불이 새벽까지 켜져 있었제. 이놈이 그 불빛 보고 들어왔데이.",
       howTo: "따질 거리는 자기 전에 공책에 몽땅 털어 놔라. 적힌 걸 보믄 이놈이 세던 손을 멈춘데이. 그중 하나만 골라서 내일 아침에 바로 손대 보래이.",
     },
-    free: { scene: "밤을 꼴딱 새운 겨울, 책상 불이 새벽까지 켜져 있었제.", lead: "이놈이 그 불빛 보고" },
+    free: { scene: "밤을 꼴딱 새운 겨울, 책상 불이 새벽까지 켜져 있었제.", lead: "이놈이 그 불빛 보고", short: "밤을 꼴딱 새운\n그 겨울 이놈이" },
     sting: "근데 불 끄고 누우믄\n낮에 한 말을 곱씹느라\n잠이 달아나제?",
     seats: {
       money: { pre: "십 원짜리 하나도 아끼믄서,", ans: "재고 따지다 놓친 데서", post: "더 큰 돈이 샌데이." },
@@ -138,7 +138,7 @@ export const GUISIN_GHOSTS: Record<GhostId, GuisinGhost> = {
       since: "어릴 때 친구 집 밥상 보고 와서 괜히 숟가락 놨던 날, 기억나나? 그날부터 따라붙었데이.",
       howTo: "이놈은 굶길수록 사나워진데이. 한 달에 한 번은 니한테 제대로 한 상 차려 줘라. 그날 하루는 남 그릇 쳐다볼 일 없다 카이.",
     },
-    free: { scene: "어릴 때 친구 집 밥상 보고 와서 괜히 숟가락 놨던 날, 기억나나?", lead: "그날부터 이놈이" },
+    free: { scene: "어릴 때 친구 집 밥상 보고 와서 괜히 숟가락 놨던 날, 기억나나?", lead: "그날부터 이놈이", short: "친구 집 밥상 본\n그날부터 이놈이" },
     sting: "근데\n남 잘된 얘기 들은 날은\n집에 와서\n통장부터 열어 보제?",
     seats: {
       money: { pre: "들어올 땐 멀쩡한데 꼭", ans: "남 하는 거 따라 하다", post: "새 나간데이." },
@@ -160,7 +160,7 @@ export const GUISIN_GHOSTS: Record<GhostId, GuisinGhost> = {
       since: "“니가 참아라” 소리 듣고 이불 속에서 울던 밤. 이놈도 그 이불 속에 같이 있었데이.",
       howTo: "서운한 말은 사흘 넘기기 전에 짧게라도 꺼내 놔라. 쟁일수록 이놈 몫이 커진다 카이. 꺼낼 땐 니 속만 말하고 남 탓은 빼거래이.",
     },
-    free: { scene: "“니가 참아라” 소리 듣고 이불 속에서 울던 밤.", lead: "이놈도 그 이불 속에" },
+    free: { scene: "“니가 참아라” 소리 듣고 이불 속에서 울던 밤.", lead: "이놈도 그 이불 속에", short: "이불 속에서 울던\n그 밤 이놈도" },
     sting: "근데 그때 못 한 말,\n설거지하다가\n혼잣말로 쏘아붙이제?",
     seats: {
       money: { pre: "평소엔 아끼다가도", ans: "속 끓인 날 홧김에", post: "한꺼번에 쓰제." },
@@ -182,7 +182,7 @@ export const GUISIN_GHOSTS: Record<GhostId, GuisinGhost> = {
       since: "혼자 정하고 혼자 뒷감당한 첫 일, 그기 이놈 들어온 문이데이.",
       howTo: "이놈한테 지팡이 하나 쥐여 줘라. 이레에 한 번은 작은 일이라도 남한테 넘겨 보믄 안다. 다리 하나 더 생긴 것맨치로 덜 지친다 카이.",
     },
-    free: { scene: "혼자 정하고 혼자 뒷감당한 첫 일, 아직 안 잊었제?", lead: "그기 이놈" },
+    free: { scene: "혼자 정하고 혼자 뒷감당한 첫 일, 아직 안 잊었제?", lead: "그기 이놈", short: "혼자 다 뒷감당한\n첫 일, 그기" },
     sting: "근데 일이 생기믄\n남 부르는 것보다\n니 손으로 하는 기\n속 편하제?",
     seats: {
       money: { pre: "남 손 빌리믄 될 일을", ans: "니 돈 들여 혼자 막다가", post: "축낸다 카이." },
@@ -204,7 +204,7 @@ export const GUISIN_GHOSTS: Record<GhostId, GuisinGhost> = {
       since: "뭔가에 미쳐 사흘 밤낮 매달렸던 해, 그해 봄 이놈이 따라붙었데이.",
       howTo: "불은 끄지 말고 아궁이에 가둬라. 하루에 벌이는 일은 세 가지까지만 하는 기라. 넷째가 생각나믄 공책 귀퉁이에 적어 두고 내일로 넘기래이.",
     },
-    free: { scene: "뭔가에 미쳐 사흘 밤낮 매달렸던 해 있었제?", lead: "그해 봄 이놈이" },
+    free: { scene: "뭔가에 미쳐 사흘 밤낮 매달렸던 해 있었제?", lead: "그해 봄 이놈이", short: "사흘 밤낮 매달린\n그해 봄 이놈이" },
     sting: "근데 한번 꽂히믄\n밥때도 잊고 매달리다가\n어느 날 뚝, 손을 놓제?",
     seats: {
       money: { pre: "벌 땐 화끈하게 버는데,", ans: "달아오른 김에 지르다가", post: "다 태워 먹는데이." },
@@ -226,7 +226,7 @@ export const GUISIN_GHOSTS: Record<GhostId, GuisinGhost> = {
       since: "집안 걱정을 니 걱정으로 처음 떠안던 해, 우물 뚜껑이 그때 열렸데이.",
       howTo: "걱정이 올라오믄 찬물 한 컵 마시고 종이에 한 줄로 적어라. 적은 건 아침 햇빛에 다시 보믄 된데이. 그때 보믄 반은 별일 아이다 카이.",
     },
-    free: { scene: "집안 걱정을 니 걱정으로 처음 떠안던 해, 기억나제?", lead: "그해 니 발밑에서" },
+    free: { scene: "집안 걱정을 니 걱정으로 처음 떠안던 해, 기억나제?", lead: "그해 니 발밑에서", short: "집안 걱정 떠안던\n그해 니 발밑에서" },
     sting: "근데 식구 하나\n전화를 안 받으믄\n니 속은 벌써\n저 끝까지 가 있제?",
     seats: {
       money: { pre: "모아 둔 돈이 꼭", ans: "집안 걱정 막는 데로", post: "슬금슬금 빠져나가제." },
@@ -248,7 +248,7 @@ export const GUISIN_GHOSTS: Record<GhostId, GuisinGhost> = {
       since: "답장 기다리며 폰을 엎었다 뒤집었다 한 첫 밤. 이놈이 그 밤 등잔불을 켰데이.",
       howTo: "답장은 바로 하지 말고 밥부터 묵어라. 니 하루 일을 다 끝내고 그 사람을 봐도 안 늦데이. 니 배가 불러야 이놈도 니 편 들어 사람을 데려온다 카이.",
     },
-    free: { scene: "답장 기다리며 폰을 엎었다 뒤집었다 한 첫 밤.", lead: "이놈이 그 밤" },
+    free: { scene: "답장 기다리며 폰을 엎었다 뒤집었다 한 첫 밤.", lead: "이놈이 그 밤", short: "답장 기다리던\n첫 밤 이놈이" },
     sting: "근데 누가\n서운한 말 한마디 하믄\n그날 밥이 안 넘어가제?",
     seats: {
       money: { pre: "니 지갑은", ans: "마음 준 사람 앞에서", post: "제일 먼저 열린데이." },
@@ -270,7 +270,7 @@ export const GUISIN_GHOSTS: Record<GhostId, GuisinGhost> = {
       since: "처음 짐 싸서 남의 동네에 방 얻던 날, 이놈이 보따리에 끼어 왔데이.",
       howTo: "이놈한테 이름을 하나 불러 줘라. 아침마다 가는 단골집 하나, 주마다 보는 얼굴 하나믄 된데이. 불러 주는 데가 생기믄 이놈도 떠돌기를 그친다 카이.",
     },
-    free: { scene: "처음 짐 싸서 남의 동네에 방 얻던 날 생각나나?", lead: "이놈이 그날" },
+    free: { scene: "처음 짐 싸서 남의 동네에 방 얻던 날 생각나나?", lead: "이놈이 그날", short: "처음 방 얻어 나온\n그날 이놈이" },
     sting: "근데\n식구들 다 모인 명절에도\n니 혼자 남의 집 같제?",
     seats: {
       money: { pre: "벌어 놓은 기", ans: "판 옮길 때마다", post: "조금씩 흩어진데이." },
@@ -293,7 +293,7 @@ export const GUISIN_GHOSTS: Record<GhostId, GuisinGhost> = {
       since: "남 뒷바라지를 니 일보다 앞에 둔 첫해, 넋이 처음 집을 나갔데이.",
       howTo: "자기 전에 오늘 니 몸이 한 일을 하나만 짚어 봐라. 밥은 한 끼라도 앉아서 묵는 기라. 넋이 몸 따라 집에 들어와야 이놈이 잠잠해진데이.",
     },
-    free: { scene: "남 뒷바라지를 니 일보다 앞에 둔 첫해 있제?", lead: "그해 니 넋이" },
+    free: { scene: "남 뒷바라지를 니 일보다 앞에 둔 첫해 있제?", lead: "그해 니 넋이", short: "남 뒷바라지한\n첫해 니 넋이" },
     sting: "근데\n식구들 밥 다 차려 주고\n니는 서서\n남은 거 대충 묵제?",
     seats: {
       money: { pre: "니 몫으로 쓴 건 없는데,", ans: "남 뒷바라지로", post: "다 나갔제?" },
@@ -315,7 +315,7 @@ export const GUISIN_GHOSTS: Record<GhostId, GuisinGhost> = {
       since: "싫다는 말을 꿀꺽 삼키고 처음 웃어 준 날. 이놈이 그날 니 낯을 한 장 떼 갔데이.",
       howTo: "하루 한 번은 싫은 걸 싫다고 짧게 말해 봐라. 거절도 웃으면서 하믄 된데이. 니 낯이 하나씩 그려지믄 이놈이 힘을 몬 쓴다 카이.",
     },
-    free: { scene: "싫다는 말을 꿀꺽 삼키고 처음 웃어 준 날.", lead: "이놈이 그날 니" },
+    free: { scene: "싫다는 말을 꿀꺽 삼키고 처음 웃어 준 날.", lead: "이놈이 그날 니", short: "싫단 말 꿀꺽 삼킨\n그날 이놈이" },
     sting: "근데\n싫은 부탁 웃으며 들어주고\n집에 와서\n혼자 녹초가 되제?",
     seats: {
       money: { pre: "싫은 소리를 못 해서 꼭", ans: "거절 못 한 자리에서", post: "돈이 나간데이." },
@@ -350,7 +350,7 @@ export type GuisinGhostPublic = {
   image: string;
   line: string;
   /** W36 — 언제부터의 장면 앞부분(뒤는 화면이 ███ 로 가린다). 가린 뒷말은 응답에 싣지 않는다. */
-  since: { scene: string; lead: string };
+  since: { scene: string; lead: string; /** 결제창용 짧은 장면(옛 저장 응답엔 없다) */ short?: string };
   particle: "라" | "이라";
   nameLength: number;
   /** B판 「{어릴 때 기운}이 {곁 기운}과 만나는 길목」 쉬운 말 */
