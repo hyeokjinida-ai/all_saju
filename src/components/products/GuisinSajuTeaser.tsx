@@ -135,9 +135,9 @@ function TornPaperDefs() {
 const SEAL_CUT = [styles.sealCutA, styles.sealCutB, styles.sealCutC];
 /**
  * 붉은 종이 가림 — 글자는 응답에 없고 글자 수만 온다(칸 안의 「█」는 투명). 가장자리를 거칠게 오려 글자 위에 종이를 붙인 것처럼.
- * 다섯 글자 넘는 가림(돈·사람 답)은 네 칸씩 조각 내 붙여, 좁은 화면에서 줄이 바뀌어도 옆으로 넘치지 않게 한다.
+ * 이름과 붙은 날에만 쓴다. 돈·사람·때는 흐린 채움말(SeatBlur). 다섯 글자 넘는 이름은 네 칸씩 조각 내 붙인다.
  */
-function Seal({ len, label, attr, before = "", after = "" }: { len: number; label: string; attr?: Record<string, string | boolean>; before?: string; after?: string }) {
+function Seal({ len, label, attr }: { len: number; label: string; attr?: Record<string, string | boolean> }) {
   const n = Math.max(2, len);
   const pieces: number[] = [];
   if (n <= 5) pieces.push(n);
@@ -148,9 +148,7 @@ function Seal({ len, label, attr, before = "", after = "" }: { len: number; labe
         <Fragment key={i}>
           {i > 0 && "\u200b"}
           <span className={styles.sealPiece}>
-            {i === 0 && before}
             <span className={`${styles.seal} ${SEAL_CUT[(i + n) % SEAL_CUT.length]}`} style={{ "--n": k } as CSSProperties}>{"█".repeat(k)}</span>
-            {i === pieces.length - 1 && after}
           </span>
         </Fragment>
       ))}
@@ -192,13 +190,18 @@ function GhostRevealA({ ghost }: { ghost: Pick<GuisinGhostPublic, "image" | "lin
   );
 }
 
+/** 돈·사람·때 가림 — 결제창과 같은 흐림. 깔린 글자는 채움말이고 진짜 답은 응답에도 없다. 앞뒤 따옴표·문장부호와 한 덩이로 묶어 줄이 안 갈린다. */
+function SeatBlur({ fill, label, before = "", after = "" }: { fill: string; label: string; before?: string; after?: string }) {
+  return <span className={styles.sealPiece}>{before}<i className={styles.payBlur} role="img" aria-label={label} data-guisin-seat-blur>{fill}</i>{after}</span>;
+}
+
 /** 가림 앞뒤 말 — 따옴표·문장부호는 가림에 바로 붙이고(줄 앞에 「”」가 떨어지지 않게), 한두 글자 첫 낱말은 다음 낱말과 묶는다. */
-function SeatLine({ pre, len, post, label }: { pre: string; len: number; post: string; label: string }) {
+function SeatLine({ pre, fill, post, label }: { pre: string; fill: string; post: string; label: string }) {
   const open = /[“"‘(]$/.test(pre) ? pre.slice(-1) : "";
   const head = open ? pre.slice(0, -1) : `${pre} `;
   const close = post.match(/^[”"’),.?!]+/)?.[0] ?? "";
   const tail = (close ? post.slice(close.length) : ` ${post}`).replace(/^(\s*\S{1,2}) /, "$1\u00a0");
-  return <>{head}<Seal len={len} label={label} before={open} after={close} />{tail}</>;
+  return <>{head}<SeatBlur fill={fill} label={label} before={open} after={close} />{tail}</>;
 }
 
 /** 가린 답이 유료 몇 편에 있는지 — 장부 쪽수처럼 오른쪽 아래 작은 붉은 글씨 */
@@ -206,7 +209,7 @@ function ChapterNote({ no }: { no: number }) {
   return <span className={styles.chapterNote} data-guisin-chapter-note={no}>{GUISIN_STORY_TALK.inChapter(no)}</span>;
 }
 
-/** ⑤ 막고 선 자리 셋 — 앞말은 읽히고 끝 핵심만 붉은 종이로 가린다. 「때」는 할매 달력 ★ 해가 있을 때만(없으면 줄을 뺀다). */
+/** ⑤ 막고 선 자리 셋 — 앞말은 읽히고 끝 핵심만 흐리게 가린다. 「때」는 할매 달력 ★ 해가 있을 때만(없으면 줄을 뺀다). */
 function GhostSeats({ ghost }: { ghost: Pick<GuisinGhostPublic, "seats" | "since"> }) {
   const { money, people, time } = ghost.seats;
   return (
@@ -217,16 +220,16 @@ function GhostSeats({ ghost }: { ghost: Pick<GuisinGhostPublic, "seats" | "since
       <dl className={styles.seatList}>
         <div className={styles.seatRow} data-guisin-seat="money">
           <dt>돈</dt>
-          <dd><SeatLine pre={money.pre} len={money.len} post={money.post} label="가린 말" /><ChapterNote no={3} /></dd>
+          <dd><SeatLine pre={money.pre} fill={money.fill ?? "요럴 때마다"} post={money.post} label="가린 말" /><ChapterNote no={3} /></dd>
         </div>
         <div className={styles.seatRow} data-guisin-seat="people">
           <dt>사람</dt>
-          <dd><SeatLine pre={people.pre} len={people.len} post={people.post} label="가린 말" /><ChapterNote no={8} /></dd>
+          <dd><SeatLine pre={people.pre} fill={people.fill ?? "요래 하는"} post={people.post} label="가린 말" /><ChapterNote no={8} /></dd>
         </div>
         {time && (
           <div className={styles.seatRow} data-guisin-seat="time">
             <dt>때</dt>
-            <dd>{time} 20<Seal len={2} label="가린 해" />년<ChapterNote no={10} /></dd>
+            <dd>{time} <SeatBlur before="20" fill="○○" label="가린 해" after="년" /><ChapterNote no={10} /></dd>
           </div>
         )}
       </dl>

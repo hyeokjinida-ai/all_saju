@@ -42,7 +42,7 @@ export type GuisinGhost = {
   free: { scene: string; lead: string; /** 결제창 「언제 붙었나」 줄 — 위 장면을 짧게(\n 뒤에 흐린 말이 붙는다) */ short: string };
   /** W55 무료 2번(장부 종이) 끝의 붉은 큰 글씨 「근데 …제?」 — 버릇·정체에서 나온 생활 모습. \n 은 화면 줄바꿈 — 뜻 단위로 끊고 한 줄 열 글자 안팎(360 폭에서 한 줄에 든다). 이름은 안 넣는다. */
   sting: string;
-  /** W55 무료 5번 「이놈이 니 앞에서 막고 선 자리 셋」 — pre·post 는 화면에 나가고 ans 는 붉은 종이로 가린다(무료 응답엔 글자 수만).
+  /** W55 무료 5번 「이놈이 니 앞에서 막고 선 자리 셋」 — pre·post 는 화면에 나가고 ans 는 흐린 채움말로 가린다(무료 응답엔 글자 수와 채움말만).
    *  가린 답은 유료가 그대로 답한다(guisin-prompt.ts buildGuisinFactsBlock): money → 3편 「돈이 새는 구멍」 · people → 8편 「거리를 둘 사람」
    *  · time 뒤에 붙는 「20██년」 → 10편 [결론]의 해(할매 달력 ★ 해, guisin-year.ts). */
   seats: {
@@ -358,10 +358,10 @@ export type GuisinGhostPublic = {
   near: string;
   /** W55 — 2번 찌르는 말(화면에 나간다) */
   sting: string;
-  /** W55 — 5번 막고 선 자리 셋. 가린 답(ans)은 싣지 않고 글자 수(len)만. time 은 할매 달력 ★ 해가 있을 때만(해 숫자는 싣지 않는다). */
+  /** W55 — 5번 막고 선 자리 셋. 가린 답(ans)은 싣지 않고 글자 수(len)와 흐린 칸에 깔 채움말(fill, 옛 저장 응답엔 없다)만. time 은 할매 달력 ★ 해가 있을 때만(해 숫자는 싣지 않는다). */
   seats: {
-    money: { pre: string; len: number; post: string };
-    people: { pre: string; len: number; post: string };
+    money: { pre: string; len: number; fill?: string; post: string };
+    people: { pre: string; len: number; fill?: string; post: string };
     time: string | null;
   };
   /** W55 — 4번 그림 자리·목소리 줄 자리 */

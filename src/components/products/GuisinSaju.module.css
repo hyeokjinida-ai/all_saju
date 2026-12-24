@@ -368,7 +368,7 @@
 .portraitSmImg { object-fit: cover; object-position: center 22%; filter: grayscale(1) contrast(1.04) sepia(.10) brightness(.95); }
 
 .sealWrap { white-space: normal; }
-/* 조각 하나 안(앞 따옴표 + 종이 + 닫는 따옴표·마침표)은 줄이 안 갈린다 — 줄 앞에 「”」가 혼자 떨어지지 않게 */
+/* 조각 하나 안(앞 따옴표 + 가림 + 닫는 따옴표·마침표)은 줄이 안 갈린다 — 줄 앞에 「”」가 혼자 떨어지지 않게 */
 .sealPiece { white-space: nowrap; }
 .seal {
   display: inline-block;

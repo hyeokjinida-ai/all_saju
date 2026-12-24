@@ -83,6 +83,11 @@ export function guisinGhostPublic(analysis: SajuAnalysisResponse, gender?: "male
   });
 }
 
+/** 흐린 칸에 깔 채움말 — 진짜 답이 아니다. 답의 끝 꼴만 보고 골라서 「어디로 새나 · 언제 새나 · 어떤 사람인가」가 앞뒤 말로 읽히게 한다(여섯 글자 안 = 한 줄). */
+const moneyFill = (ans: string) =>
+  /때마다$/.test(ans) ? "요럴 때마다" : /다가?$/.test(ans) ? "요래 하다가" : /서$/.test(ans) ? "요런 데서" : /로$/.test(ans) ? "요런 데로" : "요런 날에";
+const peopleFill = (pre: string) => (/[“"‘(]$/.test(pre) ? "요런 말만" : "요래 하는");
+
 /** 귀신 사전 값 → 무료 응답에 싣는 값. 이름·한자·버릇·정체·가린 답(ans)·해 숫자는 여기서 걸러진다(W55: 미리 보기 화면도 이 함수로 갈아 끼운다). */
 export function ghostPublicOf(ghost: GuisinGhost, extra: { young: string; near: string; hasYear: boolean; features?: GhostFeatures | null; gender?: "male" | "female" | null }): GuisinGhostPublic {
   const { money, people, time } = ghost.seats;
@@ -97,8 +102,8 @@ export function ghostPublicOf(ghost: GuisinGhost, extra: { young: string; near: 
     near: extra.near,
     sting: ghost.sting,
     seats: {
-      money: { pre: money.pre, len: money.ans.length, post: money.post },
-      people: { pre: people.pre, len: people.ans.length, post: people.post },
+      money: { pre: money.pre, len: money.ans.length, fill: moneyFill(money.ans), post: money.post },
+      people: { pre: people.pre, len: people.ans.length, fill: peopleFill(people.pre), post: people.post },
       time: extra.hasYear ? time : null,
     },
     frame: ghost.frame,
