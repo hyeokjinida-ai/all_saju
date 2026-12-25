@@ -27,28 +27,27 @@
 .pexApply:disabled { opacity: .6; cursor: default; }
 .pexSkip { display: block; width: 100%; padding: 12px 0 2px; border: 0; background: none; color: #8B7355; font-size: 14.5px; cursor: pointer; }
 
-/* 나가려 할 때 묻는 창(12/23) — 얼굴 없는 사람이 서서히 다가오고, 그 사람이 하는 말·물음이 먼저, 할인은 그 밑 한 칸 */
-.leaveSheet { overflow: hidden; padding: 0 20px calc(14px + env(safe-area-inset-bottom)); background: #0F0F12; color: #F4EBDC; }
-.leaveArt { position: relative; height: 268px; margin: 0 -20px; overflow: hidden; }
-.leaveArt img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 14%; transform-origin: 50% 40%; animation: leaveNear 7s ease-out both; }
-.leaveArt::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(15, 15, 18, 0) 52%, #0F0F12 100%); }
-.leaveWho {
-  position: absolute; z-index: 1; right: 12px; bottom: 6px; left: 12px; margin: 0; color: #F3EAD8; font-family: var(--font-myeongjo-nanum), var(--font-myeongjo), serif;
-  font-size: 40px; font-weight: 800; line-height: 1.25; letter-spacing: -1px; white-space: nowrap; text-shadow: 0 0 14px #05070F, 0 0 5px #05070F;
-}
-.leaveWho b { color: #F0604F; font-weight: 800; }
-.leaveSay { margin: 12px 0 14px; color: #FFFDF7; font-family: inherit; font-size: 27px; font-weight: 900; line-height: 1.38; letter-spacing: -.5px; word-break: keep-all; }
-.leaveDeal { margin: 0 0 12px; padding: 11px 12px 10px; border: 1px solid rgba(233, 196, 106, .38); border-radius: 12px; background: #17161A; }
-.leaveDeal p { margin: 0; font-size: 15px; font-weight: 700; line-height: 1.4; word-break: keep-all; }
-.leaveDeal em { color: #E9C46A; font-style: normal; font-weight: 900; }
-.leaveNow { display: flex; align-items: baseline; justify-content: center; gap: 9px; margin: 3px 0 1px; font-size: 18px; font-weight: 800; line-height: 1.2; }
-.leaveNow i { color: #E9C46A; font-size: 30px; font-style: normal; font-weight: 900; letter-spacing: -1px; }
-.leaveNow s { color: #9C9080; font-size: 15.5px; font-weight: 700; text-decoration-color: #C0392B; text-decoration-thickness: 2px; }
-.leaveNow b { font-size: 30px; font-weight: 900; letter-spacing: -1px; font-variant-numeric: tabular-nums; }
-.leaveKeep { background: #E9C46A; color: #1C1712; }
-.leaveGo { color: #9C9080; }
-@keyframes leaveNear { from { transform: scale(1); } to { transform: scale(1.16); } }
-@media (max-height: 640px) { .leaveArt { height: 196px; } .leaveWho { font-size: 35px; } .leaveSay { margin: 8px 0 11px; font-size: 24px; } }
+/* 나가려 할 때 묻는 창(12/25) — 결제 화면 맨 위 그림자와 질문을 잇고, 할인은 밝은 바탕에 점선 쿠폰 한 장 */
+.leaveSheet { overflow: hidden; padding: 0 20px calc(12px + env(safe-area-inset-bottom)); background: #FBF4E6; color: #241C14; letter-spacing: -.02em; word-break: keep-all; }
+.leaveArt { position: relative; height: 214px; margin: 0 -20px; overflow: hidden; background: #0D0B0C; }
+.leaveArt img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 37%; transform-origin: 60% 30%; animation: leaveNear 7s ease-out both; }
+.leaveArt::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(8, 6, 5, 0) 45%, rgba(8, 6, 5, .86)); }
+.leaveSay { position: absolute; z-index: 1; right: 10px; bottom: 12px; left: 10px; margin: 0; color: #FFFFFF; font-family: inherit; font-size: 29px; font-weight: 900; line-height: 1.25; letter-spacing: -.03em; text-shadow: 0 2px 10px #000; }
+.leaveSay em { color: #FFD15C; font-style: normal; }
+.leaveWhy { margin: 12px 0 9px; font-size: 21px; font-weight: 900; line-height: 1.35; }
+.leaveTicket { padding: 11px 10px; border: 2px dashed #C9A15A; border-radius: 14px; background: #FFFDF7; }
+.leaveTicket p { margin: 0; color: #C0281E; font-size: 23px; font-weight: 900; line-height: 1.1; }
+.leaveTicket p b { margin-right: 3px; font-size: 42px; font-weight: 900; letter-spacing: -.04em; }
+.leaveNow { display: flex; align-items: baseline; justify-content: center; gap: 8px; margin-top: 5px; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.leaveNow s { color: #857763; font-size: 17px; font-weight: 700; }
+.leaveNow span { font-size: 25px; font-weight: 900; }
+.leaveLeft { margin: 10px 0 11px; color: #4D4031; font-size: 15.5px; font-weight: 700; line-height: 1.4; }
+.leaveLeft b { color: #C0281E; font-weight: 900; font-variant-numeric: tabular-nums; }
+.leaveKeep { border-radius: 14px; background: #C0281E; font-size: 21px; font-weight: 900; }
+.leaveArt + .leaveKeep { margin-top: 16px; }
+.leaveGo { padding-top: 11px; color: #857763; font-size: 15px; }
+@keyframes leaveNear { from { transform: scale(1); } to { transform: scale(1.1); } }
+@media (max-height: 640px) { .leaveArt { height: 156px; } .leaveArt img { object-position: 50% 45%; } .leaveSay { bottom: 7px; font-size: 24px; line-height: 1.2; } .leaveWhy { margin: 9px 0 7px; font-size: 19px; } .leaveTicket { padding: 8px; } .leaveTicket p b { font-size: 36px; } .leaveLeft { margin: 7px 0 8px; } }
 @media (prefers-reduced-motion: reduce) { .leaveArt img { animation: none; } }
 
 /* 결제 버튼 바로 위 알약(천기문 실측 358×43) */
