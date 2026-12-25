@@ -1,6 +1,6 @@
 import type { GuisinReading } from "./guisin";
 import { GUISIN_GHOSTS, ghostNameDeyi } from "./guisin-ghosts";
-import { GUISIN_BRIDGE_LINES } from "./guisin-reveal-talk";
+import { GUISIN_BRIDGE_LINES, GUISIN_STORY_TALK } from "./guisin-reveal-talk";
 import { guisinStarYear, type GuisinYearAt } from "./guisin-year";
 
 /** 풀어 주는 잠금의 이름은 상품 메타데이터다(생성 문구 아님). */
@@ -119,7 +119,7 @@ export const GUISIN_OUTLINE: string[] = [
   `★ 니 판이 크게 벌어지는 해 — 運(니 황금기가 트이는 때) 빈칸을 푸는 편이다. [할매 달력]에서 ★ 붙은 해 하나를 골라 "○○세 무렵", "20○○년"처럼 콕 집는다(달력에 있는 해·나이만). **「판이 (제일) 크게 벌어진다」는 말은 이 해 하나에만 쓴다.** ★ 붙은 십 년은 그 해에 벌인 판의 힘이 길게 이어지는 때로만 잇고, 거기서 판이 더 크게 벌어진다고 쓰지 않는다. [무료 화면이 가려 둔 답]에 '때'가 있으면 그 해가 판이 벌어지는 해다 — 머리 줄 [결론]에 그 해를 「20○○년」 숫자로 박는다. 그 전에 해 둬야 할 한 가지를 [할매 말 표]의 '채우면 좋은 기운'으로 뽑는다. 판이 벌어지기 전과 후를 한 장씩 나눠 그린다. 머리 줄 [결론]에는 판이 벌어지는 해와 나이를, [한마디]는 반드시 「오늘부터 ○○ 하나만 해라.」 꼴로 지금 할 한 가지를 박는다. **마지막 장은 할매가 손님한테 남기는 편지다** — 소제목을 「할매가 니한테 남기는 말」처럼 짓고, 짧은 문장으로 쓰고, 힘 실어 주는 말은 여기서 한 번 한다. 끝은 교훈 말고 김빼는 두 줄로 닫는다: "할매 장부는 여기서 덮을란다. 촛불 끄기 전에 한마디만 하자믄, 밥은 거르지 말고 묵고 다니래이." 이 두 줄 바로 앞 문장은 「~데이」로 끝내지 않는다 이 편은 6장이다 — 굵은 소제목을 정확히 6개 세워라.`,
 ];
 
-/** W55 — 무료 화면(원조 순서)이 붉은 종이로 가린 자리와 그 답. 손님이 가린 자리를 보고 결제했으니 유료가 같은 값으로 답해야 한다.
+/** W55 — 무료 화면(원조 순서)이 가린 자리와 그 답. 손님이 가린 자리를 보고 결제했으니 유료가 같은 값으로 답해야 한다.
  *  이름 → 1편 [결론] · 붙은 날 → 1편 언제부터 · 돈 → 3편 새는 구멍 · 사람 → 8편 거리를 둘 유형 · 때(20██년) → 10편 [결론]의 해(할매 달력 ★ 해).
  *  때는 할매 달력 ★ 해가 있을 때만 무료에 나간다(guisin.ts ghostPublicOf hasYear) — 여기도 같은 함수(guisinStarYear)로 고른다. */
 function buildGuisinAnswerBlock(reading: GuisinReading, analysis: unknown, at?: GuisinYearAt): string {
@@ -136,17 +136,20 @@ function buildGuisinAnswerBlock(reading: GuisinReading, analysis: unknown, at?: 
   if (year != null) lines.push(`- 때 — 무료: 「${time} 20██년」 · 가린 해 ${year}년([할매 달력] ★ 해) → 10편 머리 줄 [결론]에 「${year}년」을 박는다. 다른 해를 판이 벌어지는 해로 쓰지 않는다.`);
   return `
 
-[무료 화면이 가려 둔 답 — 손님은 아래 자리가 붉은 종이로 가려진 걸 보고 결제했다. 그 편에서 이 값으로 정면으로 답한다. 값을 바꾸거나 다른 답을 지어내지 않는다]
+[무료 화면이 가려 둔 답 — 손님은 아래 자리가 가려진 걸 보고 결제했다. 그 편에서 이 값으로 정면으로 답한다. 값을 바꾸거나 다른 답을 지어내지 않는다]
 ${lines.join("\n")}`;
 }
 
 export function buildGuisinFactsBlock(reading: GuisinReading, analysis?: unknown, at?: GuisinYearAt): string {
   const g = reading.ghost ? GUISIN_GHOSTS[reading.ghost.id] : null;
-  const bridge = GUISIN_BRIDGE_LINES.map((l) => l.replace(/\n/g, " ")).join(" ");
+  const flat = (t: string) => t.replace(/\n/g, " ");
+  const story = reading.ghost?.bridge;
+  const bridge = (story ? [story.open, GUISIN_STORY_TALK.gold, story.red, GUISIN_STORY_TALK.notYourFault, story.back, GUISIN_STORY_TALK.whoIsIt] : [...GUISIN_BRIDGE_LINES]).map(flat).join(" ");
+  const why = reading.ghost?.why;
   return `[귀신사주 확정값 — 무료 풀이 「魂 니 넋에 박힌 결」]
 - 손님이 결제 전에 이미 읽은 무료 화면(같은 문장을 되풀이하지 말고 이어받아 쓴다):
-  · 할매가 추켜세운 말: ${reading.paragraphs.join(" ")}
-${g ? `  · 그 뒤 붉은 글씨로 찌른 말: 「${g.sting.replace(/\n/g, " ")}」\n` : ""}  · 이어서: 「${bridge}」${g ? `\n  · 귀신 그림 위 한 줄: 「${g.line}」` : ""}
+  · 할매가 추켜세운 말: ${reading.paragraphs.map(flat).join(" ")}
+${g ? `  · 그 뒤 붉은 글씨로 찌른 말: 「${flat(g.sting)}${reading.ghost?.sting2 ? ` ${flat(reading.ghost.sting2)}` : ""}」\n` : ""}  · 이어서: 「${bridge}」${g ? `\n  · 귀신 그림 위 한 줄: 「${g.line}」` : ""}${why ? `\n  · 왜 붙었나: 「${flat(why.lead)} ${flat(why.red)}」` : ""}
 - 나이·연도·시기는 [할매 달력]·[확정 사실]에 있는 것만 쓰고, 없는 것을 지어내지 않는다.
 - 무료 풀이의 판정(타고난 바탕·제일 센 기운·기운 세기)과 어긋나는 말을 하지 않는다.${buildGuisinAnswerBlock(reading, analysis, at)}${buildGuisinGhostBlock(reading)}`;
 }
