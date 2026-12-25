@@ -43,8 +43,8 @@ type ExitSignal = "dwell" | "return" | "back";
 export type ExitPhase = "none" | "sheet" | "mini" | "applied";
 /** 나가려 할 때 묻는 창(12/23 형님). offer = 지금 나가면 끝나는 15,000원, keep = 이미 값에 들어간 할인이 마감 전, plain = 할인 없이 막은 사람 얘기만. */
 export type LeaveAsk = { mode: "offer" | "keep"; coupon: StoredGradeCoupon } | { mode: "plain"; coupon: null };
-/** 얼굴 없는 사람 — 무료 결과 「이 말을 자주 해.」 칸과 같은 그림 */
-export const PAY_LEAVE_ART = "/products/saju-grade/webtoon/w51/N1.webp";
+/** 결제 화면 맨 위와 같은 그림자 — 화면을 내려 둔 손님에게도 같은 질문이 이어지게 창 안에 다시 둔다 */
+export const PAY_LEAVE_ART = "/products/saju-grade/tier/shadow.webp";
 const LEFT_KEY = "saju-grade-exit-left"; // 「할인 없이 나갈게」를 누른 기기 — 15,000원은 거기서 정말 끝난다
 const LEAVE_WAIT_MS = 2_500;             // 쿠폰을 못 받아 오면 이만큼만 기다리고 그대로 보낸다
 const leftBefore = () => { try { return !!localStorage.getItem(LEFT_KEY); } catch { return false; } };
@@ -267,8 +267,8 @@ function useDropPrice(from: number, to: number) {
   return value;
 }
 
-/** 나가려 할 때 묻는 창 — 무료 결과의 「네 앞을 막은 사람」을 다시 세워 불안을 건드리고, 할인은 그 밑에 한 칸(12/23 형님 「할인만 장치로 하는 게 아니라 감정을」 「불안하게」).
- *  그림 위 글자는 가린 말버릇 대신 「내 앞길 막는 사람」 — 바로 알아듣게(12/23 형님 「와닿지 않아 … 직관적으로」). */
+/** 나가려 할 때 묻는 창 — 결제 화면 맨 위의 그림자 질문을 그대로 잇고, 할인은 천기문처럼 쿠폰 한 장으로(12/25 형님 「올려」).
+ *  앞 판(「내 앞길 막는 사람 / 누군지 모르고 갈 거야?」)은 7일 동안 본 34명 중 3명만 남았다. */
 export function PayLeaveSheet({ ask, applying, onKeep, onClose, onGo }: {
   ask: LeaveAsk; applying: boolean; onKeep: () => void; onClose: () => void; onGo: () => void;
 }) {
@@ -278,25 +278,31 @@ export function PayLeaveSheet({ ask, applying, onKeep, onClose, onGo }: {
       <div className={s.leaveArt}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={PAY_LEAVE_ART} alt="" />
-        <p className={s.leaveWho}>내 앞길 <b>막는 사람</b></p>
+        <h2 className={s.leaveSay}>용인지 호랑이인지<br /><em>안 보고 갈래?</em></h2>
       </div>
-      <h2 className={s.leaveSay}>누군지 모르고 갈 거야?</h2>
-      {ask.coupon && <LeaveDeal coupon={ask.coupon} mode={ask.mode} />}
-      <button type="button" className={`${s.pexApply} ${s.leaveKeep}`} disabled={applying} onClick={onKeep} data-pay-leave-keep>{applying ? "할인 넣는 중…" : "누군지 볼래"}</button>
+      {ask.coupon && <LeaveTicket coupon={ask.coupon} mode={ask.mode} />}
+      <button type="button" className={`${s.pexApply} ${s.leaveKeep}`} disabled={applying} onClick={onKeep} data-pay-leave-keep>
+        {applying ? "할인 넣는 중…" : ask.coupon ? `${won(ask.coupon.amount)}에 보기` : "보고 갈래"}
+      </button>
       <button type="button" className={`${s.pexSkip} ${s.leaveGo}`} onClick={onGo} data-pay-leave-go>그냥 나갈게</button>
     </section>
   </>, document.body);
 }
 
-/** 나가기 창 속 할인 한 칸 — 사라질 금액 · 43% · 34,900 → 19,900(12/23 형님 「멘트가 너무 길어」 → 물음 한 줄·할인 한 줄만) */
-function LeaveDeal({ coupon, mode }: { coupon: StoredGradeCoupon; mode: LeaveAsk["mode"] }) {
+/** 나가기 창 속 쿠폰 한 장 — 깎아 주는 까닭 한 줄 · 깎이는 돈 · 34,900 → 19,900 · 남은 시간. 「처음 왔으니까」는 처음 온 기기에만 주는 쿠폰(offer)일 때만 쓴다. */
+function LeaveTicket({ coupon, mode }: { coupon: StoredGradeCoupon; mode: LeaveAsk["mode"] }) {
   const list = coupon.listPrice || SAJU_GRADE_PRICE;
   const price = useDropPrice(list, coupon.amount);
+  const now = useNow(true);
   return (
-    <div className={s.leaveDeal}>
-      <p>{mode === "offer" ? "나가면" : "곧"} <em>{won(coupon.discount)}</em> 할인 끝</p>
-      <div className={s.leaveNow}><i>{Math.round((coupon.discount / list) * 100)}%</i><s>{won(list)}</s><span data-pay-leave-price aria-label={won(coupon.amount)}><b>{price.toLocaleString("ko-KR")}</b>원</span></div>
-    </div>
+    <>
+      <p className={s.leaveWhy}>{mode === "offer" ? "처음 왔으니까 깎아 줄게" : "깎아 준 값, 아직 살아 있어"}</p>
+      <div className={s.leaveTicket}>
+        <p><b>{coupon.discount.toLocaleString("ko-KR")}</b>원 할인</p>
+        <div className={s.leaveNow}><s>{won(list)}</s><span data-pay-leave-price aria-label={won(coupon.amount)}>{price.toLocaleString("ko-KR")}원</span></div>
+      </div>
+      <p className={s.leaveLeft}>안 쓰면 <b>{clock(Date.parse(coupon.expiresAt) - now)}</b> 뒤에 사라져</p>
+    </>
   );
 }
 
