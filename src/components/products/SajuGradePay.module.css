@@ -15,20 +15,16 @@
 
 /* 맨 위 — 평범한 손님 뒤로 큰 짐승 그림자(12/24). 결제 바(약 186px) 위에 카드까지 한 번에 보이게 높이를 맞춘다. */
 .tier { position: relative; margin: -14px -14px 0; height: clamp(368px, calc(100svh - 188px), 520px); background: linear-gradient(180deg, rgba(8, 7, 8, .8), rgba(8, 7, 8, .35) 17%, rgba(8, 7, 8, 0) 26%, rgba(8, 7, 8, 0) 62%, rgba(8, 7, 8, .86) 88%), #0D0B0C url(/products/saju-grade/tier/shadow.webp) 50% 6% / cover no-repeat; color: #F6EDD9; word-break: keep-all; }
-.gap { margin: -14px -14px 0; padding: 24px 18px 22px; background: #FBF6EA; color: #1D1812; word-break: keep-all; }
-.gap h2 { margin: 0; font-size: 29px; font-weight: 800; line-height: 1.34; letter-spacing: -.03em; text-align: center; }
+.gap { margin: -14px -14px 0; padding: 20px 16px 18px; background: #FBF6EA; color: #1D1812; word-break: keep-all; }
+.gapFrom { margin: 0; font-size: 14px; font-weight: 600; color: #7A6B53; text-align: center; }
+.gap h2 { margin: 5px 0 0; font-size: 28px; font-weight: 800; line-height: 1.32; letter-spacing: -.03em; text-align: center; }
 .gap h2 em { font-style: normal; color: #9E3B2E; }
-.gap table { width: 100%; margin-top: 16px; border-collapse: separate; border-spacing: 0; }
-.gap thead th { padding: 8px 0; font-size: 14px; font-weight: 700; color: #6B5C47; text-align: center; }
-.gap thead th:first-child { text-align: left; }
-.gap thead th:last-child { border-radius: 12px 12px 0 0; background: #1D1812; color: #F5C76B; }
-.gap tbody th { padding: 10px 0; border-top: 1px solid #E2D5BC; font-size: 17px; font-weight: 700; line-height: 1.35; letter-spacing: -.02em; text-align: left; }
-.gap td { width: 68px; border-top: 1px solid #E2D5BC; font-size: 14.5px; color: #8A7A62; text-align: center; white-space: nowrap; }
-.gap td:last-child { width: 78px; border-top-color: #3A3228; background: #1D1812; color: #F5C76B; font-size: 19px; font-weight: 800; }
-.gap tr[data-seen] th { font-weight: 500; color: #6B5C47; }
-.gap tr[data-seen] td:nth-child(2) { color: #2F7A52; font-weight: 700; }
-.gap tbody tr:last-child td:last-child { border-radius: 0 0 12px 12px; }
-.gap p { margin: 13px 0 0; font-size: 15px; font-weight: 600; color: #4A3E2E; text-align: center; }
+.gap ol { display: grid; gap: 8px; margin: 14px 0 0; padding: 0; list-style: none; }
+.gap li { display: grid; grid-template-columns: 44px 1fr; align-items: center; gap: 11px; padding: 9px 12px 9px 10px; border: 1px solid #E6D8BD; border-radius: 14px; background: #FFFDF8; }
+.gap li b { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: #1D1812; color: #F5C76B; font-size: 14px; font-weight: 800; }
+.gap li p { margin: 0; font-size: 17.5px; font-weight: 700; line-height: 1.42; letter-spacing: -.02em; }
+.gapFoot { margin: 14px 0 0; font-size: 16px; font-weight: 600; line-height: 1.5; color: #4A3E2E; text-align: center; }
+.gapFoot b { color: #1D1812; font-weight: 800; }
 .gap + .tier { margin-top: 0; }
 .tierTitle { margin: 0; padding: 20px 8px 0; font-size: 33px; font-weight: 800; line-height: 1.28; letter-spacing: -.02em; text-align: center; text-shadow: 0 2px 12px #000; }
 .tierTitle em { font-style: normal; color: #F5C76B; }
@@ -42,7 +38,7 @@
 .nowrap { white-space: nowrap; }
 .tier + .hook { margin-top: 0; }
 @media (max-width: 375px) { .tierTitle { font-size: 30px; } }
-@media (max-height: 640px) { .gap { padding-top: 14px; } .gap h2 { font-size: 24px; } .gap tbody th { padding: 7px 0; font-size: 16px; } .tierTitle { padding-top: 13px; font-size: 27px; } .tierCard { bottom: 8px; padding-top: 6px; } .tierCard p { font-size: 17.5px; } .tierCard dl div { padding: 3px 0; } }
+@media (max-height: 640px) { .gap { padding-top: 11px; } .gap h2 { font-size: 24px; } .gap ol { gap: 6px; margin-top: 10px; } .gap li { padding-block: 6px; } .gap li p { font-size: 16.5px; } .tierTitle { padding-top: 13px; font-size: 27px; } .tierCard { bottom: 8px; padding-top: 6px; } .tierCard p { font-size: 17.5px; } .tierCard dl div { padding: 3px 0; } }
 
 /* 가림 — 이 화면은 붉은 붓자국 대신 흐린 글자(12/24 형님 「빨간색하지말고 흐리게」 「조금 덜 흐리게」). 답이 아니라 채움 글자라 화면을 뜯어도 답은 없다. */
 .page [data-lock-mask] { background-image: none !important; }

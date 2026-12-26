@@ -6,7 +6,7 @@ import type { TossPaymentsWidgets } from "@tosspayments/tosspayments-sdk";
 import type { GradeResultInput } from "@/lib/saju-grade/schema";
 import type { SajuGrade } from "@/lib/saju/grade";
 import { gradeFillTarget, gradeFocusYear, gradePart2Asks, gradeTocAsk, gradeTocHeadline } from "@/lib/saju/grade-paywall";
-import { GRADE_LOCK_HEAD, GRADE_LOCK_MASK, gradeLockLines, type GradeLockPart } from "@/lib/saju/grade-lock-lines";
+import { GRADE_LOCK_HEAD, GRADE_LOCK_MASK, gradeLockLines, type GradeLockLine, type GradeLockPart } from "@/lib/saju/grade-lock-lines";
 import { BrushMask, GradeLockText } from "./GradeLockText";
 import { GRADE_PAY_SAMPLE, SAJU_GRADE_HIDDEN_COUPONS, SAJU_GRADE_PRICE, type GradeCouponKind } from "@/config/saju-grade-checkout";
 import { SAJU_GRADE_WEBTOON_REVIEWS } from "./SajuGradeWebtoonReviews";
@@ -368,7 +368,7 @@ export function SajuGradePay() {
       {/* 숨은 쿠폰 ② — 다시 온 손님 선물이 살아 있으면 맨 위 붉은 띠(천기문 결제 단계 그대로). */}
       <SajuGradeRevisitGift surface="pay" />
       <PaidReturnBar slug="saju-grade" />
-      {!direct && <PayGap />}
+      {!direct && <PayGap lines={lockLines} />}
       {!direct && <PayTier hint={saved?.grade?.tierHint} />}
       {!direct && <PayHook />}
       {/* W62 — 첫 그림 칸 바로 아래: 실제 유료 풀이 한 장(다른 분 견본). 도사는 이 손님이 받을 도사(성별 반대), 막은 사람 견본은 손님 유형과 겹치지 않게. */}
@@ -586,23 +586,16 @@ export function SajuGradePay() {
   );
 }
 
-/** 결제 화면 첫 칸(12/27) — 34,900원에 무엇을 더 보는지부터. 천기문 결제 첫 칸 「무료 / 유료」 표의 자리와 순서를 따르고 글은 우리 말로.
- *  전: 그림자 그림이 먼저라 67명 중 41명이 그 화면만 보고 나갔다. 줄마다 유료에 답이 있다: 첫 화면(등급) · 10장 · 4장 · 5·9장 · 11장 · 15장. */
-const PAY_GAP: [string, string][] = [
-  ["내 등급", "안 봤어"], ["내 앞길 막는 사람", "반만 봤어"], ["큰돈 들어오는 해", "반만 봤어"], ["돈이 새는 데와 막는 법", "안 봤어"], ["곁에 둘 사람, 멀리할 사람", "안 봤어"], ["2027년에 꼭 할 한 가지", "안 봤어"],
-];
-function PayGap() {
+/** 결제 화면 첫 칸(12/27) — 무료 결과 끝에서 본 「아직 안 푼 네 가지」를 그대로 맨 위에 다시 보여 주고, 그 밑 두 줄로 무엇을 더 보는지.
+ *  전: 그림자 그림이 먼저라 88명 중 43명이 그 화면만 15초 보고 나갔고, 이 네 줄이 있는 아래쪽 표까지는 34명만 내려갔다.
+ *  네 줄은 이 손님 것(grade-lock-lines.ts), 가린 자리엔 답이 없다. 밑 두 줄의 답: 첫 화면(등급) · 5·9장 · 11장. */
+function PayGap({ lines }: { lines: GradeLockLine[] }) {
   return (
     <section className={styles.gap} aria-labelledby="pay-gap" data-pay-gap>
-      <h2 id="pay-gap" className="font-myeongjo">아직<br /><em>제일 궁금한 건 안 봤어.</em></h2>
-      <table>
-        <thead><tr><th scope="col">내 사주에서</th><th scope="col">무료</th><th scope="col">전체 풀이</th></tr></thead>
-        <tbody>
-          <tr data-seen><th scope="row">타고난 성격</th><td>봤어</td><td><span aria-label="나와요">✓</span></td></tr>
-          {PAY_GAP.map(([what, free]) => <tr key={what}><th scope="row">{what}</th><td>{free}</td><td><span aria-label="나와요">✓</span></td></tr>)}
-        </tbody>
-      </table>
-      <p>15장 전부 · 한 번 내면 평생 다시 봐</p>
+      <p className={styles.gapFrom}>무료 풀이 끝에서 본 네 줄</p>
+      <h2 id="pay-gap" className="font-myeongjo">아까 가린 네 가지,<br /><em>지금 다 열어 줄게.</em></h2>
+      <ol>{lines.map(line => <li key={line.no}><b aria-hidden>{line.no}</b><p><GradeLockText line={line} breaks /></p></li>)}</ol>
+      <p className={styles.gapFoot}>내 등급, 돈 새는 데, 곁에 둘 사람까지<br /><b>15장 전부 · 한 번 내면 평생 다시 봐</b></p>
     </section>
   );
 }
