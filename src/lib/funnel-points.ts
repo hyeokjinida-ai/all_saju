@@ -115,7 +115,8 @@ export const PAY_LOOK_POINTS: Record<FunnelSlug, readonly LookPoint[]> = {
   ],
   "saju-grade": [
     { code: "price", label: "가격(아래 붙은 결제 바)", sel: "[data-grade-paybar]" },
-    { code: "tier", label: "맨 위 그림자 「용일까 호랑이일까」", sel: "[data-pay-tier]" },
+    { code: "gap", label: "맨 위 표(무료와 전체 풀이)", sel: "[data-pay-gap]" },
+    { code: "tier", label: "그림자 「용일까 호랑이일까」", sel: "[data-pay-tier]" },
     { code: "hook", label: "첫 그림(돈 새는 해)", sel: "[data-pay-hook]" },
     { code: "sample", label: "풀이 견본(세 장 넘기기)", sel: "[data-pay-sample]" },
     { code: "what", label: "받는 것(항목별 구성표)", sel: 'section[aria-labelledby="pay-s1"]' },

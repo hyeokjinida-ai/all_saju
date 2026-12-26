@@ -368,7 +368,8 @@ export function SajuGradePay() {
       {/* 숨은 쿠폰 ② — 다시 온 손님 선물이 살아 있으면 맨 위 붉은 띠(천기문 결제 단계 그대로). */}
       <SajuGradeRevisitGift surface="pay" />
       <PaidReturnBar slug="saju-grade" />
-      {!direct && <PayTier />}
+      {!direct && <PayGap />}
+      {!direct && <PayTier hint={saved?.grade?.tierHint} />}
       {!direct && <PayHook />}
       {/* W62 — 첫 그림 칸 바로 아래: 실제 유료 풀이 한 장(다른 분 견본). 도사는 이 손님이 받을 도사(성별 반대), 막은 사람 견본은 손님 유형과 겹치지 않게. */}
       {!direct && sample && <GradePaySample variant={sample} dosa={dosaFor(saved?.gender)} binderFront={saved?.grade?.binderFront} />}
@@ -585,18 +586,43 @@ export function SajuGradePay() {
   );
 }
 
+/** 결제 화면 첫 칸(12/27) — 34,900원에 무엇을 더 보는지부터. 천기문 결제 첫 칸 「무료 / 유료」 표의 자리와 순서를 따르고 글은 우리 말로.
+ *  전: 그림자 그림이 먼저라 67명 중 41명이 그 화면만 보고 나갔다. 줄마다 유료에 답이 있다: 첫 화면(등급) · 10장 · 4장 · 5·9장 · 11장 · 15장. */
+const PAY_GAP: [string, string][] = [
+  ["내 등급", "안 봤어"], ["내 앞길 막는 사람", "반만 봤어"], ["큰돈 들어오는 해", "반만 봤어"], ["돈이 새는 데와 막는 법", "안 봤어"], ["곁에 둘 사람, 멀리할 사람", "안 봤어"], ["2027년에 꼭 할 한 가지", "안 봤어"],
+];
+function PayGap() {
+  return (
+    <section className={styles.gap} aria-labelledby="pay-gap" data-pay-gap>
+      <h2 id="pay-gap" className="font-myeongjo">아직<br /><em>제일 궁금한 건 안 봤어.</em></h2>
+      <table>
+        <thead><tr><th scope="col">내 사주에서</th><th scope="col">무료</th><th scope="col">전체 풀이</th></tr></thead>
+        <tbody>
+          <tr data-seen><th scope="row">타고난 성격</th><td>봤어</td><td><span aria-label="나와요">✓</span></td></tr>
+          {PAY_GAP.map(([what, free]) => <tr key={what}><th scope="row">{what}</th><td>{free}</td><td><span aria-label="나와요">✓</span></td></tr>)}
+        </tbody>
+      </table>
+      <p>15장 전부 · 한 번 내면 평생 다시 봐</p>
+    </section>
+  );
+}
+
 /** 결제 화면 맨 위(12/24 형님 「나무 패 말고 비주얼 후킹」) — 평범한 손님 뒤로 큰 짐승 그림자. 「어느 게 나인지」와 「왜」만 흐리게 가린다.
  *  답은 산 뒤 첫 화면(GradeTierOpen). 상위 %는 쓰지 않는다. 가린 자리에는 답을 싣지 않는다(채움 글자는 CSS). */
-function PayTier() {
+function PayTier({ hint }: { hint?: GradeLockPart[] }) {
+  const parts = hint?.length ? hint : [{ mask: 10 }];
   return (
     <section className={styles.tier} aria-label="평범한 줄 알았지? 네가 타고난 건 이거야." data-pay-tier>
       <h2 className={`font-myeongjo ${styles.tierTitle}`}>평범한 줄 알았지?<br /><em>네가 타고난 건 이거야.</em></h2>
       <div className={styles.tierCard}>
         <p>이 그림자, 용일까 호랑이일까?</p>
         <dl>
-          <div><dt>내 등급</dt><dd><span className={styles.nowrap}><BrushMask em={2} /> 등급</span></dd></div>
-          <div><dt>내 앞길 막는 사람</dt><dd><span className={styles.nowrap}><BrushMask em={2.8} /> 쪽 사람</span></dd></div>
-          <div><dt>큰돈 들어오는 해</dt><dd><span className={styles.nowrap}>20<BrushMask em={1.4} />년</span></dd></div>
+          <div><dt>내 자리</dt><dd><span className={styles.nowrap}><BrushMask em={2.6} /> 자리</span></dd></div>
+          <div><dt>왜 그 자리</dt><dd data-pay-tier-hint>{parts.map((p, i) => {
+            if (typeof p === "string") return p;
+            const before = parts[i - 1], next = typeof before === "string" && before.endsWith(", "); // 앞 까닭 다음 줄 — 둘째 까닭 한 줄을 통째로 흐린다
+            return <Fragment key={i}>{next && <br />}<BrushMask em={next ? 10.5 : p.mask} /></Fragment>;
+          })}</dd></div>
         </dl>
       </div>
     </section>
@@ -672,7 +698,7 @@ function PayBar({ price, listPrice, couponKind, busy, error, onPay, pill, easyLi
       )}
       {error && <p role="alert" className={styles.payErr}>{error}</p>}
       {easyLine && <EasyPayLine tone="grade" />}
-      {easyPay && <p className={styles.payPromise} data-pay-promise>결제하면 <b>이 셋부터</b> 열려요 · <b>7일 안에 전액 환불</b></p>}
+      {easyPay && <p className={styles.payPromise} data-pay-promise>결제하면 <b>바로</b> 열려요 · <b>7일 안에 전액 환불</b></p>}
       {easyPay && onPayMethod ? (
         <EasyPayButtons tone="grade" amount={price} paying={busy} method={payMethod} onPay={onPayMethod} />
       ) : (
