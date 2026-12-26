@@ -8,7 +8,7 @@ import type { SajuGrade } from "@/lib/saju/grade";
 import { gradeFillTarget, gradeFocusYear, gradePart2Asks, gradeTocAsk, gradeTocHeadline } from "@/lib/saju/grade-paywall";
 import { GRADE_LOCK_HEAD, GRADE_LOCK_MASK, gradeLockLines, type GradeLockPart } from "@/lib/saju/grade-lock-lines";
 import { BrushMask, GradeLockText } from "./GradeLockText";
-import { GRADE_PAY_SAMPLE, GRADE_WEALTH_ADDON, GRADE_WEALTH_ADDON_COPY, GRADE_WEALTH_ADDON_PICK, SAJU_GRADE_HIDDEN_COUPONS, SAJU_GRADE_PRICE, type GradeCouponKind } from "@/config/saju-grade-checkout";
+import { GRADE_PAY_SAMPLE, GRADE_WEALTH_ADDON, SAJU_GRADE_HIDDEN_COUPONS, SAJU_GRADE_PRICE, type GradeCouponKind } from "@/config/saju-grade-checkout";
 import { GRADE_UPSELL_CATALOG, GRADE_WEALTH_ADDON_PRICE } from "@/lib/saju/grade-upsell";
 import { SAJU_GRADE_WEBTOON_REVIEWS } from "./SajuGradeWebtoonReviews";
 import { readGradeCoupon } from "@/lib/saju-grade/coupon-client";
@@ -689,12 +689,11 @@ function WealthAddonLine({ on, disabled, onChange }: { on: boolean; disabled: bo
       <span className={styles.addonBox} aria-hidden="true">
         {on && <svg viewBox="0 0 20 20" width="14" height="14"><path d="M4.5 10.5l3.6 3.4 7.4-8" fill="none" stroke="#FFFFFF" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" /></svg>}
       </span>
-      {/* 큰 글은 한 줄 전체를 쓴다 — 좁으면 뜻 단위 조각 사이에서만 두 줄. 값(+9,900원)은 아랫줄 오른쪽에 고정(줄지 않고 안 가려진다) */}
+      {/* 12/26 형님 「그냥 9900원 추가하면 재물운 봐준다고 하면 안돼?」 — 값과 받는 것을 한 문장으로. 좁으면 뜻 단위 조각 사이에서만 두 줄 */}
       <span className={styles.addonText}>
-        <span className={styles.addonTitle}><Units parts={GRADE_WEALTH_ADDON_COPY[GRADE_WEALTH_ADDON_PICK]} /></span>
+        <span className={styles.addonTitle}><span className={styles.unit}><b className={styles.addonPrice} data-grade-addon-price>{won(GRADE_WEALTH_ADDON_PRICE)}</b>만 더하면</span> <span className={styles.unit}>재물운도 봐 줄게</span></span>
         <span className={styles.addonRow}>
-          <span className={styles.addonSub}><Units parts={["재물운 풀이 8부 추가 ·", `따로 사면 ${won(GRADE_UPSELL_CATALOG.wealth.price)}`]} /></span>
-          <b className={styles.addonPrice} data-grade-addon-price>+{won(GRADE_WEALTH_ADDON_PRICE)}</b>
+          <span className={styles.addonSub}><Units parts={["돈 들어오는 달·새는 달 ·", `따로 사면 ${won(GRADE_UPSELL_CATALOG.wealth.price)}`]} /></span>
         </span>
       </span>
     </button>
