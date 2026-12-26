@@ -415,14 +415,12 @@ async function main() {
   };
   const exit = issueGradeCoupon("exit"), revisit = issueGradeCoupon("revisit");
 
-  // 4-3. 주문 — 네 조합(쿠폰 없음·10,000·15,000 × 묶음) + 등급만
+  // 4-3. 주문 — 등급만(쿠폰 없음·10,000·15,000) + 제값 묶음
   const cases: [string, Row, number, boolean][] = [
     ["등급만 34,900", {}, 34900, false],
     ["묶음 44,800", { addon: "wealth", displayedAmount: 44800 }, 44800, true],
     ["다시 옴 쿠폰 · 등급만 24,900", { couponToken: revisit.token }, 24900, false],
-    ["다시 옴 쿠폰 · 묶음 34,800", { couponToken: revisit.token, addon: "wealth", displayedAmount: 34800 }, 34800, true],
     ["머뭇거림 쿠폰 · 등급만 19,900", { couponToken: exit.token }, 19900, false],
-    ["머뭇거림 쿠폰 · 묶음 29,800", { couponToken: exit.token, addon: "wealth", displayedAmount: 29800 }, 29800, true],
   ];
   for (const [label, body, amount, addon] of cases) {
     const r = await order(body);
@@ -437,7 +435,9 @@ async function main() {
     ["재물운을 등급 값에 끼움(화면 34,900)", { addon: "wealth", displayedAmount: 34900 }, 409, "PRICE_MISMATCH"],
     ["화면 금액 100원", { addon: "wealth", displayedAmount: 100 }, 409, "PRICE_MISMATCH"],
     ["화면 금액 없음", { addon: "wealth" }, 409, "PRICE_MISMATCH"],
-    ["쿠폰 값으로 계산 안 한 화면(19,900 쿠폰에 44,800)", { couponToken: exit.token, addon: "wealth", displayedAmount: 44800 }, 409, "PRICE_MISMATCH"],
+    ["머뭇거림 쿠폰 + 묶음 29,800(제값 손님만)", { couponToken: exit.token, addon: "wealth", displayedAmount: 29800 }, 409, "ADDON_OFF"],
+    ["다시 옴 쿠폰 + 묶음 34,800(제값 손님만)", { couponToken: revisit.token, addon: "wealth", displayedAmount: 34800 }, 409, "ADDON_OFF"],
+    ["쿠폰 여러 장 + 묶음 44,800", { couponToken: [revisit.token, exit.token], addon: "wealth", displayedAmount: 44800 }, 409, "ADDON_OFF"],
     ["위조 쿠폰 + 묶음", { couponToken: "forged", addon: "wealth", displayedAmount: 44800 }, 403, "COUPON_INVALID"],
     ["모르는 묶음 이름", { addon: "health", displayedAmount: 44800 }, 400, null],
   ];
@@ -446,7 +446,7 @@ async function main() {
     check(`위조 거절: ${label} → ${status}${code ? ` ${code}` : ""}`, r.status === status && (code === null || r.data.code === code) && !r.data.orderId, r.data);
   }
   const mismatch = await order({ couponToken: exit.token, addon: "wealth", displayedAmount: 44800 });
-  check("409 응답이 새 값(29,800 = 19,900 + 9,900)을 알려 줌", mismatch.data.amount === 29800);
+  check("409 응답이 재물운 뺀 값(19,900)을 알려 줌", mismatch.data.amount === 19900 && mismatch.data.addon === false);
   check("거절된 요청은 주문 행 0", db.table("orders").length === before, { before, after: db.table("orders").length });
   // 표시를 손님이 직접 넣는 길 — 등급 주문 본문(input)에 넣으면 버려지고, 공용 주문(create)도 지운다
   const sneak = await order({ input: { ...BUYER, concerns: [GRADE_WEALTH_ADDON_TAG] }, amount: 100 } as Row);

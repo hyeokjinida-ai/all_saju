@@ -137,8 +137,11 @@ export function SajuGradePay() {
   const [sample, setSample] = useState<PaySampleVariant | null>(null);
   useEffect(() => { setSample(paySampleVariant(window.location.search, GRADE_PAY_SAMPLE)); }, []);
   // W63 — 결제수단 바로 위 「재물운 같이 보기」 체크 한 줄(공용 주문 흐름만). 처음엔 안 체크. 값은 서버가 다시 정한다.
-  const addonShown = shared && GRADE_WEALTH_ADDON;
+  // 12/26 형님 — 쿠폰 없는 제값(34,900) 손님에게만. 쿠폰 손님은 기다리는 화면·결과지 카드에서 14,900원에 산다.
+  //   값을 아직 못 받았으면 안 보인다. 체크한 뒤 쿠폰이 들어가면 줄이 사라지고 체크도 풀린다. 서버도 쿠폰+묶음을 거절한다.
+  const addonShown = shared && GRADE_WEALTH_ADDON && !!snapshot && !couponKind && (snapshot.price ?? SAJU_GRADE_PRICE) === SAJU_GRADE_PRICE;
   const [addon, setAddon] = useState(false);
+  useEffect(() => { if (!addonShown) setAddon(false); }, [addonShown]);
   const refresh = useCallback(async (resultId: string, input?: GradeResultInput) => {
     const coupon = readGradeCoupon();
     const token = coupon?.token;

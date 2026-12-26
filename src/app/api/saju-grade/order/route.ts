@@ -59,14 +59,14 @@ export async function POST(request: NextRequest) {
   // 금액은 서버에서만 — 유효한 쿠폰 토큰이면 그 종류의 값(19,900·24,900), 아니면 34,900(기존 /api/saju-grade 와 같은 함수).
   const gradePrice = gradePriceFor(couponToken);
   if (!gradePrice.ok) return reply({ error: gradePrice.error, code: "COUPON_INVALID" }, 403);
-  // W63 재물운 같이 — 쿠폰은 등급 값에만, 재물운은 언제나 +9,900(묶음 견적). 스위치가 꺼져 있으면 묶음을 안 받는다.
+  // W63 재물운 같이 — +9,900(묶음 견적). 스위치가 꺼져 있거나 쿠폰이 들어갔으면(12/26 형님 — 제값 손님만) 묶음을 안 받는다.
   const wantsAddon = parsed.data.addon === "wealth";
-  const quote = gradeWealthAddonQuote(gradePrice.amount, wantsAddon && GRADE_WEALTH_ADDON);
+  const quote = gradeWealthAddonQuote(gradePrice.amount, wantsAddon && GRADE_WEALTH_ADDON && !gradePrice.couponApplied);
   // 묶음은 화면에 보인 합계가 서버 합계와 같아야 받는다(위조·옛 값·쿠폰 만료). 다르면 주문을 안 만들고 새 값을 알려 준다.
   // 등급만 사는 주문은 예전처럼 화면 값을 안 받는다 — 결제창은 응답 금액(서버 값)으로 열린다.
   if (wantsAddon && (!quote.addon || displayedAmount !== quote.total)) {
     return reply({
-      error: quote.addon ? "금액이 바뀌었어요. 새 금액을 확인하고 한 번만 더 눌러 주세요." : "재물운 같이 보기는 지금 쉬고 있어요. 등급 풀이만 결제할 수 있어요.",
+      error: quote.addon ? "금액이 바뀌었어요. 새 금액을 확인하고 한 번만 더 눌러 주세요." : "재물운 같이 보기는 할인받은 결제에는 못 담아요. 등급 풀이만 결제할 수 있어요.",
       code: quote.addon ? "PRICE_MISMATCH" : "ADDON_OFF", amount: quote.total, grade: quote.grade, addon: quote.addon,
     }, 409);
   }
