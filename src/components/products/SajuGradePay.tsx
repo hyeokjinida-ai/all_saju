@@ -368,7 +368,7 @@ export function SajuGradePay() {
       {/* 숨은 쿠폰 ② — 다시 온 손님 선물이 살아 있으면 맨 위 붉은 띠(천기문 결제 단계 그대로). */}
       <SajuGradeRevisitGift surface="pay" />
       <PaidReturnBar slug="saju-grade" />
-      {!direct && <PayTier hint={saved?.grade?.tierHint} />}
+      {!direct && <PayTier />}
       {!direct && <PayHook />}
       {/* W62 — 첫 그림 칸 바로 아래: 실제 유료 풀이 한 장(다른 분 견본). 도사는 이 손님이 받을 도사(성별 반대), 막은 사람 견본은 손님 유형과 겹치지 않게. */}
       {!direct && sample && <GradePaySample variant={sample} dosa={dosaFor(saved?.gender)} binderFront={saved?.grade?.binderFront} />}
@@ -587,20 +587,16 @@ export function SajuGradePay() {
 
 /** 결제 화면 맨 위(12/24 형님 「나무 패 말고 비주얼 후킹」) — 평범한 손님 뒤로 큰 짐승 그림자. 「어느 게 나인지」와 「왜」만 흐리게 가린다.
  *  답은 산 뒤 첫 화면(GradeTierOpen). 상위 %는 쓰지 않는다. 가린 자리에는 답을 싣지 않는다(채움 글자는 CSS). */
-function PayTier({ hint }: { hint?: GradeLockPart[] }) {
-  const parts = hint?.length ? hint : [{ mask: 10 }];
+function PayTier() {
   return (
     <section className={styles.tier} aria-label="평범한 줄 알았지? 네가 타고난 건 이거야." data-pay-tier>
       <h2 className={`font-myeongjo ${styles.tierTitle}`}>평범한 줄 알았지?<br /><em>네가 타고난 건 이거야.</em></h2>
       <div className={styles.tierCard}>
         <p>이 그림자, 용일까 호랑이일까?</p>
         <dl>
-          <div><dt>내 자리</dt><dd><span className={styles.nowrap}><BrushMask em={2.6} /> 자리</span></dd></div>
-          <div><dt>왜 그 자리</dt><dd data-pay-tier-hint>{parts.map((p, i) => {
-            if (typeof p === "string") return p;
-            const before = parts[i - 1], next = typeof before === "string" && before.endsWith(", "); // 앞 까닭 다음 줄 — 둘째 까닭 한 줄을 통째로 흐린다
-            return <Fragment key={i}>{next && <br />}<BrushMask em={next ? 10.5 : p.mask} /></Fragment>;
-          })}</dd></div>
+          <div><dt>내 등급</dt><dd><span className={styles.nowrap}><BrushMask em={2} /> 등급</span></dd></div>
+          <div><dt>내 앞길 막는 사람</dt><dd><span className={styles.nowrap}><BrushMask em={2.8} /> 쪽 사람</span></dd></div>
+          <div><dt>큰돈 들어오는 해</dt><dd><span className={styles.nowrap}>20<BrushMask em={1.4} />년</span></dd></div>
         </dl>
       </div>
     </section>
@@ -676,7 +672,7 @@ function PayBar({ price, listPrice, couponKind, busy, error, onPay, pill, easyLi
       )}
       {error && <p role="alert" className={styles.payErr}>{error}</p>}
       {easyLine && <EasyPayLine tone="grade" />}
-      {easyPay && <p className={styles.payPromise} data-pay-promise>결제하면 <b>네 자리부터</b> 열려요 · <b>7일 안에 전액 환불</b></p>}
+      {easyPay && <p className={styles.payPromise} data-pay-promise>결제하면 <b>이 셋부터</b> 열려요 · <b>7일 안에 전액 환불</b></p>}
       {easyPay && onPayMethod ? (
         <EasyPayButtons tone="grade" amount={price} paying={busy} method={payMethod} onPay={onPayMethod} />
       ) : (

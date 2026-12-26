@@ -20,10 +20,10 @@
 .tierCard { position: absolute; right: 14px; bottom: 12px; left: 14px; padding: 9px 14px 4px; border-radius: 12px; background: #F6EDD9; color: #2A2219; }
 .tierCard p { margin: 0 0 2px; font-size: 19px; font-weight: 700; line-height: 1.4; letter-spacing: -.02em; color: #9E3B2E; }
 .tierCard dl { margin: 0; }
-.tierCard dl div { display: grid; grid-template-columns: 70px 1fr; gap: 8px; padding: 5px 0; border-bottom: 1px solid #DCC9A6; }
+.tierCard dl div { display: grid; grid-template-columns: 1fr auto; gap: 8px; padding: 6px 0; border-bottom: 1px solid #DCC9A6; }
 .tierCard dl div:last-child { border: 0; }
-.tierCard dt { font-size: 14px; line-height: 27px; color: #64543E; }
-.tierCard dd { margin: 0; font-size: 17px; font-weight: 700; line-height: 27px; }
+.tierCard dt { font-size: 17px; font-weight: 600; line-height: 27px; color: #3D3224; }
+.tierCard dd { margin: 0; font-size: 18px; font-weight: 700; line-height: 27px; }
 .nowrap { white-space: nowrap; }
 .tier + .hook { margin-top: 0; }
 @media (max-width: 375px) { .tierTitle { font-size: 30px; } }
