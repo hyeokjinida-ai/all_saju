@@ -141,7 +141,9 @@ export function SajuGradePay() {
   //   값을 아직 못 받았으면 안 보인다. 체크한 뒤 쿠폰이 들어가면 줄이 사라지고 체크도 풀린다. 서버도 쿠폰+묶음을 거절한다.
   const addonShown = shared && GRADE_WEALTH_ADDON && !!snapshot && !couponKind && (snapshot.price ?? SAJU_GRADE_PRICE) === SAJU_GRADE_PRICE;
   const [addon, setAddon] = useState(false);
-  useEffect(() => { if (!addonShown) setAddon(false); }, [addonShown]);
+  // 체크해 둔 재물운이 말없이 사라지지 않게, 뺐다는 말을 그 줄 자리에 남긴다(12/26 뮤즈).
+  const [addonDropped, setAddonDropped] = useState(false);
+  useEffect(() => { if (!addonShown && addon) { setAddon(false); setAddonDropped(true); } }, [addonShown, addon]);
   const refresh = useCallback(async (resultId: string, input?: GradeResultInput) => {
     const coupon = readGradeCoupon();
     const token = coupon?.token;
@@ -592,7 +594,7 @@ export function SajuGradePay() {
         addonLine={addonShown ? <WealthAddonLine on={addon} disabled={busy} onChange={on => {
           setAddon(on); setError("");
           funnelPay(on ? "addon_on" : "addon_off");
-        }} /> : null}
+        }} /> : addonDropped ? <p role="status" className={styles.addonNote} data-grade-addon-note>할인이 들어가서 재물운은 뺐어.<br />풀이 받고 나서 {won(GRADE_UPSELL_CATALOG.wealth.price)}에 볼 수 있어.</p> : null}
         easyLine={widgetPay ? "widget" : false} easyPay={tossPay && !widgetPay} payMethod={payMethod} onPayMethod={m => void payNow(m)}
         pill={exit.phase === "mini" && exit.coupon ? <PayExitPill coupon={exit.coupon} onOpen={exit.open} /> : null} />
       {exit.leave && (
