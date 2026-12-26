@@ -44,7 +44,7 @@ export const GRADE_WEALTH_ADDON = true;
 
 /** 12/26 형님 「추가 셀링할 수 있는 요소들 만들어줘」 — 유료 등급 결과지 끝 「자식 앞길은 언제 트일까?」 카드(FamilyUpsellCard).
  *  무료 풀이를 먼저 보고 19,900원에 산다(뮤즈 1등). false = 카드를 안 그린다(이미 받은 쿠폰은 만료까지 통한다). */
-export const GRADE_FAMILY_UPSELL = true;
+export const GRADE_FAMILY_UPSELL = false; // 12/26 밤: 풀이가 자식 본인에게 「너」로 말한다. 부모에게 말하는 글로 바꾼 뒤 켠다.
 
 export const CHECKOUT_MODE: "manual" | "live" = "manual";
 export function gradeCheckoutMode(): "manual" | "live" {
