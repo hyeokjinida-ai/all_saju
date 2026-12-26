@@ -25,6 +25,8 @@ export const GRADE_COUPON_KINDS = {
   landing: { code: SAJU_GRADE_COUPON_CODE, discount: SAJU_GRADE_COUPON_DISCOUNT, ttlMs: 30 * 24 * 60 * 60 * 1000 },
   exit: { code: "MYEONGUNROK-PAY15000", discount: 15_000, ttlMs: GRADE_HIDDEN_COUPON_MS },
   revisit: { code: "MYEONGUNROK-AGAIN10000", discount: 10_000, ttlMs: GRADE_HIDDEN_COUPON_MS },
+  // family: 유료 결과지를 연 손님에게만 서버가 결과 화면에서 직접 내준다(쿠폰 받기 API 로는 못 받는다) — 자식·남편 등 가족 풀이 19,900원.
+  family: { code: "MYEONGUNROK-FAMILY15000", discount: 15_000, ttlMs: 30 * 24 * 60 * 60 * 1000 },
 } as const;
 export type GradeCouponKind = keyof typeof GRADE_COUPON_KINDS;
 export const GRADE_COUPON_KIND_LIST = Object.keys(GRADE_COUPON_KINDS) as GradeCouponKind[];
@@ -49,6 +51,10 @@ export const GRADE_WEALTH_ADDON_COPY = {
   c: ["앞으로 다섯 해", "돈 흐름까지 같이 볼래?"],
 } as const;
 export const GRADE_WEALTH_ADDON_PICK: keyof typeof GRADE_WEALTH_ADDON_COPY = "b";
+
+/** 12/26 형님 「추가 셀링할 수 있는 요소들 만들어줘」 — 유료 등급 결과지 끝 「자식 앞길은 언제 트일까?」 카드(FamilyUpsellCard).
+ *  무료 풀이를 먼저 보고 19,900원에 산다(뮤즈 1등). false = 카드를 안 그린다(이미 받은 쿠폰은 만료까지 통한다). */
+export const GRADE_FAMILY_UPSELL = true;
 
 export const CHECKOUT_MODE: "manual" | "live" = "manual";
 export function gradeCheckoutMode(): "manual" | "live" {

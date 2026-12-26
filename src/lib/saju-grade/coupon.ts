@@ -6,7 +6,7 @@ import {
 
 // 무상태(DB 없는) 쿠폰: 서버가 서명한 토큰만 할인값을 허용한다. 서명·종류·금액·만료를 모두 확인하므로
 // 클라이언트가 임의 금액(예: 1,000원)을 보내거나 토큰 속 금액을 바꿔도 주문·결제 검증에서 막힌다.
-// 종류(GRADE_COUPON_KINDS): landing 10,000원·30일(예전 토큰 {c,a,exp} 그대로 통함) · exit 15,000원·3시간 · revisit 10,000원·3시간.
+// 종류(GRADE_COUPON_KINDS): landing 10,000원·30일(예전 토큰 {c,a,exp} 그대로 통함) · exit 15,000원·3시간 · revisit 10,000원·3시간 · family 15,000원·30일(유료 결과지에서만 발급).
 
 function secret() {
   return process.env.SAJU_GRADE_COUPON_SECRET || "myeongunrok-saju-grade-coupon-v1";
@@ -47,7 +47,7 @@ export function verifyGradeCoupon(token: unknown, now = Date.now(), graceMs = 0)
     const data = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as { k?: unknown; c?: unknown; a?: unknown; exp?: unknown };
     const kind: GradeCouponKind | null = data.k === undefined
       ? (data.c === SAJU_GRADE_COUPON_CODE ? "landing" : null)
-      : (data.k === "exit" || data.k === "revisit" ? data.k : null);
+      : (data.k === "exit" || data.k === "revisit" || data.k === "family" ? data.k : null);
     if (!kind) return null;
     const def = GRADE_COUPON_KINDS[kind];
     const amount = gradeCouponPrice(kind);

@@ -19,6 +19,9 @@ import { gradeFreeSide } from "@/lib/saju-grade/paid/free-side";
 import { ganjiToMyeongsik, type SajuAnalysisResponse } from "@/lib/saju/saju-api";
 import { WealthUpsellCard } from "@/components/products/WealthUpsellCard";
 import { GuisinCrossSellDraft } from "@/components/saju-grade/GuisinCrossSellDraft";
+import { FamilyUpsellCard } from "@/components/products/FamilyUpsellCard";
+import { issueGradeCoupon } from "@/lib/saju-grade/coupon";
+import { gradeBigYear, gradeLeakYears } from "@/lib/saju-grade/paid/money-year";
 import { guisinGhostPublic } from "@/lib/saju/guisin";
 import a from "./fixtures/a.json";
 import b from "./fixtures/b.json";
@@ -63,6 +66,9 @@ export default async function DevSajuGradeResult({ searchParams }: { searchParam
   // W62 ② — 운영 결과 화면처럼 끝에 재물운 카드를 놓고, 그 다음에 귀신사주 시안(결제 안 붙음).
   let upsell: ReactNode = undefined;
   let crossSell: ReactNode = undefined;
+  // ?xsell=family — 12/26 결과지 끝 「자식 앞길은 언제 트일까?」 카드(운영과 같은 값으로)
+  if (xsell === "family") crossSell = <FamilyUpsellCard coupon={issueGradeCoupon("family")}
+    mine={{ tier: free?.tier ?? 3, moneyYear: gradeBigYear(result), leakYear: gradeLeakYears(result)[0] ?? null }} />;
   if (xsell === "guisin") {
     const person = FREE_PEOPLE[freeKey ?? ""] ?? FREE_PEOPLE.bigyeop;
     const gAnalysis = analysis ?? JSON.parse(fs.readFileSync(path.join(process.cwd(), "scripts/fixtures", person.file), "utf8")) as SajuAnalysisResponse;

@@ -349,7 +349,7 @@ export function SajuGradePay() {
       }
       throw new Error(data.error || "결제를 시작하지 못했어요. 한 번만 더 눌러 주세요.");
     }
-    funnelPay("order", { method: methodId, ...(data.addon ? { addon: 1 } : {}) });
+    funnelPay("order", { method: methodId, ...(couponKind === "family" ? { family: 1 } : {}), ...(data.addon ? { addon: 1 } : {}) });
     try {
       localStorage.setItem("saju-grade-latest", id);
       sessionStorage.setItem(LAST_ORDER_SLUG_KEY, "saju-grade");
@@ -736,7 +736,7 @@ function PayBar({ price, total = price, listPrice, couponKind, busy, error, onPa
       {pill}
       {listPrice > price && couponKind !== "revisit" && (
         <div role="status" className={styles.couponRow} data-grade-coupon-row>
-          <span><b className={styles.couponOff}>{Math.round(((listPrice - price) / listPrice) * 100)}% 할인</b> 들어갔어요</span>
+          <span><b className={styles.couponOff}>{Math.round(((listPrice - price) / listPrice) * 100)}% {couponKind === "family" ? "가족 할인" : "할인"}</b> 들어갔어요</span>
           <span><s className={styles.couponWas}>{won(listPrice)}</s> <b className={styles.couponOff}>−{won(listPrice - price)}</b></span>
         </div>
       )}

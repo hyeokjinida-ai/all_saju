@@ -341,7 +341,7 @@ export default async function AdminFunnelPage({ searchParams }: { searchParams: 
           <h2 className="text-[14px] font-semibold">결제 뒤 <span className="text-mute text-[11px] font-normal">· 산 사람 {r.look.after.came}명</span></h2>
           <p className="text-[13px] text-ink">풀이 뜨기까지 가운데값 <b className="tabular-nums">{secLabel(r.look.after.wait.medianSec)}</b> · 기록 {r.look.after.wait.people}명</p>
           <CountList rows={r.look.after.wait.rows} empty="아직 없음" />
-          {q.product === "saju-grade" && <p className="text-[12px] text-mute" data-funnel-upsell>재물운 카드 봄 {r.look.after.upsell.view}명 · 누름 {r.look.after.upsell.click}명</p>}
+          {q.product === "saju-grade" && <p className="text-[12px] text-mute" data-funnel-upsell>재물운 카드 봄 {r.look.after.upsell.view}명 · 누름 {r.look.after.upsell.click}명 · 가족 카드 봄 {r.look.after.family.view}명 · 누름 {r.look.after.family.click}명</p>}
         </section>
       )}
 

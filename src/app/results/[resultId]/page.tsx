@@ -35,12 +35,15 @@ import { GRADE_OPEN_FROM } from "@/config/saju-grade-tier";
 import { parseGradeResult } from "@/lib/saju-grade/paid/markdown";
 import { GRADE_PAID_SLUG } from "@/lib/saju-grade/shared-flow";
 import { WealthUpsellCard } from "@/components/products/WealthUpsellCard";
+import { FamilyUpsellCard } from "@/components/products/FamilyUpsellCard";
+import { GRADE_FAMILY_UPSELL } from "@/config/saju-grade-checkout";
+import { issueGradeCoupon } from "@/lib/saju-grade/coupon";
 import { WealthOwnedCard } from "@/components/products/WealthOwnedCard";
 import { hasGradeWealthAddon } from "@/lib/saju/grade-wealth-addon";
 import { WealthResultScreen } from "@/components/saju/WealthResultScreen";
 import { WEALTH_RESULT_SLUG } from "@/lib/saju/wealth-result";
 import { wealthTeaserFor } from "@/lib/saju/wealth-teaser";
-import { gradeLeakYears, gradeMoneyYear } from "@/lib/saju-grade/paid/money-year";
+import { gradeBigYear, gradeLeakYears, gradeMoneyYear } from "@/lib/saju-grade/paid/money-year";
 
 export const metadata = { title: "결과지" };
 
@@ -123,7 +126,9 @@ export default async function ResultPage({
       }) : null;
       return (
         <div style={{ minHeight: "100vh", width: "100%", background: "#0F0F12" }}>
-          <GradePaidResult result={grade} upsell={upsell} free={free} />
+          <GradePaidResult result={grade} upsell={upsell} free={free}
+            crossSell={GRADE_FAMILY_UPSELL ? <FamilyUpsellCard coupon={issueGradeCoupon("family")}
+              mine={{ tier: free?.tier ?? null, moneyYear: gradeBigYear(grade), leakYear: gradeLeakYears(grade)[0] ?? null }} /> : undefined} />
           <ResultReadLook slug="saju-grade" />
         </div>
       );

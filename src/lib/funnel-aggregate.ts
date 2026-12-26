@@ -37,6 +37,7 @@ export const FUNNEL_READ_EVENTS = [
   // W61 B·C — 뜻은 funnel-points.ts 맨 위. 업셀은 재물운 상품 이름(slug)으로 남아 등급 쪽에서 따로 읽는다.
   "funnel_hit", "funnel_land_leave", "funnel_input_leave", "funnel_block", "funnel_wait", "funnel_dwell", "funnel_paylook", "funnel_after",
   "client_error", "track_dropped", "wealth_upsell_view", "wealth_upsell_click",
+  "family_upsell_view", "family_upsell_click",
 ] as const;
 
 /** 등급 결제 화면 「나가기 창」을 처음 내보낸 때 — 그 전에 온 손님은 「못 봄」으로 세지 않는다(한국 12/23 12:28) */
@@ -195,7 +196,7 @@ export type FunnelLook = {
   freeDwell: { people: number; dwell: FunnelDwellRow[]; taps: FunnelCountRow[]; locks: FunnelCountRow[] };
   /** 결제칸 보기(funnel_paylook) — left 아래 숫자는 결제수단을 안 누르고 나간 손님만 */
   pay: FunnelLookStage;
-  after: { came: number; wait: { people: number; medianSec: number | null; rows: FunnelCountRow[] }; read: FunnelLookStage; upsell: { view: number; click: number } };
+  after: { came: number; wait: { people: number; medianSec: number | null; rows: FunnelCountRow[] }; read: FunnelLookStage; upsell: { view: number; click: number }; family: { view: number; click: number } };
   /** W63 — 결제수단 위 「재물운 같이 보기」 체크 줄: 봄 · 체크 · 체크 풀기 · 묶음 구매(사람 수 · 구매는 구매 장부 기준) */
   addon: { view: number; on: number; off: number; paid: number };
   errors: { total: number; rows: (FunnelCountRow & { count: number })[] };
@@ -303,14 +304,14 @@ type Session = { land: string | null; fb: 0 | 1 | null; utm: string; visitor: st
   /** W61 B·C — 손님당 마지막 기록(시간 순으로 도니 덮어쓰면 마지막이 남는다) */
   hit: { at: string; fb: 0 | 1 | null; utm: string } | null; landP: P | null; landLeave: P | null; inputLeave: P | null;
   inputT: number; lastStep: string; blocks: Set<string>; wait: P | null; dwell: P | null; payLook: P | null; afterWait: P | null; read: P | null;
-  upView: boolean; upClick: boolean;
+  upView: boolean; upClick: boolean; famView: boolean; famClick: boolean;
   /** W63 체크 줄 */
   addonView: boolean; addonOn: boolean; addonOff: boolean; addonPaid: boolean };
 type P = Record<string, unknown>;
 const newSession = (visitor: string): Session => ({ land: null, fb: null, utm: "", visitor, reached: new Set(), stops: new Map(), qa: false, otherLand: false,
   ua: "", acts: 0, freeLeave: null, method: "", opened: false, returned: false,
   hit: null, landP: null, landLeave: null, inputLeave: null, inputT: 0, lastStep: "", blocks: new Set(), wait: null, dwell: null,
-  payLook: null, afterWait: null, read: null, upView: false, upClick: false,
+  payLook: null, afterWait: null, read: null, upView: false, upClick: false, famView: false, famClick: false,
   addonView: false, addonOn: false, addonOff: false, addonPaid: false });
 /** 손님 흐름이 아닌 사건 — 「바로 나감」 판단에서 뺀다(첫 화면을 보다 나간 기록은 나감 자체다) */
 const PASSIVE = new Set(["funnel_land", "funnel_land_leave", "funnel_hit"]);
@@ -355,6 +356,11 @@ export function buildFunnelReport(input: {
     const slug = str(p.slug);
     if (e.event === "funnel_hit") {
       if (slug === product && !s.hit) s.hit = { at: e.created_at, fb: p.fb === 1 || p.fb === "1" ? 1 : p.fb === 0 || p.fb === "0" ? 0 : null, utm: str(p.utm) };
+      continue;
+    }
+    // 12/26 결과지 끝 가족 카드 — 산 손님의 화면이라 계단에는 안 넣고 따로 센다
+    if (e.event === "family_upsell_view" || e.event === "family_upsell_click") {
+      if (slug === product) { if (e.event === "family_upsell_view") s.famView = true; else s.famClick = true; }
       continue;
     }
     // 재물운 업셀은 재물운 상품 이름으로 남는다 — 등급을 산 손님의 결제 뒤 화면이라 등급 쪽에서 센다
@@ -786,6 +792,7 @@ function buildW61({ product, scoped, sessions, qaVisitors, fromMs, toMs, deepest
     },
     read: lookStage(readRecs, () => true, readPoints, FREE_BUCKETS),
     upsell: { view: scoped.filter(s => s.upView).length, click: scoped.filter(s => s.upClick).length },
+    family: { view: scoped.filter(s => s.famView).length, click: scoped.filter(s => s.famClick).length },
   };
 
   // 화면 오류(사이트 전체 · 시험 방문 뺌) — 화면 · 종류 · 파일:줄
