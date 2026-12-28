@@ -66,7 +66,7 @@ async function main() {
   const summary: Record<string, unknown>[] = [];
   for (const slug of arg("slugs").split(",").filter(Boolean)) {
     const vol = mgVolumeOf(slug);
-    const mg = buildMgVolumeFacts(slug, analysis, { gender });
+    const mg = buildMgVolumeFacts(slug, analysis, { gender }, { bought: arg("slugs").split(",").filter(Boolean) }); // 한 번에 뽑는 권 = 한 주문에서 산 권
     if (!vol || !mg) throw new Error(`not a volume: ${slug}`);
     const keyFacts = [baseKeyFacts, mg.keyFacts].filter(Boolean).join("\n\n");
     const { title, chapters } = buildChapterPrompts({

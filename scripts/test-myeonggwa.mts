@@ -159,7 +159,8 @@ console.log("2 ✓ 권 10개 × 명식 4개 × 성별 2 — 바탕 판정 공유
     if (!a.weolun) continue;
     for (const gender of ["female", "male"] as const) {
       cases++;
-      const all = C.MG_VOLUMES.map((v) => ({ v, f: F.buildMgVolumeFacts(v.slug, a as never, { gender })! }));
+      const ten = C.MG_VOLUMES.map((v) => v.slug as string); // 10권 주문 — 산 권 = 열 권 전부
+      const all = C.MG_VOLUMES.map((v) => ({ v, f: F.buildMgVolumeFacts(v.slug, a as never, { gender }, { bought: ten })! }));
       const sig = new Map<number, string>();
       for (const { v, f } of all) for (const p of f.past) {
         const s = `${p.age}|${p.scene}|${p.side}|${p.why.join("·")}`;
@@ -186,6 +187,48 @@ console.log("2 ✓ 권 10개 × 명식 4개 × 성별 2 — 바탕 판정 공유
   const once = F.insertCalendar(md, "mg-love", f.calendarMd);
   assert.equal(F.insertCalendar(once, "mg-love", f.calendarMd), once, "다른 권과 다른 달 줄까지 멱등");
   console.log(`2c ✓ 같은 해 바탕은 열 권이 같다(${cases}가지) · 평생운과 액운이 같은 해를 고른 경우 ${lifeGuardOverlap}/${cases} · 밀기↔미루기 갈리는 달(권마다 센 합) ${crossTotal} — 모두 표 아래 까닭 한 줄`);
+}
+
+// ②-d 대장 고침4(12/29) — 「다른 권과 다른 달」은 그 주문에서 산 권끼리만 · 엇갈리지 않으면 줄 없음 · 한 권 주문엔 안 나온다
+{
+  const crossOf = (slug: string, bought: string[]) => F.buildMgVolumeFacts(slug, RAW_A as never, { gender: "male" }, { bought })!.calendarMd.split("\n").find((l) => l.startsWith("**다른 권과 다른 달**")) ?? "";
+  const plans = F.allMgPlans(RAW_A as never, { gender: "male" });
+  const key = (slug: string) => C.MG_VOLUMES.find((v) => v.slug === slug)!.key;
+  // 1권 주문 — 어느 권이든 줄이 없다(다른 권과 엇갈리는 달이 있어도)
+  for (const v of C.MG_VOLUMES) {
+    const one = C.mgPickedSlugs("mg-pack-1", [C.mgPickTag([v.key])])!;
+    assert.deepEqual(one, [v.slug]);
+    assert.equal(crossOf(v.slug, one), "", `1권(${v.key}) 주문엔 다른 권 줄이 없다`);
+  }
+  assert.equal(F.buildMgVolumeFacts("mg-career", RAW_A as never, { gender: "male" })!.calendarMd.includes("다른 권과 다른 달"), false, "산 권을 안 넘기면 한 권만 산 것으로 본다");
+  // 2권 주문 — 엇갈리는 짝이면 서로만 견주고, 엇갈리지 않는 짝이면 줄이 없다
+  const pairs: [string, string][] = [];
+  for (const x of C.MG_VOLUMES) for (const y of C.MG_VOLUMES) if (x.slug < y.slug) pairs.push([x.slug, y.slug]);
+  let clashPairs = 0, quietPairs = 0;
+  for (const [x, y] of pairs) {
+    const two = C.mgPickedSlugs("mg-pack-2", [C.mgPickTag([key(x), key(y)] as never)])!;
+    const clash = F.mgCrossMonths(x as never, plans.get(x as never)!, plans, [y]).length > 0;
+    for (const [me, other] of [[x, y], [y, x]]) {
+      const line = crossOf(me, two);
+      if (!clash) { assert.equal(line, "", `2권(${key(x)}·${key(y)}) 엇갈리지 않으면 줄 없음`); continue; }
+      assert.ok(line.includes(`${key(other)}에서는`), `2권(${key(x)}·${key(y)}) ${key(me)}: 산 다른 권 이름`);
+      for (const v of C.MG_VOLUMES) if (v.slug !== me && v.slug !== other) assert.ok(!line.includes(v.key), `2권(${key(x)}·${key(y)}) ${key(me)}: 안 산 권(${v.key})은 견주지 않는다 — ${line}`);
+    }
+    if (clash) clashPairs++; else quietPairs++;
+  }
+  assert.ok(clashPairs > 0 && quietPairs > 0, `시험 명식에 엇갈리는 짝 ${clashPairs} · 안 엇갈리는 짝 ${quietPairs}이 다 있다`);
+  assert.equal(crossOf("mg-life", ["mg-life", "mg-guard"]), "", "입문 2권(평생운·액운)은 이 명식에서 엇갈리지 않는다 — 줄 없음");
+  // 10권 주문 — 엇갈리는 권을 모두 견준다
+  const ten = C.mgPickedSlugs("mg-pack-10", [])!;
+  let tenLines = 0;
+  for (const v of C.MG_VOLUMES) {
+    const rows = F.mgCrossMonths(v.slug as never, plans.get(v.slug as never)!, plans, ten);
+    const line = crossOf(v.slug, ten);
+    assert.equal(line !== "", rows.length > 0, `10권 ${v.key}: 엇갈리는 달이 있을 때만 줄`);
+    for (const r of rows) assert.ok(line.includes(`${r.month}월은 ${r.others.map(key).join("·")}에서는`), `10권 ${v.key} ${r.month}월: 엇갈리는 권 모두`);
+    if (line) tenLines++;
+  }
+  console.log(`2d ✓ 다른 권 줄은 산 권끼리만 — 1권 주문 10가지 줄 없음 · 2권 주문 45짝(엇갈림 ${clashPairs} · 안 엇갈림 ${quietPairs}) · 10권 주문 ${tenLines}권에 줄`);
 }
 
 // ②-b 대장 의견(12/28) — 지나온 해는 한쪽 · 「왜 이 달만 골랐나」 · 달력은 결론 아래 · 읽히는 꼴 검사
@@ -287,6 +330,7 @@ assert.equal(mails.length, 0, "다 쓰기 전에는 메일을 안 보낸다");
 assert.equal((db.analytics_events ?? []).filter((e) => e.event === MG_LEASE_EVENT).length, 0, "끝나면 깃발을 뽑는다");
 const mdLife = db.saju_results.find((r) => r.product_slug === "mg-life")!.interpretation_md as string;
 assert.ok(mdLife.includes("2027년 열두 달 — 이 권의 달력"), "달력 표를 코드가 끼운다");
+assert.ok(!mdLife.includes("다른 권과 다른 달"), "입문 2권(평생운·액운)은 이 명식에서 엇갈리는 달이 없어 줄이 없다");
 assert.ok(prompts.at(-1)!.users.some((u) => u.includes("[이 장의 확정값 — 2027년 열두 달]")), "생성 프롬프트에 장별 확정값");
 
 // 다른 곳이 쓰는 중이면 겹쳐 쓰지 않는다
@@ -309,6 +353,34 @@ db.orders.push(bad); db.saju_inputs.push({ order_id: "bad-order", ...input, birt
 const badOut = await generateResultForOrder("bad-order", { service: s });
 assert.ok(!badOut.ok && badOut.reason === "bad_pick");
 console.log("5 ✓ 권마다 쓰기: 시간 넘으면 다 쓴 권부터 · 겹쳐 쓰기 막음 · 이어 쓰기 · 메일 한 번 · 꼬리표 틀리면 bad_pick");
+
+// ⑤-b 대장 고침4 — 실제 주문 길로 1권·10권(2권은 위 주문): 「다른 권과 다른 달」은 산 권끼리만
+{
+  const P1 = "20000000-0000-4000-8000-000000000001";
+  db.products.push({ id: P1, slug: "mg-pack-1", name: "한 권", price: 30000, is_active: true });
+  const one = await call(create, { ...input, productId: P1, concerns: [C.mgPickTag(["진로운"])] });
+  assert.equal(one.status, 200);
+  const o1 = db.orders.find((o) => o.order_id === one.orderId)!;
+  Object.assign(o1, { status: "paid", paid_at: new Date().toISOString(), guest_email: "one@example.com" });
+  const r1 = await generateResultForOrder(o1.id as string, { service: s });
+  assert.ok(r1.ok && !r1.pending);
+  const md1 = db.saju_results.find((r) => r.order_id === o1.id && r.product_slug === "mg-career")!.interpretation_md as string;
+  assert.ok(md1.includes("이 권의 달력") && !md1.includes("다른 권과 다른 달"), "1권(진로운) 주문엔 다른 권 줄이 없다 — 10권에선 엇갈리는 달이 있어도");
+
+  const o10 = db.orders.find((o) => o.order_id === member.orderId)!;
+  Object.assign(o10, { status: "paid", paid_at: new Date().toISOString() });
+  let r10 = await generateResultForOrder(o10.id as string, { service: s });
+  for (let k = 0; k < 12 && r10.ok && r10.pending; k++) r10 = await generateResultForOrder(o10.id as string, { service: s });
+  assert.ok(r10.ok && !r10.pending, "10권 이어 쓰기 끝");
+  const mdOf = (slug: string) => db.saju_results.find((r) => r.order_id === o10.id && r.product_slug === slug)!.interpretation_md as string;
+  const plans = F.allMgPlans(RAW_A as never, { gender: "male" });
+  const rows = F.mgCrossMonths("mg-career", plans.get("mg-career")!, plans, C.MG_VOLUMES.map((v) => v.slug));
+  assert.ok(rows.length > 0, "이 명식의 진로운은 10권 안에서 엇갈리는 달이 있다");
+  const line10 = mdOf("mg-career").split("\n").find((l) => l.startsWith("**다른 권과 다른 달**")) ?? "";
+  for (const r of rows) assert.ok(line10.includes(`${r.month}월은 `), `10권 주문 진로운: ${r.month}월 줄`);
+  assert.ok(!mdOf("mg-life").includes("다른 권과 다른 달"), "10권이라도 엇갈리지 않는 권(평생운)엔 줄이 없다");
+  console.log(`5b ✓ 실제 주문 길: 1권 줄 없음 · 2권(평생운·액운) 줄 없음 · 10권 진로운에 ${rows.length}달 줄`);
+}
 
 // ⑥ 복구 크론이 묶음 권수만큼 기다린다 ─────────────────────
 const { findUnfinishedOrders } = await import("../src/lib/recover-results.ts");

@@ -661,7 +661,8 @@ export function buildMgVolumeFacts(
   slug: string,
   analysis: SajuAnalysisResponse,
   input: { gender: "male" | "female"; partnerSex?: "male" | "female" },
-  opts: { solo?: boolean } = {},
+  /** bought = 이 주문에서 손님이 산 권(slug) — 「다른 권과 다른 달」은 산 권끼리만 견준다. 없으면 이 권 하나만 산 것으로 본다(줄 없음) */
+  opts: { solo?: boolean; bought?: readonly string[] } = {},
 ): MgVolumeFacts | null {
   if (!isMgVolumeSlug(slug)) return null;
   const kinds = mgChapterKinds(slug);
@@ -864,7 +865,9 @@ export function buildMgVolumeFacts(
 
   const keyFacts = key.length ? `[이 권의 바탕 — 이미 계산된 값. 그대로 인용할 것]\n${key.join("\n")}` : "";
   // 같은 달을 다른 권은 반대로 말하면 표 아래에 까닭 한 줄(12/29 대장 고침3) — 다른 권 계획은 같은 명식으로 한 번만 계산해 둔다
-  const cross = opts.solo ? "" : crossMonthLine(slug, plan, labels, allMgPlans(analysis, input));
+  // 12/29 고침4: 그 주문에서 산 권끼리만 견준다 — 한 권만 샀거나 산 권끼리 엇갈리지 않으면 줄 자체가 없다
+  const bought = (opts.bought ?? [slug]).filter((b) => b !== slug && isMgVolumeSlug(b));
+  const cross = opts.solo || !bought.length ? "" : crossMonthLine(slug, plan, labels, allMgPlans(analysis, input), bought);
   return { keyFacts, chapterFacts, monthPlan, calendarMd: buildCalendarMd(months, plan, labels, mgVolumeOf(slug)?.key ?? "", cross), months, plan, past, years };
 }
 
@@ -887,12 +890,12 @@ export function allMgPlans(analysis: SajuAnalysisResponse, input: { gender: "mal
 }
 
 /** 같은 달인데 다른 권은 반대(밀기 ↔ 미루기) — 몇 월이 어느 권과 갈리나 */
-export function mgCrossMonths(slug: MgVolumeSlug, plan: MgMonthPlan, plans: Map<MgVolumeSlug, MgMonthPlan>): { month: number; kind: "move" | "stop"; others: MgVolumeSlug[]; why: string }[] {
+export function mgCrossMonths(slug: MgVolumeSlug, plan: MgMonthPlan, plans: Map<MgVolumeSlug, MgMonthPlan>, among: readonly string[] = MG_VOLUME_SLUGS): { month: number; kind: "move" | "stop"; others: MgVolumeSlug[]; why: string }[] {
   const out: { month: number; kind: "move" | "stop"; others: MgVolumeSlug[]; why: string }[] = [];
   for (const kind of ["move", "stop"] as const) {
     const opp = kind === "move" ? "stop" : "move";
     for (const p of plan[kind]) {
-      const others = (MG_VOLUME_SLUGS as MgVolumeSlug[]).filter((o) => o !== slug && plans.get(o)?.[opp].some((q) => q.month === p.month));
+      const others = (MG_VOLUME_SLUGS as MgVolumeSlug[]).filter((o) => o !== slug && among.includes(o) && plans.get(o)?.[opp].some((q) => q.month === p.month));
       if (!others.length) continue;
       const why = (p.why.find((w) => !/^전체 흐름은/.test(w)) ?? p.why[0] ?? "").replace(/\s+—\s+/g, ", ").replace(/[.。]$/, "").trim();
       out.push({ month: p.month, kind, others, why });
@@ -901,8 +904,8 @@ export function mgCrossMonths(slug: MgVolumeSlug, plan: MgMonthPlan, plans: Map<
   return out.sort((x, y) => x.month - y.month);
 }
 
-function crossMonthLine(slug: MgVolumeSlug, plan: MgMonthPlan, labels: { move: string; stop: string }, plans: Map<MgVolumeSlug, MgMonthPlan>): string {
-  const rows = mgCrossMonths(slug, plan, plans);
+function crossMonthLine(slug: MgVolumeSlug, plan: MgMonthPlan, labels: { move: string; stop: string }, plans: Map<MgVolumeSlug, MgMonthPlan>, among: readonly string[]): string {
+  const rows = mgCrossMonths(slug, plan, plans, among);
   if (!rows.length) return "";
   const sentences = rows.map((r) => `${r.month}월은 ${r.others.map((o) => mgVolumeOf(o)?.key ?? o).join("·")}에서는 ${r.kind === "move" ? "미루는" : "미는"} 달이지만, 이 권에서는 「${labels[r.kind]}」입니다${r.why ? ` — 이 권의 까닭: ${r.why}` : ""}.`);
   return `**다른 권과 다른 달** — ${sentences.join(" ")}`;

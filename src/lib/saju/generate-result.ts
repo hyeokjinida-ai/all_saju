@@ -441,6 +441,7 @@ export async function generateResultForOrder(
       chart,
       allowPartial: opts?.allowPartial,
       paidAt: (order as { paid_at?: string | null }).paid_at ?? null,
+      mgBought: targets.filter(isMgVolumeSlug),
     });
     outcomes.push({ slug, ...r });
   }
@@ -482,6 +483,8 @@ async function buildAndSaveOne(args: {
   productName: string;
   input: SajuInputRow;
   chart: Chart;
+  /** 명과학: 이 주문에서 산 권 전부 — 달력 아래 「다른 권과 다른 달」을 산 권끼리만 견준다(12/29 고침4) */
+  mgBought?: readonly string[];
   allowPartial?: boolean;
   /** 주문 결제 시각 — 귀신사주 ★ 해 기준(keyFactsFor) */
   paidAt?: string | null;
@@ -500,7 +503,7 @@ async function buildAndSaveOne(args: {
   let mgFacts: ReturnType<typeof buildMgVolumeFacts> = null;
   if (isMgVolumeSlug(slug)) {
     try {
-      mgFacts = chart.rawAnalysis ? buildMgVolumeFacts(slug, chart.rawAnalysis as SajuAnalysisResponse, { gender: input.gender, partnerSex: parseProfileTags(input.concerns).partnerSex }) : null;
+      mgFacts = chart.rawAnalysis ? buildMgVolumeFacts(slug, chart.rawAnalysis as SajuAnalysisResponse, { gender: input.gender, partnerSex: parseProfileTags(input.concerns).partnerSex }, { bought: args.mgBought ?? [slug] }) : null;
     } catch (e) {
       console.warn(`[generate] 명과학 계산 실패(${slug}):`, e instanceof Error ? e.message : e);
     }
@@ -864,6 +867,7 @@ async function generateMyeonggwaOrder(
         chart,
         allowPartial: opts?.allowPartial,
         paidAt: order.paid_at ?? null,
+        mgBought: targets,
       }).catch((e): { ok: false; reason: GenerateReason; detail?: string } => ({ ok: false, reason: "llm", detail: e instanceof Error ? e.message : String(e) }))));
       for (const [j, slug] of batch.entries()) {
         const r = results[j];
