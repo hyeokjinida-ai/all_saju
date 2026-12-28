@@ -393,7 +393,27 @@ function pickMonths(
 // ── ① 지나온 해 ───────────────────────────────────────
 /** side = 계산값이 가리키는 쪽 하나(12/28 대장 「양쪽 다 맞는 말을 줄이고 한쪽을 먼저」) — 좋은·무거운·바뀌는 */
 export type MgPastSide = "좋은" | "무거운" | "바뀌는";
-export type MgPastYear = { year: number; age: number; side: MgPastSide; why: string[] };
+/** scene = 그해를 열 생활 장면(12/29 대장 「해마다 일터·집·돈·식구 중 하나를 앞에」) — 계산값 낱말로만 정한다 */
+export type MgScene = "일터" | "집" | "돈" | "식구";
+export type MgPastYear = { year: number; age: number; side: MgPastSide; scene: MgScene; why: string[] };
+const VOLUME_SCENE: Partial<Record<MgVolumeSlug, MgScene>> = { "mg-money": "돈", "mg-career": "일터", "mg-study": "일터", "mg-child": "식구", "mg-love": "식구", "mg-marriage": "식구", "mg-health": "집" };
+function sceneOf(slug: MgVolumeSlug, why: string[]): MgScene {
+  const fixed = VOLUME_SCENE[slug];
+  if (fixed) return fixed;
+  const t = why.join(" ");
+  if (/집안·뿌리|배움|문서/.test(t)) return "집";
+  if (/배우자|자녀|짝/.test(t)) return "식구";
+  if (/돈/.test(t)) return "돈";
+  if (/일터|직책|책임|재주|일 벌임|새 일/.test(t)) return "일터";
+  return slug === "mg-guard" ? "돈" : "일터";
+}
+/** 장면마다 첫 문장에 들어갈 낱말 — 검사가 「장면이 앞에 왔나」를 볼 때 쓴다 */
+export const MG_SCENE_WORDS: Record<MgScene, RegExp> = {
+  일터: /일터|직장|회사|사무실|가게|사업|업무|직책|맡은 일|하던 일|일을|일이|일의|일에서|거래|동료|승진|이직/,
+  집: /집|살림|이사|문서|계약|서류|명의|생활/,
+  돈: /돈|수입|지출|통장|벌이|재산|저축|빚|대출|월급|가계|살림/,
+  식구: /식구|가족|배우자|남편|아내|자녀|아이|아들|딸|부모|집안|곁의 사람|짝|만남|인연/,
+};
 const sideOfVerdict = (v: string): MgPastSide => (/길/.test(v) ? "좋은" : /흉/.test(v) ? "무거운" : "바뀌는");
 const sideOfFavor = (f: string): MgPastSide => (f === "유리" ? "좋은" : f === "조심" || f === "무거움" ? "무거운" : "바뀌는");
 
@@ -522,7 +542,10 @@ function pastYears(slug: MgVolumeSlug, a: SajuAnalysisResponse, gender: "male" |
       if (y && picked.length < 2 && !picked.some((p) => p.year === y.year)) picked.push({ year: y.year, age: y.age, w: 0, side: sideOfVerdict(y.verdict), why: [`그해 전체 흐름이 ${ieotda(vw(y.verdict))}(최근 다섯 해 중 ${y === fill[0] ? "가장 무거운" : "가장 가벼운"} 해)`] });
     }
   }
-  return picked.sort((x, y) => x.year - y.year).map((p) => ({ year: p.year, age: p.age, side: p.side, why: [...new Set(p.why.map(plain))].slice(0, 2) }));
+  return picked.sort((x, y) => x.year - y.year).map((p) => {
+    const why = [...new Set(p.why.map(plain))].slice(0, 2);
+    return { year: p.year, age: p.age, side: p.side, scene: sceneOf(slug, why), why };
+  });
 }
 
 // ── 권마다 장에 붙일 확정값 ─────────────────────────────
@@ -702,7 +725,7 @@ export function buildMgVolumeFacts(
   }
 
   const past = pastYears(slug, analysis, input.gender);
-  const pastBlock = past.map((p) => `- ${p.year}년(${p.age}세) — 가리키는 쪽: ${p.side} 쪽 — 까닭: ${p.why.join(" · ")}`).join("\n");
+  const pastBlock = past.map((p) => `- ${p.year}년(${p.age}세) — 장면: ${p.scene} — 가리키는 쪽: ${p.side} 쪽 — 까닭: ${p.why.join(" · ")}`).join("\n");
   const baseTable = months.map((m) => `- ${m.month}월(${m.ganji}): ${m.mark} ${m.base} — ${baseWhy(m)}`).join("\n");
   const soon = plan.move[0]?.label;
 
@@ -745,6 +768,13 @@ export function buildMgVolumeFacts(
         break;
     }
   }
+
+  // 첫 장 말고는 근거 줄에 그 장의 판단 근거만 — 쓸 근거를 계산값으로 미리 준다(12/29 대장 「일간·강약을 장마다 되풀이」)
+  kinds.forEach((k, i) => {
+    if (i === 0 || k === "advice") return;
+    const basis = basisItems(k, i, chapterFacts, plan, past);
+    if (basis.length) chapterFacts[i] = `${chapterFacts[i] ?? "[이 장의 확정값]"}\n\n근거 줄로 쓸 것(맨 끝 「사주로 보면 — 」 한 문장, 이 장의 판단 근거만 — 일간·강약·격은 쓰지 않는다): ${basis.join(" · ")}`;
+  });
 
   const keyFacts = key.length ? `[이 권의 바탕 — 이미 계산된 값. 그대로 인용할 것]\n${key.join("\n")}` : "";
   return { keyFacts, chapterFacts, monthPlan, calendarMd: buildCalendarMd(months, plan, labels, mgVolumeOf(slug)?.key ?? ""), months, plan, past, years };
@@ -826,10 +856,25 @@ export function insertCalendar(md: string, slug: string, calendarMd: string): st
 }
 
 /** 본문에서 빼야 할 사주 용어(12/28 대장 「계수·중강·정재격·용신·희신」) — 흔한 낱말과 겹치는 것(상관없다 등)은 앞뒤로 거른다 */
-export const MG_JARGON = /(갑목|을목|병화|정화(?=\s|[은는이가을를의]|$)|무토|기토|경금|신금|임수|계수)(?=[은는이가을를의\s(]|$)|일간|신강|신약|중강|중화(?=[된한\s])|태강|태약|(정재|편재|정관|편관|칠살|식신|상관|정인|편인|건록|양인|월겁)격|격국|용신|희신|기신|구신|한신|비견|겁재|식신|상관(?![없이하있])|정재|편재|정관|편관|정인|편인|식상|재성|관성|인성|비겁|세운|월운|원진|(?<![가-힣])충(?![가-힣])/g;
+export const MG_JARGON = /(갑목|을목|병화|정화(?=\s|[은는이가을를의]|$)|무토|기토|경금|신금|임수|계수)(?=[은는이가을를의\s(]|$)|일간|신강|신약|중강|중화(?=[된한\s])|태강|태약|(정재|편재|정관|편관|칠살|식신|상관|정인|편인|건록|양인|월겁)격|격국|용신|희신|기신|구신|한신|비견|겁재|식신|상관(?![없이하있])|정재|편재|정관|편관|정인|편인|식상|재성|관성|인성|비겁|세운(?=[(이의은에과으])|월운|원진|(?<![가-힣])충(?![가-힣])/g;
+
+/** 지나온 해에서 줄일 흐린 말 — 한 해에 한 번까지(12/29 대장) */
+export const MG_HEDGE = /가능성이 (?:큽|크|높|있)[가-힣]*|수(?:도)? 있(?:습니다|으니|었을)|수도 있[가-힣]*|을 (?:겁니다|것입니다)|지도 모릅니다|듯합니다|것 같습니다|(?<![가-힣])아마(?![가-힣])/g;
+/** 지나온 해 장을 「**○○○○년(○○세)**」 덩이로 — 덩이 첫 문장은 장면 검사에 쓴다 */
+export function pastBlocks(body: string): { year: number; first: string; text: string }[] {
+  const out: { year: number; first: string; text: string }[] = [];
+  const parts = body.split(/\n(?=\*\*\d{4}년)/);
+  for (const part of parts) {
+    const m = part.match(/^\*\*(\d{4})년[^\n]*\n?([\s\S]*)$/);
+    if (!m) continue;
+    const rest = m[2].replace(/^\s+/, "");
+    out.push({ year: Number(m[1]), first: (rest.split(/(?<=[.!?])\s/)[0] ?? "").slice(0, 200), text: rest });
+  }
+  return out;
+}
 
 /** 장 하나의 읽히는 꼴 검사 — 결론 먼저 · 본문 용어 · 맨 끝 근거 줄 · 양쪽 말 · 맡지 않은 달(12/28 대장 의견) */
-export function mgChapterIssues(text: string, kind: MgChapterKind | undefined, allow: string[]): string[] {
+export function mgChapterIssues(text: string, kind: MgChapterKind | undefined, allow: string[], past: MgPastYear[] = []): string[] {
   const lines = stripModelCalendar(text).split("\n").map((l) => l.trim()).filter(Boolean);
   const issues: string[] = [];
   const first = lines[1] ?? "";
@@ -839,6 +884,14 @@ export function mgChapterIssues(text: string, kind: MgChapterKind | undefined, a
   const jargon = [...new Set([...body.matchAll(MG_JARGON)].map((m) => m[0]))];
   if (jargon.length) issues.push(`본문에서 사주 용어(${jargon.join("·")})를 빼고 생활 말로 바꾸세요. 용어는 맨 끝 「사주로 보면」 줄에서만 씁니다.`);
   if (/[가-힣]+거나,?\s*반대로|반대로[^.\n]{0,40}수 있습니다/.test(body)) issues.push("「~했거나, 반대로 ~」처럼 양쪽 다 맞는 말을 지우고, 확정값이 가리키는 쪽 하나로 말하세요.");
+  if (kind === "past") {
+    for (const b of pastBlocks(body)) {
+      const hedges = b.text.match(MG_HEDGE) ?? [];
+      if (hedges.length > 1) issues.push(`${b.year}년 단락: 「${hedges[0]}」 같은 흐린 말은 한 해에 한 번까지만 쓰세요.`);
+      const p = past.find((x) => x.year === b.year);
+      if (p && !MG_SCENE_WORDS[p.scene].test(b.first)) issues.push(`${b.year}년 단락 첫 문장을 「${p.scene}」 장면(생활 모습 하나)으로 여세요.`);
+    }
+  }
   if (kind && kind !== "advice") {
     const allowed = new Set(allow.map((a) => Number(a.replace(/^\d{4}년\s*/, "").replace("월", ""))));
     const said = [...new Set([...body.matchAll(/(?<![\d년])(?:2027년\s*)?(\d{1,2})월/g)].map((m) => Number(m[1])))].filter((m) => m >= 1 && m <= 12);
@@ -848,21 +901,36 @@ export function mgChapterIssues(text: string, kind: MgChapterKind | undefined, a
   return issues;
 }
 
+/** 장의 판단 근거(계산값) — 근거 줄 제안과 안전판이 같이 쓴다. 「1월: 겉은 …」처럼 짧은 항목들 */
+function basisItems(k: MgChapterKind, i: number, chapterFacts: (string | null)[], plan: MgMonthPlan, past: MgPastYear[]): string[] {
+  const clean = (t: string) => t.replace(/^-\s*/, "").replace(/\(바탕 [^)]*\)\s*/g, "").replace(/까닭:\s*/g, "").replace(/10년마다 바뀌는 /g, "")
+    .replace(/\s+—\s+/g, ", ").replace(/이다\s*·\s*/g, "이고, ").replace(/\s*·\s*흐름 /g, ", 흐름 ").replace(/\s+/g, " ").replace(/[.。]$/, "").trim();
+  let items: string[] = [];
+  if (k === "move" || k === "stop") items = (k === "move" ? plan.move : plan.stop).map((p) => `${p.month}월은 ${clean(p.why[0] ?? p.base)}`);
+  else if (k === "past") items = past.map((p) => `${p.year}년은 ${clean(p.why[0] ?? "")}`);
+  else {
+    const lines = (chapterFacts[i] ?? "").split("\n").filter((l) => l.startsWith("- "));
+    const pick = k === "years" && lines.some((l) => /^- (지금|다음) 10년/.test(l)) ? lines.filter((l) => /^- (지금|다음) 10년/.test(l)) : lines;
+    // 「근거 하나만」(12/29 대장) — 10년 흐름 장만 지금·다음 두 줄이 한 판단이다
+    items = pick.slice(0, k === "years" ? 2 : 1).map(clean);
+  }
+  return items.filter((x) => x.length > 4);
+}
+
+/** 근거 줄에서 첫 장만 쓰는 바탕 근거 — 일간·천간 이름·강약·격·오행 개수(12/29 대장) */
+export const MG_BASE_TERMS = /일간|(?<![가-힣])(갑목|을목|병화|정화|무토|기토|경금|신금|임수|계수)(?=[^가-힣]|[은는이가을를의]|$)|신강|신약|중강|중화|태강|태약|(정재|편재|정관|편관|칠살|식신|상관|정인|편인|건록|양인|월겁|비견|겁재)격|격국|[목화토금수]\s?\d\s?·/;
+
 /**
- * 다시 쓰기 뒤에도 근거 줄이 빠진 장에 계산값으로 한 줄을 붙인다(마지막 안전판 — 12/28 견본 30장 중 1장이 빠짐).
+ * 근거 줄 맞추기 — 다시 쓰기 뒤의 마지막 안전판.
+ *  ① 근거 줄이 빠진 장에는 계산값으로 한 줄을 붙인다(12/28 견본 30장 중 1장이 빠짐).
+ *  ② 첫 장이 아닌데 근거 줄이 일간·강약을 되풀이하면, 그 장의 판단 근거(계산값) 한 줄로 바꾼다(12/29 대장 「지시로 안 되면 코드로」).
  * 쓰다 만 장(자리표시)·당부 장은 건드리지 않는다.
  */
 export function ensureBasisLines(md: string, slug: string, f: Pick<MgVolumeFacts, "chapterFacts" | "plan" | "past">): string {
   const kinds = mgChapterKinds(slug);
   const lineFor = (i: number): string | null => {
-    const k = kinds[i];
-    const strip = (t: string) => t.replace(/^-\s*/, "").replace(/\s+—\s+/g, ", ").replace(/이다\s*·\s*/g, "이고, ").replace(/\s+/g, " ").trim();
-    let items: string[] = [];
-    if (k === "move" || k === "stop") items = (k === "move" ? f.plan.move : f.plan.stop).map((p) => `${p.month}월은 ${p.why[0] ?? p.base}`);
-    else if (k === "past") items = f.past.map((p) => `${p.year}년은 ${p.why[0] ?? ""}`);
-    else items = (f.chapterFacts[i] ?? "").split("\n").filter((l) => l.startsWith("- ")).slice(0, 2).map(strip);
-    items = items.filter((x) => x.length > 4);
-    return items.length ? `사주로 보면 — ${items.join(" / ")}.` : null;
+    const items = basisItems(kinds[i], i, f.chapterFacts.map((c) => (c ?? "").split("\n\n근거 줄로 쓸 것")[0]), f.plan, f.past);
+    return items.length ? `사주로 보면 — ${items.join(" · ")}.` : null;
   };
   const parts = md.split(/\n(?=###\s+\d+\.)/);
   return parts
@@ -870,19 +938,75 @@ export function ensureBasisLines(md: string, slug: string, f: Pick<MgVolumeFacts
       const m = part.match(/^###\s+(\d+)\./);
       if (!m) return part;
       const i = Number(m[1]) - 1;
-      if (kinds[i] === "advice" || /^사주로 보면/m.test(part) || part.includes(PENDING_MARK_MG)) return part;
+      if (kinds[i] === "advice" || part.includes(PENDING_MARK_MG)) return part;
+      const has = /^사주로 보면/m.test(part);
+      if (has && (i === 0 || !part.split("\n").some((l) => /^사주로 보면/.test(l.trim()) && MG_BASE_TERMS.test(l)))) return part;
       const line = lineFor(i);
-      return line ? `${part.replace(/\s+$/, "")}\n\n${line}\n` : part;
+      if (!line) return part;
+      if (has) return part.split("\n").map((l) => (/^사주로 보면/.test(l.trim()) && MG_BASE_TERMS.test(l) ? line : l)).join("\n");
+      return `${part.replace(/\s+$/, "")}\n\n${line}\n`;
     })
     .join("\n");
 }
 
+// ── 본문 다듬기(기계로 정답이 하나인 것) ─────────────────────
+const ROLE_PLAIN: Record<string, string> = { 용신: "나를 살리는", 희신: "나를 돕는", 기신: "나를 누르는", 구신: "나를 무겁게 하는", 한신: "보통" };
+const EL_PLAIN: Record<string, string> = { 목: "나무", 화: "불", 토: "흙", 금: "쇠", 수: "물" };
+const AFTER = "(?=$|[^가-힣]|[은는이가을를의도과와로에만으])";
+const JOSA_AFTER_BATCHIM: Record<string, string> = { 가: "이", 를: "을", 는: "은", 와: "과", 로: "으로", 라: "이라", 랑: "이랑", 야: "이야", 여: "이여" };
+const TERM_PLAIN: [RegExp, string | ((...a: string[]) => string)][] = [
+  [new RegExp(`(?<![가-힣])(용신|희신|기신|구신|한신)\\s*([목화토금수])(\\([^)]*\\))?${AFTER}`, "g"), (_m, r, e) => `${ROLE_PLAIN[r]} ${EL_PLAIN[e]} 기운`],
+  [new RegExp(`(?<![가-힣])(용신|희신|기신|구신|한신)(\\([^)]*\\))?${AFTER}`, "g"), (_m, r) => `${ROLE_PLAIN[r]} 기운`],
+  // 「세운」은 동사(기준을 세운 것)와 겹친다 — 괄호·조사가 바로 붙은 것만 사주 용어로 본다(12/29: 액운 2장 「세운」은 동사였다)
+  [new RegExp(`(?<![가-힣])(?:그해의?\\s*|해당\\s*)?세운(\\([^)]*\\)|(?=[이의은에과으]))`, "g"), "그해 운"],
+  [new RegExp(`(?<![가-힣])월운(\\([^)]*\\))?${AFTER}`, "g"), "그달 운"],
+  [new RegExp(`(?<![가-힣])재성(\\([^)]*\\))?${AFTER}`, "g"), "돈의 기운"],
+  [new RegExp(`(?<![가-힣])관성(\\([^)]*\\))?${AFTER}`, "g"), "직책의 기운"],
+  [new RegExp(`(?<![가-힣])인성(\\([^)]*\\))?${AFTER}`, "g"), "배움의 기운"],
+  [new RegExp(`(?<![가-힣])식상(\\([^)]*\\))?${AFTER}`, "g"), "재주의 기운"],
+  [new RegExp(`(?<![가-힣])비겁(\\([^)]*\\))?${AFTER}`, "g"), "같은 편의 기운"],
+  [new RegExp(`(?<![가-힣])원진(\\([^)]*\\))?${AFTER}`, "g"), "서로 어긋남"],
+  [new RegExp(`(?<![가-힣])충(\\([^)]*\\))?${AFTER}`, "g"), "정면으로 부딪힘"],
+];
+
+/**
+ * 명과학 본문 다듬기 — 근거 줄(「사주로 보면」)·제목·표는 그대로 두고 본문만.
+ *  ① 손님을 「이분」으로 부르지 않는다 → 이름+님, 이름이 없으면 주어를 뺀다(12/29 대장 — 읽는 사람이 손님 본인)
+ *  ② 뜻이 하나로 정해진 사주 용어(세운·용신·재성·원진·충 …)는 확정값과 같은 쉬운 말로 바꾼다(12/28 액운 2장 「세운」)
+ */
+export function polishMgText(md: string, name?: string | null): { text: string; fixed: number } {
+  let fixed = 0;
+  const who = name?.trim() ? `${name.trim()}님` : "";
+  const out = md.split("\n").map((line) => {
+    const t = line.trim();
+    if (!t || /^(#|\||사주로 보면)/.test(t)) return line;
+    let l = line;
+    l = l.replace(/(?<![가-힣])이분(?!법|야|들|화)(께서|에게|은|이|의|을|를|도|과|만)?(\s?)/g, (_m, josa: string | undefined, sp: string) => {
+      fixed++;
+      if (who) return `${who}${josa ?? ""}${sp}`;
+      return ""; // 이름이 없으면 주어를 뺀다(「이분의 강점은」 → 「강점은」)
+    });
+    for (const [re, to] of TERM_PLAIN) {
+      l = l.replace(re, (...a: string[]) => {
+        fixed++;
+        return `${typeof to === "string" ? to : to(...a)}\u0000`;
+      });
+    }
+    // 바꾼 말은 모두 받침으로 끝난다(기운·운·어긋남·부딪힘) — 뒤 조사를 받침 꼴로(「토가」 → 「흙 기운이」)
+    return l.replace(/\u0000(가|를|는|와|로|라|랑|야|여)/g, (_m, j: string) => JOSA_AFTER_BATCHIM[j] ?? j).replace(/\u0000/g, "");
+  });
+  return { text: out.join("\n"), fixed };
+}
+
 /** generateByChapters 의 revise — 걸린 장만 한 번 다시 쓴다(나아진 쪽을 남김) */
-export function mgReviser(slug: string, monthPlan: MonthAssignment[]): (text: string, i: number) => { note: string; score: number } | null {
+export function mgReviser(slug: string, f: Pick<MgVolumeFacts, "monthPlan" | "past">, name?: string | null): (text: string, i: number) => { note: string; score: number } | null {
   const kinds = mgChapterKinds(slug);
   return (text, i) => {
-    const issues = mgChapterIssues(text, kinds[i], monthPlan[i]?.allow ?? []);
-    return issues.length ? { note: `\n\n■ 고쳐 쓸 것(앞서 쓴 글에서 걸린 것):\n${issues.map((x) => `- ${x}`).join("\n")}`, score: issues.length } : null;
+    // 기계로 고칠 것(이분·뜻이 하나인 용어)은 고친 뒤에 본다 — 다시 쓰기 몫을 기계로 못 고치는 것에 쓴다
+    const issues = mgChapterIssues(polishMgText(text, name).text, kinds[i], f.monthPlan[i]?.allow ?? [], f.past);
+    // 다시 쓰기 몫(기본 3장)은 큰 문제부터 — 양쪽 다 맞는 말·흐린 말은 손님이 「아무 말」로 읽는다(12/29: 연애운 6장이 몫이 모자라 남았다)
+    const score = issues.reduce((n, x) => n + (/양쪽|흐린 말/.test(x) ? 3 : 1), 0);
+    return issues.length ? { note: `\n\n■ 고쳐 쓸 것(앞서 쓴 글에서 걸린 것):\n${issues.map((x) => `- ${x}`).join("\n")}`, score } : null;
   };
 }
 

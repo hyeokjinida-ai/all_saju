@@ -35,7 +35,7 @@ async function main() {
   const { buildChapterPrompts } = await import("../src/lib/saju/prompt");
   const { generateByChapters } = await import("../src/lib/saju/llm");
   const { normalizeResultVoice } = await import("../src/lib/saju/normalize-voice");
-  const { buildMgVolumeFacts, insertCalendar, stripJari, mgReviser, ensureBasisLines } = await import("../src/lib/saju/myeonggwa-facts");
+  const { buildMgVolumeFacts, insertCalendar, stripJari, mgReviser, ensureBasisLines, polishMgText } = await import("../src/lib/saju/myeonggwa-facts");
   const { mgVolumeOf } = await import("../src/lib/saju/myeonggwa");
   const { countPendingChapters } = await import("../src/lib/saju/chapters");
   const { llmCostKrw } = await import("../src/config/pnl");
@@ -79,11 +79,11 @@ async function main() {
     }
     if (process.argv.includes("--dry")) continue;
     const t0 = Date.now();
-    const llm = await generateByChapters(title, chapters, { revise: mgReviser(slug, mg.monthPlan), maxRevise: Number(process.env.MG_MAX_REVISE ?? 3), familyTopic: slug === "mg-child" }); // generate-result 와 같은 옵션
+    const llm = await generateByChapters(title, chapters, { revise: mgReviser(slug, mg, name), maxRevise: Number(process.env.MG_MAX_REVISE ?? 3), familyTopic: slug === "mg-child" }); // generate-result 와 같은 옵션
     const ms = Date.now() - t0;
     let text = normalizeResultVoice(llm.text, { banmal: false, dialect: false, name }).text;
     const jari = stripJari(text);
-    text = ensureBasisLines(insertCalendar(jari.text, slug, mg.calendarMd), slug, mg);
+    text = ensureBasisLines(insertCalendar(polishMgText(jari.text, name).text, slug, mg.calendarMd), slug, mg); // generate-result 와 같은 순서
     const usage = llm.usage ?? { prompt: 0, cached: 0, completion: 0 };
     const cost = Math.round(llmCostKrw(llm.model ?? "", usage) * 10) / 10;
     const chars = text.replace(/\s/g, "").length;

@@ -56,7 +56,7 @@ import { buildReunionFactsBlock, computeReunionFacts, type ReunionFacts } from "
 import { buildAndSaveGradePaid, GRADE_PAID_SLUG } from "@/lib/saju-grade/paid/save";
 import { isMgPack, mgPickedSlugs } from "@/config/myeonggwa";
 import { isMgVolumeSlug } from "@/lib/saju/myeonggwa";
-import { buildMgVolumeFacts, mgReviser, ensureBasisLines, insertCalendar, stripJari } from "@/lib/saju/myeonggwa-facts";
+import { buildMgVolumeFacts, mgReviser, ensureBasisLines, insertCalendar, polishMgText, stripJari } from "@/lib/saju/myeonggwa-facts";
 import {
   REUNION_SLUG,
   hasPartnerChart,
@@ -540,7 +540,7 @@ async function buildAndSaveOne(args: {
       : mgFacts
         ? {
             // 명과학 권: 결론 먼저 · 본문 용어 · 근거 줄 · 양쪽 말 · 맡지 않은 달에 걸린 장만 한 번 다시 쓴다(12/28 대장 의견)
-            revise: mgReviser(slug, mgFacts.monthPlan),
+            revise: mgReviser(slug, mgFacts, input.name),
             maxRevise: Number(process.env.MG_MAX_REVISE ?? 3),
             // 자녀가 주제인 권 — 가족 게이트를 「있다·없다·몇 명」 단정만 보게(넓은 판정은 문장 절반을 지운다)
             familyTopic: slug === "mg-child",
@@ -611,8 +611,8 @@ async function buildAndSaveOne(args: {
       .maybeSingle();
     llm.text = mergeCompletedChapters(prev?.interpretation_md as string | null, llm.text);
   }
-  // 명과학: 2027년 열두 달 표는 모델이 아니라 코드가 그린다(계산값 그대로 · 첫 추택 장 머리). 이미 있으면 그대로.
-  if (mgFacts) llm.text = ensureBasisLines(insertCalendar(llm.text, slug, mgFacts.calendarMd), slug, mgFacts);
+  // 명과학: 본문 다듬기(이분 → 이름+님 · 뜻이 하나인 용어 → 쉬운 말) → 2027년 열두 달 표는 코드가 그린다(결론 아래) → 근거 줄 맞추기. 전부 멱등.
+  if (mgFacts) llm.text = ensureBasisLines(insertCalendar(polishMgText(llm.text, input.name).text, slug, mgFacts.calendarMd), slug, mgFacts);
   const stillPending = countPendingChapters(llm.text);
 
   // 저장(멱등 upsert — 미완성 행이 있었다면 덮어쓴다).

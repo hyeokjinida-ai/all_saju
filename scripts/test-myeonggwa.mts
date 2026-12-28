@@ -175,8 +175,30 @@ console.log("2 ✓ 권 10개 × 명식 4개 × 성별 2 — 바탕 판정 공유
   const sm = F.ensureBasisLines(`### ${mi + 1}. 움직일 달\n\n결론.\n\n본문.\n\n### ${mi + 2}. 멈출 달\n\n결론.\n\n사주로 보면 — 있음.`, "mg-life", f);
   assert.ok(new RegExp(`### ${mi + 1}\\.[\\s\\S]*사주로 보면 — ${f.plan.move[0].month}월은`).test(sm), "근거 줄이 빠진 장엔 계산값으로 붙인다");
   assert.equal((sm.match(/사주로 보면/g) ?? []).length, 2, "있는 장은 그대로");
+  // 12/29 대장 고침2 — 이분 · 근거 줄 되풀이 · 지나온 해 장면·흐린 말
+  assert.ok(f.past.every((p) => ["일터", "집", "돈", "식구"].includes(p.scene)), "지나온 해마다 장면 하나");
+  assert.ok(f.chapterFacts[V.mgChapterKinds("mg-life").indexOf("past")]!.includes("장면:"), "지나온 해 확정값에 장면");
+  const P = (t: string, n?: string) => F.polishMgText(t, n).text;
+  assert.equal(P("이분은 꼼꼼합니다. 이분의 강점은 끈기입니다.", "김영희"), "김영희님은 꼼꼼합니다. 김영희님의 강점은 끈기입니다.");
+  assert.equal(P("이분은 꼼꼼합니다."), "꼼꼼합니다.", "이름이 없으면 주어를 뺀다");
+  assert.equal(P("후배가 이분법으로 말했습니다.", "김영희"), "후배가 이분법으로 말했습니다.", "「이분법」은 그대로");
+  assert.equal(P("기준을 세운 것이 컸습니다."), "기준을 세운 것이 컸습니다.", "동사 「세운」은 그대로");
+  assert.equal(P("세운(그해의 운)이 무겁고, 그해 세운이 들어옵니다."), "그해 운이 무겁고, 그해 운이 들어옵니다.");
+  assert.equal(P("용신 토(책임의 힘)가 들어오고, 희신 화와 함께 용신 토를 씁니다."), "나를 살리는 흙 기운이 들어오고, 나를 돕는 불 기운과 함께 나를 살리는 흙 기운을 씁니다.", "용어 → 쉬운 말, 조사도 맞춘다");
+  assert.equal(P("충분히 쉬세요. 비겁한 말은 없습니다."), "충분히 쉬세요. 비겁한 말은 없습니다.", "충분·비겁한은 용어가 아니다");
+  assert.equal(P("사주로 보면 — 이분은 일간 계수, 세운(그해 운)이다."), "사주로 보면 — 이분은 일간 계수, 세운(그해 운)이다.", "근거 줄은 손대지 않는다");
+  const base = `### 1. 그릇\n\n결론.\n\n사주로 보면 — 일간 계수(작은 물)가 중강입니다.\n\n### 2. 이어서\n\n결론.\n\n사주로 보면 — 일간 계수가 중강하고 정재격입니다.`;
+  const eb = F.ensureBasisLines(base, "mg-life", f);
+  assert.ok(eb.includes("사주로 보면 — 일간 계수(작은 물)가 중강입니다."), "첫 장의 바탕 근거는 그대로");
+  assert.ok(!eb.split("### 2.")[1].includes("일간"), `둘째 장부터 일간·강약을 되풀이하면 그 장의 근거로 바꾼다: ${eb.split("### 2.")[1]}`);
+  assert.equal(F.ensureBasisLines(eb, "mg-life", f), eb, "근거 줄 맞추기는 멱등");
+  const p0 = f.past[0];
+  const pastTxt = (first: string) => `### 1. 지나온 해\n\n결론입니다.\n\n**${p0.year}년(${p0.age}세)**\n\n${first} 아마 그랬을 가능성이 큽니다. 그럴 수도 있습니다.\n\n사주로 보면 — 근거.`;
+  const pi = F.mgChapterIssues(pastTxt("마음이 바빴습니다."), "past", [], f.past);
+  assert.ok(pi.some((x) => x.includes("흐린 말")), `흐린 말 두 번 넘으면 잡는다: ${pi.join(" / ")}`);
+  assert.ok(pi.some((x) => x.includes(`「${p0.scene}」 장면`)), `장면 없는 첫 문장을 잡는다: ${pi.join(" / ")}`);
 }
-console.log("2b ✓ 지나온 해 한쪽 · 「왜 이 달만 골랐나」 · 고르지 않은 좋은 달 칸 말 · 달력은 결론 아래(멱등) · 읽히는 꼴 검사");
+console.log("2b ✓ 지나온 해 한쪽 · 「왜 이 달만 골랐나」 · 고르지 않은 좋은 달 칸 말 · 달력은 결론 아래(멱등) · 읽히는 꼴 검사 · 이분·용어 다듬기 · 근거 줄 되풀이 · 지나온 해 장면·흐린 말");
 
 // ③ 꼬리표 ─────────────────────────────────────────
 assert.deepEqual(C.mgPickedSlugs("mg-pack-2", ["[권] 평생운,액운"]), ["mg-life", "mg-guard"]);

@@ -9,6 +9,7 @@
 //   ⑤ 「자리」가 남아 있지 않아야 한다
 //   ⑥ 본문에 사주 용어가 없어야 한다(근거 한 줄 「사주로 보면 — 」에서만) · ⑦ 장 첫 문단은 결론(굵은 제목·표로 시작 안 함)
 //   ⑧ 당부 장 말고는 맨 끝 줄이 「사주로 보면 — 」 · ⑨ 「~했거나, 반대로 ~」 양쪽 말 없음(12/28 대장 의견)
+//   ⑩ 손님을 「이분」으로 부르지 않음 · ⑪ 첫 장 말고는 근거 줄에 일간·강약 없음 · ⑫ 지나온 해: 흐린 말 한 해 한 번까지, 첫 문장은 계산값 장면(12/29 대장)
 // 쓰는 법: node --import tsx scripts/check-myeonggwa-sample.ts <견본.md> <만세력.json> <female|male> <slug>
 import { readFileSync } from "node:fs";
 
@@ -21,7 +22,7 @@ async function main() {
   const [mdPath, rawPath, gender, slug] = process.argv.slice(2);
   const { buildMgVolumeFacts, MG_TARGET_YEAR_FOR_CHECK } = await import("../src/lib/saju/myeonggwa-facts").then((m) => ({ ...m, MG_TARGET_YEAR_FOR_CHECK: 2027 }));
   const { mgChapterKinds } = await import("../src/lib/saju/myeonggwa");
-  const { MG_JARGON: JARGON } = await import("../src/lib/saju/myeonggwa-facts");
+  const { MG_JARGON: JARGON, MG_BASE_TERMS, MG_HEDGE, MG_SCENE_WORDS, pastBlocks } = await import("../src/lib/saju/myeonggwa-facts");
   const md = readFileSync(mdPath, "utf8");
   const analysis = JSON.parse(readFileSync(rawPath, "utf8"));
   const f = buildMgVolumeFacts(slug, analysis, { gender: gender as "male" | "female" });
@@ -84,6 +85,17 @@ async function main() {
     if (jargon.length) problems.push(`${no}장 본문에 사주 용어: ${jargon.join(", ")}`);
     const hedges = [...plainBody.matchAll(/[가-힣]+거나,?\s*반대로[^.\n]{0,40}|반대로[^.\n]{0,40}수 있습니다/g)].map((m) => m[0]);
     if (hedges.length) problems.push(`${no}장 양쪽 말 ${hedges.length}번: ${hedges[0].slice(0, 30)}`);
+    const ibun = (plainBody.match(/(?<![가-힣])이분(?!법|야|들)/g) ?? []).length;
+    if (ibun) problems.push(`${no}장 손님을 「이분」으로 부름 ${ibun}번`);
+    if (i > 0) for (const l of basisLines) if (MG_BASE_TERMS.test(l)) problems.push(`${no}장 근거 줄에 일간·강약 되풀이: ${l.slice(7, 40)}`);
+    if (kind === "past") {
+      for (const b of pastBlocks(plainBody)) {
+        const hs = b.text.match(MG_HEDGE) ?? [];
+        if (hs.length > 1) problems.push(`${no}장 ${b.year}년 흐린 말 ${hs.length}번(${[...new Set(hs)].join("·")})`);
+        const p = f.past.find((x) => x.year === b.year);
+        if (p && !MG_SCENE_WORDS[p.scene].test(b.first)) problems.push(`${no}장 ${b.year}년 첫 문장에 「${p.scene}」 장면 없음: ${b.first.slice(0, 30)}`);
+      }
+    }
     // ③ 지나온 해 빠짐
     if (kind === "past") {
       for (const p of f.past) if (!years.includes(p.year)) problems.push(`${no}장 지나온 해 ${p.year}년 빠짐`);
