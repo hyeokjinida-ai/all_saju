@@ -15,16 +15,16 @@
 
 /* 맨 위 — 평범한 손님 뒤로 큰 짐승 그림자(12/24). 결제 바(약 186px) 위에 카드까지 한 번에 보이게 높이를 맞춘다. */
 .tier { position: relative; margin: -14px -14px 0; height: clamp(368px, calc(100svh - 188px), 520px); background: linear-gradient(180deg, rgba(8, 7, 8, .8), rgba(8, 7, 8, .35) 17%, rgba(8, 7, 8, 0) 26%, rgba(8, 7, 8, 0) 62%, rgba(8, 7, 8, .86) 88%), #0D0B0C url(/products/saju-grade/tier/shadow.webp) 50% 6% / cover no-repeat; color: #F6EDD9; word-break: keep-all; }
-.gap { margin: -14px -14px 0; padding: 20px 16px 18px; background: #FBF6EA; color: #1D1812; word-break: keep-all; }
-.gapFrom { margin: 0; font-size: 14px; font-weight: 600; color: #7A6B53; text-align: center; }
+.gap { margin: -14px -14px 0; padding: 20px 16px 18px; background: linear-gradient(180deg, #211A15, #15100E 70%, #0D0B0C); color: #F6EDD9; word-break: keep-all; }
+.gapFrom { margin: 0; font-size: 14px; font-weight: 600; color: #C3B294; text-align: center; }
 .gap h2 { margin: 5px 0 0; font-size: 28px; font-weight: 800; line-height: 1.32; letter-spacing: -.03em; text-align: center; }
-.gap h2 em { font-style: normal; color: #9E3B2E; }
+.gap h2 em { font-style: normal; color: #F5C76B; }
 .gap ol { display: grid; gap: 8px; margin: 14px 0 0; padding: 0; list-style: none; }
-.gap li { display: grid; grid-template-columns: 44px 1fr; align-items: center; gap: 11px; padding: 9px 12px 9px 10px; border: 1px solid #E6D8BD; border-radius: 14px; background: #FFFDF8; }
+.gap li { display: grid; grid-template-columns: 44px 1fr; align-items: center; gap: 11px; padding: 9px 12px 9px 10px; border: 1px solid #B9A680; border-radius: 14px; background: #EADDC2; color: #1D1812; }
 .gap li b { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: #1D1812; color: #F5C76B; font-size: 14px; font-weight: 800; }
 .gap li p { margin: 0; font-size: 17.5px; font-weight: 700; line-height: 1.42; letter-spacing: -.02em; }
-.gapFoot { margin: 14px 0 0; font-size: 16px; font-weight: 600; line-height: 1.5; color: #4A3E2E; text-align: center; }
-.gapFoot b { color: #1D1812; font-weight: 800; }
+.gapFoot { margin: 14px 0 0; font-size: 16px; font-weight: 600; line-height: 1.5; color: #D9CBB0; text-align: center; }
+.gapFoot b { color: #F6EDD9; font-weight: 800; }
 .gap + .tier { margin-top: 0; }
 .tierTitle { margin: 0; padding: 20px 8px 0; font-size: 33px; font-weight: 800; line-height: 1.28; letter-spacing: -.02em; text-align: center; text-shadow: 0 2px 12px #000; }
 .tierTitle em { font-style: normal; color: #F5C76B; }
