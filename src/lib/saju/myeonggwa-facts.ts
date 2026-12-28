@@ -22,7 +22,7 @@ import type { SajuAnalysisResponse, InyeonRow, WealthMonth } from "./saju-api";
 import { computeWealthFacts, computeWealthYears, computeInyeonFacts, computeDaeunTimeline } from "./saju-api";
 import type { MonthAssignment } from "./blueprint";
 import { PENDING_MARK as PENDING_MARK_MG } from "./chapters";
-import { MG_TARGET_YEAR, mgChapterKinds, mgMoveStopLabels, mgVolumeOf, isMgVolumeSlug, type MgChapterKind, type MgVolumeSlug } from "./myeonggwa";
+import { MG_TARGET_YEAR, MG_VOLUME_SLUGS, mgChapterKinds, mgMoveStopLabels, mgVolumeOf, isMgVolumeSlug, type MgChapterKind, type MgVolumeSlug } from "./myeonggwa";
 
 // ── 간지 기초(만세력 값 대조용 · 빈 달 근사용) ───────────────
 const STEMS = ["갑", "을", "병", "정", "무", "기", "경", "신", "임", "계"] as const;
@@ -395,18 +395,12 @@ function pickMonths(
 export type MgPastSide = "좋은" | "무거운" | "바뀌는";
 /** scene = 그해를 열 생활 장면(12/29 대장 「해마다 일터·집·돈·식구 중 하나를 앞에」) — 계산값 낱말로만 정한다 */
 export type MgScene = "일터" | "집" | "돈" | "식구";
-export type MgPastYear = { year: number; age: number; side: MgPastSide; scene: MgScene; why: string[] };
-const VOLUME_SCENE: Partial<Record<MgVolumeSlug, MgScene>> = { "mg-money": "돈", "mg-career": "일터", "mg-study": "일터", "mg-child": "식구", "mg-love": "식구", "mg-marriage": "식구", "mg-health": "집" };
-function sceneOf(slug: MgVolumeSlug, why: string[]): MgScene {
-  const fixed = VOLUME_SCENE[slug];
-  if (fixed) return fixed;
-  const t = why.join(" ");
-  if (/집안·뿌리|배움|문서/.test(t)) return "집";
-  if (/배우자|자녀|짝/.test(t)) return "식구";
-  if (/돈/.test(t)) return "돈";
-  if (/일터|직책|책임|재주|일 벌임|새 일/.test(t)) return "일터";
-  return slug === "mg-guard" ? "돈" : "일터";
-}
+/**
+ * 한 해의 바탕(12/29 대장 고침3) — 어느 기둥·어떤 일·좋은/무거운/바뀌는 쪽을 **권과 상관없이 한 번만** 정한다.
+ * 평생운과 액운이 같은 해를 다르게 말하면(여성 1971 2022년: 일터 ↔ 돈) 두 권을 나란히 읽는 손님은 틀렸다고 느낀다.
+ * 권마다 다른 것은 eye(그 권의 눈으로 보는 한마디)뿐이다.
+ */
+export type MgPastYear = { year: number; age: number; side: MgPastSide; scene: MgScene; why: string[]; eye: string };
 /** 장면마다 첫 문장에 들어갈 낱말 — 검사가 「장면이 앞에 왔나」를 볼 때 쓴다 */
 export const MG_SCENE_WORDS: Record<MgScene, RegExp> = {
   일터: /일터|직장|회사|사무실|가게|사업|업무|직책|맡은 일|하던 일|일을|일이|일의|일에서|거래|동료|승진|이직/,
@@ -440,25 +434,95 @@ function upcomingSeuns(a: SajuAnalysisResponse, from: number, n: number): SeunRo
 const hitAt = (y: SeunRow, pillars: string[], types: RegExp) => y.hits.filter((h) => pillars.includes(h.pillar) && types.test(h.type));
 const hitWords = (hs: { pillar: string; type: string }[]) => [...new Set(hs.map((h) => `${PILLAR_WORD[h.pillar] ?? h.pillar}과 ${relWordOf(h.type)}`))];
 
-function pastYears(slug: MgVolumeSlug, a: SajuAnalysisResponse, gender: "male" | "female"): MgPastYear[] {
+/** 기둥 → 장면. 년=집안·뿌리, 월=일터·바깥살림, 일=나와 배우자, 시=자녀·말년 */
+const PILLAR_SCENE: Record<string, MgScene> = { 년: "집", 월: "일터", 일: "식구", 시: "식구" };
+const CAT_SCENE: Record<SipCat, MgScene> = { 재성: "돈", 관성: "일터", 식상: "일터", 인성: "집", 비겁: "돈" };
+const PILLAR_RANK: Record<string, number> = { 일: 0, 월: 1, 년: 2, 시: 3 };
+const sceneOfLine = (t: string): MgScene =>
+  /돈|현실/.test(t) ? "돈" : /배움|문서|귀인/.test(t) ? "집" : /배우자|짝|자녀/.test(t) ? "식구" : "일터";
+
+type DaeunTurn = { year: number; age: number; ganji: string; prev: string; favor: string; prevFavor: string; line: string };
+function daeunTurns(a: SajuAnalysisResponse): DaeunTurn[] {
+  const timeline = computeDaeunTimeline(a);
+  const all = arr(rec(a.daeun).all_daeun);
+  return all
+    .map((d, i) => ({ year: num(d.year_start), age: num(d.age_start), ganji: str(d.ganji), prev: str(all[i - 1]?.ganji), favor: timeline[i]?.favor ?? "", prevFavor: timeline[i - 1]?.favor ?? "", line: timeline[i]?.line ?? "" }))
+    .filter((t) => t.year && t.prev);
+}
+const turnWhy = (t: DaeunTurn) =>
+  `10년마다 바뀌는 큰 운(대운)이 ${t.prev}에서 ${ro(t.ganji)} 넘어간 해${t.line ? ` — 새 10년은 「${t.line.split(" — ")[0]}」` : ""}${t.favor && t.prevFavor && t.favor !== t.prevFavor ? `, 흐름이 「${t.prevFavor}」에서 「${t.favor}」로 바뀌었다` : ""}`;
+const flowWhy = (y: SeunRow) => `그해 전체 흐름이 ${ieotda(vw(y.verdict))}`;
+
+/**
+ * 지난해마다 바탕 하나 — 권과 상관없이 한 번만 정한다(모든 권이 같이 쓴다).
+ * 주된 일: 큰 운이 바뀐 해 > 기둥과 부딪힘(충·형·원진, 일>월>년>시) > 기둥과 맞물림(합) > 그해 전체 흐름.
+ * 장면·쪽·까닭은 주된 일에서만 나온다.
+ */
+export function mgYearBases(a: SajuAnalysisResponse): Map<number, MgPastYear> {
+  const c = chartOf(a);
+  const seuns = new Map(recentSeuns(a).filter((y) => y.year < c.baseYear).map((y) => [y.year, y]));
+  const turns = new Map(daeunTurns(a).filter((t) => t.year < c.baseYear).map((t) => [t.year, t]));
+  const out = new Map<number, MgPastYear>();
+  for (const year of [...new Set([...seuns.keys(), ...turns.keys()])].sort((x, y) => x - y)) {
+    const y = seuns.get(year), t = turns.get(year);
+    const byPillar = (hs: { pillar: string; type: string }[]) => [...hs].sort((p, q) => (PILLAR_RANK[p.pillar] ?? 9) - (PILLAR_RANK[q.pillar] ?? 9));
+    const clash = y ? byPillar(y.hits.filter((h) => /충|형|원진/.test(h.type))) : [];
+    const hap = y ? byPillar(y.hits.filter((h) => /합/.test(h.type))) : [];
+    let scene: MgScene, side: MgPastSide;
+    const why: string[] = [];
+    if (t) {
+      why.push(turnWhy(t));
+      scene = sceneOfLine(t.line);
+      side = sideOfFavor(t.favor);
+      if (clash.length) why.push(...hitWords(clash.slice(0, 1)));
+    } else if (y && clash.length) {
+      why.push(...hitWords(clash.slice(0, 2)));
+      scene = PILLAR_SCENE[clash[0].pillar] ?? "일터";
+      side = sideOfVerdict(y.verdict) === "무거운" ? "무거운" : "바뀌는";
+      if (why.length < 2 && y.verdict) why.push(flowWhy(y));
+    } else if (y && hap.length) {
+      why.push(...hitWords(hap.slice(0, 1)));
+      scene = PILLAR_SCENE[hap[0].pillar] ?? "일터";
+      side = sideOfVerdict(y.verdict);
+      if (y.verdict) why.push(flowWhy(y));
+    } else if (y) {
+      why.push(flowWhy(y));
+      const cat = SIP_CAT[y.sip.gan] ?? SIP_CAT[y.sip.ji];
+      scene = cat ? CAT_SCENE[cat] : y.score < 0 ? "돈" : "일터";
+      side = sideOfVerdict(y.verdict);
+    } else continue;
+    out.set(year, { year, age: y?.age || t?.age || 0, side, scene, why: [...new Set(why.map(plain))].slice(0, 2), eye: "" });
+  }
+  return out;
+}
+
+/** 그 권의 눈으로 보는 한마디 — 같은 바탕을 권마다 어느 쪽에서 보나(12/29 대장 「평생운은 일터에서 내려놓은 역할, 액운은 같은 일터 일 때문에 무거웠던 것」) */
+const EYE: Record<MgVolumeSlug, (scene: MgScene) => string> = {
+  "mg-life": (s) => `그 ${s} 쪽 일로 삶의 판이 어떻게 달라졌나`,
+  "mg-guard": (s) => `그 ${s} 쪽 일 때문에 무엇이 무거웠나`,
+  "mg-money": (s) => `그 ${s} 쪽 일이 돈에 어떻게 닿았나`,
+  "mg-love": (s) => `그 ${s} 쪽 일 속에서 마음과 인연이 어땠나`,
+  "mg-marriage": (s) => `그 ${s} 쪽 일이 짝과의 사이에 어떻게 닿았나`,
+  "mg-career": (s) => `그 ${s} 쪽 일이 일과 직책에 어떻게 닿았나`,
+  "mg-study": (s) => `그 ${s} 쪽 일 속에서 배움과 시험이 어땠나`,
+  "mg-people": (s) => `그 ${s} 쪽 일 속에서 사람 사이가 어땠나`,
+  "mg-health": (s) => `그 ${s} 쪽 일로 몸이 얼마나 지쳤나`,
+  "mg-child": (s) => `그 ${s} 쪽 일 속에서 자녀와의 사이가 어땠나`,
+};
+
+/** 권마다 지나온 해를 고르는 무게 — 고르는 데만 쓴다. 까닭(권의 눈)은 바탕에 없는 것만 eye 로 간다 */
+function pastWeights(slug: MgVolumeSlug, a: SajuAnalysisResponse, gender: "male" | "female", bases: Map<number, MgPastYear>): { year: number; w: number; own: string[] }[] {
   const c = chartOf(a);
   const seuns = recentSeuns(a).filter((y) => y.year < c.baseYear);
   const spouseCat: SipCat = gender === "female" ? "관성" : "재성";
   const childCat: SipCat = gender === "female" ? "식상" : "관성";
   const dohwa = new Set(arr(rec(a.dohwa).dohwa).map((d) => str(d.ji)).filter(Boolean));
-  const cands: { year: number; age: number; w: number; side: MgPastSide; why: string[] }[] = [];
+  const out: { year: number; w: number; own: string[] }[] = [];
 
-  // 대운 교체 — 10년마다 바뀌는 큰 운이 넘어간 해(최근 셋)
-  const timeline = computeDaeunTimeline(a);
-  const all = arr(rec(a.daeun).all_daeun);
-  const turns = all
-    .map((d, i) => ({ year: num(d.year_start), age: num(d.age_start), ganji: str(d.ganji), prev: str(all[i - 1]?.ganji), favor: timeline[i]?.favor ?? "", prevFavor: timeline[i - 1]?.favor ?? "", line: timeline[i]?.line ?? "" }))
-    .filter((t) => t.year && t.prev && t.year < c.baseYear && t.year >= c.baseYear - (slug === "mg-life" ? 30 : 10))
-    .slice(slug === "mg-life" ? -2 : -1);
+  // 대운 교체 — 10년마다 바뀌는 큰 운이 넘어간 해(평생운은 최근 30년 중 둘, 나머지는 10년 중 하나)
+  const turns = daeunTurns(a).filter((t) => t.year < c.baseYear && t.year >= c.baseYear - (slug === "mg-life" ? 30 : 10)).slice(slug === "mg-life" ? -2 : -1);
   const turnW: Partial<Record<MgVolumeSlug, number>> = { "mg-life": 10, "mg-career": 4, "mg-guard": 1 };
-  for (const t of turns) {
-    cands.push({ year: t.year, age: t.age, w: (turnW[slug] ?? 0.5) + (t.favor !== t.prevFavor ? 1 : 0), side: sideOfFavor(t.favor), why: [`10년마다 바뀌는 큰 운(대운)이 ${t.prev}에서 ${ro(t.ganji)} 넘어간 해${t.line ? ` — 새 10년은 「${t.line.split(" — ")[0]}」` : ""}${t.favor && t.prevFavor && t.favor !== t.prevFavor ? `, 흐름이 「${t.prevFavor}」에서 「${t.favor}」로 바뀌었다` : ""}`] });
-  }
+  for (const t of turns) out.push({ year: t.year, w: (turnW[slug] ?? 0.5) + (t.favor !== t.prevFavor ? 1 : 0), own: [] });
 
   for (const y of seuns) {
     const cg = SIP_CAT[y.sip.gan], cj = SIP_CAT[y.sip.ji];
@@ -467,85 +531,105 @@ function pastYears(slug: MgVolumeSlug, a: SajuAnalysisResponse, gender: "male" |
     const clashDay = hitAt(y, ["일"], /충|형|원진/);
     const harmonyDay = hitAt(y, ["일"], /합/);
     let w = 0;
-    let why: string[] = [];
+    let own: string[] = [];
     switch (slug) {
       case "mg-life": {
         const h = hitAt(y, ["일", "월"], /충|형/);
         w = h.length ? 4 + h.length : Math.abs(y.score) / 30;
-        why = h.length ? hitWords(h) : [`그해 전체 흐름이 ${ieotda(vw(y.verdict))}`];
         break;
       }
       case "mg-guard": {
         const h = hitAt(y, ["일", "년"], /충|형|원진/);
         w = Math.max(0, -y.score) / 10 + h.length * 3;
-        why = [...(y.score < 0 ? [`그해 전체 흐름이 ${ro(vw(y.verdict))} 가라앉았다`] : []), ...hitWords(h)];
         break;
       }
       case "mg-money": {
         w = cat("재성", 6, 4) + (y.sip.gan === "겁재" || y.sip.ji === "겁재" ? 4 : 0) + Math.abs(y.score) / 20;
-        why = [...catWhy("재성"), ...(y.sip.gan === "겁재" || y.sip.ji === "겁재" ? ["돈이 사람 따라 나가는 기운(겁재)이 들었다"] : []), `그해 전체 흐름이 ${ieotda(vw(y.verdict))}`];
+        own = [...catWhy("재성"), ...(y.sip.gan === "겁재" || y.sip.ji === "겁재" ? ["돈이 사람 따라 나가는 기운(겁재)이 들었다"] : [])];
         break;
       }
       case "mg-love": {
         w = cat(spouseCat, 6, 4) + (clashDay.length + harmonyDay.length) * 3 + (dohwa.has(y.ji) ? 4 : 0);
-        why = [...(cg === spouseCat || cj === spouseCat ? ["그해 짝을 뜻하는 기운이 들었다"] : []), ...hitWords([...clashDay, ...harmonyDay]), ...(dohwa.has(y.ji) ? ["눈에 띄는 신호(도화)가 켜졌다"] : [])];
+        own = [...(cg === spouseCat || cj === spouseCat ? ["그해 짝을 뜻하는 기운이 들었다"] : []), ...(dohwa.has(y.ji) ? ["눈에 띄는 신호(도화)가 켜졌다"] : [])];
         break;
       }
       case "mg-marriage": {
         w = (clashDay.length + harmonyDay.length) * 4 + (y.sip.gan === (gender === "female" ? "정관" : "정재") ? 5 : 0) + cat(spouseCat, 2, 1);
-        why = [...hitWords([...clashDay, ...harmonyDay]), ...(cg === spouseCat || cj === spouseCat ? ["그해 짝을 뜻하는 기운이 들었다"] : [])];
+        own = cg === spouseCat || cj === spouseCat ? ["그해 짝을 뜻하는 기운이 들었다"] : [];
         break;
       }
       case "mg-career": {
         const h = hitAt(y, ["월"], /충|형|합/);
         w = cat("관성", 6, 4) + h.length * 3 + (cg === "식상" ? 3 : 0);
-        why = [...catWhy("관성"), ...(cg === "식상" ? ["재주·새 일의 기운이 겉으로 들었다"] : []), ...hitWords(h)];
+        own = [...catWhy("관성"), ...(cg === "식상" ? ["재주·새 일의 기운이 겉으로 들었다"] : [])];
         break;
       }
       case "mg-study": {
         w = cat("인성", 6, 4) + (cg === "관성" ? 3 : 0);
-        why = [...catWhy("인성"), ...(cg === "관성" ? ["시험·평가의 기운이 겉으로 들었다"] : [])];
+        own = [...catWhy("인성"), ...(cg === "관성" ? ["시험·평가의 기운이 겉으로 들었다"] : [])];
         break;
       }
       case "mg-people": {
         const h = hitAt(y, ["년", "월"], /충|원진/);
         w = cat("비겁", 5, 3) + h.length * 3;
-        why = [...catWhy("비겁"), ...hitWords(h)];
+        own = catWhy("비겁");
         break;
       }
       case "mg-health": {
         w = clashDay.length * 5 + (y.score <= -20 ? 4 : 0);
-        why = [...hitWords(clashDay), ...(y.score <= -20 ? [`그해 전체 흐름이 ${ro(vw(y.verdict))} 기울었다`] : [])];
         break;
       }
       case "mg-child": {
         const h = c.hasHour ? hitAt(y, ["시"], /충|합|원진/) : [];
         w = cat(childCat, 6, 4) + h.length * 4;
-        why = [...(cg === childCat || cj === childCat ? ["그해 자녀를 뜻하는 기운이 들었다"] : []), ...hitWords(h)];
+        own = cg === childCat || cj === childCat ? ["그해 자녀를 뜻하는 기운이 들었다"] : [];
         break;
       }
     }
-    // 가리키는 쪽: 부딪힘(충·형·원진)이 든 해는 흐름이 좋아도 「바뀌는」, 무거우면 「무거운」. 합만 든 해는 묶이는 쪽이라 흐름대로.
-    const shaken = y.hits.some((h) => /충|형|원진/.test(h.type));
-    const vs = sideOfVerdict(y.verdict);
-    const side: MgPastSide = shaken ? (vs === "무거운" ? "무거운" : "바뀌는") : vs;
-    cands.push({ year: y.year, age: y.age, w, side, why: why.filter(Boolean) });
+    out.push({ year: y.year, w, own });
   }
+  // 같은 해가 대운 교체와 세운 양쪽에서 나오면 무게를 더한다
+  const merged = new Map<number, { year: number; w: number; own: string[] }>();
+  for (const x of out) {
+    if (!bases.has(x.year)) continue;
+    const m = merged.get(x.year);
+    if (m) { m.w += x.w; m.own.push(...x.own); } else merged.set(x.year, { ...x, own: [...x.own] });
+  }
+  return [...merged.values()];
+}
 
-  const ranked = cands.filter((x) => x.w > 0 && x.why.length).sort((x, y) => y.w - x.w || y.year - x.year);
-  const picked: typeof cands = [];
-  for (const x of ranked) if (picked.length < 3 && !picked.some((p) => p.year === x.year)) picked.push(x);
-  // 둘이 안 되면 가장 눌렸던 해·가장 좋았던 해로 채운다(모든 권에 통하는 일반 사건)
-  if (picked.length < 2) {
-    const fill = [...seuns].sort((x, y) => x.score - y.score);
-    for (const y of [fill[0], fill[fill.length - 1]]) {
-      if (y && picked.length < 2 && !picked.some((p) => p.year === y.year)) picked.push({ year: y.year, age: y.age, w: 0, side: sideOfVerdict(y.verdict), why: [`그해 전체 흐름이 ${ieotda(vw(y.verdict))}(최근 다섯 해 중 ${y === fill[0] ? "가장 무거운" : "가장 가벼운"} 해)`] });
+/** 앞 권이 이미 고른 해는 이만큼만 친다 — 근거 있는 다른 해가 있으면 그쪽으로(12/29 대장 「할 수 있으면 권마다 고르는 해를 다르게」) */
+const PAST_REUSE = 0.4;
+
+/** 열 권의 지나온 해를 권 순서(평생운 → 액운 → …)대로 한 번에 고른다 — 바탕은 같고, 겹침은 줄인다 */
+export function mgPastByVolume(a: SajuAnalysisResponse, gender: "male" | "female"): Map<MgVolumeSlug, MgPastYear[]> {
+  const bases = mgYearBases(a);
+  const c = chartOf(a);
+  const used = new Set<number>();
+  const res = new Map<MgVolumeSlug, MgPastYear[]>();
+  for (const slug of MG_VOLUME_SLUGS as MgVolumeSlug[]) {
+    const ranked = pastWeights(slug, a, gender, bases)
+      .filter((x) => x.w > 0)
+      .map((x) => ({ ...x, s: x.w * (used.has(x.year) ? PAST_REUSE : 1) }))
+      .sort((x, y) => y.s - x.s || y.year - x.year);
+    const picked = ranked.slice(0, 3);
+    // 둘이 안 되면 가장 눌렸던 해·가장 가벼웠던 해로 채운다(모든 권에 통하는 일반 사건)
+    if (picked.length < 2) {
+      const fill = recentSeuns(a).filter((y) => y.year < c.baseYear && bases.has(y.year)).sort((x, y) => x.score - y.score);
+      for (const y of [fill[0], fill[fill.length - 1]]) if (y && picked.length < 2 && !picked.some((p) => p.year === y.year)) picked.push({ year: y.year, w: 0, own: [], s: 0 });
     }
+    const list = picked.sort((x, y) => x.year - y.year).map((p) => {
+      const b = bases.get(p.year)!;
+      const own = [...new Set(p.own.map(plain))].find((o) => !b.why.includes(o));
+      return { ...b, why: [...b.why], eye: [own, EYE[slug](b.scene)].filter(Boolean).join(" — ") };
+    });
+    list.forEach((p) => used.add(p.year));
+    res.set(slug, list);
   }
-  return picked.sort((x, y) => x.year - y.year).map((p) => {
-    const why = [...new Set(p.why.map(plain))].slice(0, 2);
-    return { year: p.year, age: p.age, side: p.side, scene: sceneOf(slug, why), why };
-  });
+  return res;
+}
+function pastYears(slug: MgVolumeSlug, a: SajuAnalysisResponse, gender: "male" | "female"): MgPastYear[] {
+  return mgPastByVolume(a, gender).get(slug) ?? [];
 }
 
 // ── 권마다 장에 붙일 확정값 ─────────────────────────────
@@ -577,6 +661,7 @@ export function buildMgVolumeFacts(
   slug: string,
   analysis: SajuAnalysisResponse,
   input: { gender: "male" | "female"; partnerSex?: "male" | "female" },
+  opts: { solo?: boolean } = {},
 ): MgVolumeFacts | null {
   if (!isMgVolumeSlug(slug)) return null;
   const kinds = mgChapterKinds(slug);
@@ -725,7 +810,8 @@ export function buildMgVolumeFacts(
   }
 
   const past = pastYears(slug, analysis, input.gender);
-  const pastBlock = past.map((p) => `- ${p.year}년(${p.age}세) — 장면: ${p.scene} — 가리키는 쪽: ${p.side} 쪽 — 까닭: ${p.why.join(" · ")}`).join("\n");
+  // 바탕(장면·쪽·까닭)은 열 권이 같이 쓰는 값 — 권마다 다른 것은 「이 권의 눈」 한마디뿐(12/29 대장 고침3)
+  const pastBlock = past.map((p) => `- ${p.year}년(${p.age}세) — 장면: ${p.scene} — 가리키는 쪽: ${p.side} 쪽 — 까닭(열 권이 같이 쓰는 바탕): ${p.why.join(" · ")} — 이 권의 눈: ${p.eye}`).join("\n");
   const baseTable = months.map((m) => `- ${m.month}월(${m.ganji}): ${m.mark} ${m.base} — ${baseWhy(m)}`).join("\n");
   const soon = plan.move[0]?.label;
 
@@ -739,7 +825,7 @@ export function buildMgVolumeFacts(
         monthPlan.push({ allow: [], ownsYears: false });
         break;
       case "past":
-        chapterFacts.push(`[이 장의 확정값 — 지나온 해(만세력 세운·대운에서 뽑은 것). 이 해들만 쓴다]\n${pastBlock || "- (지나온 해 자료가 없다 — 해를 지어내지 말고, 타고난 그릇에서 반복된 모습을 짚는다)"}`);
+        chapterFacts.push(`[이 장의 확정값 — 지나온 해(만세력 세운·대운에서 뽑은 것). 이 해들만 쓴다. 장면·쪽·까닭은 다른 권도 똑같이 쓰는 바탕이라 바꾸지 않고, 「이 권의 눈」 쪽에서 본다]\n${pastBlock || "- (지나온 해 자료가 없다 — 해를 지어내지 말고, 타고난 그릇에서 반복된 모습을 짚는다)"}`);
         monthPlan.push({ allow: [], ownsYears: true });
         break;
       case "luck": {
@@ -777,11 +863,53 @@ export function buildMgVolumeFacts(
   });
 
   const keyFacts = key.length ? `[이 권의 바탕 — 이미 계산된 값. 그대로 인용할 것]\n${key.join("\n")}` : "";
-  return { keyFacts, chapterFacts, monthPlan, calendarMd: buildCalendarMd(months, plan, labels, mgVolumeOf(slug)?.key ?? ""), months, plan, past, years };
+  // 같은 달을 다른 권은 반대로 말하면 표 아래에 까닭 한 줄(12/29 대장 고침3) — 다른 권 계획은 같은 명식으로 한 번만 계산해 둔다
+  const cross = opts.solo ? "" : crossMonthLine(slug, plan, labels, allMgPlans(analysis, input));
+  return { keyFacts, chapterFacts, monthPlan, calendarMd: buildCalendarMd(months, plan, labels, mgVolumeOf(slug)?.key ?? "", cross), months, plan, past, years };
+}
+
+const planMemo = new WeakMap<object, Map<string, Map<MgVolumeSlug, MgMonthPlan>>>();
+/** 열 권의 2027년 움직일·멈출 달 — 같은 명식·성별이면 한 번만 계산한다 */
+export function allMgPlans(analysis: SajuAnalysisResponse, input: { gender: "male" | "female"; partnerSex?: "male" | "female" }): Map<MgVolumeSlug, MgMonthPlan> {
+  const k = `${input.gender}|${input.partnerSex ?? ""}`;
+  let byInput = planMemo.get(analysis as object);
+  if (!byInput) planMemo.set(analysis as object, (byInput = new Map()));
+  let m = byInput.get(k);
+  if (!m) {
+    m = new Map();
+    for (const s of MG_VOLUME_SLUGS as MgVolumeSlug[]) {
+      const f = buildMgVolumeFacts(s, analysis, input, { solo: true });
+      if (f) m.set(s, f.plan);
+    }
+    byInput.set(k, m);
+  }
+  return m;
+}
+
+/** 같은 달인데 다른 권은 반대(밀기 ↔ 미루기) — 몇 월이 어느 권과 갈리나 */
+export function mgCrossMonths(slug: MgVolumeSlug, plan: MgMonthPlan, plans: Map<MgVolumeSlug, MgMonthPlan>): { month: number; kind: "move" | "stop"; others: MgVolumeSlug[]; why: string }[] {
+  const out: { month: number; kind: "move" | "stop"; others: MgVolumeSlug[]; why: string }[] = [];
+  for (const kind of ["move", "stop"] as const) {
+    const opp = kind === "move" ? "stop" : "move";
+    for (const p of plan[kind]) {
+      const others = (MG_VOLUME_SLUGS as MgVolumeSlug[]).filter((o) => o !== slug && plans.get(o)?.[opp].some((q) => q.month === p.month));
+      if (!others.length) continue;
+      const why = (p.why.find((w) => !/^전체 흐름은/.test(w)) ?? p.why[0] ?? "").replace(/\s+—\s+/g, ", ").replace(/[.。]$/, "").trim();
+      out.push({ month: p.month, kind, others, why });
+    }
+  }
+  return out.sort((x, y) => x.month - y.month);
+}
+
+function crossMonthLine(slug: MgVolumeSlug, plan: MgMonthPlan, labels: { move: string; stop: string }, plans: Map<MgVolumeSlug, MgMonthPlan>): string {
+  const rows = mgCrossMonths(slug, plan, plans);
+  if (!rows.length) return "";
+  const sentences = rows.map((r) => `${r.month}월은 ${r.others.map((o) => mgVolumeOf(o)?.key ?? o).join("·")}에서는 ${r.kind === "move" ? "미루는" : "미는"} 달이지만, 이 권에서는 「${labels[r.kind]}」입니다${r.why ? ` — 이 권의 까닭: ${r.why}` : ""}.`);
+  return `**다른 권과 다른 달** — ${sentences.join(" ")}`;
 }
 
 /** 2027년 열두 달 표 — 상세 v1.6 「2027년, 움직일 달과 멈출 달」 카드의 완성판(열두 달 전부) */
-export function buildCalendarMd(months: MgMonth[], plan: MgMonthPlan, labels: { move: string; stop: string }, volumeKey = ""): string {
+export function buildCalendarMd(months: MgMonth[], plan: MgMonthPlan, labels: { move: string; stop: string }, volumeKey = "", crossLine = ""): string {
   const moveSet = new Set(plan.move.map((p) => p.label));
   const stopSet = new Set(plan.stop.map((p) => p.label));
   // 고르지 않은 좋은 달도 「좋음」으로 보인다 — 고른 달과 헷갈리지 않게 칸 말을 따로 둔다(12/28 대장 「6월·10월도 아주 좋음인데」)
@@ -790,7 +918,7 @@ export function buildCalendarMd(months: MgMonth[], plan: MgMonthPlan, labels: { 
     const mine = moveSet.has(m.label) ? `**${labels.move}**` : stopSet.has(m.label) ? `**${labels.stop}**` : GENERIC[m.base];
     return `| ${m.month}월 | ${m.mark} ${m.base} | ${mine} |`;
   });
-  return [`**${MG_TARGET_YEAR}년 열두 달 — 이 권의 달력**`, "", "| 달 | 판정 | 이 권에서 |", "|:--|:--|:--|", ...rows, "", "◎ 아주 좋음 · ○ 좋음 · · 보통 · △ 조심 · × 크게 조심", "", whyPickedLine(months, plan, labels, volumeKey)].join("\n").trimEnd();
+  return [`**${MG_TARGET_YEAR}년 열두 달 — 이 권의 달력**`, "", "| 달 | 판정 | 이 권에서 |", "|:--|:--|:--|", ...rows, "", "◎ 아주 좋음 · ○ 좋음 · · 보통 · △ 조심 · × 크게 조심", "", whyPickedLine(months, plan, labels, volumeKey), ...(crossLine ? ["", crossLine] : [])].join("\n").trimEnd();
 }
 
 /**
@@ -838,7 +966,7 @@ export function stripModelCalendar(md: string): string {
       if (run.some((l) => /^\|\s*(달|\d{1,2}월)\s*\|/.test(l.trim()))) { i = j - 1; continue; }
       out.push(...run); i = j - 1; continue;
     }
-    if (/^\**\s*\d{4}년 열두 달 — 이 권의 달력\s*\**$/.test(t) || /^◎ 아주 좋음/.test(t) || /^\**\s*왜 이 달만 골랐나/.test(t)) continue;
+    if (/^\**\s*\d{4}년 열두 달 — 이 권의 달력\s*\**$/.test(t) || /^◎ 아주 좋음/.test(t) || /^\**\s*왜 이 달만 골랐나/.test(t) || /^\**\s*다른 권과 다른 달/.test(t)) continue;
     out.push(lines[i]);
   }
   return out.join("\n").replace(/\n{3,}/g, "\n\n");

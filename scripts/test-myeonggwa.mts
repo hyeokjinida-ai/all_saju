@@ -152,6 +152,42 @@ for (const [ai, a] of analyses.entries()) {
 }
 console.log("2 ✓ 권 10개 × 명식 4개 × 성별 2 — 바탕 판정 공유 · 반대로 고르면 까닭 · 달 배정 · 지나온 해 · 「자리」 0");
 
+// ②-c 대장 고침3(12/29) — 같은 해는 열 권이 같은 바탕 · 평생운이 고른 해는 액운이 덜 고른다 · 같은 달을 반대로 말하면 표 아래 까닭
+{
+  let crossTotal = 0, lifeGuardOverlap = 0, cases = 0;
+  for (const a of analyses) {
+    if (!a.weolun) continue;
+    for (const gender of ["female", "male"] as const) {
+      cases++;
+      const all = C.MG_VOLUMES.map((v) => ({ v, f: F.buildMgVolumeFacts(v.slug, a as never, { gender })! }));
+      const sig = new Map<number, string>();
+      for (const { v, f } of all) for (const p of f.past) {
+        const s = `${p.age}|${p.scene}|${p.side}|${p.why.join("·")}`;
+        assert.equal(sig.get(p.year) ?? s, s, `${p.year}년 바탕이 권마다 같다(${v.key}): ${sig.get(p.year)} ↔ ${s}`);
+        sig.set(p.year, s);
+        assert.ok(p.eye.length > 0, `${v.key} ${p.year}년: 이 권의 눈 한마디`);
+      }
+      const plans = F.allMgPlans(a as never, { gender });
+      for (const { v, f } of all) {
+        const rows = F.mgCrossMonths(v.slug as never, f.plan, plans);
+        crossTotal += rows.length;
+        const line = f.calendarMd.split("\n").find((l) => l.startsWith("**다른 권과 다른 달**")) ?? "";
+        for (const r of rows) assert.ok(line.includes(`${r.month}월은 `) && line.includes(r.others.map((o) => C.MG_VOLUMES.find((x) => x.slug === o)!.key).join("·")), `${v.key} ${r.month}월: 다른 권과 반대면 표 아래 까닭 한 줄`);
+        if (!rows.length) assert.equal(line, "", `${v.key}: 갈리는 달이 없으면 줄도 없다`);
+      }
+      const life = new Set(all[0].f.past.map((p) => p.year));
+      if (all[1].f.past.some((p) => life.has(p.year))) lifeGuardOverlap++;
+    }
+  }
+  // 「다른 권과 다른 달」 줄도 달력과 함께 걷히고 다시 들어간다(멱등)
+  const f = F.buildMgVolumeFacts("mg-love", RAW_A as never, { gender: "female" })!;
+  const mi = V.mgChapterKinds("mg-love").indexOf("move");
+  const md = `### ${mi + 1}. 움직일 달\n\n결론입니다.\n\n**2027년 4월**\n\n풀이.`;
+  const once = F.insertCalendar(md, "mg-love", f.calendarMd);
+  assert.equal(F.insertCalendar(once, "mg-love", f.calendarMd), once, "다른 권과 다른 달 줄까지 멱등");
+  console.log(`2c ✓ 같은 해 바탕은 열 권이 같다(${cases}가지) · 평생운과 액운이 같은 해를 고른 경우 ${lifeGuardOverlap}/${cases} · 밀기↔미루기 갈리는 달(권마다 센 합) ${crossTotal} — 모두 표 아래 까닭 한 줄`);
+}
+
 // ②-b 대장 의견(12/28) — 지나온 해는 한쪽 · 「왜 이 달만 골랐나」 · 달력은 결론 아래 · 읽히는 꼴 검사
 {
   const f = F.buildMgVolumeFacts("mg-life", RAW_A as never, { gender: "female" })!;
