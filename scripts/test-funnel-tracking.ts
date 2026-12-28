@@ -146,6 +146,9 @@ function metaCallSitesUnchanged() {
     // W56 귀신사주 결제 시트 자체창: 결제 페이지로 가던 createOrder 와 같은 begin_checkout(메타 InitiateCheckout) 한 번 — 주문을 만들 때.
     // 창을 닫고 다시 누르면 같은 주문을 다시 써서 한 번 더 나가지 않는다(W56 보고 · pay_sheet.mjs g_meta·g_methods).
     'try { track("begin_checkout", { slug: selected.slug, value: json.amount, currency: "KRW", orderId: json.orderId }); } catch {}',
+    // 12/28 명운록 명과학 주문서(MgOrderSheet): 위 줄과 같은 begin_checkout(메타 InitiateCheckout) 한 번 — 주문을 만들 때만.
+    // 창을 닫고 다른 수단을 눌러도 입력·묶음이 같으면 같은 주문(orderRef)을 다시 써서 한 번 더 나가지 않는다(d5d7340 · 12/29 고침4 때 대조표에 올림).
+    'try { track("begin_checkout", { slug: pack.slug, value: json.amount, currency: "KRW", orderId: json.orderId }); } catch { /* noop */ }',
     // 12/23 결제 시작을 두 상품 같은 순간·방문당 한 번으로 — 위 metaIsolation 이 실제 나가는 횟수를 본다.
     "const std = conversion?.name ?? META_STANDARD[event];",
     'const std = conversion?.name ?? (guisinSheet ? "InitiateCheckout" : META_STANDARD[event]);',

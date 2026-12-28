@@ -5,7 +5,9 @@
 //   W33 — GRADE_PREVIEW_DIR(로컬 폴더)를 env 로 주면 저장소에 사본을 넣지 않고 시험 생성 결과를 바로 본다(개발 전용):
 //   ?file=전/A → <폴더>/전/A/result.json(사주 등급) · ?wealth=재물운/후_A → <폴더>/재물운/후_A.json(scripts/dump-wealth-reading.ts 출력)
 //   ?xsell=guisin  W62 ② — 결과지 끝(재물운 카드 다음)에 귀신사주 권하기 시안. 귀신 값은 &free 사람(없으면 bigyeop)의 원국으로 고른다.
-//   ?xsell=wealth  12/29 — 명과학 카드 넣기 전 운영 결과지 끝(재물운 카드만) · ?xsell=mg 넣은 뒤(재물운 카드 다음 명과학 카드) — 앞뒤 비교용
+//   ?xsell=wealth  12/29 — 명과학 넣기 전 운영 결과지 끝(재물운 카드만) · ?xsell=mg 넣은 뒤(재물운 카드 다음 명과학 한 줄 링크, 고침4) — 앞뒤 비교용
+//   ?wealthfix=bigyeop|siksang|inseong  12/29 고침4 — 재물운 결과지(WealthResultScreen 과 같은 조판 + 끝 명과학 카드)를 scripts/fixtures 원국으로 바로 조립
+//     &facts=0 숫자 카드를 못 만든 옛 행(raw_analysis·입력 없음)처럼 · &mg=0 명과학 카드 빼고(앞 그림)
 //   &free=siksang|bigyeop|inseong  W50 — 운영 결과 화면처럼 「무료 쪽 값」을 그 원국으로 다시 돌려 넘긴다(맨 위 「왜 N등급이냐면」 확인용 · siksang 은 4등급)
 import fs from "node:fs";
 import path from "node:path";
@@ -14,13 +16,15 @@ import type { ReactNode } from "react";
 import { GradeAnalyzingScreen } from "@/components/saju-grade/GradeAnalyzingScreen";
 import { GradePaidResult } from "@/components/saju-grade/GradePaidResult";
 import { WealthResult, wealthBirthLine } from "@/components/saju/WealthResult";
-import { parseWealthMarkdown } from "@/lib/saju/wealth-result";
+import { WealthMgTail } from "@/components/saju/WealthResultScreen";
+import { composeWealthResult, parseWealthMarkdown, wealthViewFor } from "@/lib/saju/wealth-result";
 import type { GradePaidResult as Result } from "@/lib/saju-grade/paid/types";
 import { gradeFreeSide } from "@/lib/saju-grade/paid/free-side";
 import { ganjiToMyeongsik, type SajuAnalysisResponse } from "@/lib/saju/saju-api";
+import type { Myeongsik } from "@/lib/saju/manseryeok";
 import { WealthUpsellCard } from "@/components/products/WealthUpsellCard";
 import { GuisinCrossSellDraft } from "@/components/saju-grade/GuisinCrossSellDraft";
-import { GradeMgCard } from "@/components/saju-grade/GradeMgCard";
+import { GradeMgLine } from "@/components/saju-grade/GradeMgCard";
 import { guisinGhostPublic } from "@/lib/saju/guisin";
 import a from "./fixtures/a.json";
 import b from "./fixtures/b.json";
@@ -49,12 +53,25 @@ function readLocal(rel: string | undefined, suffix: string): unknown | null {
   try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return null; }
 }
 
-export default async function DevSajuGradeResult({ searchParams }: { searchParams: Promise<{ p?: string; screen?: string; dosa?: string; file?: string; wealth?: string; free?: string; xsell?: string; tier?: string; money?: string }> }) {
+export default async function DevSajuGradeResult({ searchParams }: { searchParams: Promise<{ p?: string; screen?: string; dosa?: string; file?: string; wealth?: string; free?: string; xsell?: string; tier?: string; money?: string; wealthfix?: string; facts?: string; mg?: string }> }) {
   if (process.env.NODE_ENV !== "development") notFound();
-  const { p, screen, dosa, file, wealth, free: freeKey, xsell, tier, money } = await searchParams;
+  const { p, screen, dosa, file, wealth, free: freeKey, xsell, tier, money, wealthfix, facts: factsParam, mg } = await searchParams;
   if (screen === "wait") return <GradeAnalyzingScreen dosa={dosa === "f" ? "f" : "m"} name="검수" />;
   const w = readLocal(wealth, ".json") as { markdown: string; facts: Parameters<typeof WealthResult>[0]["facts"]; input: Parameters<typeof wealthBirthLine>[0] } | null;
   if (w) return <div style={{ minHeight: "100vh", background: "#0F0F12" }}><WealthResult preview chapters={parseWealthMarkdown(w.markdown)} facts={w.facts} birthLine={wealthBirthLine(w.input)} /></div>;
+  const wf = FREE_PEOPLE[wealthfix ?? ""];
+  if (wf) {
+    const wAnalysis = JSON.parse(fs.readFileSync(path.join(process.cwd(), "scripts/fixtures", wf.file), "utf8")) as SajuAnalysisResponse;
+    const wInput = { birthDate: wf.birthDate, birthTime: wf.birthTime, timeUnknown: !wf.birthTime, gender: "female" as const, calendar: "solar" as const };
+    const composed = composeWealthResult(wInput, wAnalysis, wealthViewFor(wInput, wAnalysis, ganjiToMyeongsik(wAnalysis) as unknown as Myeongsik));
+    return (
+      <div style={{ minHeight: "100vh", background: "#0F0F12" }}>
+        <WealthResult chapters={parseWealthMarkdown(composed.markdown)} facts={factsParam === "0" ? null : composed.facts}
+          name="검수" birthLine={wealthBirthLine(wInput)} recordedAt="2026-12-24T03:00:00.000Z" />
+        {mg !== "0" && <WealthMgTail />}
+      </div>
+    );
+  }
   const loaded = (readLocal(file, "/result.json") as Result | null) ?? SAMPLES[p ?? "a"] ?? SAMPLES.a;
   const result = /^20\d\d$/.test(money ?? "") ? { ...loaded, money: { year: Number(money), age: null } } : loaded;
   const who = FREE_PEOPLE[freeKey ?? ""];
@@ -76,7 +93,7 @@ export default async function DevSajuGradeResult({ searchParams }: { searchParam
     const person = FREE_PEOPLE[freeKey ?? ""] ?? FREE_PEOPLE.bigyeop;
     const input = { name: "검수", birthDate: person.birthDate, birthTime: person.birthTime, timeUnknown: !person.birthTime, gender: "female" as const, calendar: "solar" as const };
     upsell = <WealthUpsellCard input={input} email="preview@example.com" placement="grade-result-end" />;
-    if (xsell === "mg") crossSell = <GradeMgCard placement="grade-result-end" />;
+    if (xsell === "mg") crossSell = <GradeMgLine placement="grade-result-line" />;
   }
   return (
     <div style={{ minHeight: "100vh", background: "#0F0F12" }}>

@@ -35,7 +35,7 @@ import { GRADE_OPEN_FROM } from "@/config/saju-grade-tier";
 import { parseGradeResult } from "@/lib/saju-grade/paid/markdown";
 import { GRADE_PAID_SLUG } from "@/lib/saju-grade/shared-flow";
 import { WealthUpsellCard } from "@/components/products/WealthUpsellCard";
-import { GradeMgCard } from "@/components/saju-grade/GradeMgCard";
+import { GradeMgLine } from "@/components/saju-grade/GradeMgCard";
 import { WealthResultScreen } from "@/components/saju/WealthResultScreen";
 import { WEALTH_RESULT_SLUG } from "@/lib/saju/wealth-result";
 import { wealthTeaserFor } from "@/lib/saju/wealth-teaser";
@@ -119,8 +119,8 @@ export default async function ResultPage({
       }) : null;
       return (
         <div style={{ minHeight: "100vh", width: "100%", background: "#0F0F12" }}>
-          {/* 12/29 — 재물운 카드 다음·바닥글 앞에 명운록 명과학 카드 하나(누르면 /products/myeonggwa, 주소에 명식 없음) */}
-          <GradePaidResult result={grade} upsell={upsell} free={free} crossSell={<GradeMgCard placement="grade-result-end" />} />
+          {/* 12/29 고침4 — 재물운 카드 다음·바닥글 앞에 명운록 명과학 한 줄 링크(값 없음, 큰 카드는 재물운 결과지 끝으로). 누르면 /products/myeonggwa, 주소에 명식 없음 */}
+          <GradePaidResult result={grade} upsell={upsell} free={free} crossSell={<GradeMgLine placement="grade-result-line" />} />
           <ResultReadLook slug="saju-grade" />
         </div>
       );

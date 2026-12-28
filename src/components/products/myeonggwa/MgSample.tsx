@@ -1,4 +1,4 @@
-// 「지나온 해 맞혀 보기」 실제 풀이 견본(12/29) — 첫 그림 바로 아래, 묶음 고르기 위.
+// 「지나온 해 맞혀 보기」 실제 풀이 견본(12/29) — 첫 그림 바로 아래, 묶음 고르기 위. 고침4: 한 해에 한 줄, 그 줄에 형광펜.
 // 모양은 v1.6 긴 설명의 「리포트 안쪽 미리 보기」 카드(s08) 그대로: 먹 바탕 · 금 머리글 · 한지 카드 · 붉은 해 숫자 · 명조/고딕.
 import { MG_SAMPLE } from "./mg-content";
 import styles from "./MgProductPage.module.css";
@@ -19,8 +19,7 @@ export function MgSample() {
           {s.years.map((y) => (
             <li key={y.year}>
               <p className={styles.sampleYear}><b className="font-serif-kr">{y.year}년</b><span>{y.age}세</span></p>
-              <p className={styles.sampleLine}>{y.line}</p>
-              <p className={styles.sampleMarkLine}><mark className={styles.sampleMark}>{y.mark}</mark></p>
+              <p className={styles.sampleLine}><mark className={styles.sampleMark}>{y.line}</mark></p>
             </li>
           ))}
         </ol>

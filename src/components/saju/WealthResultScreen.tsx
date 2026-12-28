@@ -9,6 +9,7 @@ import {
   type WealthInputRow,
 } from "@/lib/saju/wealth-result";
 import { WealthResult, wealthBirthLine } from "@/components/saju/WealthResult";
+import { GradeMgCard } from "@/components/saju-grade/GradeMgCard";
 
 /**
  * /results/<id> 가 재물운 결과지 행을 만나면 이 화면으로 간다(권한 검사는 호출한 페이지가 이미 끝냈다).
@@ -50,6 +51,17 @@ export async function WealthResultScreen({
         birthLine={input ? wealthBirthLine(input) : ""}
         recordedAt={recordedAt}
       />
+      <WealthMgTail />
+    </div>
+  );
+}
+
+/** 12/29 고침4 — 재물운 결과지 맨 끝(바닥글 다음) 명운록 명과학 큰 카드. 결과지 본문·바닥글은 그대로 두고 그 아래에만 붙인다.
+ *  dev 미리보기(/dev/saju-grade-result?wealthfix=…)도 이것을 같이 쓴다. */
+export function WealthMgTail() {
+  return (
+    <div style={{ width: "100%", maxWidth: 448, margin: "0 auto", padding: "0 0 calc(40px + env(safe-area-inset-bottom))" }}>
+      <GradeMgCard placement="wealth-result-end" top={0} />
     </div>
   );
 }

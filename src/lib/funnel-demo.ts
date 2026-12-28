@@ -1,7 +1,7 @@
 // W53 B — /admin/funnel 로컬 가짜 자료(Supabase 가 없을 때만 — 운영에서는 안 쓰인다).
 // 실제 손님 화면이 보내는 것과 같은 사건·값 모양으로, 고정 씨앗이라 늘 같은 그림이 나온다.
 import type { FunnelEventRow, FunnelPurchaseRow } from "@/lib/funnel-aggregate";
-import { GRADE_WEBTOON_POINTS, GUISIN_POINTS, LANDING_POINTS, PAY_LOOK_POINTS, type FunnelSlug } from "@/lib/funnel-points";
+import { GRADE_WEBTOON_POINTS, GUISIN_POINTS, LANDING_POINTS, MG_FUNNEL_SLUG, PAY_LOOK_POINTS, type FunnelSlug } from "@/lib/funnel-points";
 import { GRADE_WEALTH_SKU } from "@/lib/saju/grade-upsell";
 
 function rng(seed: number) {
@@ -171,6 +171,14 @@ export function demoFunnelData(product: FunnelSlug, now = Date.now()) {
       if (product === "saju-grade" && rand() < 0.7) {
         base("wealth_upsell_view", { slug: GRADE_WEALTH_SKU, placement: "grade-wait" });
         if (rand() < 0.12) base("wealth_upsell_click", { slug: GRADE_WEALTH_SKU, placement: "grade-wait" });
+      }
+      // 12/29 명과학 길 — rand() 를 안 써서(다른 가짜 숫자가 그대로) 손님 번호로만 고른다
+      if (product === "saju-grade" && i % 2 === 0) {
+        const mg = (event: string, placement: string) => events.push({ event, props: { slug: MG_FUNNEL_SLUG, placement }, session_id: sid, visitor_id: vid,
+          created_at: new Date(Math.min(t, now - 1000)).toISOString(), path: "/results/demo" });
+        mg("mg_upsell_view", "grade-result-line");
+        if (i % 14 === 0) mg("mg_upsell_click", "grade-result-line");
+        if (i % 6 === 0) { mg("mg_upsell_view", "wealth-result-end"); if (i % 18 === 0) mg("mg_upsell_click", "wealth-result-end"); }
       }
     }
     if (rand() < 0.04) {
