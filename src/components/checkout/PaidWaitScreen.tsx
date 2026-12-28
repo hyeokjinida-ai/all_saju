@@ -6,6 +6,7 @@
 //   귀신사주(guisin-saju)        → 할매 장부(GuisinAnalyzingScreen)
 //   재물운(saju-grade-wealth)    → 도사·금, 재물운 8부(WealthAnalyzingScreen)
 //   사주 등급(saju-grade)        → 도사·금, 15장(GradeAnalyzingScreen) — 결제 화면은 이 위에 재물운 카드를 따로 붙인다
+//   명과학 묶음(mg-pack-*)       → 한지·주묵, 명과학 세 풀이법(MgWaitScreen)
 //   그 밖(산군·직녀·견우 등)      → 공용 AnalyzingScreen 그대로(세계관별 칠만 갈아입는다)
 // 사주 등급과 귀신사주는 섞지 않는다 — 귀신사주에서 이어지는 추가 상품은 없다.
 import { AnalyzingScreen } from "@/components/saju/AnalyzingScreen";
@@ -16,6 +17,8 @@ import { GRADE_PAID_SLUG } from "@/lib/saju-grade/shared-flow";
 import { GRADE_WEALTH_SKU } from "@/lib/saju/grade-upsell";
 import { GUISIN_PAID_SLUG } from "@/lib/saju/guisin-paid";
 import type { World } from "@/lib/world";
+import { MgWaitScreen } from "@/components/myeonggwa/MgWaitScreen";
+import { isMgPack } from "@/config/myeonggwa";
 
 export type PaidWaitProps = {
   slug: string | null;
@@ -30,5 +33,7 @@ export function PaidWaitScreen({ slug, world, dosa, name }: PaidWaitProps) {
   if (slug === GUISIN_PAID_SLUG) return <GuisinAnalyzingScreen />;
   if (slug === GRADE_WEALTH_SKU) return <WealthAnalyzingScreen dosa={dosa ?? "m"} name={name} />;
   if (slug === GRADE_PAID_SLUG) return <GradeAnalyzingScreen dosa={dosa ?? "m"} name={name} />;
+  // 명과학 묶음(12/28) — 권 수만큼 차례로 쓴다. 한 권이면 1~2분, 여러 권이면 다 쓴 권부터 연다.
+  if (slug && isMgPack(slug)) return <MgWaitScreen slug={slug} />;
   return <AnalyzingScreen variant="paid" world={world} />;
 }

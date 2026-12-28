@@ -39,6 +39,10 @@ import { WealthResultScreen } from "@/components/saju/WealthResultScreen";
 import { WEALTH_RESULT_SLUG } from "@/lib/saju/wealth-result";
 import { wealthTeaserFor } from "@/lib/saju/wealth-teaser";
 import { gradeLeakYears, gradeMoneyYear } from "@/lib/saju-grade/paid/money-year";
+import { MgResultView, type MgShelfItem } from "@/components/myeonggwa/MgResultView";
+import { isMgVolumeSlug } from "@/lib/saju/myeonggwa";
+import { mgPickedSlugs } from "@/config/myeonggwa";
+import { countPendingChapters, hasRealInterpretation } from "@/lib/saju/chapters";
 
 export const metadata = { title: "결과지" };
 
@@ -125,6 +129,26 @@ export default async function ResultPage({
     return <WealthResultScreen orderId={result.order_id} markdown={result.interpretation_md}
       myeongsik={result.myeongsik as unknown as Myeongsik} recordedAt={result.created_at as string | null}
       rawAnalysis={((result as { raw_analysis?: unknown }).raw_analysis ?? null) as SajuAnalysisResponse | null} />;
+  }
+  // 명운록 명과학 — 한 주문의 고른 권들을 오가는 책장 + 이 권 본문 + 인쇄(MgResultView). 크로스셀·추가질문은 붙이지 않는다.
+  if (isMgVolumeSlug((result as { product_slug?: string | null }).product_slug)) {
+    const [{ data: pack }, { data: mgInput }, { data: mgRows }] = await Promise.all([
+      service.from("products").select("slug, name").eq("id", order.product_id).maybeSingle(),
+      service.from("saju_inputs").select("name, concerns").eq("order_id", result.order_id).maybeSingle(),
+      service.from("saju_results").select("id, product_slug, interpretation_md").eq("order_id", result.order_id),
+    ]);
+    const mySlug = (result as { product_slug: string }).product_slug;
+    const picked = (pack && mgPickedSlugs(pack.slug, (mgInput?.concerns as string[] | null) ?? [])) || [mySlug];
+    const rowBySlug = new Map((mgRows ?? []).map((r) => [r.product_slug as string, r]));
+    const shelf: MgShelfItem[] = picked.map((s) => {
+      const r = rowBySlug.get(s);
+      if (!r || !hasRealInterpretation(r.interpretation_md as string)) return { slug: s, resultId: null, status: "writing" };
+      return { slug: s, resultId: r.id as string, status: countPendingChapters(r.interpretation_md as string) ? "partial" : "done" };
+    });
+    return (
+      <MgResultView resultId={resultId} slug={mySlug} markdown={result.interpretation_md as string}
+        name={(mgInput?.name as string | null) ?? null} packName={(pack?.name as string | undefined) ?? "명과학"} shelf={shelf} />
+    );
   }
   // 패키지 주문은 한 주문에 결과지가 여러 장이다 — 이 결과지가 '어느 상품의 것인지'는
   // 주문의 상품(=패키지)이 아니라 결과지 행의 product_slug 가 정답이다.

@@ -8,6 +8,9 @@ import type { Myeongsik } from "./manseryeok";
 // 문자열 조립 함수만 쓴다(순수 함수) — 설계도 생성(LLM 호출)은 generate-result 쪽 일이다.
 import { blueprintLines, blueprintArcBlock, monthPlanLine } from "./blueprint";
 import { isReunionTag } from "./reunion-input";
+// 명과학 권 10개 — 짜임·장 종류만(계산 모듈은 generate-result 쪽에서 붙인다)
+import { MG_STYLES, isMgVolumeSlug, mgChapterKinds } from "./myeonggwa";
+import { MG_PICK_TAG } from "@/config/myeonggwa";
 
 export type PromptInput = {
   productSlug: string;
@@ -32,6 +35,8 @@ export type PromptInput = {
   pastBlock?: string | null;
   // '산군의 처방' 확정값 — 용신 처방표와 같은 값(buildPrescriptionBlock). 산군 전용.
   prescriptionBlock?: string | null;
+  // 장마다 따로 붙는 확정값(명과학 권 — myeonggwa-facts.ts). outline 과 같은 순서, 없는 장은 null.
+  chapterFacts?: (string | null | undefined)[] | null;
 };
 
 // 형광펜 지시 — 타이트 실측: 문단 속 핵심 한 문장만 붉게 칠해, 긴 글을 안 읽어도
@@ -257,6 +262,8 @@ export function registerDbStyle(slug: string, style: unknown) {
 
 /** 이 상품의 설계 — DB 것이 있으면 그것, 없으면 코드 표, 그것도 없으면 기본 풀이 */
 function resolveStyle(slug: string): SlugStyle {
+  // 명과학 권은 장 종류(myeonggwa.ts kinds)와 계산값이 장 번호로 맞물려 있다 — DB 설계로 갈아 끼우지 않는다.
+  if (isMgVolumeSlug(slug)) return MG_STYLES[slug];
   return dbStyles.get(slug) ?? STYLE_BY_SLUG[slug] ?? STYLE_BY_SLUG["basic-saju"];
 }
 
@@ -615,12 +622,15 @@ export function buildChapterPrompts(input: PromptInput): {
   const profileTags = input.concerns
     .filter((c) => c.startsWith("[프로필]") && !isReunionTag(c))
     .map((c) => c.replace("[프로필]", "").trim());
-  const realConcerns = input.concerns.filter((c) => !c.startsWith("[프로필]"));
+  // 「[권] 평생운,액운」은 명과학 묶음에서 고른 권 목록이다 — 고민이 아니다.
+  const realConcerns = input.concerns.filter((c) => !c.startsWith("[프로필]") && !c.startsWith(MG_PICK_TAG));
+  const isMg = isMgVolumeSlug(input.productSlug);
+  const mgKinds = isMg ? mgChapterKinds(input.productSlug) : [];
   const hasConcern = realConcerns.length > 0;
   const baseInfo = `[기본 정보]
 - 생년월일: ${input.birthDate}${input.timeUnknown ? " (태어난 시각 모름)" : input.birthTime ? ` ${input.birthTime}` : ""}
 - 성별: ${input.gender === "male" ? "남성" : "여성"}
-- 고민 키워드: ${hasConcern ? realConcerns.join(", ") : "(선택 안 함)"}${profileTags.length ? `\n- 독자 상황: ${profileTags.join(" · ")} — 조언을 이 상황에 맞춰 구체화하되, 사주 근거 없이 상황만으로 단정하지 말 것` : ""}`;
+${isMg ? "" : `- 고민 키워드: ${hasConcern ? realConcerns.join(", ") : "(선택 안 함)"}`}${profileTags.length ? `\n- 독자 상황: ${profileTags.join(" · ")} — 조언을 이 상황에 맞춰 구체화하되, 사주 근거 없이 상황만으로 단정하지 말 것` : ""}`;
 
   // 각 챕터를 독립 호출로. 다른 챕터 제목들을 알려줘 "그건 거기서 다루니 쓰지 마"로 중복/이탈 방지.
   const allTitles = style.outline.map((s, i) => `${i + 1}. ${s.replace(/^★\s*/, "")}`);
@@ -629,7 +639,7 @@ export function buildChapterPrompts(input: PromptInput): {
     const clean = sectionTitle.replace(/^★\s*/, "");
     const heading = `### ${i + 1}. ${clean.split(" — ")[0]}`;
     // 귀신사주는 편 지시에 머리 줄 꼴(「[결론]은 ○○ 꼴로」)이 들어 있어, 남의 편 지시까지 보이면 섞어 쓴다 — 제목만 준다.
-    const others = (input.productSlug === "guisin-saju" ? allTitles.map((t) => t.split(" — ")[0]) : allTitles).filter((_, j) => j !== i).join(" / ");
+    const others = (input.productSlug === "guisin-saju" || isMg ? allTitles.map((t) => t.split(" — ")[0]) : allTitles).filter((_, j) => j !== i).join(" / ");
     const isConcern = /고민|물음/.test(sectionTitle);
     // ★ 표시 챕터는 상품의 핵심 챕터 — 고민 챕터와 같은 심화 분량을 준다.
     const isCore = sectionTitle.startsWith("★");
@@ -647,7 +657,7 @@ export function buildChapterPrompts(input: PromptInput): {
       : isConcern || isCore
       ? `이 챕터는 결과지의 핵심입니다 — 소제목마다 깊게. ${density}`
       : /당부|행동/.test(sectionTitle)
-        ? "번호 매긴 3가지, 각 1~2문장의 구체적 실천"
+        ? isMg ? "번호 매긴 3가지, 각 2~3문장의 구체적 실천" : "번호 매긴 3가지, 각 1~2문장의 구체적 실천"
         : density;
 
     const concernLine =
@@ -666,13 +676,17 @@ export function buildChapterPrompts(input: PromptInput): {
     //    「걸어온 길」은 지나온 대운을 짚는 장이라 배정표에 달이 없어도 시기 자료가 필요하다.
     const assigned = input.monthPlan?.[i];
     const ownsTiming = !!assigned && (assigned.allow.length > 0 || assigned.ownsYears);
-    const isTiming =
+    // 명과학 권: 해·달은 [이 장의 확정값]으로만 준다 — 원 자료(대운·세운·월운 표)를 주면 표 밖의 달을 끌어 쓴다.
+    const mgFacts = isMg ? input.chapterFacts?.[i] ?? null : null;
+    const isTiming = isMg ? false :
       input.productSlug === "guisin-saju" || ownsTiming ||
       /걸어온 길/.test(sectionTitle) ||
       /올해|흐름|시기|조심|고민|들어오는 달|새는 달|바뀌는 해|하는 해/.test(sectionTitle);
     const isAction = /행동/.test(sectionTitle);
     const factsCite = !input.keyFacts
       ? ""
+      : isMg
+        ? `${mgFacts ? " 해·달·나이·점수와 그 까닭은 위 [이 장의 확정값]에 적힌 것만 쓰세요. 거기 없는 해·달·나이·점수는 지어내지 마세요." : " 이 장에서는 해·달·나이를 쓰지 마세요."} 오행의 강·약·유무는 [확정 사실]의 '오행 분포' 숫자와 다르게 말하지 마세요.`
       : isGuisin
         ? " 해·달·나이는 위 [할매 달력]에서 콕 집어 써라. 달력에 없는 숫자는 지어내지 마라. 사주 용어(대운·세운·용신·비겁 같은 말)와 간지 이름은 글에 쓰지 말고 [할매 말 표]의 생활 말로 바꿔 써라."
       : isTiming
@@ -690,7 +704,7 @@ export function buildChapterPrompts(input: PromptInput): {
     // ⚠ 점수를 쓰는 장은 **「○○ 그릇」 장**이다(첫 문장을 "인연/결혼 그릇 ○○점"으로 열라고 지시한다).
     //    「들어오는 달」만 보던 시절엔 그릇 장에 점수 금지가 붙어 지시끼리 충돌했다 —
     //    결혼 1장은 그 충돌로 본문 대신 「점수를 보내주세요」라는 안내문이 나왔다(2026-08-21 실측).
-    const isScoreChapter = /들어오는 달|그릇/.test(sectionTitle);
+    const isScoreChapter = isMg ? mgKinds[i] === "grit" : /들어오는 달|그릇/.test(sectionTitle);
     const scoreBan = input.keyFacts && !isScoreChapter
       ? "\n■ 이 챕터에서는 '재물그릇 ○○점' · '인연 그릇 ○○점' 같은 점수를 쓰지 마세요(점수를 말하는 챕터가 따로 있습니다)."
       : "";
@@ -703,6 +717,7 @@ export function buildChapterPrompts(input: PromptInput): {
         ? blueprintLines(input.blueprint ?? null, i) + blueprintArcBlock(input.blueprint ?? null) + (input.pastBlock ? `\n${input.pastBlock}` : "")
         : blueprintLines(input.blueprint ?? null, i),
       /산군의 처방/.test(sectionTitle) && input.prescriptionBlock ? `\n${input.prescriptionBlock}` : "",
+      mgFacts ? `\n\n${mgFacts}` : "",
     ].join("");
     // 배정표(있으면): 이 장이 말할 달 / 달 언급 금지.
     const planLine = monthPlanLine(input.monthPlan?.[i]);
@@ -712,13 +727,23 @@ export function buildChapterPrompts(input: PromptInput): {
     // 설계도가 소제목을 이미 정했으면 그걸 쓰고(bpBlock 에 지시 포함), 없으면 여기서 직접 시킨다.
     // 당부(번호 목록)·행동 챕터는 제외 — 목록에 소제목을 얹으면 오히려 부스러진다.
     const hasBpSections = !!input.blueprint?.chapters[i]?.sections?.length;
+    // 명과학의 해·달 장은 「**2027년 3월**」처럼 해·달이 곧 소제목이다 — 따로 이름 지은 소제목을 세우지 않는다.
+    const mgDated = isMg && ["past", "years", "move", "stop"].includes(mgKinds[i] ?? "");
     const sectionLine =
-      isGuisin
+      mgDated
+        ? "\n■ 해(또는 달)마다 한 덩이로 쓴다. 덩이의 맨 첫 줄에만 굵은 글씨 한 줄로 해·달을 적는다 — 위 지시에 적힌 꼴(「**○○○○년(○○세)**」 또는 「**2027년 ○월**」) 그대로, **덩이마다 딱 한 번**(같은 해·달 제목을 두 번 쓰지 않는다). 덩이 안은 2~3단락. 「명식의 신호」 같은 이름표 소제목은 따로 달지 않는다. 맨 첫 줄의 장 제목은 그대로 두고 ### 를 더 쓰지 않는다."
+        : isGuisin
         ? `\n${GUISIN_CHAPTER_FORMAT}\n■ 금지 끝맺음은 인용 대사에도 쓰지 마라. 면접·직장 대사는 직접 인용하지 말고 사투리 간접화법으로 써라.`
         : hasBpSections || /당부|행동/.test(sectionTitle)
         ? ""
+        : isMg
+        ? "\n■ 결론 문장 다음, 장 안을 **소제목 2개**로 가른다 — 소제목은 굵은 글씨 한 줄(**이렇게**), 이 사람의 모습이 보이는 존댓말 쪽 짧은 말로 짓는다(「네가」「너의」 같은 반말 금지, 남의 예시 문구를 옮기지 않는다). 맨 첫 줄의 장 제목은 그대로 두고 ### 를 더 쓰지 않는다."
         : `\n■ 장 안을 **소제목 ${isCore || isConcern ? "2~3" : "2"}개**로 가르세요 — 소제목은 굵은 글씨 한 줄(**이렇게**)로 세우고, 밋밋한 이름표("성격 분석")가 아니라 읽고 싶어지는 말("네가 숨겨온 얼굴", "돈이 새는 구멍")로 짓습니다. 맨 첫 줄의 장 제목("${heading}")은 그대로 두고, 소제목에만 ### 대신 굵은 글씨를 쓰세요.`;
 
+    // 명과학 권: 결론 먼저 · 근거는 맨 끝 한 줄(12/28 대장 「50대 손님이 못 알아듣습니다」)
+    const mgShape = isMg
+      ? `\n■ 장 제목 바로 다음 **첫 문장은 이 장의 결론**(굵은 글씨·소제목 없이 평문 한 문장). 본문에는 사주 용어를 쓰지 않는다.${mgKinds[i] === "advice" ? "" : " **장 맨 끝 줄은 「사주로 보면 — 」으로 시작하는 근거 한 문장**(용어는 이 줄에서만, 괄호로 풀이)."}`
+      : "";
     const user = `${sajuSection}
 
 ${baseInfo}${bpBlock}
@@ -726,7 +751,7 @@ ${baseInfo}${bpBlock}
 지금은 '${title}' 결과지 중 아래 한 챕터만 작성합니다.
 ■ 이 챕터: ${clean}
 ■ 쓰는 법: ${lenHint}
-■ 다른 챕터(여기서 다루지 마세요): ${others}${planLine}${sectionLine}${concernLine}${scoreBan}
+■ 다른 챕터(여기서 다루지 마세요): ${others}${planLine}${sectionLine}${mgShape}${concernLine}${scoreBan}
 ■ **이 챕터에서 가장 중요한 한 문장을 골라 앞뒤를 == 로 감싸세요(==이렇게==). 정확히 한 문장, 반드시 한 번.** 빠뜨리지 마세요.
 
 "${heading}" 소제목으로 시작해, 이 챕터 내용만 쓰세요. 다른 챕터와 같은 문장·같은 사실을 반복하지 말고 이 챕터만의 새로운 내용을 쓰세요. 위 [좋은/나쁜 문장 예시]의 '좋은' 스타일을 반드시 따르세요${isGuisin ? "(단 끝맺음은 할매 사투리 반말, 사주 용어 없이)" : ""}.${factsCite}${

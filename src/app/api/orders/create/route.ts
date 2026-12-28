@@ -9,6 +9,7 @@ import { DETAIL_COOKIE } from "@/lib/detail-experiment";
 import { recordGateOrder } from "@/lib/gate-order-attribution";
 import { capturePurchaseContext } from "@/lib/purchase-tracking";
 import { EMAIL_LATER_SLUGS, noEmailFor } from "@/lib/no-email";
+import { mgPack, mgPickedSlugs } from "@/config/myeonggwa";
 import { gradeRequestQuote, GRADE_SINGLE_SKU, GRADE_WEALTH_SKU } from "@/lib/saju/grade-upsell";
 import { createPreviewOrder, previewEnabled, readPreviewChart, wealthInputSchema, PREVIEW_COOKIE } from "@/lib/saju/wealth-preview-store";
 
@@ -96,13 +97,19 @@ export async function POST(request: NextRequest) {
   if (productErr || !product || !product.is_active) {
     return respond({ error: "상품을 찾을 수 없습니다" }, 404);
   }
+  // 명과학 묶음(12/28): 고른 권 꼬리표(「[권] 평생운,액운」)를 서버에서 검사한다 — 권수·이름이 틀리면 무엇을 쓸지 모른다.
+  // 값은 서버 표(config/myeonggwa) 그대로 받는다(회원 1,900원 할인을 얹지 않는다 — 묶음 값이 이미 할인가다).
+  const mg = mgPack(product.slug);
+  if (mg && !mgPickedSlugs(product.slug, body.concerns)) {
+    return respond({ code: "BAD_PICK", error: `읽을 권을 ${mg.count}권 골라 주세요.` }, 400);
+  }
   // 이메일을 결제 뒤에 받는 상품(귀신사주)만 비회원이 이메일 없이 주문한다.
   if (!user && !guestEmail && !EMAIL_LATER_SLUGS.includes(product.slug)) {
     return respond({ error: "로그인 또는 결과 받을 이메일이 필요합니다" }, 400);
   }
 
   // 회원 1,900원 할인(비회원은 정가). 금액은 서버에서만 산정.
-  const amount = fixedCharge?.amount ?? chargeFor(product.price, !!user);
+  const amount = fixedCharge?.amount ?? (mg ? mg.price : chargeFor(product.price, !!user));
   // 토스 최소 결제금액 방어 — 가격/할인 오설정으로 0원 위젯 에러 방지.
   if (amount < MIN_CHARGE) {
     return respond({ error: "결제 금액이 올바르지 않습니다" }, 400);

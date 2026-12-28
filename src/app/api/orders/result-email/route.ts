@@ -4,6 +4,7 @@ import { createServiceClient } from "@/lib/supabase/server";
 import { realEmail } from "@/lib/no-email";
 import { sendResultEmail } from "@/lib/email";
 import { countPendingChapters, hasRealInterpretation } from "@/lib/saju/chapters";
+import { isMgPack, mgPickedSlugs } from "@/config/myeonggwa";
 
 // 결제 뒤 대기 화면에서 받은 이메일을 주문에 적는다(12/23 — 이메일을 결제 앞에서 뒤로 옮김).
 // 본인 확인은 /api/orders/generate 와 같다: 결제 키(paymentKey)를 아는 비회원만.
@@ -28,9 +29,19 @@ export async function POST(request: NextRequest) {
   if (!order.toss_payment_key && order.status === "pending") return reply({ code: "NOT_READY" }, 409);
   if (order.toss_payment_key !== paymentKey) return reply({ error: "주문을 찾을 수 없습니다" }, 404);
 
+  const { data: product } = await service.from("products").select("slug, name").eq("id", order.product_id).maybeSingle();
+  // 명과학 묶음은 고른 권이 **다** 돼야 끝난 것이다 — 한 권만 된 채로 「결과지가 나왔어요」를 보내지 않는다(generate-result 와 같은 잣대).
+  const mgTargets = product && isMgPack(product.slug)
+    ? mgPickedSlugs(product.slug, ((await service.from("saju_inputs").select("concerns").eq("order_id", order.id).maybeSingle()).data?.concerns as string[] | null) ?? [])
+    : null;
   const finished = async () => {
-    const { data } = await service.from("saju_results").select("id, interpretation_md").eq("order_id", order.id).limit(5);
-    return (data ?? []).find(r => hasRealInterpretation(r.interpretation_md) && !countPendingChapters(r.interpretation_md))?.id ?? null;
+    const { data } = await service.from("saju_results").select("id, product_slug, interpretation_md").eq("order_id", order.id).limit(mgTargets ? 20 : 5);
+    const ok = (data ?? []).filter(r => hasRealInterpretation(r.interpretation_md) && !countPendingChapters(r.interpretation_md));
+    if (product && isMgPack(product.slug)) {
+      if (!mgTargets || !mgTargets.every((s) => ok.some((r) => r.product_slug === s))) return null;
+      return ok.find((r) => r.product_slug === mgTargets[0])?.id ?? null;
+    }
+    return ok[0]?.id ?? null;
   };
   const before = realEmail(order.guest_email);
   // 이미 보낸 뒤에는 다른 주소로 또 보내지 않는다(한 주문으로 여러 곳에 메일을 뿌리지 못하게).
@@ -42,7 +53,6 @@ export async function POST(request: NextRequest) {
   // 적은 **뒤에** 결과를 다시 본다 — generate-result 는 결과를 저장한 뒤 이메일을 다시 읽으므로 둘 중 하나는 반드시 보낸다.
   const resultId = await finished();
   if (!resultId) return reply({ saved: true, sent: false });
-  const { data: product } = await service.from("products").select("name").eq("id", order.product_id).maybeSingle();
   const mail = await sendResultEmail({ to: email, resultId, productName: product?.name ?? "사주" });
   if (!mail.ok) console.error("[result-email] 발송 실패", mail.error ?? "skipped");
   return reply({ saved: true, sent: mail.ok });
