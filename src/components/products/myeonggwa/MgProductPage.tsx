@@ -14,6 +14,7 @@ import { readPaidReturn } from "@/lib/paid-return";
 import { MG_CHECKS, MG_DEFAULT_PICKS, MG_HERO, MG_SLICES_BEFORE, MG_SLICE_END, type MgSlice } from "./mg-content";
 import { MgPackSections, MgFaq } from "./MgPackSections";
 import { MgOrderSheet } from "./MgOrderSheet";
+import { MgSample } from "./MgSample";
 import styles from "./MgProductPage.module.css";
 
 export const won = (n: number) => `${n.toLocaleString("ko-KR")}원`;
@@ -99,6 +100,9 @@ export function MgProductPage({ packIds, directPay }: { packIds: Record<string, 
       <ProductViewBeacon slug={MG_FUNNEL_SLUG} />
       {paidHref && <a href={paidHref} className={styles.paidReturn} data-paid-return>받으신 명운록이 있어요 · 이어서 보기 →</a>}
       <Slice slice={MG_HERO} eager />
+
+      {/* 지나온 해 맞혀 보기 — 실제 풀이 견본(12/29) */}
+      <MgSample />
 
       {/* 상품명 · 체크 줄 */}
       <section className={styles.info} aria-labelledby="mg-title">

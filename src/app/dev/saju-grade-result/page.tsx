@@ -5,6 +5,7 @@
 //   W33 — GRADE_PREVIEW_DIR(로컬 폴더)를 env 로 주면 저장소에 사본을 넣지 않고 시험 생성 결과를 바로 본다(개발 전용):
 //   ?file=전/A → <폴더>/전/A/result.json(사주 등급) · ?wealth=재물운/후_A → <폴더>/재물운/후_A.json(scripts/dump-wealth-reading.ts 출력)
 //   ?xsell=guisin  W62 ② — 결과지 끝(재물운 카드 다음)에 귀신사주 권하기 시안. 귀신 값은 &free 사람(없으면 bigyeop)의 원국으로 고른다.
+//   ?xsell=wealth  12/29 — 명과학 카드 넣기 전 운영 결과지 끝(재물운 카드만) · ?xsell=mg 넣은 뒤(재물운 카드 다음 명과학 카드) — 앞뒤 비교용
 //   &free=siksang|bigyeop|inseong  W50 — 운영 결과 화면처럼 「무료 쪽 값」을 그 원국으로 다시 돌려 넘긴다(맨 위 「왜 N등급이냐면」 확인용 · siksang 은 4등급)
 import fs from "node:fs";
 import path from "node:path";
@@ -19,6 +20,7 @@ import { gradeFreeSide } from "@/lib/saju-grade/paid/free-side";
 import { ganjiToMyeongsik, type SajuAnalysisResponse } from "@/lib/saju/saju-api";
 import { WealthUpsellCard } from "@/components/products/WealthUpsellCard";
 import { GuisinCrossSellDraft } from "@/components/saju-grade/GuisinCrossSellDraft";
+import { GradeMgCard } from "@/components/saju-grade/GradeMgCard";
 import { guisinGhostPublic } from "@/lib/saju/guisin";
 import a from "./fixtures/a.json";
 import b from "./fixtures/b.json";
@@ -69,6 +71,12 @@ export default async function DevSajuGradeResult({ searchParams }: { searchParam
     const input = { name: "검수", birthDate: person.birthDate, birthTime: person.birthTime, timeUnknown: !person.birthTime, gender: "female" as const, calendar: "solar" as const };
     upsell = <WealthUpsellCard input={input} email="preview@example.com" placement="grade-result-end" />;
     crossSell = <GuisinCrossSellDraft ghost={guisinGhostPublic(gAnalysis, input.gender)} />;
+  }
+  if (xsell === "wealth" || xsell === "mg") {
+    const person = FREE_PEOPLE[freeKey ?? ""] ?? FREE_PEOPLE.bigyeop;
+    const input = { name: "검수", birthDate: person.birthDate, birthTime: person.birthTime, timeUnknown: !person.birthTime, gender: "female" as const, calendar: "solar" as const };
+    upsell = <WealthUpsellCard input={input} email="preview@example.com" placement="grade-result-end" />;
+    if (xsell === "mg") crossSell = <GradeMgCard placement="grade-result-end" />;
   }
   return (
     <div style={{ minHeight: "100vh", background: "#0F0F12" }}>
