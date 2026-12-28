@@ -6,7 +6,7 @@
 // 스크롤은 IntersectionObserver 하나로만 본다(스크롤 이벤트를 걸지 않는다).
 import { useCallback, useEffect, useRef, type RefObject } from "react";
 import { trackOwn, trackSlotWait } from "@/lib/analytics";
-import { FUNNEL_POINTS, type FunnelBuyAt, type FunnelPayStep, type FunnelSlug, BUY_AT } from "@/lib/funnel-points";
+import { FUNNEL_POINTS, type FunnelBuyAt, type FunnelPayStep, type FunnelSlug, type FunnelTrackSlug, BUY_AT } from "@/lib/funnel-points";
 
 type Params = Record<string, string | number | boolean | undefined>;
 
@@ -30,7 +30,7 @@ export function screenPath(pathname: string): string {
   ).join("/").slice(0, 120);
 }
 
-export function funnel(event: FunnelEvent, slug: FunnelSlug, params: Params = {}): void {
+export function funnel(event: FunnelEvent, slug: FunnelTrackSlug, params: Params = {}): void {
   const p: Params = { slug, ...params };
   try {
     devLog(event, p);
@@ -48,8 +48,8 @@ export function buyAt(at: unknown): FunnelBuyAt {
   return typeof at === "string" && (BUY_AT as readonly string[]).includes(at) ? (at as FunnelBuyAt) : "other";
 }
 
-/** 결제 단계 기록. 상품을 안 주면 사주 등급(/products/saju-grade/pay) — W56 부터 귀신사주 결제 시트도 같은 단계 이름을 쓴다. */
-export function funnelPay(step: FunnelPayStep, params: Params = {}, slug: FunnelSlug = "saju-grade"): void {
+/** 결제 단계 기록. 상품을 안 주면 사주 등급(/products/saju-grade/pay) — W56 부터 귀신사주 결제 시트도, 12/28 부터 명과학 주문서도 같은 단계 이름을 쓴다. */
+export function funnelPay(step: FunnelPayStep, params: Params = {}, slug: FunnelTrackSlug = "saju-grade"): void {
   funnel("funnel_pay", slug, { s: step, ...params });
 }
 
