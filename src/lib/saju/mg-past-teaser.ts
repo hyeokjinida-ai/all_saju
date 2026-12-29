@@ -28,7 +28,7 @@ export function mgPastWhy(p: MgPastYear): string {
   if (w.includes("(대운)")) return "10년마다 바뀌는 큰 운이 이해에 바뀌었어";
   const who = w.includes("배우자") ? "짝" : w.includes("일터") ? "일터" : w.includes("집안") ? "집안" : w.includes("자녀") ? "자식" : "";
   if (who && w.includes("맞물림")) return `${who}${who === "일터" ? "와" : "과"} 엮이는 운이 들어온 해야`;
-  if (who) return ({ 짝: "짝과 부딪히는 운이 들어온 해야", 일터: "일터가 흔들리는 운이 들어온 해야", 집안: "집안이 흔들리는 운이 들어온 해야", 자식: "자식 걱정이 드는 운이 들어온 해야" } as Record<string, string>)[who];
+  if (who) return ({ 짝: "가까운 사람과 부딪히기 쉬운 해야", 일터: "일터가 흔들리는 운이 들어온 해야", 집안: "집안이 흔들리는 운이 들어온 해야", 자식: "자식 걱정이 드는 운이 들어온 해야" } as Record<string, string>)[who];
   return p.side === "좋은" ? "그해 들어온 운이 네 편이었어" : p.side === "무거운" ? "그해 들어온 운이 너를 눌렀어" : "그해 들어온 운이 오르락내리락했어";
 }
 /** 이 나이 전의 해는 일·돈·짝 이야기가 안 맞아 쓰지 않는다 */
