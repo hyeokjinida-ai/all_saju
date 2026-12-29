@@ -28,7 +28,6 @@
 .tier + .hook { margin-top: 0; }
 /* 짧은 길 — 첫 화면을 결제 바 바로 위까지 채운다(다음 칸이 끼어들지 않게) */
 .tierShort { height: clamp(430px, calc(100svh - 187px), 980px); margin-bottom: 26px; }
-.tierAddon { height: clamp(376px, calc(100svh - 246px), 980px); }
 .tierShort .tierCard dl div { grid-template-columns: 108px 1fr; }
 .tierShort .tierCard dt { font-size: 15px; }
 @media (max-width: 375px) { .tierTitle { font-size: 30px; } }
@@ -97,21 +96,27 @@
 .couponRow { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 0 0 8px; padding: 9px 12px; border: 1px solid #D4C4AE; border-radius: 10px; background: #FFFFFF; font-size: 13.5px; font-weight: 600; color: #2A2118; }
 .couponWas { font-weight: 500; color: #8A7E6C; }
 .couponOff { font-weight: 700; color: #C0392B; }
-/* W63 — 결제수단 바로 위 「재물운 같이 보기」 체크 한 줄(줄 전체가 눌림 · 44px 넘게). 쿠폰 줄과 같은 흰 칸 결. */
-.addon { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; margin: 0 0 8px; padding: 5px 12px; border: 1px solid #D4C4AE; border-radius: 10px; background: #FFFFFF; font: inherit; color: inherit; text-align: left; cursor: pointer; -webkit-appearance: none; appearance: none; -webkit-tap-highlight-color: transparent; }
-.addon:disabled { cursor: default; opacity: .7; }
-.addon:focus-visible { outline: 2px solid #9E3B2E; outline-offset: 2px; }
-.addonOn { border-color: #9E3B2E; background: #FFF8EE; box-shadow: inset 0 0 0 1px #9E3B2E; }
-.addonBox { display: flex; flex-shrink: 0; align-items: center; justify-content: center; width: 20px; height: 20px; border: 1.5px solid #8A7E6C; border-radius: 4px; background: #FFFFFF; }
-.addonNote { margin: 0 0 8px; padding: 9px 12px; border-radius: 10px; background: #F6EEE1; font-size: 13.5px; font-weight: 600; line-height: 1.45; letter-spacing: -.02em; color: #4A4036; word-break: keep-all; }
-.addonOn .addonBox { border-color: #9E3B2E; background: #9E3B2E; }
-.addonText { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 1px; }
-.addonTitle { font-size: 16px; font-weight: 700; line-height: 1.3; letter-spacing: -.03em; color: #2A2118; word-break: keep-all; }
-.addonRow { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-.addonSub { flex: 1; min-width: 0; font-size: 12.5px; font-weight: 500; line-height: 1.3; letter-spacing: -.02em; color: #8A7E6C; word-break: keep-all; }
-.unit { display: inline-block; white-space: nowrap; }
-.addonPrice { font-size: inherit; font-weight: 800; line-height: 1.3; color: #9E3B2E; white-space: nowrap; }
-.payBarEasy .addon { margin-bottom: 6px; }
+/* 결제 단추를 누른 다음 한 번 묻는 창(재물운 같이) */
+.askWrap { position: fixed; inset: 0; z-index: 70; display: flex; align-items: flex-end; justify-content: center; background: rgba(6, 5, 8, .72); animation: askFade .18s ease-out; }
+.askSheet { width: 100%; max-width: 448px; max-height: 100svh; overflow-y: auto; padding-bottom: calc(14px + env(safe-area-inset-bottom)); border-radius: 18px 18px 0 0; background: #F6EDD9; color: #241C14; text-align: center; outline: 0; animation: askUp .24s ease-out; }
+.askArt { position: relative; height: clamp(210px, 38svh, 320px); overflow: hidden; background: #0C0C12; }
+.askArt img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 60% 30%; }
+.askArt::after { content: ""; position: absolute; inset: 0; background: linear-gradient(transparent 38%, rgba(12, 10, 10, .9) 88%); }
+.askArt h2 { position: absolute; z-index: 1; right: 0; bottom: 14px; left: 0; margin: 0; color: #FFF7E8; font-size: 31px; font-weight: 800; line-height: 1.28; }
+.askArt em { color: #F5C76B; font-style: normal; }
+.askClose { position: absolute; z-index: 2; top: 8px; right: 8px; width: 44px; height: 44px; border: 0; border-radius: 50%; background: rgba(12, 10, 10, .55); color: #FFF7E8; font-size: 26px; line-height: 1; cursor: pointer; }
+.askRows { display: grid; grid-template-columns: 1fr 1fr; margin: 14px 18px 0; }
+.askRows div + div { border-left: 1px solid #DCCDB0; }
+.askRows dt { color: #6B5D49; font-size: 16px; }
+.askRows dd { margin: 3px 0 0; font-size: 26px; font-weight: 800; }
+.askNote { margin: 12px 0; font-size: 16px; }
+.askNote b { color: #9E2A1F; }
+.askYes, .askNo { display: block; width: calc(100% - 32px); min-height: 56px; margin: 0 auto; border-radius: 12px; font: inherit; font-size: 18.5px; font-weight: 700; cursor: pointer; }
+.askYes { border: 0; background: #B5352A; color: #FFFFFF; }
+.askNo { margin-top: 8px; border: 1px solid #BFAF93; background: #FFFDF7; color: #241C14; }
+@keyframes askFade { from { opacity: 0; } }
+@keyframes askUp { from { transform: translateY(40px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .askWrap, .askSheet { animation: none; } }
 
 /* Screen 2 — 실시간 열람 + 환불 안내 */
 .liveRow { display: flex; align-items: center; gap: 7px; margin: 14px 2px 0; padding: 10px 12px; border: 1px solid #EADFC9; border-radius: 12px; background: #FFFDF8; font-size: 12px; color: #1D1812; }
