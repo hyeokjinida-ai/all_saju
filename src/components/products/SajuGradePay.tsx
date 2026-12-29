@@ -6,7 +6,7 @@ import type { TossPaymentsWidgets } from "@tosspayments/tosspayments-sdk";
 import type { GradeResultInput } from "@/lib/saju-grade/schema";
 import type { SajuGrade } from "@/lib/saju/grade";
 import { gradeFillTarget, gradeFocusYear, gradePart2Asks, gradeTocAsk, gradeTocHeadline } from "@/lib/saju/grade-paywall";
-import { GRADE_LOCK_HEAD, GRADE_LOCK_MASK, gradeLockLines, type GradeLockLine, type GradeLockPart } from "@/lib/saju/grade-lock-lines";
+import { GRADE_LOCK_HEAD, GRADE_LOCK_MASK, gradeLockLines, type GradeLockPart } from "@/lib/saju/grade-lock-lines";
 import { BrushMask, GradeLockText } from "./GradeLockText";
 import { GRADE_PAY_SAMPLE, SAJU_GRADE_HIDDEN_COUPONS, SAJU_GRADE_PRICE, type GradeCouponKind } from "@/config/saju-grade-checkout";
 import { SAJU_GRADE_WEBTOON_REVIEWS } from "./SajuGradeWebtoonReviews";
@@ -368,7 +368,6 @@ export function SajuGradePay() {
       {/* 숨은 쿠폰 ② — 다시 온 손님 선물이 살아 있으면 맨 위 붉은 띠(천기문 결제 단계 그대로). */}
       <SajuGradeRevisitGift surface="pay" />
       <PaidReturnBar slug="saju-grade" />
-      {!direct && <PayGap lines={lockLines} />}
       {!direct && <PayTier hint={saved?.grade?.tierHint} />}
       {!direct && <PayHook />}
       {/* W62 — 첫 그림 칸 바로 아래: 실제 유료 풀이 한 장(다른 분 견본). 도사는 이 손님이 받을 도사(성별 반대), 막은 사람 견본은 손님 유형과 겹치지 않게. */}
@@ -586,20 +585,6 @@ export function SajuGradePay() {
   );
 }
 
-/** 결제 화면 첫 칸(12/27) — 무료 결과 끝에서 본 「아직 안 푼 네 가지」를 그대로 맨 위에 다시 보여 주고, 그 밑 두 줄로 무엇을 더 보는지.
- *  전: 그림자 그림이 먼저라 88명 중 43명이 그 화면만 15초 보고 나갔고, 이 네 줄이 있는 아래쪽 표까지는 34명만 내려갔다.
- *  네 줄은 이 손님 것(grade-lock-lines.ts), 가린 자리엔 답이 없다. 밑 두 줄의 답: 첫 화면(등급) · 5·9장 · 11장. */
-function PayGap({ lines }: { lines: GradeLockLine[] }) {
-  return (
-    <section className={styles.gap} aria-labelledby="pay-gap" data-pay-gap>
-      <p className={styles.gapFrom}>무료 풀이 끝에서 본 네 줄</p>
-      <h2 id="pay-gap" className="font-myeongjo">아까 가린 네 가지,<br /><em>지금 다 열어 줄게.</em></h2>
-      <ol>{lines.map(line => <li key={line.no}><b aria-hidden>{line.no}</b><p><GradeLockText line={line} breaks /></p></li>)}</ol>
-      <p className={styles.gapFoot}>내 등급, 돈 새는 데, 곁에 둘 사람까지<br /><b>15장 전부 · 한 번 내면 평생 다시 봐</b></p>
-    </section>
-  );
-}
-
 /** 결제 화면 맨 위(12/24 형님 「나무 패 말고 비주얼 후킹」) — 평범한 손님 뒤로 큰 짐승 그림자. 「어느 게 나인지」와 「왜」만 흐리게 가린다.
  *  답은 산 뒤 첫 화면(GradeTierOpen). 상위 %는 쓰지 않는다. 가린 자리에는 답을 싣지 않는다(채움 글자는 CSS). */
 function PayTier({ hint }: { hint?: GradeLockPart[] }) {
@@ -691,7 +676,7 @@ function PayBar({ price, listPrice, couponKind, busy, error, onPay, pill, easyLi
       )}
       {error && <p role="alert" className={styles.payErr}>{error}</p>}
       {easyLine && <EasyPayLine tone="grade" />}
-      {easyPay && <p className={styles.payPromise} data-pay-promise>결제하면 <b>바로</b> 열려요 · <b>7일 안에 전액 환불</b></p>}
+      {easyPay && <p className={styles.payPromise} data-pay-promise>결제하면 <b>네 자리부터</b> 열려요 · <b>7일 안에 전액 환불</b></p>}
       {easyPay && onPayMethod ? (
         <EasyPayButtons tone="grade" amount={price} paying={busy} method={payMethod} onPay={onPayMethod} />
       ) : (

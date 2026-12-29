@@ -15,17 +15,6 @@
 
 /* 맨 위 — 평범한 손님 뒤로 큰 짐승 그림자(12/24). 결제 바(약 186px) 위에 카드까지 한 번에 보이게 높이를 맞춘다. */
 .tier { position: relative; margin: -14px -14px 0; height: clamp(368px, calc(100svh - 188px), 520px); background: linear-gradient(180deg, rgba(8, 7, 8, .8), rgba(8, 7, 8, .35) 17%, rgba(8, 7, 8, 0) 26%, rgba(8, 7, 8, 0) 62%, rgba(8, 7, 8, .86) 88%), #0D0B0C url(/products/saju-grade/tier/shadow.webp) 50% 6% / cover no-repeat; color: #F6EDD9; word-break: keep-all; }
-.gap { margin: -14px -14px 0; padding: 20px 16px 18px; background: linear-gradient(180deg, #211A15, #15100E 70%, #0D0B0C); color: #F6EDD9; word-break: keep-all; }
-.gapFrom { margin: 0; font-size: 14px; font-weight: 600; color: #C3B294; text-align: center; }
-.gap h2 { margin: 5px 0 0; font-size: 28px; font-weight: 800; line-height: 1.32; letter-spacing: -.03em; text-align: center; }
-.gap h2 em { font-style: normal; color: #F5C76B; }
-.gap ol { display: grid; gap: 8px; margin: 14px 0 0; padding: 0; list-style: none; }
-.gap li { display: grid; grid-template-columns: 44px 1fr; align-items: center; gap: 11px; padding: 9px 12px 9px 10px; border: 1px solid #B9A680; border-radius: 14px; background: #EADDC2; color: #1D1812; }
-.gap li b { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: #1D1812; color: #F5C76B; font-size: 14px; font-weight: 800; }
-.gap li p { margin: 0; font-size: 17.5px; font-weight: 700; line-height: 1.42; letter-spacing: -.02em; }
-.gapFoot { margin: 14px 0 0; font-size: 16px; font-weight: 600; line-height: 1.5; color: #D9CBB0; text-align: center; }
-.gapFoot b { color: #F6EDD9; font-weight: 800; }
-.gap + .tier { margin-top: 0; }
 .tierTitle { margin: 0; padding: 20px 8px 0; font-size: 33px; font-weight: 800; line-height: 1.28; letter-spacing: -.02em; text-align: center; text-shadow: 0 2px 12px #000; }
 .tierTitle em { font-style: normal; color: #F5C76B; }
 .tierCard { position: absolute; right: 14px; bottom: 12px; left: 14px; padding: 9px 14px 4px; border-radius: 12px; background: #F6EDD9; color: #2A2219; }
@@ -38,7 +27,7 @@
 .nowrap { white-space: nowrap; }
 .tier + .hook { margin-top: 0; }
 @media (max-width: 375px) { .tierTitle { font-size: 30px; } }
-@media (max-height: 640px) { .gap { padding-top: 11px; } .gap h2 { font-size: 24px; } .gap ol { gap: 6px; margin-top: 10px; } .gap li { padding-block: 6px; } .gap li p { font-size: 16.5px; } .tierTitle { padding-top: 13px; font-size: 27px; } .tierCard { bottom: 8px; padding-top: 6px; } .tierCard p { font-size: 17.5px; } .tierCard dl div { padding: 3px 0; } }
+@media (max-height: 640px) { .tierTitle { padding-top: 13px; font-size: 27px; } .tierCard { bottom: 8px; padding-top: 6px; } .tierCard p { font-size: 17.5px; } .tierCard dl div { padding: 3px 0; } }
 
 /* 가림 — 이 화면은 붉은 붓자국 대신 흐린 글자(12/24 형님 「빨간색하지말고 흐리게」 「조금 덜 흐리게」). 답이 아니라 채움 글자라 화면을 뜯어도 답은 없다. */
 .page [data-lock-mask] { background-image: none !important; }
