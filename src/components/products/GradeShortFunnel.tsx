@@ -15,6 +15,25 @@ import gradeStyles from "./SajuGrade.module.css";
 type Phase = "land" | "form" | "count" | "result";
 type Chart = { grade: SajuGrade; short: GradeShort; pillars: ResultView["pillars"] };
 
+/** 등급 도장(12/29 형님 「좌측 우측 등급도장찍어줘」) — 인주가 덜 묻은 가장자리는 SVG 로 거칠게 */
+function Stamp({ tier, animal }: { tier: 1 | 7; animal: string }) {
+  return <figcaption className={s.stamp} data-tier={tier} aria-label={`${tier}등급 ${animal}`}>
+    <svg viewBox="0 0 200 200" aria-hidden="true">
+      <defs><filter id={`ink${tier}`} x="-5%" y="-5%" width="110%" height="110%">
+        <feTurbulence type="fractalNoise" baseFrequency=".03" numOctaves="2" seed={tier} result="n" />
+        <feDisplacementMap in="SourceGraphic" in2="n" scale="4" result="edge" />
+        <feTurbulence type="fractalNoise" baseFrequency=".11" numOctaves="3" seed={tier + 3} />
+        <feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -11 8.2" result="grain" />
+        <feComposite in="edge" in2="grain" operator="in" />
+      </filter></defs>
+      <g filter={`url(#ink${tier})`}>
+        <rect x="8" y="8" width="184" height="184" rx="12" fill="#C2261A" /><rect x="19" y="19" width="162" height="162" rx="6" fill="none" stroke="#FFF1DC" strokeWidth="4" />
+        <text x="100" y="80" fontSize="50">{tier}등급</text><text x="100" y="160" fontSize={animal.length > 1 ? 78 : 88}>{animal}</text>
+      </g>
+    </svg>
+  </figcaption>;
+}
+
 export function GradeShortFunnel() {
   const [phase, setPhase] = useState<Phase>("land");
   const [gender, setGender] = useState<"male" | "female" | "">("");
@@ -81,8 +100,8 @@ export function GradeShortFunnel() {
       <h1 className="font-myeongjo">같은 날 태어났는데<br /><em>왜 나만</em> 이렇게 살지?</h1>
       <div className={s.two}>
         {/* eslint-disable @next/next/no-img-element */}
-        <img src="/products/saju-grade/short/rich.webp" alt="햇살 드는 거실에서 차를 마시며 웃는 여자" width={560} height={718} fetchPriority="high" />
-        <img src="/products/saju-grade/short/tired.webp" alt="어두운 부엌에서 이마를 짚고 지쳐 있는 여자" width={560} height={718} fetchPriority="high" />
+        <figure><img src="/products/saju-grade/short/rich.webp" alt="햇살 드는 거실에서 차를 마시며 웃는 여자" width={560} height={718} fetchPriority="high" /><Stamp tier={1} animal="용" /></figure>
+        <figure><img src="/products/saju-grade/short/tired.webp" alt="어두운 부엌에서 이마를 짚고 지쳐 있는 여자" width={560} height={718} fetchPriority="high" /><Stamp tier={7} animal="메기" /></figure>
         {/* eslint-enable @next/next/no-img-element */}
       </div>
       <p className={s.sub}>한 명은 용, 한 명은 메기</p>
