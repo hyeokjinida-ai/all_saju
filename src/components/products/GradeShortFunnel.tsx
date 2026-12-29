@@ -6,6 +6,7 @@ import type { SajuGrade } from "@/lib/saju/grade";
 import type { GradeShort } from "@/lib/saju/grade-short";
 import type { ResultView } from "@/lib/saju/result-view";
 import { uid } from "@/lib/analytics";
+import { COUNT_MS, FOUND_MS, GradeShortCount } from "./GradeShortCount";
 import { GradeShortResult } from "./GradeShortResult";
 import { SajuGradeStepForm } from "./SajuGradeStepForm";
 import s from "./GradeShort.module.css";
@@ -13,8 +14,6 @@ import gradeStyles from "./SajuGrade.module.css";
 
 type Phase = "land" | "form" | "count" | "result";
 type Chart = { grade: SajuGrade; short: GradeShort; pillars: ResultView["pillars"] };
-/** 계산이 빨리 끝나도 도사가 해를 세는 화면은 이만큼 보인다 */
-const COUNT_MS = 2200;
 
 export function GradeShortFunnel() {
   const [phase, setPhase] = useState<Phase>("land");
@@ -25,6 +24,7 @@ export function GradeShortFunnel() {
   const [timeUnknown, setTimeUnknown] = useState(false);
   const [name, setName] = useState("");
   const [chart, setChart] = useState<Chart | null>(null);
+  const [found, setFound] = useState(false);
   const [error, setError] = useState("");
   const busy = useRef(false);
 
@@ -32,7 +32,7 @@ export function GradeShortFunnel() {
 
   async function count() {
     if (busy.current || !gender || !birthDate) return;
-    busy.current = true; setError(""); setPhase("count");
+    busy.current = true; setError(""); setFound(false); setPhase("count");
     try {
       const [res] = await Promise.all([
         fetch("/api/saju/chart", { method: "POST", headers: { "Content-Type": "application/json" },
@@ -43,6 +43,8 @@ export function GradeShortFunnel() {
       const json = await res.json();
       if (!json?.ok || !json.grade || !json.short) throw new Error();
       setChart({ grade: json.grade, short: json.short, pillars: json.view?.pillars ?? [] });
+      setFound(true);
+      await new Promise((r) => setTimeout(r, FOUND_MS));
       setPhase("result");
     } catch {
       setError("사주를 꺼내지 못했어요. 한 번만 다시 눌러 주세요.");
@@ -93,9 +95,7 @@ export function GradeShortFunnel() {
       onBirth={(d) => setBirthDate(d.length === 8 ? `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6)}` : "")}
       onTime={(t, unknown) => { setBirthTime(t); setTimeUnknown(unknown); }} onName={setName}
       onSubmit={() => void count()} onClose={() => setPhase("land")} /></div>}
-    {phase === "count" && <section className={s.count} role="status" style={{ backgroundImage: `url(/products/saju-grade/webtoon/v11/${g}12.webp)` }}>
-      <p className={s.bubble}>가만있어 봐.<br />네 지나온 해를 세고 있어.</p>
-    </section>}
+    {phase === "count" && <GradeShortCount dosa={g} birthYear={Number(birthDate.slice(0, 4))} found={found} />}
     {phase === "result" && chart && gender && <GradeShortResult grade={chart.grade} short={chart.short} pillars={chart.pillars} name={name.trim()} dosa={g} onBuy={() => void buy()} />}
   </div>;
 }
