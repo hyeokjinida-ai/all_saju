@@ -62,7 +62,7 @@ export function GradeMgLine({ placement = "grade-result-line" }: { placement?: s
   const ref = useViewOnce<HTMLElement>(params);
   return (
     <nav ref={ref} data-mg-upsell={placement} aria-label="명운록 명과학 보러 가기" style={{ margin: "22px 20px 0" }}>
-      <Link href="/products/myeonggwa?n=1" prefetch={false} data-mg-upsell-go onClick={() => track("mg_upsell_click", params)}
+      <Link href="/products/myeonggwa" prefetch={false} data-mg-upsell-go onClick={() => track("mg_upsell_click", params)}
         style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: 48, padding: "6px 4px",
           borderTop: "1px solid rgba(212,160,55,.28)", borderBottom: "1px solid rgba(212,160,55,.28)",
           color: C.goldHi, fontFamily: SERIF, fontSize: 15, fontWeight: 700, lineHeight: "22px", textAlign: "center",
@@ -156,7 +156,7 @@ export function GradeMgCard({ placement = "wealth-result-end", top = 26 }: { pla
         </div>
         <p style={{ margin: "14px 0 0", fontSize: 14, color: C.desc }}>{PACK.name} · 평생운 + 액운</p>
         <p style={{ margin: "2px 0 0", fontFamily: SERIF, fontSize: 26, fontWeight: 700, color: C.seal }}>{PACK.price.toLocaleString("ko-KR")}원</p>
-        <Link href="/products/myeonggwa?n=1" prefetch={false} data-mg-upsell-go onClick={() => track("mg_upsell_click", params)}
+        <Link href="/products/myeonggwa" prefetch={false} data-mg-upsell-go onClick={() => track("mg_upsell_click", params)}
           style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: 52, marginTop: 14, background: C.seal, color: "#fff",
             borderRadius: 4, fontFamily: SERIF, fontSize: 17, fontWeight: 700, textDecoration: "none" }}>
           내 지나온 해 보러 가기 →

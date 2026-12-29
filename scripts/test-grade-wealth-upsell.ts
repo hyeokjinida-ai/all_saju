@@ -582,7 +582,7 @@ async function main() {
     const text = block.replace(/<[^>]+>/g, " ");
     return mgCount(h) === 1 && at > h.indexOf('data-wealth-upsell="grade-result-end"') && at < h.indexOf("<footer", at) &&
       (block.match(/data-mg-past="20\d\d"/g) ?? []).length === 2 && !/\d월/.test(text) && /30,000원\s*부터/.test(text) &&
-      block.includes('href="/products/myeonggwa"') && !block.includes(BUYER.birthDate) && !/\d+\s*%|마감|오늘만|자리/.test(text);
+      block.includes('href="/products/myeonggwa?n=1"') && !block.includes(BUYER.birthDate) && !/\d+\s*%|마감|오늘만|자리/.test(text);
   };
   const gradeMgOk = (h: string) => {
     const at = h.indexOf('data-mg-upsell="grade-result-line"');
