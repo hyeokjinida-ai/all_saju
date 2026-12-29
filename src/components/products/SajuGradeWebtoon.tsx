@@ -517,7 +517,7 @@ export function SajuGradeWebtoon({
     21: ["이렇게 짜인 사주,\n자주 못 봐.", "몇이나 되는지\n세어 볼까?"],
     // ④ 돈그릇·재물 — 23~32
     23: ["그럼 이제 돈 얘기 해 볼까?"],
-    24: ["돈 맡은 자리가 어디 있나…", "돋보기 들고 찾아볼게."],
+    24: ["돈 글자가 어디 있나…", "돋보기 들고 찾아볼게."],
     25: jaeseongCount != null
       ? [<>재성 <strong className={styles.wtKey}>{jaeseongCount}개</strong>.</>,
          jaeseongCount === 0
@@ -801,7 +801,7 @@ export function SajuGradeWebtoon({
             <p className={styles.wtCardNote}>십성 표를 불러오지 못했어.</p>
           )}
           <p className={styles.wtCardNote}>
-            {sipseongTotal > 0 ? `일간을 뺀 ${sipseongTotal}글자 기준이야. ` : ""}재성은 돈 보는 자리야. 식상은 꺼내 쓰는 재주지.
+            {sipseongTotal > 0 ? `일간을 뺀 ${sipseongTotal}글자 기준이야. ` : ""}재성은 돈을 보는 글자야. 식상은 꺼내 쓰는 재주지.
           </p>
         </div>
       </section>
@@ -821,7 +821,7 @@ export function SajuGradeWebtoon({
           ) : (
             <p className={styles.wtCardNote}>이 사주에 붙은 신살은 없어.</p>
           )}
-          <h4 className={`font-myeongjo ${styles.wtSubTitle}`}>네 유형을 가른 자리</h4>
+          <h4 className={`font-myeongjo ${styles.wtSubTitle}`}>네 팔자를 가른 이유</h4>
           <ol className={styles.wtReasons}>
             {grade.reasons.map((reason, i) => (
               <li key={reason} className={styles.wtReason}>

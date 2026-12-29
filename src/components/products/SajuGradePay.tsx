@@ -650,8 +650,8 @@ function PayTier({ hint }: { hint?: GradeLockPart[] }) {
       <div className={styles.tierCard}>
         <p>이 그림자, 용일까 호랑이일까?</p>
         <dl>
-          <div><dt>내 자리</dt><dd><span className={styles.nowrap}><BrushMask em={2.6} /> 자리</span></dd></div>
-          <div><dt>왜 그 자리</dt><dd data-pay-tier-hint>{parts.map((p, i) => {
+          <div><dt>내 팔자</dt><dd><span className={styles.nowrap}><BrushMask em={2.6} /> 팔자</span></dd></div>
+          <div><dt>왜 그럴까</dt><dd data-pay-tier-hint>{parts.map((p, i) => {
             if (typeof p === "string") return p;
             const before = parts[i - 1], next = typeof before === "string" && before.endsWith(", "); // 앞 까닭 다음 줄 — 둘째 까닭 한 줄을 통째로 흐린다
             return <Fragment key={i}>{next && <br />}<BrushMask em={next ? 10.5 : p.mask} /></Fragment>;

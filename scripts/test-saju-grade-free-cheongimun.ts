@@ -284,7 +284,7 @@ async function main() {
     }
     // 형님 결정(12/22·12/23): 무료에는 등급·상위 %도, 「왜 N등급일까?」 물음도 없다(천기문 그대로)
     assert.ok(!html.includes("data-wt-tier") && !p.grade.tierAsk, `${p.label} 등급 줄·물음이 남음`);
-    assert.ok(!/머문 거야|기운이 하나도 없고|귀인 자리가 비어/.test(htmlText(html)), `${p.label} 등급 답이 무료 화면에 샘`);
+    assert.ok(!/머문 거야|기운이 하나도 없고|귀인이 하나도 없/.test(htmlText(html)), `${p.label} 등급 답이 무료 화면에 샘`);
     const text = htmlText(html);
     tiers.add(p.grade.tier);
     assert.deepEqual(bannedIn(htmlText(html)), [], `${p.label}(tier ${p.grade.tier}) 금지어`);
