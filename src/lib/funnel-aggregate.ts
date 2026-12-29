@@ -41,7 +41,8 @@ export const FUNNEL_READ_EVENTS = [
 
 /** 명과학 길 placement → 관리자 화면 이름(표에 없는 placement 도 그 이름 그대로 한 줄 보인다) */
 const MG_PLACES: { key: string; label: string; always: boolean }[] = [
-  { key: "grade-result-line", label: "등급 결과지 끝 한 줄", always: true },
+  { key: "grade-result-past", label: "등급 결과지 끝 지나온 해 카드", always: true },
+  { key: "grade-result-line", label: "등급 결과지 끝 한 줄(옛 결과)", always: false },
   { key: "wealth-result-end", label: "재물운 결과지 끝 카드", always: true },
   { key: "grade-result-end", label: "등급 결과지 끝 카드(고침3 시안)", always: false },
 ];

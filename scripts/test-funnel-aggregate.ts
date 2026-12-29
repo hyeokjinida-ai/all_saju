@@ -273,8 +273,8 @@ const people = (r: ReturnType<typeof report>, key: string) => r.steps.find(s => 
       ["wealth_upsell_view", { slug: "saju-grade-wealth", placement: "grade-wait" }], ["wealth_upsell_click", { slug: "saju-grade-wealth", placement: "grade-wait" }]]),
     ...go("P3", [...IN, ["funnel_buy", { at: "score" }], ["funnel_pay", { s: "arrive", found: 1 }], ["funnel_paylook", { how: "hide", sec: 2, pts: "price", at: "price" }]]),
     // 12/29 명과학 길 — 산 손님 P2 가 등급 결과지 끝 한 줄을 보고 누름 · 재물운 결과지 끝 카드는 보기만 · 랜딩 없는 M9 는 안 셈
-    row("P2", "mg_upsell_view", { slug: "myeonggwa", placement: "grade-result-line" }, 300),
-    row("P2", "mg_upsell_click", { slug: "myeonggwa", placement: "grade-result-line" }, 301),
+    row("P2", "mg_upsell_view", { slug: "myeonggwa", placement: "grade-result-past" }, 300),
+    row("P2", "mg_upsell_click", { slug: "myeonggwa", placement: "grade-result-past" }, 301),
     row("P2", "mg_upsell_view", { slug: "myeonggwa", placement: "wealth-result-end" }, 302),
     row("M9", "mg_upsell_view", { slug: "myeonggwa", placement: "wealth-result-end" }, 303),
     // 오류(사이트 전체): 두 손님 같은 곳 · 시험 방문 하나는 뺌 · 버린 건수(어제 것은 기간 밖)
@@ -315,7 +315,7 @@ const people = (r: ReturnType<typeof report>, key: string) => r.steps.find(s => 
   assert.deepEqual([L.after.read.came, L.after.read.medianSec, L.after.read.lastSeen[0]?.label], [1, 300, "2장"]);
   assert.deepEqual(L.after.read.reach.map(x => x.key), ["skim", "ch1", "ch2"]);
   assert.deepEqual(L.after.upsell, { view: 1, click: 1 }, "재물운 상품 이름으로 남은 업셀도 등급 쪽에서 센다");
-  assert.deepEqual(L.after.mg.map(m => `${m.key}:${m.view}/${m.click}`), ["grade-result-line:1/1", "wealth-result-end:1/0"], "명과학 길은 placement 별로 · 재물운 셈과 따로 · 랜딩 없는 세션은 안 셈");
+  assert.deepEqual(L.after.mg.map(m => `${m.key}:${m.view}/${m.click}`), ["grade-result-past:1/1", "wealth-result-end:1/0"], "명과학 길은 placement 별로 · 재물운 셈과 따로 · 랜딩 없는 세션은 안 셈");
   assert.equal(L.errors.total, 2, "시험 방문 오류는 뺌");
   assert.deepEqual([L.errors.rows[0].people, L.errors.rows[0].count], [2, 2]);
   assert.deepEqual(L.drops, { ip: 0, sess: 5, bad: 1, rows: 1 }, "기간 밖 버린 건수는 안 셈");
@@ -366,7 +366,7 @@ async function pageTest() {
   const shuffled = buildFunnelReport({ product: "saju-grade", periodKey: "7d", events: [...big.events].reverse(), purchases: big.purchases, startedAt: big.startedAt, fbStartedAt: big.fbStartedAt, now: NOW });
   assert.deepEqual(shuffled.steps, r.steps, "읽는 순서가 달라도 같은 계단");
   assert.ok(r.look.pay.came > 0 && r.look.landing.came > 0 && r.look.after.read.came > 0 && r.look.hitOnly > 0 && r.stages.length === 7, "가짜 자료에도 W61 기록이 보인다");
-  assert.deepEqual(r.look.after.mg.map(m => m.key), ["grade-result-line", "wealth-result-end"]);
+  assert.deepEqual(r.look.after.mg.map(m => m.key), ["grade-result-past", "wealth-result-end"]);
   assert.ok(r.look.after.mg.every(m => m.view > 0) && r.look.after.mg.some(m => m.click > 0), "가짜 자료에도 명과학 길 숫자가 보인다");
   assert.deepEqual(shuffled.look.after.mg, r.look.after.mg, "명과학 길도 순서 무관");
   console.log(`✓ 1,000줄 넘는 표: 2,437줄을 3쪽(첫 쪽 전체 수 → 나머지 나란히)으로 빠짐없이 · 가짜 자료 ${big.events.length.toLocaleString()}줄도 순서 무관 같은 결과`);

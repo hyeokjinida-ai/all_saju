@@ -176,8 +176,8 @@ export function demoFunnelData(product: FunnelSlug, now = Date.now()) {
       if (product === "saju-grade" && i % 2 === 0) {
         const mg = (event: string, placement: string) => events.push({ event, props: { slug: MG_FUNNEL_SLUG, placement }, session_id: sid, visitor_id: vid,
           created_at: new Date(Math.min(t, now - 1000)).toISOString(), path: "/results/demo" });
-        mg("mg_upsell_view", "grade-result-line");
-        if (i % 14 === 0) mg("mg_upsell_click", "grade-result-line");
+        mg("mg_upsell_view", "grade-result-past");
+        if (i % 14 === 0) mg("mg_upsell_click", "grade-result-past");
         if (i % 6 === 0) { mg("mg_upsell_view", "wealth-result-end"); if (i % 18 === 0) mg("mg_upsell_click", "wealth-result-end"); }
       }
     }

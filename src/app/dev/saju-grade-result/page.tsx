@@ -24,7 +24,8 @@ import { ganjiToMyeongsik, type SajuAnalysisResponse } from "@/lib/saju/saju-api
 import type { Myeongsik } from "@/lib/saju/manseryeok";
 import { WealthUpsellCard } from "@/components/products/WealthUpsellCard";
 import { GuisinCrossSellDraft } from "@/components/saju-grade/GuisinCrossSellDraft";
-import { GradeMgLine } from "@/components/saju-grade/GradeMgCard";
+import { GradeMgLine, GradeMgPastCard } from "@/components/saju-grade/GradeMgCard";
+import { mgPastTeaserFor } from "@/lib/saju/mg-past-teaser";
 import { guisinGhostPublic } from "@/lib/saju/guisin";
 import a from "./fixtures/a.json";
 import b from "./fixtures/b.json";
@@ -93,7 +94,9 @@ export default async function DevSajuGradeResult({ searchParams }: { searchParam
     const person = FREE_PEOPLE[freeKey ?? ""] ?? FREE_PEOPLE.bigyeop;
     const input = { name: "검수", birthDate: person.birthDate, birthTime: person.birthTime, timeUnknown: !person.birthTime, gender: "female" as const, calendar: "solar" as const };
     upsell = <WealthUpsellCard input={input} email="preview@example.com" placement="grade-result-end" />;
-    if (xsell === "mg") crossSell = <GradeMgLine placement="grade-result-line" />;
+    const mAnalysis = analysis ?? JSON.parse(fs.readFileSync(path.join(process.cwd(), "scripts/fixtures", person.file), "utf8"));
+    const past = mgPastTeaserFor(input.gender, mAnalysis);
+    if (xsell === "mg") crossSell = past ? <GradeMgPastCard past={past} input={input} /> : <GradeMgLine placement="grade-result-line" />;
   }
   return (
     <div style={{ minHeight: "100vh", background: "#0F0F12" }}>

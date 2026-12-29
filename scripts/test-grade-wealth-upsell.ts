@@ -559,6 +559,15 @@ async function main() {
   const { MG_LINE_TEXT } = await import("../src/components/saju-grade/GradeMgCard");
   const mgBlock = (h: string, place: string) => { const at = h.indexOf(`data-mg-upsell="${place}"`); return at < 0 ? "" : h.slice(at, h.indexOf(place === "grade-result-line" ? "</nav>" : "</section>", at)); };
   const mgCount = (h: string) => (h.match(/data-mg-upsell="/g) ?? []).length;
+  // 12/29 — 분석값이 있으면 끝 칸은 「지나온 해」 카드: 본인 해 두 줄 · 2027년 달은 가린 글자만(진짜 달 숫자 0) · 주소에 명식 없음
+  const gradePastOk = (h: string) => {
+    const at = h.indexOf('data-mg-upsell="grade-result-past"');
+    const block = mgBlock(h, "grade-result-past");
+    const text = block.replace(/<[^>]+>/g, " ");
+    return mgCount(h) === 1 && at > h.indexOf('data-wealth-upsell="grade-result-end"') && at < h.indexOf("<footer", at) &&
+      (block.match(/data-mg-past="20\d\d"/g) ?? []).length === 2 && !/\d월/.test(text) && /30,000원\s*부터/.test(text) &&
+      block.includes('href="/products/myeonggwa"') && !block.includes(BUYER.birthDate) && !/\d+\s*%|마감|오늘만|자리/.test(text);
+  };
   const gradeMgOk = (h: string) => {
     const at = h.indexOf('data-mg-upsell="grade-result-line"');
     const block = mgBlock(h, "grade-result-line");
@@ -572,7 +581,7 @@ async function main() {
       plainCard.includes("내 지나온 해 보러 가기 →") && !plainCard.includes("명운록 보러 가기") && mgBlock(h, "wealth-result-end").includes('href="/products/myeonggwa"') &&
       !/\d+\s*%|마감|남은 수량|오늘만/.test(plainCard);
   };
-  check("명과학 길 — 등급 결과지: 재물운 끝 카드 다음·바닥글 앞에 한 줄 하나 · 값 없음", gradeMgOk(gradeHtml), mgBlock(gradeHtml, "grade-result-line").slice(0, 160));
+  check("명과학 길 — 등급 결과지: 재물운 끝 카드 다음에 지나온 해 카드 하나 · 해 두 줄 · 달 숫자 없음", gradePastOk(gradeHtml), mgBlock(gradeHtml, "grade-result-past").replace(/<[^>]+>/g, " ").slice(0, 300));
   check("명과학 길 — 등급 옛 결과(분석값 없음)도 한 줄 하나", gradeMgOk(oldHtml));
   check("명과학 길 — 재물운 결과지: 바닥글 다음 큰 카드 하나 · 1번 제목 · 39,800원 · 「내 지나온 해 보러 가기 →」", wealthMgOk(html), mgBlock(html, "wealth-result-end").replace(/<[^>]+>/g, " ").slice(0, 200));
   const renderWealth = async (id: string) => {
@@ -600,7 +609,7 @@ async function main() {
   const packGradeHtml = renderToStaticMarkup(ReactNS.createElement(AppRouterContext.Provider, { value: fakeRouter as never },
     (await inRequest("/results/[resultId]", () => resultPage({ params: Promise.resolve({ resultId: packGradeId }) }))) as ReactNS.ReactElement));
   const packWealthHtml = await renderWealth(packWealthId);
-  check("명과학 길 — 세트로 산 결과지: 등급 장은 한 줄 하나 · 재물운 장은 끝 카드 하나(8부 · 숫자 카드 8)", gradeMgOk(packGradeHtml) &&
+  check("명과학 길 — 세트로 산 결과지: 등급 장은 지나온 해 카드 하나 · 재물운 장은 끝 카드 하나(8부 · 숫자 카드 8)", gradePastOk(packGradeHtml) &&
     (packGradeHtml.match(/data-chapter="/g) ?? []).length === 15 && wealthMgOk(packWealthHtml) && (packWealthHtml.match(/data-wealth-card/g) ?? []).length === 8);
 
   // 3-12. 결제 대기 화면(/checkout/success) — 사주 등급 주문이면 15장 진행 표시 아래 재물운 카드(W13c)

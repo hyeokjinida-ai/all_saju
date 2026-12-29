@@ -9,6 +9,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { mgListPrice, mgPickTag, type MgVolumeKey } from "@/config/myeonggwa";
 import { track } from "@/lib/analytics";
+import { readMgPrefill } from "@/lib/mg-prefill";
 import { MG_FUNNEL_SLUG } from "@/lib/funnel-points";
 import { funnel, funnelPay } from "@/lib/funnel-track";
 import { fetchOrderWithDiagnostics } from "@/lib/order-create-diagnostics";
@@ -58,6 +59,21 @@ export function MgOrderSheet({ pack, chosen, packId, directPay, onClose, onChang
   const genderRef = useRef<HTMLDivElement | null>(null);
   const saved = mgListPrice(pack.count) - pack.price;
   const orderName = pack.name.startsWith("명운록") ? pack.name : `명운록 ${pack.name}`;
+
+  // 사주 등급 결과지 카드에서 온 손님은 생년월일을 채운 채 연다(고칠 수 있다)
+  const [filled, setFilled] = useState(false);
+  useEffect(() => {
+    const p = readMgPrefill();
+    if (!p) return;
+    const t = !p.timeUnknown && p.birthTime ? p.birthTime.slice(0, 5) : "";
+    setDigits(p.birthDate.replace(/-/g, ""));
+    setTime(t);
+    setTimeUnknown(!t);
+    setCalendar(p.calendar === "lunar" ? "lunar" : "solar");
+    setGender(p.gender);
+    setName(p.name ?? "");
+    setFilled(true);
+  }, []);
 
   // 열린 동안 뒤 화면이 같이 굴러가지 않게, Esc 로 닫기
   const closeRef = useRef(onClose);
@@ -210,6 +226,7 @@ export function MgOrderSheet({ pack, chosen, packId, directPay, onClose, onChang
         <button type="button" className={styles.sheetChange} onClick={onChangePack}>다른 묶음으로 바꾸기 ›</button>
 
         <p className={styles.sheetLabel}>태어난 날</p>
+        {filled && <p className={styles.sheetPackSub} data-mg-filled>사주 등급에서 보신 그대로 채워 두었습니다. 맞으면 바로 결제하시면 됩니다.</p>}
         <label className={styles.field}>
           <span className={styles.fieldName}>생년월일</span>
           <input ref={birthRef} className={styles.input} inputMode="numeric" autoComplete="bday" placeholder="예) 19750315" maxLength={8}

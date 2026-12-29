@@ -1,7 +1,9 @@
 "use client";
 
-// 명운록 명과학으로 가는 길 두 가지(12/29 고침4).
-//   GradeMgLine — 사주 등급 유료 결과지 맨 끝(재물운 카드 다음·바닥글 앞, GradePaidResult 의 crossSell 칸)에 작은 한 줄.
+// 명운록 명과학으로 가는 길 세 가지(12/29).
+//   GradeMgPastCard — 사주 등급 유료 결과지 맨 끝(재물운 카드 다음). 손님 본인의 지나온 해 두 줄을 먼저 맞혀 보고(mg-past-teaser), 2027년 달은 가린다.
+//                 누르면 생년월일을 이 탭에만 옮겨 두어(mg-prefill) 주문서가 채워진 채 열린다. placement grade-result-past.
+//   GradeMgLine — 지나온 해를 못 세는 옛 결과지(분석값 없음)에만 쓰는 작은 한 줄.
 //                 재물운 카드와 겨루지 않게 값·표지 없이 글 한 줄만(누르는 높이 44px 이상). placement grade-result-line.
 //   GradeMgCard — 재물운 결과지(WealthResultScreen) 맨 끝의 큰 카드. placement wealth-result-end.
 // 누르면 /products/myeonggwa 로만 간다 — 생일·성별·이름은 주소에 싣지 않는다(상품 화면 주문서에서 다시 적는다).
@@ -14,6 +16,8 @@ import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { mgPack } from "@/config/myeonggwa";
 import { track } from "@/lib/analytics";
+import { saveMgPrefill, type MgPrefill } from "@/lib/mg-prefill";
+import type { MgPastTeaser } from "@/lib/saju/mg-past-teaser";
 
 const C = { ink: "#0F0F12", card: "#F6EDD9", text: "#2A2219", desc: "#64543E", gold: "#D4A037", goldHi: "#F5C76B", seal: "#9E3B2E", line: "#D5AC91" };
 const SERIF = "var(--font-serif-kr), 'Noto Serif KR', serif";
@@ -27,6 +31,7 @@ export const MG_CARD_COPY = [
 ] as const;
 const MG_CARD_COPY_PICK = 0;
 const PACK = mgPack("mg-pack-2")!;
+const ONE = mgPack("mg-pack-1")!;
 const COVERS = ["mg-life", "mg-guard"];
 
 /** 한 줄 링크 글 — 등급 결과지 끝 */
@@ -65,6 +70,66 @@ export function GradeMgLine({ placement = "grade-result-line" }: { placement?: s
         {MG_LINE_TEXT}
       </Link>
     </nav>
+  );
+}
+
+/** 가린 달 — 진짜 값이 아니라 아무 글자다(손님 달은 화면에 내려보내지 않는다) */
+const HIDDEN_MONTH = "●●월";
+
+export function GradeMgPastCard({ past, input, placement = "grade-result-past" }: { past: MgPastTeaser; input: MgPrefill; placement?: string }) {
+  const params = { slug: "myeonggwa", placement, value: ONE.price, currency: "KRW" };
+  const ref = useViewOnce<HTMLElement>(params);
+  return (
+    <section ref={ref} data-mg-upsell={placement} aria-label="명운록 명과학 이어서 보기"
+      style={{ margin: "40px 20px 0", paddingTop: 28, borderTop: "1px solid #241F1A", textAlign: "center", wordBreak: "keep-all" }}>
+      <p style={{ margin: 0, fontSize: 12, letterSpacing: "0.2em", color: C.gold, fontFamily: SERIF }}>— 命 課 · 명 과 학 —</p>
+      <p style={{ position: "relative", margin: "14px auto 18px", maxWidth: 330, padding: "13px 16px", border: "1.5px solid #1A1410", borderRadius: 17,
+        background: "#FFFDF7", color: "#111", fontSize: 17, lineHeight: "26px", fontWeight: 700 }}>
+        가기 전에 하나만 더 맞혀 볼게.<br />지나온 해야. 맞나 봐.
+        <span aria-hidden style={{ position: "absolute", left: "50%", bottom: -9, width: 14, height: 14, transform: "translateX(-50%) rotate(45deg)",
+          background: "#FFFDF7", borderRight: "1.5px solid #1A1410", borderBottom: "1.5px solid #1A1410" }} />
+      </p>
+      <div style={{ background: C.card, borderRadius: 4, padding: 8, color: C.text }}>
+        <div style={{ border: `1px solid ${C.gold}`, padding: "20px 16px" }}>
+          {past.map((p, i) => (
+            <div key={p.year} data-mg-past={p.year} style={{ display: "flex", alignItems: "center", gap: 14, padding: "14px 0", textAlign: "left",
+              borderTop: i ? `1px solid ${C.line}` : 0 }}>
+              <p style={{ margin: 0, flex: "0 0 74px", fontFamily: SERIF, fontSize: 29, lineHeight: "32px", fontWeight: 800, color: C.seal }}>
+                {p.year}<span style={{ display: "block", fontSize: 13, lineHeight: "18px", fontWeight: 600, color: C.desc }}>{p.age}세</span>
+              </p>
+              <p style={{ margin: 0, flex: 1, fontSize: 18, lineHeight: "27px", fontWeight: 700 }}>{p.line}
+                <span style={{ display: "block", marginTop: 4, fontSize: 14, lineHeight: "20px", fontWeight: 500, color: C.desc }}>{p.why}</span></p>
+            </div>
+          ))}
+          <p style={{ margin: "16px 0 0", paddingTop: 20, borderTop: `1px solid ${C.gold}`, fontFamily: SERIF, fontSize: 22, lineHeight: "32px", fontWeight: 800 }}>
+            이게 맞았으면<br />2027년도 봐야지.
+          </p>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: 14 }}>
+            {["움직일 달", "멈출 달"].map((t) => (
+              <div key={t} style={{ padding: "12px 4px", background: C.text, borderRadius: 4, color: C.goldHi }}>
+                <p style={{ margin: 0, fontSize: 15, fontWeight: 700, color: "#F6EDD9" }}>{t}</p>
+                <p aria-hidden style={{ margin: "4px 0 0", fontSize: 24, lineHeight: "32px", fontWeight: 800, filter: "blur(.32em)", userSelect: "none" }}>{HIDDEN_MONTH}</p>
+              </div>
+            ))}
+          </div>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, marginTop: 20 }}>
+            {COVERS.map((s) => (
+              // eslint-disable-next-line @next/next/no-img-element -- 상품 화면과 같은 권 표지
+              <img key={s} src={`/products/myeonggwa/covers/${s}.webp`} alt="" width={60} height={60} loading="lazy" decoding="async"
+                style={{ width: 60, height: 60, borderRadius: 2, boxShadow: "0 4px 10px rgba(0,0,0,.25)" }} />
+            ))}
+            <p style={{ margin: "0 0 0 6px", textAlign: "left", fontSize: 15, lineHeight: "20px", color: C.desc }}>한 권
+              <b style={{ display: "block", fontFamily: SERIF, fontSize: 24, lineHeight: "32px", color: C.text }}>{ONE.price.toLocaleString("ko-KR")}원<span style={{ fontSize: 16 }}>부터</span></b></p>
+          </div>
+          <Link href="/products/myeonggwa" prefetch={false} data-mg-upsell-go onClick={() => { saveMgPrefill(input); track("mg_upsell_click", params); }}
+            style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: 56, marginTop: 16, background: C.seal, color: "#fff",
+              borderRadius: 4, fontFamily: SERIF, fontSize: 18, fontWeight: 700, textDecoration: "none" }}>
+            2027년 내 달 보러 가기 →
+          </Link>
+          <p style={{ margin: "10px 0 0", fontSize: 13, lineHeight: "20px", color: C.desc }}>생년월일 다시 안 넣어 · 7일 안에 전액 환불</p>
+        </div>
+      </div>
+    </section>
   );
 }
 
