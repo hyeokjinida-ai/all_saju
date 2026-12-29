@@ -156,6 +156,9 @@
 /* 12/29 형님 「ㄱㄱ해봐」 — 무료 끝 그림에서 이어지는 첫 칸. 큰 말 하나 + 가린 답 하나만(「한눈에 안들어와」 → 글을 줄임). 결제 바(약 186px) 위에 다 들어오게 높이를 맞춘다. */
 .open { position: relative; overflow: hidden; margin: -14px -14px 0; height: clamp(380px, calc(100svh - 186px), 640px); background: #0D0E13 url(/products/saju-grade/webtoon/w51/N1.webp) 50% -70px / 100% auto no-repeat; color: #F6EFE0; text-align: center; word-break: keep-all; }
 .open::after { content: ""; position: absolute; inset: auto 0 0; height: 66%; background: linear-gradient(rgba(13, 14, 19, 0), rgba(13, 14, 19, .82) 40%, #0D0E13); }
+/* 할인 줄(나가기 쿠폰)·맨 위 붉은 띠(또 오신 분)가 있으면 그만큼 줄인다 — 가린 대답 줄이 결제 바 밑으로 들어가지 않게 */
+.page:has(.couponRow) .open { height: clamp(300px, calc(100svh - 228px), 598px); }
+.page:has([data-revisit-strip]) .open { height: clamp(300px, calc(100svh - 230px), 596px); }
 .openText { position: absolute; z-index: 1; right: 0; bottom: 14px; left: 0; }
 .openText p { margin: 0; }
 .openSay { font-weight: 700; line-height: 1.15; letter-spacing: -.03em; }
