@@ -13,7 +13,7 @@ function clause(d: GradeTierDrag): [string, string] {
     case "missing": { const w = `${d.els.map((e) => PLAIN[e] ?? e).join("·")} 기운이 하나도 없`; return [`${w}고`, `${w}어`]; }
     case "harm": { const n = d.names.slice(0, 2).join("·"); const w = `${n}${hasBatchim(n) ? "이" : "가"} 끼어 있`; return [`${w}고`, `${w}어`]; }
     case "crowd": return ["한쪽 기운이 다섯 넘게 몰려 있고", "한쪽 기운이 다섯 넘게 몰려 있어"];
-    case "chung": { const w = `팔자에 부딪히는 데가 ${COUNT[d.n] ?? d.n} 군데 있`; return [`${w}고`, `${w}어`]; }
+    case "chung": { const w = `막힌 데가 ${COUNT[d.n] ?? d.n} 군데 있`; return [`${w}고`, `${w}어`]; }
     case "weak": return ["타고난 힘을 받쳐 줄 뿌리가 약하고", "타고난 힘을 받쳐 줄 뿌리가 약해"];
     case "noGuiin": return ["도와주는 귀인이 하나도 없고", "도와주는 귀인이 하나도 없어"];
   }
@@ -35,7 +35,7 @@ export function gradeTierHint(drags: GradeTierDrag[]): GradeLockPart[] {
     case "missing": return [`${d.els.map((e) => PLAIN[e] ?? e).join("·")} 기운이 `, { mask: 4 }];
     case "harm": return ["네 팔자에 ", { mask: 3 }, " 끼어 있어"];
     case "crowd": return ["한쪽 기운이 ", { mask: 4 }];
-    case "chung": return ["팔자에 부딪히는 데가 ", { mask: 1.6 }, " 군데"];
+    case "chung": return ["막힌 데가 ", { mask: 1.6 }, " 군데"];
     case "weak": return ["타고난 힘을 받쳐 줄 뿌리가 ", { mask: 2.6 }];
     case "noGuiin": return ["도와주는 귀인이 ", { mask: 3 }];
   }

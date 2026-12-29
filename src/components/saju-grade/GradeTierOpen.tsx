@@ -9,7 +9,7 @@ export function GradeTierOpen({ name, tier, why, moneyYear }: { name: string; ti
   if (!say || !animal) return null;
   const rows: [string, string, boolean?][] = [
     ["내 등급", `${tier}등급`],
-    ["막힌 데", why],
+    ["왜 그럴까", why],
     ...(moneyYear ? [["큰돈 오는 해", `${moneyYear}년`, true] as [string, string, boolean]] : []),
   ];
   return (
