@@ -29,9 +29,9 @@
 @media (max-width: 375px) { .tierTitle { font-size: 30px; } }
 @media (max-height: 640px) { .tierTitle { padding-top: 13px; font-size: 27px; } .tierCard { bottom: 8px; padding-top: 6px; } .tierCard p { font-size: 17.5px; } .tierCard dl div { padding: 3px 0; } }
 
-/* 가림 — 이 화면은 붉은 붓자국 대신 흐린 글자(12/24 형님 「빨간색하지말고 흐리게」 「조금 덜 흐리게」). 답이 아니라 채움 글자라 화면을 뜯어도 답은 없다. */
+/* 가림 — 이 화면은 붉은 붓자국 대신 흐린 글자(12/24 형님 「빨간색하지말고 흐리게」 「조금 덜 흐리게」 · 12/29 「모자이크 좀 더 진하게, 글자가 보이는데」 → 2.6px 에서 .4em). 답이 아니라 채움 글자라 화면을 뜯어도 답은 없다. */
 .page [data-lock-mask]:not([data-brush] *) { background-image: none !important; }
-.page [data-lock-mask]:not([data-brush] *)::after { display: block; overflow: hidden; width: 100%; font-weight: 700; line-height: calc(.95em + 6px); letter-spacing: 0; white-space: nowrap; filter: blur(2.6px); content: "나머지는 풀이에 적혀 있어"; }
+.page [data-lock-mask]:not([data-brush] *)::after { display: block; overflow: hidden; width: 100%; font-weight: 700; line-height: calc(.95em + 6px); letter-spacing: 0; white-space: nowrap; filter: blur(.4em); -webkit-text-stroke: .07em currentColor; content: "나머지는 풀이에 적혀 있어"; }
 .page [data-lock-mask="short"]:not([data-brush] *)::after { content: "언제"; }
 .tierCard dd > span [data-lock-mask]::after { content: "비밀인"; }
 
@@ -195,6 +195,6 @@
 .minePaper .mineSay { margin-top: 6px; font-size: 19px; font-weight: 700; line-height: 1.5; }
 .mineFill { position: relative; height: 62px; font-size: 18px; font-weight: 700; line-height: 31px; }
 .mineFill::before, .mineFill::after { position: absolute; left: 0; white-space: nowrap; }
-.mineFill::before { top: 4px; content: "나머지는 풀이에 다 적혀 있어요"; filter: blur(3px); opacity: .8; }
-.mineFill::after { top: 34px; content: "결제하면 바로 읽을 수 있어요"; filter: blur(6.5px); opacity: .6; }
+.mineFill::before { top: 4px; content: "나머지는 풀이에 다 적혀 있어요"; filter: blur(7px); opacity: .9; -webkit-text-stroke: .07em currentColor; }
+.mineFill::after { top: 34px; content: "결제하면 바로 읽을 수 있어요"; filter: blur(9px); opacity: .7; -webkit-text-stroke: .07em currentColor; }
 .minePaper .mineEnd { margin-top: 6px; font-size: 18px; font-weight: 800; line-height: 1.4; letter-spacing: -.02em; text-align: center; color: #9E3B2E; }
