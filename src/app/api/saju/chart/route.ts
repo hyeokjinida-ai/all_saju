@@ -13,6 +13,7 @@ import { buildSajuGrade, gradeTierDrags, type SajuGrade } from "@/lib/saju/grade
 import { gradeTierHint } from "@/lib/saju-grade/paid/tier-why";
 import { gradeMoneyAhead } from "@/lib/saju/grade-money-ahead";
 import { gradeBinderType } from "@/lib/saju/grade-binder";
+import { buildGradeShort, type GradeShort } from "@/lib/saju/grade-short";
 import { createHash } from "node:crypto";
 import { buildGuisinReading, type GuisinReading } from "@/lib/saju/guisin";
 import { assignGuisinGv, guisinGvFromMd5Hex, guisinResultKey, type GuisinGv } from "@/lib/saju/guisin-ab";
@@ -34,6 +35,8 @@ const schema = z.object({
   // 결제 전 티저를 함께 받을 때만 — 상품 슬러그로 말투(산군=반말)를 정한다.
   slug: z.string().max(60).optional(),
   teaser: z.boolean().optional(),
+  // 사주 등급 짧은 길(/products/saju-grade/two)만 — 지나온 해·지금까지의 운 흐름을 같이 준다.
+  short: z.boolean().optional(),
 });
 
 // 만세력 분석은 생년월일 기준으로만 캐시(닉네임/고민은 분석 호출과 무관 → 뷰만 매번 재조립)
@@ -186,6 +189,10 @@ export async function POST(request: NextRequest) {
         // 등급 계산 실패가 기존 명식·티저 응답을 막지 않게 한다.
       }
     }
+    let short: GradeShort | null = null;
+    if (body.slug === "saju-grade" && body.short) {
+      try { short = buildGradeShort(analysis, body.gender); } catch { /* 화면이 다시 눌러 달라고 알린다 */ }
+    }
     // 귀신사주 — 무료 「魂 니 넋에 박힌 결」 풀이. 연애 상태는 프로필 태그([프로필] 연애 상태: …)로 받는다.
     let guisin: GuisinReading | null = null;
     // 무료 결과 끝 A/B 판(W24) — 결과 열쇠(생일·시·성별·양음력)의 md5 로 정하고, 판 끄기 상수를 씌운다(lib/saju/guisin-ab.ts).
@@ -208,6 +215,7 @@ export async function POST(request: NextRequest) {
     }
     return NextResponse.json({ ok: true, view, teaser, tokens, personal,
       ...(body.slug === "saju-grade" ? { grade } : {}),
+      ...(short ? { short } : {}),
       ...(body.slug === "guisin-saju" ? { guisin, guisinGv } : {}) });
   } catch (e) {
     return NextResponse.json({ ok: false, reason: "api_error", detail: e instanceof Error ? e.message : String(e) });

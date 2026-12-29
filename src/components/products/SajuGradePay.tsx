@@ -38,6 +38,8 @@ import styles from "./SajuGradePay.module.css";
 type SavedResult = {
   name?: string; birthDate: string; birthTime?: string; timeUnknown?: boolean;
   gender?: "male" | "female"; calendar?: "solar" | "lunar"; grade?: SajuGrade;
+  /** 짧은 길(/two)에서 온 손님 — 첫 칸을 그림자부터 */
+  short?: boolean;
 };
 type Snapshot = {
   person?: string; typeName?: string; price?: number; listPrice?: number;
@@ -242,7 +244,7 @@ export function SajuGradePay() {
   const genderKo = saved?.gender === "male" ? "남성" : saved?.gender === "female" ? "여성" : "-";
   // W23 — 무료 결과 총평의 잠긴 넷과 같은 손님 말(웹툰 미끼를 받는 말, 유료 15장에 실제로 있는 장만). 머리글도 무료 목차와 같은 꼴.
   // W50 — 무료 카드와 같은 「아직 안 푼 네 가지」(앞은 읽히고 핵심만 가림, 답은 화면에 없다)
-  const open = direct ? null : gradeBinderOpen(saved?.grade?.binderFront);
+  const open = direct || saved?.short ? null : gradeBinderOpen(saved?.grade?.binderFront);
   const lockLines = gradeLockLines({ focusYear: gradeFocusYear(), fillTarget: saved?.grade ? gradeFillTarget(saved.grade).target : "" });
   // W30 — 토스 결제(위젯·자체창)에서는 우리가 그린 수단 칸(N pay·pay·toss pay·카드 결제)을 그리지 않는다.
   //   그 칸에서 고른 값은 결제에 쓰이지 않아, 카카오페이를 눌러도 위젯 기본값(계좌이체) 창이 열릴 수 있었다(손님은 수단을 두 번 고른다).
@@ -392,8 +394,8 @@ export function SajuGradePay() {
             <tr><th>항목</th><th>방금 본 무료</th><th className={styles.thAll}>전체 풀이</th></tr>
           </thead>
           <tbody>
-            <tr><td>들어가며</td><td>공개 1장</td><td className={styles.tdAll}>1장 <span className={styles.check}>✓</span></td></tr>
-            <tr><td>1부 · 나를 알아보기</td><td>2 / 3장 공개</td><td className={styles.tdAll}>3장 <span className={styles.check}>✓</span></td></tr>
+            <tr><td>들어가며</td><td>{saved?.short ? "맛보기" : "공개 1장"}</td><td className={styles.tdAll}>1장 <span className={styles.check}>✓</span></td></tr>
+            <tr><td>1부 · 나를 알아보기</td><td>{saved?.short ? "맛보기" : "2 / 3장 공개"}</td><td className={styles.tdAll}>3장 <span className={styles.check}>✓</span></td></tr>
             <tr><td>2부 · 타이밍의 기술</td><td className={styles.muted}>[미공개]</td><td className={styles.tdAll}>3장 <span className={styles.check}>✓</span></td></tr>
             <tr className={styles.rowOpen}>
               <td>3부 · 재물과 직업</td><td className={styles.muted}>[미공개]</td><td className={styles.tdAll}>3장 <span className={styles.check}>✓</span></td>

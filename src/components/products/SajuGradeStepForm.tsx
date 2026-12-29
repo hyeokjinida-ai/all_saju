@@ -42,10 +42,11 @@ const pad = (n: number | string) => String(n).padStart(2, "0");
 type Gender = "male" | "female";
 type Calendar = "solar" | "lunar";
 
-export function SajuGradeStepForm({ gender, calendar, birthDate, birthTime, timeUnknown, name, loading,
+export function SajuGradeStepForm({ gender, calendar, birthDate, birthTime, timeUnknown, name, loading, submitLabel = C.submit,
   onGender, onCalendar, onBirth, onTime, onName, onSubmit, onClose }: {
   gender: Gender | ""; calendar: Calendar | ""; birthDate: string; birthTime: string; timeUnknown: boolean; name: string;
   loading: boolean;
+  submitLabel?: string;
   onGender: (v: Gender) => void;
   onCalendar: (v: Calendar) => void;
   /** 8자리 숫자(YYYYMMDD). 아직 다 안 골랐으면 빈 문자열 */
@@ -191,7 +192,7 @@ export function SajuGradeStepForm({ gender, calendar, birthDate, birthTime, time
         <input id="grade-name" className={styles.stepInput} type="text" autoComplete="given-name" placeholder={C.namePlaceholder}
           value={name} disabled={loading} onChange={e => onName(e.target.value)} />
         <button type="submit" className={styles.cta} data-grade-step-submit disabled={loading || !birthOk || !gender}>
-          {loading ? <span role="status">{C.loading}</span> : <>{C.submit} <span aria-hidden="true">→</span></>}
+          {loading ? <span role="status">{C.loading}</span> : <>{submitLabel} <span aria-hidden="true">→</span></>}
         </button>
         <p className={styles.formPrivacy}>{C.privacy}</p>
       </div>}
