@@ -375,10 +375,11 @@ export function SajuGradePay() {
       {/* 12/29 형님 「ㄱㄱ해봐」 — 무료 끝에서 가린 말 하나를 열어 주고 이어 간다: 막은 사람 → 그림자 → 남은 셋 → 손님 10장 한 장.
           앞 토막이 없는 옛 결과(binderFront 없음)는 예전 첫 칸 그대로. */}
       {open && <PayOpen open={open} />}
-      {!direct && <PayTier hint={saved?.grade?.tierHint} />}
+      {!direct && !saved?.short && <PayTier hint={saved?.grade?.tierHint} />}
+      {!direct && saved?.short && <PayShort front={saved.grade?.binderFront} moneyAhead={!!saved.grade?.moneyAhead} />}
       {open && <PayRest lines={[lockLines[0], lockLines[2], lockLines[3]]} />}
       {open && <PayMine open={open} person={personLabel} />}
-      {!direct && !open && <PayHook />}
+      {!direct && !open && !saved?.short && <PayHook />}
       {/* W62 — 다른 분 견본. 손님 자기 10장(PayMine)을 보여 줄 때는 겹치니 뺀다. */}
       {!direct && !open && sample && <GradePaySample variant={sample} dosa={dosaFor(saved?.gender)} binderFront={saved?.grade?.binderFront} />}
       {/* Screen 1 — 항목별 구성표 */}
@@ -658,6 +659,24 @@ function PayTier({ hint }: { hint?: GradeLockPart[] }) {
             const before = parts[i - 1], next = typeof before === "string" && before.endsWith(", "); // 앞 까닭 다음 줄 — 둘째 까닭 한 줄을 통째로 흐린다
             return <Fragment key={i}>{next && <br />}<BrushMask em={next ? 10.5 : p.mask} /></Fragment>;
           })}</dd></div>
+        </dl>
+      </div>
+    </section>
+  );
+}
+
+/** 짧은 길(/two) 첫 칸 — 방금 무료에서 가린 네 가지를 그대로 모아 준다(12/29 형님 「이렇게 나오길 의도한거야??」: 그림자 밑에 돈항아리가 붙던 것을 뺌). */
+function PayShort({ front, moneyAhead }: { front?: string; moneyAhead: boolean }) {
+  return (
+    <section className={`${styles.tier} ${styles.tierShort}`} aria-labelledby="pay-short" data-pay-short>
+      <h2 id="pay-short" className={`font-myeongjo ${styles.tierTitle}`}>이 그림자,<br /><em>용일까 호랑이일까?</em></h2>
+      <div className={styles.tierCard}>
+        <p>방금 가린 것, 여기 다 있어</p>
+        <dl>
+          <div><dt>네 진짜 팔자</dt><dd><span className={styles.nowrap}><BrushMask em={2.6} /> 팔자</span></dd></div>
+          <div><dt>{moneyAhead ? "크게 붙는 해" : "돈이 새는 해"}</dt><dd>20<BrushMask em={GRADE_LOCK_MASK.year} />년</dd></div>
+          <div><dt>앞을 막은 사람</dt><dd className={styles.nowrap}>{front && `“${front} `}<BrushMask em={3.4} />{front && "”"}</dd></div>
+          <div><dt>제일 조심할 해</dt><dd>20<BrushMask em={GRADE_LOCK_MASK.year} />년</dd></div>
         </dl>
       </div>
     </section>

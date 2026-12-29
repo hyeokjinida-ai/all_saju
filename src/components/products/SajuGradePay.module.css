@@ -26,6 +26,10 @@
 .tierCard dd { margin: 0; font-size: 17px; font-weight: 700; line-height: 27px; }
 .nowrap { white-space: nowrap; }
 .tier + .hook { margin-top: 0; }
+/* 짧은 길 — 첫 화면을 결제 바 바로 위까지 채운다(다음 칸이 끼어들지 않게) */
+.tierShort { height: clamp(430px, calc(100svh - 187px), 980px); margin-bottom: 26px; }
+.tierShort .tierCard dl div { grid-template-columns: 108px 1fr; }
+.tierShort .tierCard dt { font-size: 15px; }
 @media (max-width: 375px) { .tierTitle { font-size: 30px; } }
 @media (max-height: 640px) { .tierTitle { padding-top: 13px; font-size: 27px; } .tierCard { bottom: 8px; padding-top: 6px; } .tierCard p { font-size: 17.5px; } .tierCard dl div { padding: 3px 0; } }
 
