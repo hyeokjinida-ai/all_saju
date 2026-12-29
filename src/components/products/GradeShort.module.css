@@ -41,6 +41,8 @@
 .artTall { aspect-ratio: 1 / 1.02; object-fit: cover; object-position: 50% 30%; }
 .artWide { aspect-ratio: 3 / 1.7; object-fit: cover; }
 .up { margin-top: -46px; }
+.artGone { height: 24px; }
+.artGone + .up { margin-top: 0; }
 .letters { display: grid; gap: 8px; margin: 22px 20px 0; }
 .letters div { padding: 9px 0 8px; border: 1px solid rgba(245, 199, 107, .38); border-radius: 10px; background: #15151F; text-align: center; }
 .letters b { display: block; color: #F5C76B; font-size: 27px; line-height: 1.25; }
