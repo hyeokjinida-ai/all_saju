@@ -9,7 +9,7 @@ import { gradeFillTarget, gradeFocusYear, gradePart2Asks, gradeTocAsk, gradeTocH
 import { GRADE_LOCK_HEAD, GRADE_LOCK_MASK, gradeLockLines, type GradeLockLine, type GradeLockPart } from "@/lib/saju/grade-lock-lines";
 import { gradeBinderOpen, type GradeBinderOpen } from "@/lib/saju/grade-binder-open";
 import { BrushMask, GradeLockText } from "./GradeLockText";
-import { GRADE_PAY_SAMPLE, GRADE_WEALTH_ADDON, SAJU_GRADE_HIDDEN_COUPONS, SAJU_GRADE_PRICE, type GradeCouponKind } from "@/config/saju-grade-checkout";
+import { GRADE_PAY_OPEN, GRADE_PAY_SAMPLE, GRADE_WEALTH_ADDON, SAJU_GRADE_HIDDEN_COUPONS, SAJU_GRADE_PRICE, type GradeCouponKind } from "@/config/saju-grade-checkout";
 import { GRADE_WEALTH_ADDON_PRICE } from "@/lib/saju/grade-upsell";
 import { SAJU_GRADE_WEBTOON_REVIEWS } from "./SajuGradeWebtoonReviews";
 import { readGradeCoupon } from "@/lib/saju-grade/coupon-client";
@@ -256,7 +256,7 @@ export function SajuGradePay() {
   const genderKo = saved?.gender === "male" ? "남성" : saved?.gender === "female" ? "여성" : "-";
   // W23 — 무료 결과 총평의 잠긴 넷과 같은 손님 말(웹툰 미끼를 받는 말, 유료 15장에 실제로 있는 장만). 머리글도 무료 목차와 같은 꼴.
   // W50 — 무료 카드와 같은 「아직 안 푼 네 가지」(앞은 읽히고 핵심만 가림, 답은 화면에 없다)
-  const open = direct || saved?.short ? null : gradeBinderOpen(saved?.grade?.binderFront);
+  const open = !GRADE_PAY_OPEN || direct || saved?.short ? null : gradeBinderOpen(saved?.grade?.binderFront);
   const lockLines = gradeLockLines({ focusYear: gradeFocusYear(), fillTarget: saved?.grade ? gradeFillTarget(saved.grade).target : "" });
   // W30 — 토스 결제(위젯·자체창)에서는 우리가 그린 수단 칸(N pay·pay·toss pay·카드 결제)을 그리지 않는다.
   //   그 칸에서 고른 값은 결제에 쓰이지 않아, 카카오페이를 눌러도 위젯 기본값(계좌이체) 창이 열릴 수 있었다(손님은 수단을 두 번 고른다).
