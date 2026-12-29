@@ -30,9 +30,9 @@ function directReady(): boolean {
   }
 }
 
-export default async function MyeonggwaPage() {
+export default async function MyeonggwaPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   // 스위치가 꺼졌거나 상품 행이 없으면 화면째 막는다 — 보이는데 결제가 안 되는 상태를 만들지 않는다(lib/mg-sale.ts)
   const ids = !mgSwitchOn() ? null : isSupabaseConfigured() ? await mgSalePacks(createServiceClient()) : PREVIEW_IDS;
   if (!ids) notFound();
-  return <MgProductPage packIds={ids} directPay={directReady()} />;
+  return <MgProductPage packIds={ids} directPay={directReady()} startOne={(await searchParams).n === "1"} />;
 }

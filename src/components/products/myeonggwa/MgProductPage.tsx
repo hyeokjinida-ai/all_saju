@@ -23,9 +23,10 @@ export const perVolume = (price: number, count: number) => Math.floor(price / co
 
 export type StartAt = "top" | "bar" | "pack";
 
-export function MgProductPage({ packIds, directPay }: { packIds: Record<string, string>; directPay: boolean }) {
-  const [packSlug, setPackSlug] = useState<MgPackSlug>("mg-pack-2");
-  const [picks, setPicks] = useState<MgVolumeKey[]>(MG_DEFAULT_PICKS);
+/** startOne — 결과지 카드(「한 권 30,000원부터」)에서 온 손님은 한 권이 골라진 채로 연다. 본 값과 첫 화면 값이 같아야 한다. */
+export function MgProductPage({ packIds, directPay, startOne = false }: { packIds: Record<string, string>; directPay: boolean; startOne?: boolean }) {
+  const [packSlug, setPackSlug] = useState<MgPackSlug>(startOne ? "mg-pack-1" : "mg-pack-2");
+  const [picks, setPicks] = useState<MgVolumeKey[]>(startOne ? MG_DEFAULT_PICKS.slice(0, 1) : MG_DEFAULT_PICKS);
   const [pickMsg, setPickMsg] = useState("");
   const [sheet, setSheet] = useState(false);
   const pickRef = useRef<HTMLElement | null>(null);
