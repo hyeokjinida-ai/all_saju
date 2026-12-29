@@ -32,6 +32,12 @@ const base = { product: "saju-grade" as const, periodKey: "today" as const, even
 const all = buildFunnelReport(base);
 assert.equal(all.total, 4);
 assert.deepEqual(all.ways.map(w => [w.key, w.arrive, w.lead, w.pay, w.method, w.purchase, w.addon, w.revenue]), [["old", 1, 1, 1, 1, 1, 0, 34900], ["two", 2, 2, 1, 1, 1, 1, 44800]]);
+// 두 길을 같이 볼 때 — 끝까지 읽고 안 산 짧은 길 손님이 「첫 지점에서 나감」으로 잡히지 않는다
+{
+  const read = walk("z9", "two", false).map(e => e.event === "funnel_reach" ? { ...e, props: { ...e.props, pts: "s_past,s_why,s_fix,s_flow,s_end" } } : e).filter(e => ["funnel_land", "funnel_start", "grade_lead", "teaser_view", "funnel_reach"].includes(e.event));
+  const mixed = buildFunnelReport({ ...base, events: read });
+  assert.equal(mixed.steps.filter(x => x.key.startsWith("pt:")).every(x => x.people === 1), true, "끝까지 읽은 짧은 길 손님은 지점 계단을 다 내려온 것으로");
+}
 const r = buildFunnelReport({ ...base, way: "two" });
 assert.equal(r.total, 2);
 assert.equal(r.steps.find(s => s.key === "pt:s_why")?.people, 2);

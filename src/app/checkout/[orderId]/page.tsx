@@ -12,6 +12,7 @@ import { worldOfSlug, worldClass, worldBg } from "@/lib/world";
 import { directPayReady } from "@/lib/toss/keys";
 import { checkoutRetryPath } from "@/lib/checkout-recovery";
 import { GRADE_WEALTH_SKU } from "@/lib/saju/grade-upsell";
+import { canHaveAddon, hasGradeWealthAddon } from "@/lib/saju/grade-wealth-addon";
 import { EasyPayLine } from "@/components/checkout/EasyPayLine";
 
 export const metadata = { title: "결제" };
@@ -140,6 +141,11 @@ export default async function CheckoutPage({
 
   // 이름은 줄표 앞까지(운영 DB 이름에 설명이 붙어 있다: "직녀 연애사주 — 만나는 달")
   const name = (product?.name ?? "사주 상품").split(/\s—\s|\s-\s/)[0].trim();
+  // 등급 + 재물운을 한 주문으로 고른 손님이 카드 실패 뒤 여기로 오면, 영수증에도 두 권이라고 적는다.
+  const { data: bundleInput } = canHaveAddon(product)
+    ? await service.from("saju_inputs").select("concerns").eq("order_id", order.id).maybeSingle()
+    : { data: null };
+  const withWealth = hasGradeWealthAddon((bundleInput as { concerns?: string[] | null } | null)?.concerns);
   // 한 줄 설명 — 티저·랜딩이 쓰는 분량 표기와 같은 말. 없는 상품은 비운다.
   const desc: Record<string, string> = {
     "sangun-sinjeom": "장부 열한 장 · 앞으로 12개월",
@@ -180,7 +186,7 @@ export default async function CheckoutPage({
         )}
 
         <div className={`mt-5 ${world === "sangun" ? "" : "divide-y divide-hairline border-y border-hairline"}`}>
-          <Row k={name} sub={desc[slug]} v={formatKRW(listPrice)} />
+          <Row k={withWealth ? `${name} + 재물운` : name} sub={desc[slug]} v={formatKRW(listPrice)} />
           {saleOff > 0 && (
             <Row
               k={

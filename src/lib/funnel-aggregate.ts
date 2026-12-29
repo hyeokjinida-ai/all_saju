@@ -116,6 +116,13 @@ const SHORT_STEPS: StepDef[] = FUNNEL_STEPS["saju-grade"].flatMap(s =>
 const stepsFor = (product: FunnelSlug, way: FunnelWay | null) => (product === "saju-grade" && way === "two" ? SHORT_STEPS : FUNNEL_STEPS[product]);
 const freePoints = (product: FunnelSlug, way: FunnelWay | null) => (product === "saju-grade" && way === "two" ? GRADE_SHORT_POINTS : FUNNEL_POINTS[product]);
 
+/** 두 길을 같이 볼 때 — 짧은 길 손님이 무료 결과를 얼마나 내려갔는지를 같은 비율의 웹툰판 지점으로 옮긴다(끝까지 = 끝까지).
+ *  안 옮기면 다 읽은 손님도 「첫 지점에서 나감」으로 잡혀 제일 새는 곳이 틀린다. */
+const shortAsWebtoon = (pts: string): string[] => pts.split(",").flatMap(code => {
+  const i = GRADE_SHORT_POINTS.findIndex(x => x.code === code);
+  return i < 0 ? [] : [`pt:${GRADE_WEBTOON_POINTS[Math.round(((i + 1) / GRADE_SHORT_POINTS.length) * GRADE_WEBTOON_POINTS.length) - 1].code}`];
+});
+
 /** 광고별 표의 칸(상품마다 「등급 카드」 자리가 다르다) */
 export const FUNNEL_AD_COLUMNS: Record<FunnelSlug, { key: string; label: string }[]> = {
   "saju-grade": [
@@ -413,6 +420,7 @@ export function buildFunnelReport(input: {
     if ((e.event === "funnel_pay" && p.s === "order") || e.event === "checkout_pay_request") s.opened = true;
     if ((e.event === "funnel_pay" && p.s === "return") || e.event === "checkout_fail_view") s.returned = true;
     for (const step of steps) if (step.hit(e, p)) s.reached.add(step.key);
+    if (!way && s.way === "two" && e.event === "funnel_reach") for (const k of shortAsWebtoon(str(p.pts))) s.reached.add(k);
     if (e.event.startsWith("pay_leave_") || e.event === "paid_email_saved") s.reached.add(e.event);
     if (e.event === "funnel_pay" && p.s === "arrive" && e.created_at >= LEAVE_SINCE) s.reached.add("leave_can");
     const stop = e.event === "funnel_pay" ? payStop(p) : e.event === "checkout_fail_view" ? payStop({ s: "return", code: p.code }) : null;

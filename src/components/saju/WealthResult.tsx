@@ -68,7 +68,7 @@ function Pair({ left, right, note }: { left: [string, number]; right: [string, n
 }
 
 /** 장마다 숫자 그림 하나. 값은 전부 계산값이다. */
-function Figure({ no, facts }: { no: number; facts: WealthFacts }) {
+function Figure({ no, facts, oldBook }: { no: number; facts: WealthFacts; oldBook: boolean }) {
   const { bigyeop, gwanseong } = facts.sip;
   let title = "";
   let body: ReactNode = null;
@@ -104,7 +104,7 @@ function Figure({ no, facts }: { no: number; facts: WealthFacts }) {
   } else if (no === 5) {
     title = "사람과 어떻게 얽히나";
     body = <Pair left={["잘 붙는 데", facts.hap]} right={["부딪히는 데", facts.chung]} note="타고난 글자끼리 손잡는 데와 부딪히는 데" />;
-  } else if (no === 6 && facts.fiveYears?.length) {
+  } else if (no === 6 && !oldBook && facts.fiveYears?.length) {
     title = "앞으로 다섯 해";
     body = (
       <div className={styles.years}>
@@ -130,11 +130,14 @@ function Para({ text }: { text: string }) {
 
 export function WealthResult({ chapters, facts, name, birthLine, recordedAt, preview }: WealthResultProps) {
   const who = name?.trim() ? `${name.trim()}님` : "손님";
+  // 예전에 산 결과지(말풍선 없는 글)는 「크게 벌리는 해」를 두 해까지 적었다 — 새 기준 그림(한 해·새는 해)을 붙이면 글과 어긋나므로 그때 고른 해를 그대로 보여 준다.
+  const oldBook = chapters.every((ch) => !ch.bubble);
+  const bigYears = !facts ? "" : oldBook ? facts.years.map((y) => `${parseInt(y.label, 10)}년`).join(" · ") : facts.best ? `${facts.best}년` : "";
   const skim = facts
     ? [
         { no: 2, label: "돈 들어오는 달", value: facts.top.length ? chrono(facts, facts.top).map((m) => monthOnly(m.label)).join(" · ") : "다달이 고르게", tone: "in" },
         { no: 7, label: "돈 새는 달", value: facts.bad.length ? chrono(facts, facts.bad).map((m) => monthOnly(m.label)).join(" · ") : "크게 새는 달 없음", tone: "out" },
-        ...(facts.best ? [{ no: 6, label: "제일 크게 벌리는 해", value: `${facts.best}년`, tone: "in" }] : []),
+        ...(bigYears ? [{ no: 6, label: oldBook ? "크게 벌리는 해" : "제일 크게 벌리는 해", value: bigYears, tone: "in" }] : []),
         ...(facts.lack.length ? [{ no: 3, label: "제일 부족한 기운", value: facts.lack.map((o) => `${o.ko}(${o.hanja})`).join(" · "), tone: "" }] : []),
       ]
     : [];
@@ -174,7 +177,7 @@ export function WealthResult({ chapters, facts, name, birthLine, recordedAt, pre
             </div>
             <div className={styles.body}>
               {ch.oneLine && <p className={styles.answer} data-wealth-one-line><InkMark style={MARK}>{ch.oneLine}</InkMark></p>}
-              {facts && <Figure no={no} facts={facts} />}
+              {facts && <Figure no={no} facts={facts} oldBook={oldBook} />}
               {old ? (
                 <>
                   {first && <Para text={first} />}

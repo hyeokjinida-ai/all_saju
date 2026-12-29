@@ -147,6 +147,8 @@ export function SajuGradePay() {
   // 「이것만」을 고른 손님에게는 다시 안 묻는다. 「같이」를 골랐다가 결제창을 닫은 손님은 다시 물어 바꿀 수 있게 한다.
   const [ask, setAsk] = useState<{ method?: PayMethodId } | null>(null);
   const onlyGrade = useRef(false);
+  // 쿠폰을 쓰면 재물운은 같이 담을 수 없다 — 묻던 창을 닫는다(열어 둔 채 「같이」를 누르면 등급만 주문되던 구멍).
+  useEffect(() => { if (!addonShown) setAsk(null); }, [addonShown]);
   const refresh = useCallback(async (resultId: string, input?: GradeResultInput) => {
     const coupon = readGradeCoupon();
     const token = coupon?.token;
@@ -273,7 +275,8 @@ export function SajuGradePay() {
   async function payNow(methodId?: PayMethodId, wealth?: boolean) {
     if (busy || !id || payLock.current) return;
     if (addonShown && wealth === undefined && !onlyGrade.current) { setError(""); setAsk({ method: methodId }); funnelPay("addon_view"); return; }
-    const withWealth = addonShown && wealth === true;
+    if (wealth === true && !addonShown) { setError("쿠폰을 쓰면 재물운은 같이 담을 수 없어요. 지금 보이는 값으로 다시 눌러 주세요."); return; }
+    const withWealth = wealth === true;
     payLock.current = true;
     payLook.pay();
     markAction("pay_button");
@@ -370,7 +373,7 @@ export function SajuGradePay() {
     };
     if (snapshot.tossUi === "widget") {
       if (!widgets.current || !widgetReady) throw new Error("결제수단을 띄우는 중이에요. 잠깐 뒤에 다시 눌러 주세요.");
-      if (data.amount !== price) await widgets.current.setAmount({ currency: "KRW", value: data.amount });
+      await widgets.current.setAmount({ currency: "KRW", value: data.amount }); // 「같이」로 열었다 닫고 「이것만」을 고르면 앞 금액이 남아 있다 — 늘 주문 금액으로
       await widgets.current.requestPayment(urls);
       return;
     }
@@ -601,7 +604,7 @@ export function SajuGradePay() {
       <PayBar price={price} listPrice={listPrice} couponKind={couponKind} busy={busy} error={error} onPay={() => void payNow()}
         easyLine={widgetPay ? "widget" : false} easyPay={tossPay && !widgetPay} payMethod={payMethod} onPayMethod={m => void payNow(m)}
         pill={exit.phase === "mini" && exit.coupon ? <PayExitPill coupon={exit.coupon} onOpen={exit.open} /> : null} />
-      {ask && !exit.leave && <WealthAskSheet price={price} onClose={() => setAsk(null)} onPick={wealth => {
+      {ask && addonShown && !exit.leave && <WealthAskSheet price={price} onClose={() => setAsk(null)} onPick={wealth => {
         const { method } = ask;
         onlyGrade.current = !wealth;
         funnelPay(wealth ? "addon_on" : "addon_off");
