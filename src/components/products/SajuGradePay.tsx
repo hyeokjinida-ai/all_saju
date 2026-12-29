@@ -9,7 +9,8 @@ import { gradeFillTarget, gradeFocusYear, gradePart2Asks, gradeTocAsk, gradeTocH
 import { GRADE_LOCK_HEAD, GRADE_LOCK_MASK, gradeLockLines, type GradeLockLine, type GradeLockPart } from "@/lib/saju/grade-lock-lines";
 import { gradeBinderOpen, type GradeBinderOpen } from "@/lib/saju/grade-binder-open";
 import { BrushMask, GradeLockText } from "./GradeLockText";
-import { GRADE_PAY_SAMPLE, SAJU_GRADE_HIDDEN_COUPONS, SAJU_GRADE_PRICE, type GradeCouponKind } from "@/config/saju-grade-checkout";
+import { GRADE_PAY_SAMPLE, GRADE_WEALTH_ADDON, SAJU_GRADE_HIDDEN_COUPONS, SAJU_GRADE_PRICE, type GradeCouponKind } from "@/config/saju-grade-checkout";
+import { GRADE_UPSELL_CATALOG, GRADE_WEALTH_ADDON_PRICE } from "@/lib/saju/grade-upsell";
 import { SAJU_GRADE_WEBTOON_REVIEWS } from "./SajuGradeWebtoonReviews";
 import { readGradeCoupon } from "@/lib/saju-grade/coupon-client";
 import { track, uid } from "@/lib/analytics";
@@ -138,6 +139,14 @@ export function SajuGradePay() {
   // W62 「다른 분 풀이 견본」 시안(설정값 · 주소 ?sample=a|b|off)
   const [sample, setSample] = useState<PaySampleVariant | null>(null);
   useEffect(() => { setSample(paySampleVariant(window.location.search, GRADE_PAY_SAMPLE)); }, []);
+  // W63 — 결제수단 바로 위 「재물운 같이 보기」 체크 한 줄(공용 주문 흐름만). 처음엔 안 체크. 값은 서버가 다시 정한다.
+  // 12/26 형님 — 쿠폰 없는 제값(34,900) 손님에게만. 쿠폰 손님은 기다리는 화면·결과지 카드에서 14,900원에 산다.
+  //   값을 아직 못 받았으면 안 보인다. 체크한 뒤 쿠폰이 들어가면 줄이 사라지고 체크도 풀린다. 서버도 쿠폰+묶음을 거절한다.
+  const addonShown = !!saved?.short && shared && GRADE_WEALTH_ADDON && !!snapshot && !couponKind && (snapshot.price ?? SAJU_GRADE_PRICE) === SAJU_GRADE_PRICE;
+  const [addon, setAddon] = useState(false);
+  // 체크해 둔 재물운이 말없이 사라지지 않게, 뺐다는 말을 그 줄 자리에 남긴다(12/26 뮤즈).
+  const [addonDropped, setAddonDropped] = useState(false);
+  useEffect(() => { if (!addonShown && addon) { setAddon(false); setAddonDropped(true); } }, [addonShown, addon]);
   const refresh = useCallback(async (resultId: string, input?: GradeResultInput) => {
     const coupon = readGradeCoupon();
     const token = coupon?.token;
@@ -233,6 +242,9 @@ export function SajuGradePay() {
   }, [id, snapshot]);
 
   const price = snapshot?.price ?? SAJU_GRADE_PRICE;
+  // 결제 단추·결제창 금액 = 등급 값(쿠폰이면 쿠폰가) + 재물운 같이(+9,900). 쿠폰 할인 줄은 등급 값 기준 그대로.
+  const withAddon = addonShown && addon;
+  const total = price + (withAddon ? GRADE_WEALTH_ADDON_PRICE : 0);
   // 정상가 = 34,900(다른 화면과 같은 34,900 → 24,900). grade-upsell 의 compareAtPrice(54,600)는 업셀 카드용이라 여기서 쓰지 않는다.
   const listPrice = SAJU_GRADE_PRICE;
   const displayName = saved?.name?.trim() || snapshot?.person || "";
@@ -252,6 +264,11 @@ export function SajuGradePay() {
   const tossPay = !!snapshot?.liveReady && snapshot?.mode !== "manual" && (snapshot?.tossUi === "widget" || snapshot?.tossUi === "direct");
   const widgetPay = tossPay && snapshot?.tossUi === "widget";
   const tocHeadline = gradeTocHeadline(15);
+  // W63 — 위젯이면 체크할 때마다 위젯 금액도 합계로(결제창은 주문 응답 금액으로 한 번 더 맞춘다).
+  useEffect(() => {
+    if (!widgetReady || !widgets.current) return;
+    void widgets.current.setAmount({ currency: "KRW", value: total }).catch(() => {});
+  }, [widgetReady, total]);
   const part2Asks = gradePart2Asks();
 
   /** methodId = 자체창 큰 버튼에서 누른 수단(W37). 위젯·무통장은 버튼 하나라 없다. */
@@ -324,7 +341,8 @@ export function SajuGradePay() {
     try {
       response = await fetch("/api/saju-grade/order", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ input, couponToken: readGradeCoupon()?.token }),
+        // 묶음이면 화면에 보인 합계를 같이 보낸다 — 서버 견적과 다르면 주문을 안 만들고 새 값을 알려 준다(409).
+        body: JSON.stringify({ input, couponToken: readGradeCoupon()?.token, ...(withAddon ? { addon: "wealth", displayedAmount: total } : {}) }),
       });
     } catch {
       funnelPay("order_fail", { code: "network", method: methodId });
@@ -332,22 +350,27 @@ export function SajuGradePay() {
     }
     const data = await response.json().catch(() => ({}));
     if (!response.ok || !data.orderId) {
-      funnelPay("order_fail", { code: String(data.code ?? response.status).slice(0, 60), method: methodId });
+      funnelPay("order_fail", { code: String(data.code ?? response.status).slice(0, 60), method: methodId, ...(withAddon ? { addon: 1 } : {}) });
+      // 묶음 값이 어긋남(쿠폰 만료·옛 화면) → 값을 다시 받아 단추 금액을 새로 그린다. 묶음을 쉬는 중이면 체크도 푼다.
+      if (response.status === 409 && (data.code === "PRICE_MISMATCH" || data.code === "ADDON_OFF")) {
+        if (data.code === "ADDON_OFF") setAddon(false);
+        await refresh(id, direct ? undefined : savedInput(id, saved)).catch(() => null);
+      }
       throw new Error(data.error || "결제를 시작하지 못했어요. 한 번만 더 눌러 주세요.");
     }
-    funnelPay("order", { method: methodId });
+    funnelPay("order", { method: methodId, ...(couponKind === "family" ? { family: 1 } : {}), ...(data.addon ? { addon: 1 } : {}) });
     try {
       localStorage.setItem("saju-grade-latest", id);
       sessionStorage.setItem(LAST_ORDER_SLUG_KEY, "saju-grade");
     } catch { /* noop */ }
     const urls = {
-      orderId: data.orderId as string, orderName: "명운록 사주 등급 전체 풀이",
+      orderId: data.orderId as string, orderName: data.addon ? "명운록 사주 등급 전체 풀이 + 재물운" : "명운록 사주 등급 전체 풀이",
       successUrl: `${window.location.origin}/checkout/success`,
       failUrl: `${window.location.origin}/checkout/fail`,
     };
     if (snapshot.tossUi === "widget") {
       if (!widgets.current || !widgetReady) throw new Error("결제수단을 띄우는 중이에요. 잠깐 뒤에 다시 눌러 주세요.");
-      if (data.amount !== snapshot.price) await widgets.current.setAmount({ currency: "KRW", value: data.amount });
+      if (data.amount !== total) await widgets.current.setAmount({ currency: "KRW", value: data.amount });
       await widgets.current.requestPayment(urls);
       return;
     }
@@ -376,7 +399,7 @@ export function SajuGradePay() {
           앞 토막이 없는 옛 결과(binderFront 없음)는 예전 첫 칸 그대로. */}
       {open && <PayOpen open={open} />}
       {!direct && !saved?.short && <PayTier hint={saved?.grade?.tierHint} />}
-      {!direct && saved?.short && <PayShort front={saved.grade?.binderFront} moneyAhead={!!saved.grade?.moneyAhead} />}
+      {!direct && saved?.short && <PayShort front={saved.grade?.binderFront} moneyAhead={!!saved.grade?.moneyAhead} addon={addonShown || addonDropped} />}
       {open && <PayRest lines={[lockLines[0], lockLines[2], lockLines[3]]} />}
       {open && <PayMine open={open} person={personLabel} />}
       {!direct && !open && !saved?.short && <PayHook />}
@@ -575,7 +598,11 @@ export function SajuGradePay() {
       {/* 천기문 v9 결제 단계 그대로: 결제 버튼은 화면 맨 아래에 붙은 하나뿐(본문 안 버튼·요약 칸 없음). 쿠폰을 쓴 손님만 버튼 위에 할인 줄. */}
       {/* W37 — 자체창이면 결제 바 약관을 한 줄로 줄이고, 둘째 줄(안전한 결제 · 토스페이먼츠)은 본문 끝으로 내린다(바 높이). */}
       {tossPay && !widgetPay && <p className={styles.safeNote} data-grade-pay-safe>· 안전한 결제 · 토스페이먼츠</p>}
-      <PayBar price={price} listPrice={listPrice} couponKind={couponKind} busy={busy} error={error} onPay={() => void payNow()}
+      <PayBar price={price} total={total} listPrice={listPrice} couponKind={couponKind} busy={busy} error={error} onPay={() => void payNow()}
+        addonLine={addonShown ? <WealthAddonLine on={addon} disabled={busy} onChange={on => {
+          setAddon(on); setError("");
+          funnelPay(on ? "addon_on" : "addon_off");
+        }} /> : addonDropped ? <p role="status" className={styles.addonNote} data-grade-addon-note>할인이 들어가서 재물운은 뺐어.<br />풀이 받고 나서 {won(GRADE_UPSELL_CATALOG.wealth.price)}에 볼 수 있어.</p> : null}
         easyLine={widgetPay ? "widget" : false} easyPay={tossPay && !widgetPay} payMethod={payMethod} onPayMethod={m => void payNow(m)}
         pill={exit.phase === "mini" && exit.coupon ? <PayExitPill coupon={exit.coupon} onOpen={exit.open} /> : null} />
       {exit.leave && (
@@ -666,9 +693,9 @@ function PayTier({ hint }: { hint?: GradeLockPart[] }) {
 }
 
 /** 짧은 길(/two) 첫 칸 — 방금 무료에서 가린 네 가지를 그대로 모아 준다(12/29 형님 「이렇게 나오길 의도한거야??」: 그림자 밑에 돈항아리가 붙던 것을 뺌). */
-function PayShort({ front, moneyAhead }: { front?: string; moneyAhead: boolean }) {
+function PayShort({ front, moneyAhead, addon }: { front?: string; moneyAhead: boolean; addon: boolean }) {
   return (
-    <section className={`${styles.tier} ${styles.tierShort}`} aria-labelledby="pay-short" data-pay-short>
+    <section className={`${styles.tier} ${styles.tierShort} ${addon ? styles.tierAddon : ""}`} aria-labelledby="pay-short" data-pay-short>
       <h2 id="pay-short" className={`font-myeongjo ${styles.tierTitle}`}>이 그림자,<br /><em>용일까 호랑이일까?</em></h2>
       <div className={styles.tierCard}>
         <p>방금 가린 것, 여기 다 있어</p>
@@ -720,8 +747,51 @@ function ReviewSlide({ review }: { review: (typeof SAJU_GRADE_WEBTOON_REVIEWS)[n
   );
 }
 
-function PayBar({ price, listPrice, couponKind, busy, error, onPay, pill, easyLine = false, easyPay = false, payMethod = null, onPayMethod }: {
+/** W63 — 「재물운 같이 보기」 체크 한 줄. 줄 전체가 눌리는 자리(44px 넘게). 화면에 들어온 첫 순간 addon_view 한 번.
+ *  진짜 체크칸(label+input) 대신 role="checkbox" 단추 — 체크칸이 초점을 받으면 결제 바가 문서에 건 scroll-padding-bottom 때문에
+ *  화면이 300~400px 굴러 내려갔다(12/24 실측). 누를 때는 초점을 안 주고(mousedown 기본 동작 막음), 키보드(Tab·Space)는 그대로. */
+function WealthAddonLine({ on, disabled, onChange }: { on: boolean; disabled: boolean; onChange: (on: boolean) => void }) {
+  const line = useRef<HTMLButtonElement | null>(null);
+  useEffect(() => {
+    const el = line.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver((entries) => {
+      if (!entries.some((e) => e.isIntersecting)) return;
+      io.disconnect();
+      funnelPay("addon_view");
+    }, { threshold: 0.5 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+  return (
+    <button ref={line} type="button" role="checkbox" aria-checked={on} disabled={disabled}
+      className={`${styles.addon} ${on ? styles.addonOn : ""}`} data-grade-addon={on ? "on" : "off"}
+      onMouseDown={e => e.preventDefault()} onClick={() => onChange(!on)}>
+      <span className={styles.addonBox} aria-hidden="true">
+        {on && <svg viewBox="0 0 20 20" width="14" height="14"><path d="M4.5 10.5l3.6 3.4 7.4-8" fill="none" stroke="#FFFFFF" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" /></svg>}
+      </span>
+      {/* 12/26 형님 「그냥 9900원 추가하면 재물운 봐준다고 하면 안돼?」 — 값과 받는 것을 한 문장으로. 좁으면 뜻 단위 조각 사이에서만 두 줄 */}
+      <span className={styles.addonText}>
+        <span className={styles.addonTitle}><span className={styles.unit}><b className={styles.addonPrice} data-grade-addon-price>{won(GRADE_WEALTH_ADDON_PRICE)}</b>만 더하면</span> <span className={styles.unit}>재물운도 봐 줄게</span></span>
+        <span className={styles.addonRow}>
+          <span className={styles.addonSub}><Units parts={["돈 들어오는 달·새는 달 ·", `따로 사면 ${won(GRADE_UPSELL_CATALOG.wealth.price)}`]} /></span>
+        </span>
+      </span>
+    </button>
+  );
+}
+
+/** 뜻 단위 조각 — 조각 안은 끊지 않고, 줄은 조각 사이(띄어쓰기)에서만 바뀐다. */
+function Units({ parts }: { parts: readonly string[] }) {
+  return <>{parts.map((t, i) => <Fragment key={i}>{i > 0 && " "}<span className={styles.unit}>{t}</span></Fragment>)}</>;
+}
+
+function PayBar({ price, total = price, listPrice, couponKind, busy, error, onPay, pill, addonLine = null, easyLine = false, easyPay = false, payMethod = null, onPayMethod }: {
   price: number; listPrice: number; couponKind: GradeCouponKind | null; busy: boolean; error: string; onPay: () => void; pill?: ReactNode;
+  /** W63 — 결제 단추 금액(등급 값 + 같이 담은 재물운). 쿠폰 할인 줄은 price(등급 값) 기준. */
+  total?: number;
+  /** W63 — 결제수단(단추) 바로 위 「재물운 같이 보기」 체크 한 줄 */
+  addonLine?: ReactNode;
   /** W30 — 결제위젯이면 버튼 바로 위에 「카카오페이·네이버페이·토스페이로 3초 결제」(운영 위젯에 켜진 수단만). */
   easyLine?: "widget" | false;
   /** W37 — 자체창이면 파란 버튼 하나 대신 큰 버튼 묶음(카카오페이 한 줄 + 네이버페이·토스페이·카드). 누른 수단 창이 바로 열린다. */
@@ -746,18 +816,19 @@ function PayBar({ price, listPrice, couponKind, busy, error, onPay, pill, easyLi
       {pill}
       {listPrice > price && couponKind !== "revisit" && (
         <div role="status" className={styles.couponRow} data-grade-coupon-row>
-          <span><b className={styles.couponOff}>{Math.round(((listPrice - price) / listPrice) * 100)}% 할인</b> 들어갔어요</span>
+          <span><b className={styles.couponOff}>{Math.round(((listPrice - price) / listPrice) * 100)}% {couponKind === "family" ? "가족 할인" : "할인"}</b> 들어갔어요</span>
           <span><s className={styles.couponWas}>{won(listPrice)}</s> <b className={styles.couponOff}>−{won(listPrice - price)}</b></span>
         </div>
       )}
       {error && <p role="alert" className={styles.payErr}>{error}</p>}
       {easyLine && <EasyPayLine tone="grade" />}
       {easyPay && <p className={styles.payPromise} data-pay-promise>결제하면 <b>전체 풀이 15장</b>이 바로 열려요 · <b>7일 안에 전액 환불</b></p>}
+      {addonLine}
       {easyPay && onPayMethod ? (
-        <EasyPayButtons tone="grade" amount={price} paying={busy} method={payMethod} onPay={onPayMethod} />
+        <EasyPayButtons tone="grade" amount={total} paying={busy} method={payMethod} onPay={onPayMethod} />
       ) : (
         <button type="button" className={styles.payBtn} disabled={busy} onClick={onPay} data-grade-pay-btn>
-          {busy ? "처리 중..." : `${won(price)} 결제하기`}
+          {busy ? "처리 중..." : `${won(total)} 결제하기`}
         </button>
       )}
       {easyPay ? (

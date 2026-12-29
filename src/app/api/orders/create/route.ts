@@ -10,6 +10,7 @@ import { recordGateOrder } from "@/lib/gate-order-attribution";
 import { capturePurchaseContext } from "@/lib/purchase-tracking";
 import { EMAIL_LATER_SLUGS, noEmailFor } from "@/lib/no-email";
 import { gradeRequestQuote, GRADE_SINGLE_SKU, GRADE_WEALTH_SKU } from "@/lib/saju/grade-upsell";
+import { withoutAddonTags } from "@/lib/saju/grade-wealth-addon";
 import { createPreviewOrder, previewEnabled, readPreviewChart, wealthInputSchema, PREVIEW_COOKIE } from "@/lib/saju/wealth-preview-store";
 
 const bodySchema = z.object({
@@ -115,7 +116,8 @@ export async function POST(request: NextRequest) {
     time_unknown: body.timeUnknown,
     gender: body.gender,
     calendar: body.calendar,
-    concerns: body.concerns,
+    // W63 — 묶음 표시(「같이 받는 풀이: 재물운」)는 손님이 못 넣는다(등급 결제 화면 서버만 쓴다)
+    concerns: withoutAddonTags(body.concerns),
   };
 
   // 이중 결제 방지 — 같은 사용자/게스트 + 상품의 최근(30분) pending 주문이 있으면 재사용(새 주문 X).

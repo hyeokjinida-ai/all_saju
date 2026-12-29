@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ComponentProps } from "react";
 import { SajuWizard } from "@/components/saju/SajuWizard";
 import { useCampaignAttribution } from "@/hooks/useCampaignAttribution";
 import { fromAdClick, funnel, loadTiming } from "@/lib/funnel-track";
+import { isFamilyVisit } from "@/lib/saju-grade/family-visit";
 import { useLandingLook } from "@/lib/funnel-look";
 import { SajuGradeLandingLayer } from "./SajuGradeLandingLayer";
 import { SajuGradeHero, SajuGradeLandingFooter, SajuGradeLiveBoard } from "./SajuGradeLandingParts";
@@ -23,6 +24,13 @@ export function SajuGradeFunnel(props: Props) {
   useEffect(() => { if (!props.demo) funnel("funnel_land", "saju-grade", { fb: fromAdClick(), ...loadTiming() }); }, [props.demo]);
   // W61 B1 — 첫 화면을 얼마나·어디까지 보다 떠났나(시작 단추를 봤나). 입력 창이 열리면 how=start 로 한 번.
   const landLook = useLandingLook("saju-grade", phase === "intro" && !props.demo, "[data-grade-phase]");
+
+  // 12/26 — 유료 결과지의 가족 카드에서 왔으면 입력 창을 바로 연다.
+  useEffect(() => {
+    if (props.demo || !isFamilyVisit()) return;
+    funnel("funnel_start", "saju-grade", { at: "family" });
+    setPhase((p) => (p === "intro" ? "form" : p));
+  }, [props.demo]);
 
   // 입력 창은 랜딩 중간에서도 열릴 수 있다 — 결과가 뜨면 웹툰 첫 칸부터 보이게 맨 위로 올린다.
   useEffect(() => {

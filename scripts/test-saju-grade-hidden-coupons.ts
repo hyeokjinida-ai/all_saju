@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 // W23g 숨은 쿠폰 — 서버 값 결정 시험(결제·DB 없음).
 // 실행: node node_modules/tsx/dist/cli.mjs scripts/test-saju-grade-hidden-coupons.ts
 import assert from "node:assert/strict";
@@ -69,5 +70,13 @@ assert.equal(typeof amount(selfSigned({ k: "vip", c: "MYEONGUNROK-PAY15000", a: 
 // 진짜와 가짜를 섞어 보내도 거절(조용히 정가·할인으로 넘기지 않는다)
 assert.equal(typeof amount([exit.token, "forged"]), "string");
 assert.equal(typeof amount([revisit.token, forge({ ...body, a: 1000 })]), "string");
+
+// 7. 가족 값(12/26) — 유료 결과지에서만 내주는 19,900원·30일. 쿠폰 받기 API 로는 못 받는다(그 목록에 없음).
+const family = issueGradeCoupon("family");
+assert.equal(amount(family.token), 19900);
+assert.equal(kindOf(family.token), "family");
+assert.equal(typeof amount(selfSigned({ k: "family", c: "MYEONGUNROK-FAMILY15000", a: 9900, exp: now + H })), "string", "가족 쿠폰 값 바꿈");
+const api = readFileSync("src/app/api/saju-grade/route.ts", "utf8").match(/action: z\.literal\("coupon"\), kind: z\.enum\(\[(.*?)\]\)/)?.[1] ?? "";
+assert.ok(api.includes("exit") && !api.includes("family"), "가족 쿠폰은 API 로 안 내준다");
 
 console.log("✓ 숨은 쿠폰 서버 값: 없음 34,900 · 머뭇거림 19,900 · 다시 옴 24,900 · 예전 토큰 24,900 · 3시간 만료(승인만 1시간 여유) · 둘이면 큰 할인 하나 · 위조·변조·섞기 거절");

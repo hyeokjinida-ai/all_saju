@@ -9,13 +9,13 @@ import styles from "./PaidEmailBar.module.css";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const SAY = {
-  grade: { ask: "다시 볼 수 있게 메일로도 보내 줄게", go: "받기", empty: "이메일을 적어 줘. 예) you@naver.com", bad: "주소를 끝까지 적어 줘. 예) you@naver.com", fail: "저장이 안 됐어. 한 번만 더 눌러 줘.", later: "다 되면 여기로 보내 줄게", sent: "여기로 보냈어", edit: "고치기" },
-  ledger: { ask: "다시 볼 수 있게 메일로도 보내 주꾸마", go: "받기", empty: "이메일을 적어 주이소. 예) you@naver.com", bad: "주소를 끝까지 적어 주이소. 예) you@naver.com", fail: "저장이 안 됐습니더. 한 번만 더 눌러 주이소.", later: "다 되면 여기로 보내 주꾸마", sent: "여기로 보냈데이", edit: "고치기" },
+  grade: { ask: "다시 볼 수 있게 메일로도 보내 줄게", go: "받기", empty: "이메일을 적어 줘. 예) you@naver.com", bad: "주소를 끝까지 적어 줘. 예) you@naver.com", fail: "저장이 안 됐어. 한 번만 더 눌러 줘.", later: "다 되면 여기로 보내 줄게", sent: "여기로 보내는 중이야. 안 보이면 스팸함도 봐 줘", edit: "고치기" },
+  ledger: { ask: "다시 볼 수 있게 메일로도 보내 주꾸마", go: "받기", empty: "이메일을 적어 주이소. 예) you@naver.com", bad: "주소를 끝까지 적어 주이소. 예) you@naver.com", fail: "저장이 안 됐습니더. 한 번만 더 눌러 주이소.", later: "다 되면 여기로 보내 주꾸마", sent: "곧 여기로 보내 주꾸마. 안 보이면 스팸함도 봐 보이소", edit: "고치기" },
 } as const;
 
 export function PaidEmailBar({ tone, slug, orderId, paymentKey, finished, onSaved }: {
   tone: keyof typeof SAY; slug: string; orderId: string; paymentKey: string;
-  /** 풀이가 이미 열렸다 — 「보냈어」로 말하고 고치기를 없앤다 */
+  /** 풀이가 이미 열렸다 — 고치기를 없앤다. 실제 발송 여부는 이 화면이 모르니 「보냈어」라고 하지 않는다 */
   finished: boolean; onSaved: (email: string) => void;
 }) {
   const say = SAY[tone];

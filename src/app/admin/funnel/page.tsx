@@ -203,6 +203,14 @@ export default async function AdminFunnelPage({ searchParams }: { searchParams: 
       ) : (
         <p className="text-[12px] text-mute mb-3" data-missing="0">최근 3일 결제한 분은 모두 풀이를 받았습니다.</p>
       )}
+      {r.mail === null ? (
+        <p className="text-[12px] text-mute mb-3" data-mail="unknown">결과 메일을 못 받은 주문: 지금은 확인하지 못했습니다.</p>
+      ) : r.mail.count > 0 ? (
+        <div className="rounded-lg p-4 mb-3 text-white" style={{ background: "#B91C1C" }} role="alert" data-mail={r.mail.count}>
+          <p className="text-[17px] font-bold">결과 메일을 못 받은 손님 {r.mail.count}명</p>
+          <p className="text-[13px] mt-1">{r.mail.stuck > 0 ? `${r.mail.stuck}명은 자동으로는 더 안 보냅니다. 결제 내역에서 직접 챙겨야 합니다.` : "자동으로 다시 보내고 있습니다."}</p>
+        </div>
+      ) : null}
 
       <section className="rounded-lg border border-hairline p-4 mb-3" data-funnel-headline>
         <p className="text-[12px] text-mute mb-1">{r.productLabel} · {r.period.label}{q.ad ? ` · ${q.ad}` : ""}</p>
@@ -320,7 +328,12 @@ export default async function AdminFunnelPage({ searchParams }: { searchParams: 
       )}
 
       {!before && (
-        <LookSection id="pay" title="결제칸 본 시간" sub="결제수단을 안 누르고 나간 사람만 · 결제창으로 넘어간 건 나감이 아님" look={r.look.pay} leftLabel="수단 안 누르고 나감" />
+        <LookSection id="pay" title="결제칸 본 시간" sub="결제수단을 안 누르고 나간 사람만 · 결제창으로 넘어간 건 나감이 아님" look={r.look.pay} leftLabel="수단 안 누르고 나감">
+          {/* W63 — 결제수단 위 「재물운 같이 보기」 체크 줄(우리 DB 기록만 · 묶음 구매는 구매 장부 + 주문 표시) */}
+          {q.product === "saju-grade" && (
+            <p className="text-[12px] text-mute" data-funnel-addon>재물운 같이 담기 — 체크 줄 봄 <b className="tabular-nums text-ink">{r.look.addon.view}명</b> · 체크 <b className="tabular-nums text-ink">{r.look.addon.on}명</b> · 체크 풀기 <b className="tabular-nums text-ink">{r.look.addon.off}명</b> · 묶음 구매 <b className="tabular-nums text-ink">{r.look.addon.paid}명</b></p>
+          )}
+        </LookSection>
       )}
 
       {!before && (
@@ -328,7 +341,7 @@ export default async function AdminFunnelPage({ searchParams }: { searchParams: 
           <h2 className="text-[14px] font-semibold">결제 뒤 <span className="text-mute text-[11px] font-normal">· 산 사람 {r.look.after.came}명</span></h2>
           <p className="text-[13px] text-ink">풀이 뜨기까지 가운데값 <b className="tabular-nums">{secLabel(r.look.after.wait.medianSec)}</b> · 기록 {r.look.after.wait.people}명</p>
           <CountList rows={r.look.after.wait.rows} empty="아직 없음" />
-          {q.product === "saju-grade" && <p className="text-[12px] text-mute" data-funnel-upsell>재물운 카드 봄 {r.look.after.upsell.view}명 · 누름 {r.look.after.upsell.click}명</p>}
+          {q.product === "saju-grade" && <p className="text-[12px] text-mute" data-funnel-upsell>재물운 카드 봄 {r.look.after.upsell.view}명 · 누름 {r.look.after.upsell.click}명 · 가족 카드 봄 {r.look.after.family.view}명 · 누름 {r.look.after.family.click}명</p>}
         </section>
       )}
 

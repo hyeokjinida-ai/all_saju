@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { funnel, funnelOnce, useInputClock } from "@/lib/funnel-track";
+import { isFamilyVisit } from "@/lib/saju-grade/family-visit";
 import { GRADE_INPUT_STEPS } from "@/lib/funnel-points";
 import styles from "./SajuGrade.module.css";
 
@@ -35,14 +36,23 @@ export const GRADE_STEP_COPY = {
   privacy: "입력하신 정보는 사주 풀이에만 사용돼요.",
 } as const;
 
-const C = GRADE_STEP_COPY;
-const TOTAL = 4;
+/** 유료 결과지의 가족 카드에서 온 손님 — 묻는 말을 바꾸고 이름 칸은 안 묻는다(12/26 뮤즈 「멈칫하는 곳은 이름 입력」). */
+export const GRADE_STEP_FAMILY_COPY = {
+  ...GRADE_STEP_COPY,
+  gender: "누구 사주를 볼까요?",
+  female: "딸·며느리",
+  male: "아들·남편·사위",
+  birth: "생일이 언제인가요?",
+  time: "몇 시에 태어났나요?",
+  submit: "무료 풀이 먼저 보기",
+} as const;
+
 const pad = (n: number | string) => String(n).padStart(2, "0");
 
 type Gender = "male" | "female";
 type Calendar = "solar" | "lunar";
 
-export function SajuGradeStepForm({ gender, calendar, birthDate, birthTime, timeUnknown, name, loading, submitLabel = C.submit,
+export function SajuGradeStepForm({ gender, calendar, birthDate, birthTime, timeUnknown, name, loading, submitLabel,
   onGender, onCalendar, onBirth, onTime, onName, onSubmit, onClose }: {
   gender: Gender | ""; calendar: Calendar | ""; birthDate: string; birthTime: string; timeUnknown: boolean; name: string;
   loading: boolean;
@@ -56,6 +66,9 @@ export function SajuGradeStepForm({ gender, calendar, birthDate, birthTime, time
   onSubmit: () => void;
   onClose: () => void;
 }) {
+  const [family] = useState(isFamilyVisit);
+  const C = family ? GRADE_STEP_FAMILY_COPY : GRADE_STEP_COPY;
+  const TOTAL = family ? 3 : 4;
   const [step, setStep] = useState(1);
   // W53 — 단계가 열릴 때마다 한 번(이 창 수명 동안), 닫으면 어느 단계에서 어떻게 닫았는지. 입력 값은 안 보낸다.
   const stepSeen = useRef(new Set<string>());
@@ -183,7 +196,11 @@ export function SajuGradeStepForm({ gender, calendar, birthDate, birthTime, time
             onChange={e => onTime(e.target.checked ? "" : hh === "" ? "" : `${pad(hh)}:${pad(mm || "0")}`, e.target.checked)} />
           {C.timeUnknown}
         </label>
-        <button type="button" className={styles.cta} data-grade-step-next disabled={!timeOk} onClick={() => setStep(4)}>{C.next}</button>
+        {family
+          ? <button type="submit" className={styles.cta} data-grade-step-submit disabled={loading || !timeOk || !birthOk || !gender}>
+              {loading ? <span role="status">{C.loading}</span> : <>{C.submit} <span aria-hidden="true">→</span></>}
+            </button>
+          : <button type="button" className={styles.cta} data-grade-step-next disabled={!timeOk} onClick={() => setStep(4)}>{C.next}</button>}
       </div>}
 
       {step === 4 && <div className={styles.stepBody}>
@@ -192,7 +209,7 @@ export function SajuGradeStepForm({ gender, calendar, birthDate, birthTime, time
         <input id="grade-name" className={styles.stepInput} type="text" autoComplete="given-name" placeholder={C.namePlaceholder}
           value={name} disabled={loading} onChange={e => onName(e.target.value)} />
         <button type="submit" className={styles.cta} data-grade-step-submit disabled={loading || !birthOk || !gender}>
-          {loading ? <span role="status">{C.loading}</span> : <>{submitLabel} <span aria-hidden="true">→</span></>}
+          {loading ? <span role="status">{C.loading}</span> : <>{submitLabel ?? C.submit} <span aria-hidden="true">→</span></>}
         </button>
         <p className={styles.formPrivacy}>{C.privacy}</p>
       </div>}

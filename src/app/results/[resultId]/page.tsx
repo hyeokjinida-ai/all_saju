@@ -35,10 +35,15 @@ import { GRADE_OPEN_FROM } from "@/config/saju-grade-tier";
 import { parseGradeResult } from "@/lib/saju-grade/paid/markdown";
 import { GRADE_PAID_SLUG } from "@/lib/saju-grade/shared-flow";
 import { WealthUpsellCard } from "@/components/products/WealthUpsellCard";
+import { FamilyUpsellCard } from "@/components/products/FamilyUpsellCard";
+import { GRADE_FAMILY_UPSELL } from "@/config/saju-grade-checkout";
+import { issueGradeCoupon } from "@/lib/saju-grade/coupon";
+import { WealthOwnedCard } from "@/components/products/WealthOwnedCard";
+import { hasGradeWealthAddon } from "@/lib/saju/grade-wealth-addon";
 import { WealthResultScreen } from "@/components/saju/WealthResultScreen";
 import { WEALTH_RESULT_SLUG } from "@/lib/saju/wealth-result";
 import { wealthTeaserFor } from "@/lib/saju/wealth-teaser";
-import { gradeLeakYears, gradeMoneyYear } from "@/lib/saju-grade/paid/money-year";
+import { gradeBigYear, gradeLeakYears, gradeMoneyYear } from "@/lib/saju-grade/paid/money-year";
 
 export const metadata = { title: "결과지" };
 
@@ -89,10 +94,17 @@ export default async function ResultPage({
       // 편지 끝 「재물운은 따로 더 봐 줄게」 다음 — 같은 명식·주문 이메일을 넘겨 입력칸 없이 버튼 하나로 결제창까지(W13).
       const { data: gradeInput } = await service
         .from("saju_inputs")
-        .select("name, birth_date, birth_time, time_unknown, gender, calendar")
+        .select("name, birth_date, birth_time, time_unknown, gender, calendar, concerns")
         .eq("order_id", result.order_id)
         .maybeSingle();
-      const upsell = gradeInput ? (
+      // W63 결제 화면에서 재물운까지 같이 산 주문 — 같은 두 자리(5장 뒤·편지 다음)에 추가 판매 카드 대신 「재물운 보기」.
+      const bundled = hasGradeWealthAddon((gradeInput as { concerns?: string[] | null } | null)?.concerns);
+      const { data: wealthRow } = bundled
+        ? await service.from("saju_results").select("id").eq("order_id", result.order_id).eq("product_slug", WEALTH_RESULT_SLUG).maybeSingle()
+        : { data: null };
+      const upsell = bundled ? (
+        <WealthOwnedCard resultId={(wealthRow as { id?: string } | null)?.id ?? null} gradeResultId={resultId} placement="grade-result-end" />
+      ) : gradeInput ? (
         <WealthUpsellCard
           input={{ name: gradeInput.name, birthDate: gradeInput.birth_date, birthTime: gradeInput.birth_time,
             timeUnknown: gradeInput.time_unknown, gender: gradeInput.gender as "male" | "female", calendar: gradeInput.calendar as "solar" | "lunar" }}
@@ -114,7 +126,9 @@ export default async function ResultPage({
       }) : null;
       return (
         <div style={{ minHeight: "100vh", width: "100%", background: "#0F0F12" }}>
-          <GradePaidResult result={grade} upsell={upsell} free={free} />
+          <GradePaidResult result={grade} upsell={upsell} free={free}
+            crossSell={GRADE_FAMILY_UPSELL ? <FamilyUpsellCard coupon={issueGradeCoupon("family")}
+              mine={{ tier: free?.tier ?? null, moneyYear: gradeBigYear(grade), leakYear: gradeLeakYears(grade)[0] ?? null }} /> : undefined} />
           <ResultReadLook slug="saju-grade" />
         </div>
       );
@@ -122,7 +136,9 @@ export default async function ResultPage({
   }
   // 재물운 사주(규칙 기반 8부)는 전용 조판 — 크로스셀·추가질문 블록 없이 결과만 연다.
   if ((result as { product_slug?: string | null }).product_slug === WEALTH_RESULT_SLUG) {
-    return <WealthResultScreen orderId={result.order_id} markdown={result.interpretation_md}
+    // W63 등급과 한 주문으로 산 재물운이면 등급 풀이로 돌아가는 길을 둔다(따로 산 재물운 주문엔 등급 행이 없다).
+    const { data: gradeRow } = await service.from("saju_results").select("id").eq("order_id", result.order_id).eq("product_slug", GRADE_PAID_SLUG).maybeSingle();
+    return <WealthResultScreen orderId={result.order_id} markdown={result.interpretation_md} gradeResultId={(gradeRow as { id?: string } | null)?.id ?? null}
       myeongsik={result.myeongsik as unknown as Myeongsik} recordedAt={result.created_at as string | null}
       rawAnalysis={((result as { raw_analysis?: unknown }).raw_analysis ?? null) as SajuAnalysisResponse | null} />;
   }

@@ -1,4 +1,4 @@
-import { NextResponse, type NextRequest } from "next/server";
+import { after, NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { generateResultForOrder } from "@/lib/saju/generate-result";
@@ -45,7 +45,8 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ resultId: null, pending: true, reason: "not_paid" });
   }
 
-  const outcome = await generateResultForOrder(order.id, { service });
-  if (outcome.ok) return NextResponse.json({ resultId: outcome.resultId });
+  // W63 등급 묶음 주문의 재물운은 답을 보낸 뒤 이어서 만든다(confirm 과 같이 — 등급이 먼저 열린다).
+  const outcome = await generateResultForOrder(order.id, { service, deferAddons: after });
+  if (outcome.ok) return NextResponse.json({ resultId: outcome.resultId, ...(outcome.also ? { also: outcome.also } : {}) });
   return NextResponse.json({ resultId: null, pending: true, reason: outcome.reason });
 }

@@ -5,6 +5,9 @@ import { createServiceClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/env";
 import { Badge } from "@/components/ui/badge";
 import { formatKRW, formatDate } from "@/lib/utils";
+import { isBadAddress, MAIL_EVENT, mailStates, MAX_MAIL_TRIES, toMailLogs } from "@/lib/result-mail";
+import { resendResultMail } from "./actions";
+import { resultLinksByOrder } from "@/lib/saju/grade-wealth-addon";
 
 export const metadata = { title: "관리자 - 결제 내역" };
 
@@ -37,6 +40,9 @@ export default async function AdminOrdersPage({ searchParams }: { searchParams: 
   let orders: OrderRow[] = [];
   let productMap = new Map<string, string>();
   let resultMap = new Map<string, string>();
+  let wealthMap = new Map<string, string>();
+  let mailMap: ReturnType<typeof mailStates> = new Map();
+  let mailUnknown = false;
 
   if (!demoMode) {
     const service = createServiceClient();
@@ -60,11 +66,23 @@ export default async function AdminOrdersPage({ searchParams }: { searchParams: 
 
     const orderIds = orders.map((o) => o.id);
     const { data: results } = orderIds.length
-      ? await service.from("saju_results").select("id, order_id").in("order_id", orderIds)
+      ? await service.from("saju_results").select("id, order_id, product_slug").in("order_id", orderIds)
       : { data: [] };
-    resultMap = new Map((results ?? []).map((r) => [r.order_id, r.id]));
+    // W63 — 등급과 재물운을 한 주문으로 산 주문은 등급을 대표로, 재물운은 옆에 「+재물운」. 금액은 결제액 한 번 그대로.
+    const links = resultLinksByOrder((results ?? []) as { id: string; order_id: string; product_slug?: string | null }[]);
+    resultMap = new Map([...links].map(([order, l]) => [order, l.main]));
+    wealthMap = new Map([...links].filter(([, l]) => l.wealth).map(([order, l]) => [order, l.wealth!]));
+
+    const paidIds = orders.filter((o) => o.status === "paid").map((o) => o.id);
+    if (paidIds.length) {
+      const { data: logs, error } = await service.from("analytics_events").select("props, created_at")
+        .eq("event", MAIL_EVENT).in("props->>order", paidIds).order("created_at", { ascending: false }).limit(1000);
+      if (error) mailUnknown = true;
+      else mailMap = mailStates(toMailLogs(logs));
+    }
   }
 
+  const unsent = [...mailMap.values()].filter((m) => !m.sentAt).length;
   const filters = [
     { key: "", label: "전체" },
     { key: "paid", label: "결제완료" },
@@ -102,6 +120,8 @@ export default async function AdminOrdersPage({ searchParams }: { searchParams: 
         })}
       </div>
 
+      {unsent > 0 ? <p className="mb-3 text-sm font-semibold text-red-600" data-mail-unsent={unsent}>결과 메일을 못 받은 주문 {unsent}건</p> : null}
+      {mailUnknown ? <p className="mb-3 text-xs text-mute">메일 기록을 지금 읽지 못했습니다.</p> : null}
       <p className="text-xs text-mute font-mono mb-3">{orders.length} ROWS</p>
 
       <div className="border border-hairline rounded-lg overflow-hidden">
@@ -120,6 +140,7 @@ export default async function AdminOrdersPage({ searchParams }: { searchParams: 
               <th className="px-4 py-3 text-right text-[11px] font-mono uppercase tracking-wider text-mute">금액</th>
               <th className="px-4 py-3 text-left text-[11px] font-mono uppercase tracking-wider text-mute">상태</th>
               <th className="px-4 py-3 text-left text-[11px] font-mono uppercase tracking-wider text-mute">결과</th>
+              <th className="px-4 py-3 text-left text-[11px] font-mono uppercase tracking-wider text-mute">결과 메일</th>
             </tr>
           </thead>
           <tbody>
@@ -141,12 +162,31 @@ export default async function AdminOrdersPage({ searchParams }: { searchParams: 
                 </td>
                 <td className="px-4 py-3">
                   {resultMap.get(o.id) ? (
-                    <Link href={`/results/${resultMap.get(o.id)}`} className="text-xs underline underline-offset-2">
-                      보기
-                    </Link>
+                    <>
+                      <Link href={`/results/${resultMap.get(o.id)}`} className="text-xs underline underline-offset-2">
+                        보기
+                      </Link>
+                      {wealthMap.get(o.id) && (
+                        <Link href={`/results/${wealthMap.get(o.id)}`} className="ml-2 text-xs underline underline-offset-2" data-admin-wealth>
+                          +재물운
+                        </Link>
+                      )}
+                    </>
                   ) : (
                     <span className="text-xs text-mute">-</span>
                   )}
+                </td>
+                <td className="px-4 py-3 text-xs" data-mail>
+                  <MailCell paid={o.status === "paid"} state={mailMap.get(o.id)} unknown={mailUnknown} />
+                  {o.status === "paid" && resultMap.get(o.id) && (o.user_id || realEmail(o.guest_email)) ? (
+                    <details className="mt-1">
+                      <summary className="cursor-pointer text-mute">다시 보내기</summary>
+                      <form action={resendResultMail}>
+                        <input type="hidden" name="order" value={o.id} />
+                        <button type="submit" className="mt-1 rounded border border-hairline px-2 py-1 hover:border-ink">손님에게 지금 보내기</button>
+                      </form>
+                    </details>
+                  ) : null}
                 </td>
               </tr>
             ))}
@@ -156,4 +196,15 @@ export default async function AdminOrdersPage({ searchParams }: { searchParams: 
       </div>
     </div>
   );
+}
+
+const kst = (iso: string) => new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(iso));
+
+function MailCell({ paid, state, unknown }: { paid: boolean; state?: { sentAt: string | null; fails: number; code: string | null }; unknown: boolean }) {
+  if (!paid) return <span className="text-mute">-</span>;
+  if (unknown) return <span className="text-mute">확인 못 함</span>;
+  if (!state) return <span className="text-mute">기록 없음</span>;
+  if (state.sentAt) return <span>보냄 {kst(state.sentAt)}</span>;
+  const why = isBadAddress(state.code) ? "주소 확인 필요" : state.fails >= MAX_MAIL_TRIES ? "자동으로는 그만 보냄" : "곧 다시 보냄";
+  return <span className="font-semibold text-red-600">못 보냄 {state.fails}번 · {why}</span>;
 }

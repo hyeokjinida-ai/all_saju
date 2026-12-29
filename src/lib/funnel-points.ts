@@ -162,5 +162,6 @@ export type FunnelBuyAt = (typeof BUY_AT)[number];
 
 /** 등급 결제 화면 단계 — 이미 있는 사건(pay_view·grade_checkout·checkout_fail_view·purchase)이 맡는 칸은 다시 보내지 않는다 */
 /** W62 — sample_view: 결제 화면 「다른 분 풀이 견본」 한 줄 결론이 화면에 들어옴(at=a|b 시안) · sample_swipe: (나) 세 장에서 2·3장을 봄(n) */
-export const PAY_STEPS = ["arrive", "email_focus", "email_ok", "blocked", "order", "order_fail", "return", "sample_view", "sample_swipe"] as const;
+/** W63 — addon_view: 결제수단 위 「재물운 같이 보기」 체크 줄이 화면에 들어옴 · addon_on/addon_off: 체크·체크 풀기. 주문(order)에는 묶음이면 addon=1 */
+export const PAY_STEPS = ["arrive", "email_focus", "email_ok", "blocked", "order", "order_fail", "return", "sample_view", "sample_swipe", "addon_view", "addon_on", "addon_off"] as const;
 export type FunnelPayStep = (typeof PAY_STEPS)[number];

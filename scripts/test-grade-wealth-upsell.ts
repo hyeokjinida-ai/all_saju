@@ -331,15 +331,14 @@ async function main() {
   const myeongsik = ganjiToMyeongsik(full)!;
   const composed = W.composeWealthResult(input, full, W.wealthViewFor(input, full, myeongsik));
   const oneLiners = W.wealthOneLiners(composed.facts);
-  const cards = W.wealthCards(composed.facts);
-  check("8부 · 한 줄 결론 8개 · 숫자 카드 8장", composed.chapters.length === 8 && oneLiners.length === 8 && oneLiners.every((s) => s.length >= 12) && cards.length === 8,
-    { chapters: composed.chapters.length, oneLiners: oneLiners.length, cards: cards.length });
-  check("본문·한 줄·카드에 빈 값(undefined·NaN·null) 없음", !BAD_TEXT.test(composed.markdown) && !BAD_TEXT.test(JSON.stringify(cards)),
-    composed.markdown.match(BAD_TEXT)?.[0] ?? JSON.stringify(cards).match(BAD_TEXT)?.[0]);
+  check("8부 · 한 줄 결론 8개 · 장마다 말풍선과 할 일", composed.chapters.length === 8 && oneLiners.length === 8 && oneLiners.every((s) => s.length >= 12) && composed.chapters.every((c) => c.bubble && c.todo),
+    { chapters: composed.chapters.length, oneLiners: oneLiners.length });
+  check("본문·한 줄에 빈 값(undefined·NaN·null) 없음", !BAD_TEXT.test(composed.markdown), composed.markdown.match(BAD_TEXT)?.[0]);
   check("자리표시(준비 중·TBD) 없음 · pending 0", !/준비\s*중|곧\s*나와요|TBD|플레이스홀더/i.test(composed.markdown) && countPendingChapters(composed.markdown) === 0 && hasRealInterpretation(composed.markdown));
   const parsed = W.parseWealthMarkdown(composed.markdown);
   check("저장 형식 왕복(md → 8장·제목·한 줄·문단 그대로)", parsed.length === 8 && parsed.every((ch, i) =>
     ch.no === i + 1 && ch.title === composed.chapters[i].title && ch.oneLine === oneLiners[i] &&
+    ch.bubble === composed.chapters[i].bubble && ch.todo === composed.chapters[i].todo && (ch.lines?.length ?? 0) === composed.chapters[i].lines.length &&
     JSON.stringify(ch.paragraphs) === JSON.stringify(composed.chapters[i].paragraphs)));
   check("명식이 같으면 같은 글(결정론)", W.composeWealthResult(input, full, W.wealthViewFor(input, full, myeongsik)).markdown === composed.markdown);
   const samples = [
@@ -350,7 +349,7 @@ async function main() {
   const demoMs = ganjiToMyeongsik(demo)!;
   const sparseOk = samples.every((s) => {
     const r = W.composeWealthResult(s, demo, W.wealthViewFor(s, demo, demoMs));
-    return r.chapters.length === 8 && !BAD_TEXT.test(r.markdown) && !BAD_TEXT.test(JSON.stringify(W.wealthCards(r.facts)));
+    return r.chapters.length === 8 && !BAD_TEXT.test(r.markdown);
   });
   check("분석값이 빈약한 명식 3개도 빈 값 없이 8부", sparseOk);
   const lengths = composed.chapters.map((ch, i) => {
@@ -358,7 +357,20 @@ async function main() {
     return { no: ch.no, title: ch.title, paragraphs: ch.paragraphs.length, withSpaces: text.length, withoutSpaces: text.replace(/\s/g, "").length, oneLine: oneLiners[i] };
   });
   const total = { withSpaces: lengths.reduce((n, l) => n + l.withSpaces, 0), withoutSpaces: lengths.reduce((n, l) => n + l.withoutSpaces, 0), markdown: composed.markdown.length };
-  check("장마다 400자(공백 제외) 이상", lengths.every((l) => l.withoutSpaces >= 400), lengths.map((l) => l.withoutSpaces));
+  check("1~7부 글 두 문단 이상 · 8부 달력 열두 줄 · 6부 다섯 해 줄", lengths.slice(0, 7).every((l) => l.paragraphs >= 2 && l.withoutSpaces >= 120) &&
+    composed.chapters[7].lines.length === 12 && composed.chapters[5].lines.length === 5, lengths.map((l) => l.withoutSpaces));
+  // 두 결과지를 다 산 손님이 서로 다른 「가장 큰 해」를 보지 않게 — 견본 명식 셋으로 등급 계산값과 맞춘다
+  const { buildGradeFacts } = await import("../src/lib/saju-grade/paid/facts");
+  const { buildSajuGrade } = await import("../src/lib/saju/grade");
+  for (const [file, birthDate, birthTime] of [["saju-grade-15jang", "1993-04-17", "14:20"], ["grade-siksang-1978", "1978-08-14", null], ["grade-inseong-1968", "1968-08-21", "06:10"]] as const) {
+    const a = JSON.parse(await readFile(`scripts/fixtures/${file}-analysis.json`, "utf8")) as Analysis;
+    const who = { birthDate, birthTime, timeUnknown: !birthTime, gender: "female" as const, calendar: "solar" as const };
+    const view = W.wealthViewFor(who, a, ganjiToMyeongsik(a)!);
+    const mine = W.computeWealthResultFacts(who, a, view);
+    const g = buildGradeFacts({ analysis: a, grade: buildSajuGrade({ analysis: a, view, ...who }), input: { name: null, ...who }, now: new Date("2026-12-26T12:00:00+09:00") });
+    const bad = g.wealth.leakYears.filter((y) => mine.fiveYears.find((m) => m.year === y.year)?.tone === "in");
+    check(`큰 해·새는 해가 등급 결과지와 같음(${file})`, mine.best === g.wealth.best?.year && !bad.length, { mine: mine.best, grade: g.wealth.best?.year, bad });
+  }
   check("크게 벌리는 해 2개 = 6부 본문 기간(2027~2031) 안", composed.facts.years.length === 2 && composed.facts.years.every((y) => /^20(2[7-9]|3[01])년/.test(y.label)),
     composed.facts.years.map((y) => y.label));
   check("들어오는 달 3 · 새는 달은 들어오는 달과 안 겹침", composed.facts.top.length === 3 && composed.facts.bad.every((b) => !composed.facts.top.some((t) => t.label === b.label)),
@@ -418,7 +430,7 @@ async function main() {
   // 3-6. 결과 저장
   const saved = db.table("saju_results").filter((r) => r.order_id === order.id);
   const row = saved[0];
-  check("saju_results 1행 · 상품 slug · 규칙 기반 표시(rules / wealth-reading-v1)", saved.length === 1 && row.product_slug === GRADE_WEALTH_SKU && row.llm_provider === W.WEALTH_RULES_PROVIDER && row.llm_model === W.WEALTH_RULES_MODEL && row.id === confirmed.resultId,
+  check("saju_results 1행 · 상품 slug · 규칙 기반 표시(rules / wealth-story-v2)", saved.length === 1 && row.product_slug === GRADE_WEALTH_SKU && row.llm_provider === W.WEALTH_RULES_PROVIDER && row.llm_model === W.WEALTH_RULES_MODEL && row.id === confirmed.resultId,
     saved.map((r) => ({ slug: r.product_slug, provider: r.llm_provider, model: r.llm_model })));
   check("저장 본문 = 같은 명식으로 바로 조립한 글", row.interpretation_md === composed.markdown);
   check("원국·분석값 같이 저장(화면 숫자 카드 재계산용)", !!row.myeongsik && !!row.raw_analysis);
@@ -434,9 +446,9 @@ async function main() {
   const viewFacts = W.computeWealthResultFacts(input, row.raw_analysis as Analysis, W.wealthViewFor(input, row.raw_analysis as Analysis, row.myeongsik as typeof myeongsik));
   check("화면 숫자(다시 계산) = 저장 때 한 줄 결론의 숫자", JSON.stringify(W.wealthOneLiners(viewFacts)) === JSON.stringify(oneLiners));
   const plain = html.replace(/<[^>]+>/g, " ");
-  check("결과 화면에 결제 완료 표시·점수·들어오는 달", plain.includes("결제 완료 · 8부 전체 열람") && plain.includes(String(viewFacts.score)) && viewFacts.top.every((m) => plain.includes(m.label.match(/(\d{1,2})월/)?.[0] ?? m.label)));
+  check("결과 화면에 점수·들어오는 달", plain.includes(String(viewFacts.score)) && viewFacts.top.every((m) => plain.includes(m.label.match(/(\d{1,2})월/)?.[0] ?? m.label)));
   check("결과 화면에 빈 값·자리표시 없음", !/undefined|NaN|준비\s*중/.test(plain));
-  const monthsIn = (line: string) => (line.match(/\d{1,2}월/g) ?? []).join(" · ");
+  const monthsIn = (line: string) => [...new Set(line.match(/\d{1,2}월/g) ?? [])].join(" · ");
   check("「바쁘면 여기만」 달 순서 = 한 줄 결론 순서(들어오는 달·새는 달)", plain.includes(monthsIn(oneLiners[1])) && plain.includes(monthsIn(oneLiners[6])),
     { top: monthsIn(oneLiners[1]), bad: monthsIn(oneLiners[6]) });
   let missing = "";

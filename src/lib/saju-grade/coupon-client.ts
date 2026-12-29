@@ -9,7 +9,7 @@ export const GRADE_COUPON_KEY = "saju-grade-coupon-v1";
 export const GRADE_COUPON_EVENT = "saju-grade-coupon-change";
 // 종류마다 한 칸. landing 은 예전 키 그대로(이미 받은 손님의 저장값을 계속 읽는다).
 const KEY: Record<GradeCouponKind, string> = {
-  landing: GRADE_COUPON_KEY, exit: "saju-grade-coupon-exit", revisit: "saju-grade-coupon-revisit",
+  landing: GRADE_COUPON_KEY, exit: "saju-grade-coupon-exit", revisit: "saju-grade-coupon-revisit", family: "saju-grade-coupon-family",
 };
 
 export type StoredGradeCoupon = {

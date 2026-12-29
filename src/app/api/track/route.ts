@@ -128,12 +128,17 @@ export async function POST(request: NextRequest) {
         await recoverResults(createServiceClient(), { limit: 1, from: "visit" });
       }
       catch (e) { console.error("[recover] visit", e instanceof Error ? e.message : "error"); }
+      try {
+        const { retryResultMails } = await import("@/lib/result-mail");
+        await retryResultMails(createServiceClient(), { limit: 1 });
+      }
+      catch (e) { console.error("[result-mail] visit", e instanceof Error ? e.message : "error"); }
     });
   }
 
   try {
     // Client-supplied order links/experiment labels cannot establish attribution.
-    if (["gate_order_link", "detail_order_link", "cta_order_link", "result_recover"].includes(body.event)) return new NextResponse(null, { status: 204 });
+    if (["gate_order_link", "detail_order_link", "cta_order_link", "result_recover", "result_mail"].includes(body.event)) return new NextResponse(null, { status: 204 });
     // Also reject late beacons from tabs running the pre-closure client bundle.
     if (!detailExperimentEnabled() && ["detail_entry", "detail_exposure", "detail_assignment_unavailable"].includes(body.event)) return new NextResponse(null, { status: 204 });
     const props = { ...(body.props ?? {}) };

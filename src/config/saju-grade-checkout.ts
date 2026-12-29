@@ -25,6 +25,8 @@ export const GRADE_COUPON_KINDS = {
   landing: { code: SAJU_GRADE_COUPON_CODE, discount: SAJU_GRADE_COUPON_DISCOUNT, ttlMs: 30 * 24 * 60 * 60 * 1000 },
   exit: { code: "MYEONGUNROK-PAY15000", discount: 15_000, ttlMs: GRADE_HIDDEN_COUPON_MS },
   revisit: { code: "MYEONGUNROK-AGAIN10000", discount: 10_000, ttlMs: GRADE_HIDDEN_COUPON_MS },
+  // family: 유료 결과지를 연 손님에게만 서버가 결과 화면에서 직접 내준다(쿠폰 받기 API 로는 못 받는다) — 자식·남편 등 가족 풀이 19,900원.
+  family: { code: "MYEONGUNROK-FAMILY15000", discount: 15_000, ttlMs: 30 * 24 * 60 * 60 * 1000 },
 } as const;
 export type GradeCouponKind = keyof typeof GRADE_COUPON_KINDS;
 export const GRADE_COUPON_KIND_LIST = Object.keys(GRADE_COUPON_KINDS) as GradeCouponKind[];
@@ -33,6 +35,16 @@ export const gradeCouponPrice = (kind: GradeCouponKind) => SAJU_GRADE_PRICE - GR
 // W62 결제 화면 「다른 분 풀이 견본」(첫 그림 칸 바로 아래, GradePaySample) — "a" 한 장 크게 · "b" 옆으로 넘기는 세 장 · "off" 안 그림.
 // 12/24 (나) 세 장으로 정함(고침1). 주소 ?sample=a|b|off 로 어느 판이든 미리 볼 수 있다.
 export const GRADE_PAY_SAMPLE: "a" | "b" | "off" = "b";
+
+// W63 결제 화면 「재물운 같이 보기」 체크 한 줄(결제수단 바로 위, 처음엔 체크 안 됨) — 12/24 형님 「재물운 같이 파는거 언제 묶을거야」.
+// 체크하면 등급 값(쿠폰가 그대로) + 9,900원. 값은 서버가 정한다(grade-upsell.ts gradeWealthAddonQuote).
+// false = 체크 줄을 안 그리고, 서버(/api/saju-grade/order)도 묶음 주문을 안 받는다(옛 화면이 보내면 409 로 새 값 안내).
+//   이미 결제된 묶음 주문의 두 풀이·복구·메일은 이 값과 상관없이 그대로 나간다.
+export const GRADE_WEALTH_ADDON = true;
+
+/** 12/26 형님 「추가 셀링할 수 있는 요소들 만들어줘」 — 유료 등급 결과지 끝 「자식 앞길은 언제 트일까?」 카드(FamilyUpsellCard).
+ *  무료 풀이를 먼저 보고 19,900원에 산다(뮤즈 1등). false = 카드를 안 그린다(이미 받은 쿠폰은 만료까지 통한다). */
+export const GRADE_FAMILY_UPSELL = false; // 12/26 밤: 풀이가 자식 본인에게 「너」로 말한다. 부모에게 말하는 글로 바꾼 뒤 켠다.
 
 export const CHECKOUT_MODE: "manual" | "live" = "manual";
 export function gradeCheckoutMode(): "manual" | "live" {

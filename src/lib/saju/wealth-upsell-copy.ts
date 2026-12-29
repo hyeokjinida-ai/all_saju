@@ -78,5 +78,5 @@ export function wealthLockRows(variant: WealthUpsellVariant, teaser?: WealthUpse
     return { no, mark, title, state: "lock" };
   });
   if (variant === "full") return rows;
-  return [...rows.slice(0, 2), { no: 3, mark: "3~8부", title: "새는 자리부터 열두 달 실천까지", state: "lock" }];
+  return [...rows.slice(0, 2), { no: 3, mark: "3~8부", title: "돈 새는 데부터 열두 달 달력까지", state: "lock" }];
 }

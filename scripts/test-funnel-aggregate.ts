@@ -370,4 +370,21 @@ async function pageTest() {
   console.log("✓ 기간은 한국 자정 기준(오늘·어제·3일·7일)");
 }
 
+// ⑨ W63 결제수단 위 「재물운 같이 보기」 체크 줄 — 봄 · 체크 · 체크 풀기 · 묶음 구매(구매 장부 + 주문 표시)
+{
+  const addon = (sid: string, steps: string[]) => {
+    const base = visit({ sid, fb: 1, upto: ["land", "pay"] });
+    steps.forEach((s, i) => base.push({ event: "funnel_pay", props: { slug: "saju-grade", s, ...(s === "order" ? { addon: 1, method: "kakaopay" } : {}) },
+      session_id: sid, visitor_id: `v-${sid}`, created_at: at(80 + i), path: "/products/saju-grade/pay" }));
+    return base;
+  };
+  const events = [...addon("a1", ["addon_view", "addon_on", "order"]), ...addon("a2", ["addon_view", "addon_on", "addon_off"]), ...addon("a3", ["addon_view", "addon_view"]),
+    ...visit({ sid: "a4", fb: 1, upto: ["land", "pay"] })];
+  const purchase = (sid: string, isAddon?: boolean) => ({ context: { session: sid, environment: "production" }, product_slug: "saju-grade", paid_at: at(90), ...(isAddon === undefined ? {} : { addon: isAddon }) });
+  const r = report(events, { purchases: [purchase("a1", true), purchase("a4", false)] });
+  assert.deepEqual(r.look.addon, { view: 3, on: 2, off: 1, paid: 1 }, "봄 3 · 체크 2 · 풀기 1 · 묶음 구매 1(등급만 산 a4 는 안 셈)");
+  assert.deepEqual(report(events).look.addon.paid, 0, "구매 장부가 없으면 묶음 구매 0");
+  console.log("✓ W63 재물운 같이 담기: 체크 줄 봄 3 · 체크 2 · 체크 풀기 1 · 묶음 구매 1(구매 장부 표시)");
+}
+
 pageTest().then(() => console.log("PASS test-funnel-aggregate"), e => { console.error(e); process.exit(1); });

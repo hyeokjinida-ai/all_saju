@@ -350,6 +350,7 @@ export function SajuGradeRevisitGift({ surface, markResult = false, onPay }: {
     if (!SAJU_GRADE_HIDDEN_COUPONS) return;
     let alive = true;
     if (markResult) markGradeResultSeen();
+    if (readStoredCoupon("family")) return; // 가족 값(19,900)이 이미 더 싸다 — 24,900원 선물로 헷갈리게 하지 않는다
     const got = enterRevisit();
     const touch = window.setInterval(() => touchRevisit(), 60_000);
     if (got.kind === "active") {
