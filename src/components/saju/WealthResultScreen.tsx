@@ -10,6 +10,8 @@ import {
 } from "@/lib/saju/wealth-result";
 import Link from "next/link";
 import { WealthResult, wealthBirthLine } from "@/components/saju/WealthResult";
+import { GradeMgCard } from "@/components/saju-grade/GradeMgCard";
+import { mgSalePacks } from "@/lib/mg-sale";
 
 /**
  * /results/<id> 가 재물운 결과지 행을 만나면 이 화면으로 간다(권한 검사는 호출한 페이지가 이미 끝냈다).
@@ -31,7 +33,9 @@ export async function WealthResultScreen({
   rawAnalysis: SajuAnalysisResponse | null;
   recordedAt: string | null;
 }) {
-  const { data: row } = await createServiceClient()
+  const service = createServiceClient();
+  const mgOn = !!(await mgSalePacks(service)); // 명과학을 안 팔 때는 끝 카드를 안 그린다
+  const { data: row } = await service
     .from("saju_inputs")
     .select("name, birth_date, birth_time, time_unknown, gender, calendar")
     .eq("order_id", orderId)
@@ -61,6 +65,17 @@ export async function WealthResultScreen({
         birthLine={input ? wealthBirthLine(input) : ""}
         recordedAt={recordedAt}
       />
+      {mgOn && <WealthMgTail />}
+    </div>
+  );
+}
+
+/** 12/29 고침4 — 재물운 결과지 맨 끝(바닥글 다음) 명운록 명과학 큰 카드. 결과지 본문·바닥글은 그대로 두고 그 아래에만 붙인다.
+ *  dev 미리보기(/dev/saju-grade-result?wealthfix=…)도 이것을 같이 쓴다. */
+export function WealthMgTail() {
+  return (
+    <div style={{ width: "100%", maxWidth: 448, margin: "0 auto", padding: "0 0 calc(40px + env(safe-area-inset-bottom))" }}>
+      <GradeMgCard placement="wealth-result-end" top={0} />
     </div>
   );
 }

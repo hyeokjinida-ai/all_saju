@@ -9,6 +9,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { countPendingChapters, PENDING_MARK } from "@/lib/saju/chapters";
 import { EXTRA_QUESTION_SLUG, generateResultForOrder } from "@/lib/saju/generate-result";
 import { canHaveAddon, orderResultSlugs } from "@/lib/saju/grade-wealth-addon";
+import { mgPack } from "@/config/myeonggwa";
 
 const WINDOW_DAYS = 3; // 최근 3일 주문만 — 그 전은 어드민에서 손으로
 export const MAX_ATTEMPTS = 12;
@@ -75,7 +76,8 @@ export async function findUnfinishedOrders(service: SupabaseClient, now = Date.n
   const left = orders.filter((o) => {
     const p = productOf.get(o.product_id);
     if (p?.slug === EXTRA_QUESTION_SLUG) return !answered.has(o.id);
-    const want = p ? orderResultSlugs({ slug: p.slug, bundle_slugs: p.bundle_slugs }, concernsOf.get(o.id)).length : 1;
+    // 명과학 묶음은 상품 행에 구성품이 없다(손님이 고른 권이 주문 입력에 있다) — 묶음 권수만큼 받아야 끝이다
+    const want = p ? mgPack(p.slug)?.count ?? orderResultSlugs({ slug: p.slug, bundle_slugs: p.bundle_slugs }, concernsOf.get(o.id)).length : 1;
     return (real.get(o.id) ?? 0) < want;
   });
   if (!left.length) return [];

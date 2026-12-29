@@ -44,6 +44,13 @@ import { WealthResultScreen } from "@/components/saju/WealthResultScreen";
 import { WEALTH_RESULT_SLUG } from "@/lib/saju/wealth-result";
 import { wealthTeaserFor } from "@/lib/saju/wealth-teaser";
 import { gradeBigYear, gradeLeakYears, gradeMoneyYear } from "@/lib/saju-grade/paid/money-year";
+import { GradeMgLine, GradeMgPastCard } from "@/components/saju-grade/GradeMgCard";
+import { mgPastTeaserFor } from "@/lib/saju/mg-past-teaser";
+import { MgResultView, type MgShelfItem } from "@/components/myeonggwa/MgResultView";
+import { isMgVolumeSlug } from "@/lib/saju/myeonggwa";
+import { mgPickedSlugs } from "@/config/myeonggwa";
+import { mgSalePacks } from "@/lib/mg-sale";
+import { countPendingChapters, hasRealInterpretation } from "@/lib/saju/chapters";
 
 export const metadata = { title: "결과지" };
 
@@ -124,11 +131,20 @@ export default async function ResultPage({
           gender: gradeInput.gender as "male" | "female", calendar: gradeInput.calendar as "solar" | "lunar" },
         oldTier: !!result.created_at && Date.parse(result.created_at as string) < Date.parse(GRADE_OPEN_FROM),
       }) : null;
+      const mgOn = !!(await mgSalePacks(service));
+      const past = !mgOn ? null : mgPastTeaserFor(gradeInput?.gender, (result as { raw_analysis?: unknown }).raw_analysis);
       return (
         <div style={{ minHeight: "100vh", width: "100%", background: "#0F0F12" }}>
-          <GradePaidResult result={grade} upsell={upsell} free={free}
-            crossSell={GRADE_FAMILY_UPSELL ? <FamilyUpsellCard coupon={issueGradeCoupon("family")}
-              mine={{ tier: free?.tier ?? null, moneyYear: gradeBigYear(grade), leakYear: gradeLeakYears(grade)[0] ?? null }} /> : undefined} />
+          {/* 12/29 — 재물운 카드 다음·바닥글 앞에 명과학: 본인 지나온 해 두 줄을 맞혀 보는 카드. 분석값 없는 옛 결과는 한 줄 링크. 누르면 /products/myeonggwa, 주소에 명식 없음.
+              명과학을 안 팔 때(스위치 꺼짐·상품 행 없음)는 아무것도 안 그린다. 가족 카드가 켜지면 그 다음에 온다. */}
+          <GradePaidResult result={grade} upsell={upsell} free={free} crossSell={GRADE_FAMILY_UPSELL || mgOn ? <>
+            {GRADE_FAMILY_UPSELL && <FamilyUpsellCard coupon={issueGradeCoupon("family")}
+              mine={{ tier: free?.tier ?? null, moneyYear: gradeBigYear(grade), leakYear: gradeLeakYears(grade)[0] ?? null }} />}
+            {!mgOn ? null : gradeInput && past
+              ? <GradeMgPastCard past={past} input={{ name: gradeInput.name, birthDate: gradeInput.birth_date, birthTime: gradeInput.birth_time,
+                  timeUnknown: !!gradeInput.time_unknown, gender: gradeInput.gender as "male" | "female", calendar: gradeInput.calendar as "solar" | "lunar" }} />
+              : <GradeMgLine placement="grade-result-line" />}
+          </> : undefined} />
           <ResultReadLook slug="saju-grade" />
         </div>
       );
@@ -141,6 +157,26 @@ export default async function ResultPage({
     return <WealthResultScreen orderId={result.order_id} markdown={result.interpretation_md} gradeResultId={(gradeRow as { id?: string } | null)?.id ?? null}
       myeongsik={result.myeongsik as unknown as Myeongsik} recordedAt={result.created_at as string | null}
       rawAnalysis={((result as { raw_analysis?: unknown }).raw_analysis ?? null) as SajuAnalysisResponse | null} />;
+  }
+  // 명운록 명과학 — 한 주문의 고른 권들을 오가는 책장 + 이 권 본문 + 인쇄(MgResultView). 크로스셀·추가질문은 붙이지 않는다.
+  if (isMgVolumeSlug((result as { product_slug?: string | null }).product_slug)) {
+    const [{ data: pack }, { data: mgInput }, { data: mgRows }] = await Promise.all([
+      service.from("products").select("slug, name").eq("id", order.product_id).maybeSingle(),
+      service.from("saju_inputs").select("name, concerns").eq("order_id", result.order_id).maybeSingle(),
+      service.from("saju_results").select("id, product_slug, interpretation_md").eq("order_id", result.order_id),
+    ]);
+    const mySlug = (result as { product_slug: string }).product_slug;
+    const picked = (pack && mgPickedSlugs(pack.slug, (mgInput?.concerns as string[] | null) ?? [])) || [mySlug];
+    const rowBySlug = new Map((mgRows ?? []).map((r) => [r.product_slug as string, r]));
+    const shelf: MgShelfItem[] = picked.map((s) => {
+      const r = rowBySlug.get(s);
+      if (!r || !hasRealInterpretation(r.interpretation_md as string)) return { slug: s, resultId: null, status: "writing" };
+      return { slug: s, resultId: r.id as string, status: countPendingChapters(r.interpretation_md as string) ? "partial" : "done" };
+    });
+    return (
+      <MgResultView resultId={resultId} slug={mySlug} markdown={result.interpretation_md as string}
+        name={(mgInput?.name as string | null) ?? null} packName={(pack?.name as string | undefined) ?? "명과학"} shelf={shelf} />
+    );
   }
   // 패키지 주문은 한 주문에 결과지가 여러 장이다 — 이 결과지가 '어느 상품의 것인지'는
   // 주문의 상품(=패키지)이 아니라 결과지 행의 product_slug 가 정답이다.

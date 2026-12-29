@@ -8,6 +8,7 @@ import {
 } from "@/lib/funnel-aggregate";
 import { demoFunnelData } from "@/lib/funnel-demo";
 import type { FunnelSlug } from "@/lib/funnel-points";
+import { MG_PACKS } from "@/config/myeonggwa";
 import { findUnfinishedOrders, MAX_ATTEMPTS, MIN_AGE_MS } from "@/lib/recover-results";
 import { countUnsentMails } from "@/lib/result-mail";
 import { hasGradeWealthAddon } from "@/lib/saju/grade-wealth-addon";
@@ -82,7 +83,7 @@ export async function loadFunnelReport(q: FunnelQuery): Promise<FunnelReport & {
     readAllPages<FunnelPurchaseRow>(async (a, b, withCount) => {
       const { data, count, error } = await service.from("purchase_tracking")
         .select("order_id, context, product_slug, paid_at, amount", withCount ? { count: "exact" } : undefined)
-        .eq("product_slug", q.product)
+        .in("product_slug", q.product === "saju-grade" ? [q.product, ...MG_PACKS.map(p => p.slug)] : [q.product]) // 명과학은 따로 한 줄(report.mg)
         .gte("paid_at", from).lt("paid_at", until)
         .order("order_id", { ascending: true })
         .range(a, b);

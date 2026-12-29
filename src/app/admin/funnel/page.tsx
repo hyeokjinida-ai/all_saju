@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { requireAdminPassword } from "@/lib/admin-auth";
 import { loadFunnelReport, parseFunnelQuery, type FunnelQuery } from "@/lib/funnel-report";
 import { PERIOD_LABEL, type FunnelDwellRow, type FunnelLookStage, type FunnelPeriodKey, type FunnelStageRow } from "@/lib/funnel-aggregate";
+import { mgSwitchOn } from "@/lib/mg-sale";
 import { FunnelQaMark } from "./FunnelQaMark";
 
 // W53 B — 형님이 휴대폰으로 열어 3초 안에 「어디서 제일 많이 나가는지」. 집계는 lib/funnel-aggregate.ts.
@@ -200,6 +201,7 @@ export default async function AdminFunnelPage({ searchParams }: { searchParams: 
           <thead><tr className="text-mute"><th className="text-left p-2">길</th><th>도착</th><th>입력 끝</th><th>결제 화면</th><th>구매</th><th>매출</th></tr></thead>
           <tbody>{r.ways.map(w => <tr key={w.key} className="border-t border-hairline text-center"><td className="text-left p-2">{w.label}</td><td>{w.arrive}</td><td>{w.lead}</td><td>{w.pay}</td><td>{w.purchase}</td><td>{w.revenue.toLocaleString("ko-KR")}원</td></tr>)}</tbody>
         </table>}
+        {(r.mg.orders > 0 || mgSwitchOn()) && q.product === "saju-grade" && <p className="text-[12px] text-mute" data-mg-sales>명과학은 따로 — 이 기간 {r.mg.orders}건 · <b className="tabular-nums text-ink">{r.mg.revenue.toLocaleString("ko-KR")}원</b> (위 매출에 안 들어감 · 광고·길 거르기 없음)</p>}
       </div>
 
       {r.missing === null ? (
@@ -352,6 +354,9 @@ export default async function AdminFunnelPage({ searchParams }: { searchParams: 
           <p className="text-[13px] text-ink">풀이 뜨기까지 가운데값 <b className="tabular-nums">{secLabel(r.look.after.wait.medianSec)}</b> · 기록 {r.look.after.wait.people}명</p>
           <CountList rows={r.look.after.wait.rows} empty="아직 없음" />
           {q.product === "saju-grade" && <p className="text-[12px] text-mute" data-funnel-upsell>재물운 카드 봄 {r.look.after.upsell.view}명 · 누름 {r.look.after.upsell.click}명 · 가족 카드 봄 {r.look.after.family.view}명 · 누름 {r.look.after.family.click}명</p>}
+          {q.product === "saju-grade" && r.look.after.mg.map(m => (
+            <p key={m.key} className="text-[12px] text-mute" data-funnel-mg={m.key}>명과학 · {m.label} 봄 {m.view}명 · 누름 {m.click}명</p>
+          ))}
         </section>
       )}
 

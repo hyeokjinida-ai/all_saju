@@ -3,6 +3,7 @@ import { z } from "zod";
 import { createServiceClient } from "@/lib/supabase/server";
 import { realEmail } from "@/lib/no-email";
 import { addonMailLinks, deliverResultMail } from "@/lib/result-mail";
+import { isMgPack } from "@/config/myeonggwa";
 import { countPendingChapters, hasRealInterpretation } from "@/lib/saju/chapters";
 
 // 결제 뒤 대기 화면에서 받은 이메일을 주문에 적는다(12/23 — 이메일을 결제 앞에서 뒤로 옮김).
@@ -30,10 +31,16 @@ export async function POST(request: NextRequest) {
   if (order.toss_payment_key !== paymentKey) return reply({ error: "주문을 찾을 수 없습니다" }, 404);
 
   const finishedRows = async () => {
-    const { data } = await service.from("saju_results").select("id, interpretation_md, product_slug").eq("order_id", order.id).limit(5);
+    const { data } = await service.from("saju_results").select("id, interpretation_md, product_slug").eq("order_id", order.id).limit(20);
     return (data ?? []).filter(r => hasRealInterpretation(r.interpretation_md) && !countPendingChapters(r.interpretation_md)) as { id: string; product_slug?: string | null }[];
   };
-  const finished = async () => (await finishedRows())[0]?.id ?? null;
+  const { data: product } = await service.from("products").select("name, slug, bundle_slugs").eq("id", order.product_id).maybeSingle();
+  // 명과학 묶음은 고른 권이 **다** 돼야 끝난 것이다 — 한 권만 됐을 때는 아직 메일이 안 갔으니 주소를 고칠 수 있다(addonMailLinks 와 같은 잣대).
+  const finished = async () => {
+    const done = await finishedRows();
+    if (!done.length || (product && isMgPack(product.slug) && await addonMailLinks(service, order.id, product, done) === "wait")) return null;
+    return done[0].id;
+  };
   const before = realEmail(order.guest_email);
   // 이미 보낸 뒤에는 다른 주소로 또 보내지 않는다(한 주문으로 여러 곳에 메일을 뿌리지 못하게).
   if (before && await finished()) return reply({ saved: true, sent: before === email });
@@ -44,7 +51,6 @@ export async function POST(request: NextRequest) {
   // 적은 **뒤에** 결과를 다시 본다 — generate-result 는 결과를 저장한 뒤 이메일을 다시 읽으므로 둘 중 하나는 반드시 보낸다.
   const rows = await finishedRows();
   if (!rows.length) return reply({ saved: true, sent: false });
-  const { data: product } = await service.from("products").select("name, slug, bundle_slugs").eq("id", order.product_id).maybeSingle();
   // W63 등급 묶음 주문 — 등급 단추 + 재물운 단추 한 통. 재물운이 아직이면 지금은 안 보낸다(다 되면 generate-result 가 이 주소로 보낸다).
   const links = await addonMailLinks(service, order.id, product as { slug?: string; bundle_slugs?: string[] | null } | null, rows);
   if (links === "wait") return reply({ saved: true, sent: false });

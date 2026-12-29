@@ -56,6 +56,9 @@ import { computePrescription, buildPrescriptionBlock } from "@/lib/saju/prescrip
 import { buildPastBlock } from "@/lib/saju/teaser";
 import { buildReunionFactsBlock, computeReunionFacts, type ReunionFacts } from "@/lib/saju/reunion";
 import { buildAndSaveGradePaid, GRADE_PAID_SLUG } from "@/lib/saju-grade/paid/save";
+import { isMgPack, mgPickedSlugs } from "@/config/myeonggwa";
+import { isMgVolumeSlug } from "@/lib/saju/myeonggwa";
+import { buildMgVolumeFacts, mgReviser, ensureBasisLines, insertCalendar, polishMgText, stripJari } from "@/lib/saju/myeonggwa-facts";
 import {
   REUNION_SLUG,
   hasPartnerChart,
@@ -188,7 +191,9 @@ export type GenerateReason =
   | "llm"
   | "save"
   | "no_question" // 추가질문권인데 질문 행이 없다(있을 수 없는 상태 — 방어)
-  | "no_parent"; // 추가질문의 원 결과지를 못 찾았다
+  | "no_parent" // 추가질문의 원 결과지를 못 찾았다
+  | "bad_pick" // 명과학 묶음인데 고른 권(「[권] …」)이 묶음 권수와 안 맞는다 — 무엇을 쓸지 모른다
+  | "busy"; // 명과학 묶음을 다른 곳(결제 확인·자가복구·크론)이 지금 쓰고 있다 — 겹쳐 쓰지 않는다
 
 export type GenerateOutcome =
   | {
@@ -201,6 +206,8 @@ export type GenerateOutcome =
       pending?: number;
       /** W63 대표 말고 같이 나간 풀이(등급 묶음 주문의 재물운) — 대기 화면 「재물운 보기」·메일 둘째 단추 */
       also?: { slug: string; resultId: string }[];
+      /** 명과학 묶음: 다른 곳이 지금 남은 권을 쓰고 있어 이번엔 손대지 않았다(다 쓴 권만 돌려줌) */
+      busy?: boolean;
     }
   | { ok: false; reason: GenerateReason; detail?: string };
 
@@ -276,6 +283,8 @@ function keyFactsFor(
   reunionFacts?: ReunionFacts | null,
   /** 귀신사주 ★ 해 기준 시각 = 주문 결제 시각(orders.paid_at). 복구·추가질문으로 나중에 다시 만들어도 같은 해가 나오게(W55) */
   paidAt?: string | null,
+  /** 명과학 권의 계산값(myeonggwa-facts) — 호출자가 한 번 만들어 장별 확정값과 같이 쓴다 */
+  mgFacts?: { keyFacts: string } | null,
 ): string | undefined {
   const base = chart.baseKeyFacts;
   if (!base || !chart.rawAnalysis) return base;
@@ -318,6 +327,8 @@ function keyFactsFor(
   if (slug === "sangun-sinjeom") {
     extra.push(buildWealthFactsBlock(analysis), buildInyeonFactsBlock(analysis, input.gender, partnerSex));
   }
+  // 명과학 권: 이 권의 바탕(점수·판정, 달·해 없음)만 — 해·달은 장마다 따로(buildAndSaveOne chapterFacts)
+  if (mgFacts?.keyFacts) extra.push(mgFacts.keyFacts);
   return [base, ...extra].filter(Boolean).join("\n\n");
 }
 
@@ -353,6 +364,11 @@ export async function generateResultForOrder(
   // 그 원 결과지로 돌려보낸다(손님은 결제 후 자기 결과지로 돌아가 답을 본다).
   if (product.slug === EXTRA_QUESTION_SLUG) {
     return answerExtraQuestion(service, orderUuid);
+  }
+
+  // 명과학 묶음은 고른 권이 주문 입력(concerns)에 있다 — 입력을 먼저 읽어야 무엇을 쓸지 안다. 길이 따로다.
+  if (isMgPack(product.slug)) {
+    return generateMyeonggwaOrder(service, order as MgOrderRow, product as { slug: string; name: string }, opts);
   }
 
   const { data: input } = await service
@@ -512,6 +528,8 @@ async function buildAndSaveOne(args: {
   productName: string;
   input: SajuInputRow;
   chart: Chart;
+  /** 명과학: 이 주문에서 산 권 전부 — 달력 아래 「다른 권과 다른 달」을 산 권끼리만 견준다(12/29 고침4) */
+  mgBought?: readonly string[];
   allowPartial?: boolean;
   /** 주문 결제 시각 — 귀신사주 ★ 해 기준(keyFactsFor) */
   paidAt?: string | null;
@@ -525,7 +543,18 @@ async function buildAndSaveOne(args: {
   if (slug === WEALTH_RESULT_SLUG) return saveWealthResult({ service, orderUuid, input, chart });
   // 재회만 확정값이 비동기다(상대 명식 만세력 1콜). 다른 상품은 여기서 아무 일도 안 한다.
   const reunionFacts = slug === REUNION_SLUG ? await fetchReunionFacts(chart, input) : null;
-  const keyFacts = keyFactsFor(slug, chart, input, reunionFacts, args.paidAt);
+  // 명과학 권: 지나온 해·2027년 열두 달·움직일/멈출 달을 계산값으로(모델이 지어내지 않게). 실패하면 쓰지 않는다 —
+  // 약속한 두 장(지나온 해·달)을 근거 없이 쓰게 두느니 이 권을 미루는 게 낫다(크론이 다시 잡는다).
+  let mgFacts: ReturnType<typeof buildMgVolumeFacts> = null;
+  if (isMgVolumeSlug(slug)) {
+    try {
+      mgFacts = chart.rawAnalysis ? buildMgVolumeFacts(slug, chart.rawAnalysis as SajuAnalysisResponse, { gender: input.gender, partnerSex: parseProfileTags(input.concerns).partnerSex }, { bought: args.mgBought ?? [slug] }) : null;
+    } catch (e) {
+      console.warn(`[generate] 명과학 계산 실패(${slug}):`, e instanceof Error ? e.message : e);
+    }
+    if (!mgFacts) return { ok: false, reason: "manseryeok", detail: `${slug}: 명과학 계산값 없음` };
+  }
+  const keyFacts = keyFactsFor(slug, chart, input, reunionFacts, args.paidAt, mgFacts);
 
   // 장부 설계도 + 달 배정표 — 챕터들이 병렬이라 서로 못 보는 걸 여기서 조율한다.
   // 산군·인연·결혼·재회만 태운다(확정값이 여러 장에 걸치는 상품). 설계도 실패는 결과지를 막지 않는다.
@@ -544,9 +573,10 @@ async function buildAndSaveOne(args: {
     concerns: input.concerns,
     keyFacts,
     blueprint: plan.blueprint,
-    monthPlan: plan.monthPlan,
+    monthPlan: mgFacts?.monthPlan ?? plan.monthPlan,
     pastBlock: plan.pastBlock,
     prescriptionBlock: plan.prescriptionBlock,
+    chapterFacts: mgFacts?.chapterFacts ?? null,
   });
   // 귀신사주(W18): 편마다 검사기(사주 용어·표준어 끝맺음·굳은 말·긴 문장·머리 줄)를 돌려 걸린 편만 한 번 다시 쓴다.
   const llm = await generateByChapters(
@@ -555,7 +585,15 @@ async function buildAndSaveOne(args: {
     slug === "guisin-saju"
       ? // 다시 쓰기 고를 때도 끝맺음 끊기(breakEndingRuns)를 거친 글로 본다 — 세 자리를 기계로 못 고치는 문제에 쓴다(W32)
         { revise: (text, i) => guisinChapterRetryNote(breakEndingRuns(text).text, i + 1), maxRevise: Number(process.env.GUISIN_MAX_REVISE ?? 3), warmFirst: true }
-      : undefined,
+      : mgFacts
+        ? {
+            // 명과학 권: 결론 먼저 · 본문 용어 · 근거 줄 · 양쪽 말 · 맡지 않은 달에 걸린 장만 한 번 다시 쓴다(12/28 대장 의견)
+            revise: mgReviser(slug, mgFacts, input.name),
+            maxRevise: Number(process.env.MG_MAX_REVISE ?? 3),
+            // 자녀가 주제인 권 — 가족 게이트를 「있다·없다·몇 명」 단정만 보게(넓은 판정은 문장 절반을 지운다)
+            familyTopic: slug === "mg-child",
+          }
+        : undefined,
   );
   if (slug === "guisin-saju") {
     // 잠금 해제 표기는 모델이 생략해도 사라지면 안 되는 고정 메타데이터다.
@@ -573,6 +611,12 @@ async function buildAndSaveOne(args: {
     console.info(`[generate] 문체 교정(${slug}):`, norm.fixed.map((f) => `${f.rule} ${f.before}건`).join(" · "));
   }
   llm.text = norm.text;
+  if (mgFacts) {
+    // 「자리」는 이 상품 새 문구에 안 쓴다(형님 규칙) — 흔한 꼴만 기계로 바꾼다.
+    const j = stripJari(llm.text);
+    if (j.fixed) console.info(`[generate] 「자리」 바꿈(${slug}) ${j.fixed}곳`);
+    llm.text = j.text;
+  }
   if (slug === "guisin-saju") {
     // 같은 끝맺음 세 문장 연달아(주로 시키는 말 「~라」)는 가운데 문장만 뜻 같은 사투리로 돌린다(W32, 비용 0).
     // 나이 뒤에 붙는 셈법 이름표(「59세(세는나이)」「59세 세는나이로」)는 할매 말이 아니다 — 나이만 남긴다(12/23 견본 3권에서 2~6번).
@@ -615,6 +659,8 @@ async function buildAndSaveOne(args: {
       .maybeSingle();
     llm.text = mergeCompletedChapters(prev?.interpretation_md as string | null, llm.text);
   }
+  // 명과학: 본문 다듬기(이분 → 이름+님 · 뜻이 하나인 용어 → 쉬운 말) → 2027년 열두 달 표는 코드가 그린다(결론 아래) → 근거 줄 맞추기. 전부 멱등.
+  if (mgFacts) llm.text = ensureBasisLines(insertCalendar(polishMgText(llm.text, input.name).text, slug, mgFacts.calendarMd), slug, mgFacts);
   const stillPending = countPendingChapters(llm.text);
 
   // 저장(멱등 upsert — 미완성 행이 있었다면 덮어쓴다).
@@ -767,4 +813,145 @@ export async function answerExtraQuestionById(
   if (saveErr) return { ok: false, reason: "save", detail: saveErr.message };
 
   return { ok: true, resultId: parent.id, reused: false };
+}
+
+// =====================================================
+// 명과학 묶음(mg-pack-*) — 고른 권만큼 한 권씩 쓴다
+// =====================================================
+// 다른 상품과 길을 나눈 까닭:
+//   ① 무엇을 쓸지가 상품 행(bundle_slugs)이 아니라 **주문 입력**(concerns 「[권] 평생운,액운」)에 있다 → 입력을 먼저 읽는다.
+//   ② 열 권이면 한 번(300초)에 다 못 쓴다 → 정해 둔 시간이 넘으면 새 권을 시작하지 않고, 다 쓴 권부터 연다.
+//      나머지는 같은 함수를 다시 부르면 이어서 쓴다(결과지 화면의 「이어 쓰기」 · 복구 크론 — 둘 다 같은 길).
+//   ③ 결제 확인·자가복구 폴링·결과지 화면이 같은 주문을 동시에 부를 수 있다 → 짧은 깃발(analytics_events)로 한 곳만 쓴다.
+type MgOrderRow = { id: string; status: string; guest_email?: string | null; user_id?: string | null; paid_at?: string | null };
+
+export const MG_LEASE_EVENT = "mg_write";
+/** 한 번 부를 때 새 권을 **시작**해도 되는 시간 — 한 권이 1~2분이라 이 뒤에 시작하면 300초를 넘긴다 */
+const MG_TIME_BUDGET_MS = Number(process.env.MG_TIME_BUDGET_MS ?? 150_000);
+/** 깃발 유효 시간 — 함수 최대 시간(300초)보다 조금 길게. 그 뒤엔 죽은 깃발로 본다 */
+const MG_LEASE_MS = 330_000;
+/** 함께 쓰는 권 수 — 한 묶음이 1~2분이라 예산(150초) 직전에 시작해도 300초 안에 끝난다 */
+const MG_BOOK_CONCURRENCY = Math.max(1, Number(process.env.MG_BOOK_CONCURRENCY ?? 2));
+
+async function generateMyeonggwaOrder(
+  service: SupabaseClient,
+  order: MgOrderRow,
+  product: { slug: string; name: string },
+  opts?: { allowPartial?: boolean },
+): Promise<GenerateOutcome> {
+  const orderUuid = order.id;
+  const { data: input } = await service
+    .from("saju_inputs")
+    .select("name, birth_date, birth_time, time_unknown, gender, calendar, concerns")
+    .eq("order_id", orderUuid)
+    .maybeSingle();
+  if (!input) return { ok: false, reason: "no_input" };
+
+  const targets = mgPickedSlugs(product.slug, (input as SajuInputRow).concerns);
+  if (!targets) return { ok: false, reason: "bad_pick", detail: `${product.slug}: 고른 권 꼬리표가 묶음과 맞지 않음` };
+
+  const doneMap = async () => {
+    const { data: rows } = await service.from("saju_results").select("id, product_slug, interpretation_md").eq("order_id", orderUuid);
+    const m = new Map<string, string>();
+    for (const r of rows ?? []) {
+      if (!hasRealInterpretation(r.interpretation_md) || countPendingChapters(r.interpretation_md)) continue;
+      m.set(r.product_slug, r.id);
+    }
+    return m;
+  };
+  const done = await doneMap();
+  const firstDone = () => targets.find((s) => done.has(s));
+  if (targets.every((s) => done.has(s))) return { ok: true, resultId: done.get(targets[0])!, reused: true };
+
+  // 깃발 — 먼저 꽂은 쪽만 쓴다. 꽂지 못하면(표 장애) 그냥 쓴다: 돈 낸 손님의 풀이를 깃발 때문에 막지 않는다.
+  let leaseId: number | null = null;
+  try {
+    const { data: mine } = await service.from("analytics_events")
+      .insert({ event: MG_LEASE_EVENT, path: "/mg", props: { order: orderUuid } as never }).select("id").single();
+    leaseId = (mine?.id as number | undefined) ?? null;
+    if (leaseId != null) {
+      const { data: rivals } = await service.from("analytics_events").select("id").eq("event", MG_LEASE_EVENT)
+        .filter("props->>order", "eq", orderUuid).gte("created_at", new Date(Date.now() - MG_LEASE_MS).toISOString())
+        .lt("id", leaseId).limit(1);
+      if (rivals?.length) {
+        await service.from("analytics_events").delete().eq("id", leaseId);
+        const first = firstDone();
+        // 다른 곳이 쓰는 중 — 다 쓴 권이 있으면 그 권을 보여 주고(남은 권 = pending), 없으면 「쓰는 중」
+        return first
+          ? { ok: true, resultId: done.get(first)!, reused: true, pending: targets.filter((s) => !done.has(s)).length, busy: true }
+          : { ok: false, reason: "busy" };
+      }
+    }
+  } catch {
+    leaseId = null;
+  }
+
+  try {
+    if (!isSajuApiConfigured()) return { ok: false, reason: "saju_api_unconfigured" };
+    const chart = await fetchChart(input as SajuInputRow);
+    if ("error" in chart) return { ok: false, reason: "manseryeok", detail: chart.error };
+
+    const { data: targetProducts } = await service.from("products").select("slug, name").in("slug", targets);
+    const nameBySlug = new Map((targetProducts ?? []).map((p) => [p.slug as string, p.name as string]));
+
+    const started = Date.now();
+    let lastFail: { reason: GenerateReason; detail?: string } | null = null;
+    let placeholders = 0;
+    // 권 두 개씩 함께 쓴다(12/29 실측: 한 권씩이면 열 권에 약 8분) — 권마다 장 6개가 병렬이라 동시 호출은 최대 12.
+    const todo = targets.filter((s) => !done.has(s));
+    for (let k = 0; k < todo.length; k += MG_BOOK_CONCURRENCY) {
+      // 시간이 넘었으면 새 권을 시작하지 않는다 — 다 쓴 권이 하나라도 있을 때만(하나도 없으면 첫 묶음은 끝까지 쓴다)
+      if (Date.now() - started > MG_TIME_BUDGET_MS && done.size > 0) break;
+      const batch = todo.slice(k, k + MG_BOOK_CONCURRENCY);
+      const results = await Promise.all(batch.map((slug) => buildAndSaveOne({
+        service,
+        orderUuid,
+        slug,
+        productName: nameBySlug.get(slug) ?? slug,
+        input: input as SajuInputRow,
+        chart,
+        allowPartial: opts?.allowPartial,
+        paidAt: order.paid_at ?? null,
+        mgBought: targets,
+      }).catch((e): { ok: false; reason: GenerateReason; detail?: string } => ({ ok: false, reason: "llm", detail: e instanceof Error ? e.message : String(e) }))));
+      for (const [j, slug] of batch.entries()) {
+        const r = results[j];
+        if (r.ok) {
+          if (r.pending) placeholders += r.pending;
+          else done.set(slug, r.resultId);
+          // 자리표시가 남은 권도 화면엔 연다(남은 장은 크론이 채운다) — 대표 결과지로 쓸 수 있게 기억해 둔다
+          if (!done.has(slug)) done.set(`~${slug}`, r.resultId);
+        } else {
+          lastFail = { reason: r.reason, detail: `${slug}: ${r.detail ?? ""}` };
+        }
+      }
+    }
+
+    const finished = targets.filter((s) => done.has(s));
+    const shown = targets.find((s) => done.has(s) || done.has(`~${s}`));
+    if (!shown) return { ok: false, reason: lastFail?.reason ?? "llm", detail: lastFail?.detail ?? "명과학: 저장된 권 없음" };
+    const resultId = done.get(shown) ?? done.get(`~${shown}`)!;
+    // 남은 것 = 아직 안 쓴 권 + 쓰다 만 장. 0 이 아니면 끝난 게 아니다(크론·이어 쓰기가 계속 잡는다).
+    const pending = targets.length - finished.length + placeholders;
+
+    if (!pending) {
+      // 메일은 **고른 권이 다 됐을 때** 한 번 — 몇 권만 된 채로 「결과지가 나왔어요」를 보내지 않는다
+      try {
+        const { data: now } = await service.from("orders").select("user_id, guest_email").eq("id", orderUuid).maybeSingle();
+        const target = await resultMailTarget(service, (now ?? order) as { user_id?: string | null; guest_email?: string | null });
+        if (target) await deliverResultMail(service, { ...target, order: orderUuid, resultId, productName: product.name, from: "generate" });
+      } catch {
+        /* 발송 실패는 무시 — 결과는 이미 저장됨 */
+      }
+    }
+    return { ok: true, resultId, reused: false, pending };
+  } finally {
+    if (leaseId != null) {
+      try {
+        await service.from("analytics_events").delete().eq("id", leaseId);
+      } catch {
+        /* 못 지우면 330초 뒤 저절로 풀린다 */
+      }
+    }
+  }
 }
