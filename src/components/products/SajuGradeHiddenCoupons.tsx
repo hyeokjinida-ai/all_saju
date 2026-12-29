@@ -418,7 +418,8 @@ export function SajuGradeRevisitGift({ surface, markResult = false, onPay }: {
               {last && <span className={s.rvgLastTag}>마지막</span>}
               <span className={s.rvgEnvTitle}>{last ? "한 번만 더 선물을 챙겨 드려요" : "다시 와 주셔서 선물을 준비했어요"}</span>
               <EnvelopeArt />
-              <span className={s.rvgEnvHint}>봉투를 눌러 확인해 보세요</span>
+              {/* 12/29 형님 「선물받기 버튼이 안 보이는 오류」 — 회색 안내 글 대신 버튼. 봉투 전체가 한 단추라 모양만 버튼(span). */}
+              <span className={s.rvgBtn} data-revisit-open>선물 받기</span>
             </button>
           )}
         </div>
