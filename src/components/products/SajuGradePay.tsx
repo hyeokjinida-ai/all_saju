@@ -6,7 +6,8 @@ import type { TossPaymentsWidgets } from "@tosspayments/tosspayments-sdk";
 import type { GradeResultInput } from "@/lib/saju-grade/schema";
 import type { SajuGrade } from "@/lib/saju/grade";
 import { gradeFillTarget, gradeFocusYear, gradePart2Asks, gradeTocAsk, gradeTocHeadline } from "@/lib/saju/grade-paywall";
-import { GRADE_LOCK_HEAD, GRADE_LOCK_MASK, gradeLockLines, type GradeLockPart } from "@/lib/saju/grade-lock-lines";
+import { GRADE_LOCK_HEAD, GRADE_LOCK_MASK, gradeLockLines, type GradeLockLine, type GradeLockPart } from "@/lib/saju/grade-lock-lines";
+import { gradeBinderOpen, type GradeBinderOpen } from "@/lib/saju/grade-binder-open";
 import { BrushMask, GradeLockText } from "./GradeLockText";
 import { GRADE_PAY_SAMPLE, SAJU_GRADE_HIDDEN_COUPONS, SAJU_GRADE_PRICE, type GradeCouponKind } from "@/config/saju-grade-checkout";
 import { SAJU_GRADE_WEBTOON_REVIEWS } from "./SajuGradeWebtoonReviews";
@@ -241,6 +242,7 @@ export function SajuGradePay() {
   const genderKo = saved?.gender === "male" ? "남성" : saved?.gender === "female" ? "여성" : "-";
   // W23 — 무료 결과 총평의 잠긴 넷과 같은 손님 말(웹툰 미끼를 받는 말, 유료 15장에 실제로 있는 장만). 머리글도 무료 목차와 같은 꼴.
   // W50 — 무료 카드와 같은 「아직 안 푼 네 가지」(앞은 읽히고 핵심만 가림, 답은 화면에 없다)
+  const open = direct ? null : gradeBinderOpen(saved?.grade?.binderFront);
   const lockLines = gradeLockLines({ focusYear: gradeFocusYear(), fillTarget: saved?.grade ? gradeFillTarget(saved.grade).target : "" });
   // W30 — 토스 결제(위젯·자체창)에서는 우리가 그린 수단 칸(N pay·pay·toss pay·카드 결제)을 그리지 않는다.
   //   그 칸에서 고른 값은 결제에 쓰이지 않아, 카카오페이를 눌러도 위젯 기본값(계좌이체) 창이 열릴 수 있었다(손님은 수단을 두 번 고른다).
@@ -368,10 +370,15 @@ export function SajuGradePay() {
       {/* 숨은 쿠폰 ② — 다시 온 손님 선물이 살아 있으면 맨 위 붉은 띠(천기문 결제 단계 그대로). */}
       <SajuGradeRevisitGift surface="pay" />
       <PaidReturnBar slug="saju-grade" />
+      {/* 12/29 형님 「ㄱㄱ해봐」 — 무료 끝에서 가린 말 하나를 열어 주고 이어 간다: 막은 사람 → 그림자 → 남은 셋 → 손님 10장 한 장.
+          앞 토막이 없는 옛 결과(binderFront 없음)는 예전 첫 칸 그대로. */}
+      {open && <PayOpen open={open} />}
       {!direct && <PayTier hint={saved?.grade?.tierHint} />}
-      {!direct && <PayHook />}
-      {/* W62 — 첫 그림 칸 바로 아래: 실제 유료 풀이 한 장(다른 분 견본). 도사는 이 손님이 받을 도사(성별 반대), 막은 사람 견본은 손님 유형과 겹치지 않게. */}
-      {!direct && sample && <GradePaySample variant={sample} dosa={dosaFor(saved?.gender)} binderFront={saved?.grade?.binderFront} />}
+      {open && <PayRest lines={[lockLines[0], lockLines[2], lockLines[3]]} />}
+      {open && <PayMine open={open} person={personLabel} />}
+      {!direct && !open && <PayHook />}
+      {/* W62 — 다른 분 견본. 손님 자기 10장(PayMine)을 보여 줄 때는 겹치니 뺀다. */}
+      {!direct && !open && sample && <GradePaySample variant={sample} dosa={dosaFor(saved?.gender)} binderFront={saved?.grade?.binderFront} />}
       {/* Screen 1 — 항목별 구성표 */}
       <section className={styles.card} aria-labelledby="pay-s1">
         {/* 12/24 형님 「ㄱㄱ」 — 큰 줄을 손님 마음 말로(「누구는 집 샀다는데 넌 작년이랑 똑같고」 형님 문장). 언제 풀리는지는 바로 밑 빨간 두 줄이 받는다. 전: W35(12/22 형님 「천기문 따라서」) — 무료 잠금 칸 「그래서 언제 풀리는지, 여기부터 잠겨 있어」와 같은 말이 큰 줄(유료 4·15장),
@@ -400,6 +407,7 @@ export function SajuGradePay() {
             </td></tr>
             <tr><td>4부 · 관계와 연애</td><td className={styles.muted}>[미공개]</td><td className={styles.tdAll}>3장 <span className={styles.check}>✓</span></td></tr>
             <tr><td>5부 · 실천 전략</td><td className={styles.muted}>[미공개]</td><td className={styles.tdAll}>3장 <span className={styles.check}>✓</span></td></tr>
+            {!open && <>
             <tr className={styles.rowOpen} data-pay-locked>
               <td>{GRADE_LOCK_HEAD}</td><td className={styles.muted}>[미공개]</td><td className={styles.tdAll}>4가지 <span className={styles.check}>✓</span></td>
             </tr>
@@ -408,6 +416,7 @@ export function SajuGradePay() {
                 {lockLines.map((line, i) => <li key={line.no} data-pay-lock-line={i + 1}>0{i + 1}　<GradeLockText line={line} /></li>)}
               </ol>
             </td></tr>
+            </>}
           </tbody>
         </table>
         <p className={styles.tableNote}>{tocHeadline} · 한 번 결제로 평생 다시 열어 봐요</p>
@@ -430,10 +439,6 @@ export function SajuGradePay() {
           </li>
           <li>
             <span className={styles.refundNo}>02</span>
-            <div><h3>어려운 대목은 몇 번이든 다시 물어보셔도 돼요</h3><p>{personLabel} 사주를 펼쳐 놓고 바로 답해 드려요.</p></div>
-          </li>
-          <li>
-            <span className={styles.refundNo}>03</span>
             <div><h3>카드 할부도 받아요</h3><p>한꺼번에 내기 버거우시면, 몇 달로 나눠 내셔도 괜찮아요.</p></div>
           </li>
         </ol>
@@ -585,6 +590,56 @@ export function SajuGradePay() {
   );
 }
 
+/** 글자 폭에 맞춘 크기 — 가장 긴 말도 한 줄에 들어오게(390 기준, 좁으면 vw 로 같이 준다) */
+function fitSize(text: string, max: number) {
+  const units = [...text].reduce((n, c) => n + (c === " " ? 0.3 : 1), 0.6);
+  const px = Math.min(max, Math.floor(330 / units));
+  return `min(${px}px, ${(px / 3.9).toFixed(2)}vw)`;
+}
+
+/** 결제 첫 칸(12/29) — 무료 끝 「“역시 ██”」 그림 그대로, 붓칠이 벗겨지며 말이 드러난다. 다음 가림은 유료 10장 「먼저 할 말」. */
+function PayOpen({ open }: { open: GradeBinderOpen }) {
+  return (
+    <section className={styles.open} aria-label="네 앞을 막은 사람이 자주 하는 말" data-pay-open data-brush>
+      <div className={`font-myeongjo ${styles.openText}`}>
+        <p className={styles.openSay}>
+          <span style={{ fontSize: fitSize(open.front, 52) }}>“{open.front}</span><br />
+          <em style={{ fontSize: fitSize(open.rest, 52) }}>{open.rest}<i aria-hidden="true" /></em><span style={{ fontSize: fitSize(open.rest, 52) }}>”</span>
+        </p>
+        <p className={styles.openLead}>이 말 나오면, 이렇게 말해.</p>
+        <p className={styles.openReply}>“<BrushMask em={4.6} size="long" />”</p>
+      </div>
+    </section>
+  );
+}
+
+/** 남은 셋 — 무료 「아직 안 푼 네 가지」와 같은 두루마리·같은 줄(막은 사람만 빠짐). */
+function PayRest({ lines }: { lines: GradeLockLine[] }) {
+  return (
+    <section className={`font-myeongjo ${styles.rest}`} aria-labelledby="pay-rest" data-pay-rest data-brush>
+      <h2 id="pay-rest">큰돈 들어올 해도,<br /><em>그 전까지 할 일도 같이 봐.</em></h2>
+      <ol>{lines.map(line => <li key={line.no}><GradeLockText line={line} breaks /></li>)}</ol>
+    </section>
+  );
+}
+
+/** 손님 풀이 한 장 — 유료 10장 글 그대로(코드 표라 결제 전에도 같은 글). 위는 읽히고 아래로 갈수록 짙게 흐린다. 짙은 줄은 채움 글자(CSS)라 답이 없다. 첫 칸에 나온 첫째 말은 되풀이하지 않고 둘째 말부터(뮤즈). */
+function PayMine({ open, person }: { open: GradeBinderOpen; person: string }) {
+  return (
+    <section className={styles.mine} aria-labelledby="pay-mine" data-pay-mine>
+      <h2 id="pay-mine" className="font-myeongjo">네 풀이 한 장,<br /><em>여기까진 그냥 읽어 봐.</em></h2>
+      <div className={styles.minePaper}>
+        <p className={styles.mineNo}><b>10장 · 네 앞을 막은 사람</b><span>{person} 풀이에서</span></p>
+        <p className={styles.mineWho}><span>{open.who}</span></p>
+        <p className={styles.mineSub}>이런 말도 자주 해요</p>
+        <p className={styles.mineSay}>“{open.next}”</p>
+        <p className={styles.mineFill} aria-hidden="true" data-pay-mine-fill />
+        <p className={styles.mineEnd}>이 사람한테 할 말, 바로 열어 줄게.</p>
+      </div>
+    </section>
+  );
+}
+
 /** 결제 화면 맨 위(12/24 형님 「나무 패 말고 비주얼 후킹」) — 평범한 손님 뒤로 큰 짐승 그림자. 「어느 게 나인지」와 「왜」만 흐리게 가린다.
  *  답은 산 뒤 첫 화면(GradeTierOpen). 상위 %는 쓰지 않는다. 가린 자리에는 답을 싣지 않는다(채움 글자는 CSS). */
 function PayTier({ hint }: { hint?: GradeLockPart[] }) {
@@ -676,7 +731,7 @@ function PayBar({ price, listPrice, couponKind, busy, error, onPay, pill, easyLi
       )}
       {error && <p role="alert" className={styles.payErr}>{error}</p>}
       {easyLine && <EasyPayLine tone="grade" />}
-      {easyPay && <p className={styles.payPromise} data-pay-promise>결제하면 <b>네 자리부터</b> 열려요 · <b>7일 안에 전액 환불</b></p>}
+      {easyPay && <p className={styles.payPromise} data-pay-promise>결제하면 <b>전체 풀이 15장</b>이 바로 열려요 · <b>7일 안에 전액 환불</b></p>}
       {easyPay && onPayMethod ? (
         <EasyPayButtons tone="grade" amount={price} paying={busy} method={payMethod} onPay={onPayMethod} />
       ) : (

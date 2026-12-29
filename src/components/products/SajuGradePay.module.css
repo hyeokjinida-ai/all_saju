@@ -30,9 +30,9 @@
 @media (max-height: 640px) { .tierTitle { padding-top: 13px; font-size: 27px; } .tierCard { bottom: 8px; padding-top: 6px; } .tierCard p { font-size: 17.5px; } .tierCard dl div { padding: 3px 0; } }
 
 /* 가림 — 이 화면은 붉은 붓자국 대신 흐린 글자(12/24 형님 「빨간색하지말고 흐리게」 「조금 덜 흐리게」). 답이 아니라 채움 글자라 화면을 뜯어도 답은 없다. */
-.page [data-lock-mask] { background-image: none !important; }
-.page [data-lock-mask]::after { display: block; overflow: hidden; width: 100%; font-weight: 700; line-height: calc(.95em + 6px); letter-spacing: 0; white-space: nowrap; filter: blur(2.6px); content: "나머지는 풀이에 적혀 있어"; }
-.page [data-lock-mask="short"]::after { content: "언제"; }
+.page [data-lock-mask]:not([data-brush] *) { background-image: none !important; }
+.page [data-lock-mask]:not([data-brush] *)::after { display: block; overflow: hidden; width: 100%; font-weight: 700; line-height: calc(.95em + 6px); letter-spacing: 0; white-space: nowrap; filter: blur(2.6px); content: "나머지는 풀이에 적혀 있어"; }
+.page [data-lock-mask="short"]:not([data-brush] *)::after { content: "언제"; }
 .tierCard dd > span [data-lock-mask]::after { content: "비밀인"; }
 
 /* 첫 칸 — 문 뒤 그림자 + 가린 셋(12/23) */
@@ -152,3 +152,46 @@
 .widgetLabel { margin: 0 0 8px; font-size: 12px; font-weight: 700; color: #6B6152; }
 /* W30 — 토스 결제면 우리 수단 칸 없이 위젯만: 제목 「결제수단」 바로 아래, 점선·작은 제목 없이 */
 .widgetOnly { margin-top: 8px; }
+
+/* 12/29 형님 「ㄱㄱ해봐」 — 무료 끝 그림에서 이어지는 첫 칸. 큰 말 하나 + 가린 답 하나만(「한눈에 안들어와」 → 글을 줄임). 결제 바(약 186px) 위에 다 들어오게 높이를 맞춘다. */
+.open { position: relative; overflow: hidden; margin: -14px -14px 0; height: clamp(380px, calc(100svh - 186px), 640px); background: #0D0E13 url(/products/saju-grade/webtoon/w51/N1.webp) 50% -70px / 100% auto no-repeat; color: #F6EFE0; text-align: center; word-break: keep-all; }
+.open::after { content: ""; position: absolute; inset: auto 0 0; height: 66%; background: linear-gradient(rgba(13, 14, 19, 0), rgba(13, 14, 19, .82) 40%, #0D0E13); }
+.openText { position: absolute; z-index: 1; right: 0; bottom: 14px; left: 0; }
+.openText p { margin: 0; }
+.openSay { font-weight: 700; line-height: 1.15; letter-spacing: -.03em; }
+.openSay em { position: relative; font-style: normal; color: #FFD277; white-space: nowrap; }
+.openSay em i { position: absolute; inset: -4% -14% -4% -5%; background: url(/products/saju-grade/webtoon/w51/brush/brush_long.webp) 0 0 / 100% 100%; clip-path: inset(0 0 0 100%); animation: openWipe .9s .45s cubic-bezier(.6, 0, .3, 1) backwards; }
+.openText .openLead { margin-top: 20px; font-size: 23px; font-weight: 700; line-height: 1.36; animation: openUp .5s 1.3s backwards; }
+.openText .openReply { margin-top: 5px; font-size: 45px; font-weight: 700; line-height: 1.2; white-space: nowrap; animation: openUp .5s 1.7s backwards; }
+@keyframes openWipe { from { clip-path: inset(0 0 0 0); } to { clip-path: inset(0 0 0 100%); } }
+@keyframes openUp { from { opacity: 0; transform: translateY(8px); } }
+@media (max-width: 370px) { .openText .openLead { font-size: 21px; } .openText .openReply { font-size: 41px; } }
+@media (max-height: 690px) { .open { background-position: 50% -120px; } .openText .openLead { margin-top: 12px; } .openText .openReply { font-size: 41px; } }
+@media (prefers-reduced-motion: reduce) { .openSay em i, .openText .openLead, .openText .openReply { animation: none; } }
+.open + .tier { margin-top: 0; }
+
+/* 남은 셋 — 무료와 같은 두루마리(L3b 를 두 번째 칸부터) */
+.rest { margin: 0 -14px; background: #0D0E13; color: #F6EFE0; text-align: center; word-break: keep-all; }
+.rest h2, .mine h2 { margin: 0; font-weight: 700; line-height: 1.38; letter-spacing: -.02em; text-align: center; }
+.rest h2 { padding: 22px 14px 18px; font-size: 25px; }
+.rest em, .mine em { font-style: normal; color: #FFD277; }
+.rest ol { position: relative; aspect-ratio: 390 / 606; margin: 0; padding: 0; list-style: none; background: url(/products/saju-grade/webtoon/w51/L3b.webp) 50% 80.5% / 100% auto no-repeat; color: #20130B; }
+.rest li { position: absolute; right: 0; left: 0; font-size: min(26px, 6.6vw); font-weight: 700; line-height: 1.55; }
+.rest li:nth-child(1) { top: 9%; } .rest li:nth-child(2) { top: 36%; } .rest li:nth-child(3) { top: 62%; }
+
+/* 손님 풀이 한 장 — 위는 살짝, 아래로 갈수록 짙게(12/29 형님 「위에는 좀 덜 세게 그라데이션 느낌」) */
+.mine { margin: 0 -14px; padding: 26px 14px; background: #0D0E13; color: #F6EFE0; word-break: keep-all; }
+.mine h2 { font-size: 26px; }
+.minePaper { overflow: hidden; margin-top: 14px; padding: 14px 18px 16px; border-radius: 10px; background: #F5EDDB; color: #2A2219; }
+.minePaper p { margin: 0; }
+.mineNo { display: flex; justify-content: space-between; gap: 8px; padding-bottom: 8px; border-bottom: 1px solid #D8C9A8; font-size: 13px; color: #7A6A52; }
+.mineNo b { color: #9E3B2E; }
+.minePaper .mineWho { margin-top: 12px; font-size: 20px; font-weight: 800; line-height: 1.5; letter-spacing: -.02em; }
+.mineWho span { padding: .05em .18em; border-radius: 2px; background: rgba(158, 59, 46, .2); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.minePaper .mineSub { margin-top: 14px; font-size: 14px; font-weight: 700; color: #7A6A52; }
+.minePaper .mineSay { margin-top: 6px; font-size: 19px; font-weight: 700; line-height: 1.5; }
+.mineFill { position: relative; height: 62px; font-size: 18px; font-weight: 700; line-height: 31px; }
+.mineFill::before, .mineFill::after { position: absolute; left: 0; white-space: nowrap; }
+.mineFill::before { top: 4px; content: "나머지는 풀이에 다 적혀 있어요"; filter: blur(3px); opacity: .8; }
+.mineFill::after { top: 34px; content: "결제하면 바로 읽을 수 있어요"; filter: blur(6.5px); opacity: .6; }
+.minePaper .mineEnd { margin-top: 6px; font-size: 18px; font-weight: 800; line-height: 1.4; letter-spacing: -.02em; text-align: center; color: #9E3B2E; }
