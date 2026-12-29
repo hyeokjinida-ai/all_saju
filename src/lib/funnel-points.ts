@@ -66,6 +66,15 @@ export const GRADE_WEBTOON_POINTS: readonly FunnelPoint[] = [
   { code: "reviews", label: "후기", sel: "[data-wt-review]" },
 ];
 
+/** 사주 등급 짧은 길(/products/saju-grade/two) 무료 결과 지점 — 화면 순서. 코드는 웹툰판과 겹치지 않게 s_ 로 시작한다. */
+export const GRADE_SHORT_POINTS: readonly FunnelPoint[] = [
+  { code: "s_past", label: "지나온 해 맞히기", sel: '[data-short-scene="past"]' },
+  { code: "s_why", label: "왜 남들보다 뒤처지지", sel: '[data-short-scene="why"]' },
+  { code: "s_fix", label: "빨간 줄 세 개", sel: '[data-short-scene="fix"]' },
+  { code: "s_flow", label: "운 곡선", sel: '[data-short-scene="flow"]' },
+  { code: "s_end", label: "마지막 단추", sel: '[data-short-buy="end"]' },
+];
+
 /** 귀신사주 무료 결과 지점 — DOM 순서. 뿌리(article[data-guisin-reading]) 기준 선택자. */
 export const GUISIN_POINTS: readonly FunnelPoint[] = [
   { code: "top", label: "첫 화면", sel: ":scope > header" },
@@ -117,6 +126,7 @@ export const PAY_LOOK_POINTS: Record<FunnelSlug, readonly LookPoint[]> = {
     { code: "price", label: "가격(아래 붙은 결제 바)", sel: "[data-grade-paybar]" },
     { code: "gap", label: "맨 위 「아까 가린 네 가지」", sel: "[data-pay-gap]" },
     { code: "open", label: "맨 위 「막은 사람 말버릇」 열린 칸", sel: "[data-pay-open]" },
+    { code: "short", label: "짧은 길 첫 칸(그림자 + 방금 가린 넷)", sel: "[data-pay-short]" },
     { code: "tier", label: "그림자 「용일까 호랑이일까」", sel: "[data-pay-tier]" },
     { code: "rest", label: "남은 셋 두루마리", sel: "[data-pay-rest]" },
     { code: "mine", label: "손님 풀이 한 장(10장)", sel: "[data-pay-mine]" },
@@ -162,6 +172,6 @@ export type FunnelBuyAt = (typeof BUY_AT)[number];
 
 /** 등급 결제 화면 단계 — 이미 있는 사건(pay_view·grade_checkout·checkout_fail_view·purchase)이 맡는 칸은 다시 보내지 않는다 */
 /** W62 — sample_view: 결제 화면 「다른 분 풀이 견본」 한 줄 결론이 화면에 들어옴(at=a|b 시안) · sample_swipe: (나) 세 장에서 2·3장을 봄(n) */
-/** W63 — addon_view: 결제수단 위 「재물운 같이 보기」 체크 줄이 화면에 들어옴 · addon_on/addon_off: 체크·체크 풀기. 주문(order)에는 묶음이면 addon=1 */
+/** W63 — addon_view: 결제 단추를 누른 다음 「돈 들어오는 달도 찍어 줄까?」 창이 뜸(짧은 길) · addon_on/addon_off: 「같이 볼래」/「이것만 볼래」. 주문(order)에는 묶음이면 addon=1 */
 export const PAY_STEPS = ["arrive", "email_focus", "email_ok", "blocked", "order", "order_fail", "return", "sample_view", "sample_swipe", "addon_view", "addon_on", "addon_off"] as const;
 export type FunnelPayStep = (typeof PAY_STEPS)[number];

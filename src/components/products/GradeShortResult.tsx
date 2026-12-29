@@ -5,6 +5,11 @@ import type { SajuGrade } from "@/lib/saju/grade";
 import type { GradeShort } from "@/lib/saju/grade-short";
 import type { ResultView } from "@/lib/saju/result-view";
 import s from "./GradeShort.module.css";
+import { track } from "@/lib/analytics";
+import { useFunnelDwell } from "@/lib/funnel-look";
+import { GRADE_SHORT_POINTS, type FunnelBuyAt } from "@/lib/funnel-points";
+import { useFunnelDepth } from "@/lib/funnel-track";
+import { SajuGradeRevisitGift } from "./SajuGradeHiddenCoupons";
 
 /** 가린 글 — 채움 글자는 CSS 에만 있고 손님 답이 아니다 */
 const Mask = ({ w = 4 }: { w?: 2 | 4 }) => <span className={s.mask} data-w={w} role="img" aria-label="가린 내용" />;
@@ -56,7 +61,7 @@ function Cut({ src, wide }: { src: string; wide?: boolean }) {
 }
 
 export function GradeShortResult({ grade, short, pillars, name, dosa, onBuy }: {
-  grade: SajuGrade; short: GradeShort; pillars: ResultView["pillars"]; name: string; dosa: "m" | "f"; onBuy: () => void;
+  grade: SajuGrade; short: GradeShort; pillars: ResultView["pillars"]; name: string; dosa: "m" | "f"; onBuy: (at: FunnelBuyAt) => void;
 }) {
   const art = (no: string) => `/products/saju-grade/webtoon/v11/${dosa}${no}.webp`;
   const [bar, setBar] = useState(false);
@@ -66,13 +71,19 @@ export function GradeShortResult({ grade, short, pillars, name, dosa, onBuy }: {
   useEffect(() => {
     const check = () => {
       const a = fixRef.current?.getBoundingClientRect(), b = end.current?.getBoundingClientRect();
-      setBar(!!a && !!b && a.top < window.innerHeight * .2 && b.top > window.innerHeight);
+      setBar(!document.querySelector("[data-revisit-bar]") && !!a && !!b && a.top < window.innerHeight * .2 && b.top > window.innerHeight);
     };
     window.addEventListener("scroll", check, { passive: true });
     return () => window.removeEventListener("scroll", check);
   }, []);
   const known = pillars.filter((p) => p.gan.read && p.ji.read);
-  return <article data-short-result>
+  // 어디까지 봤는지 · 칸마다 보인 초(자체 기록) · 무료 결과 뜸(메타 ViewContent — 지금 길과 같은 한 번)
+  const root = useRef<HTMLElement>(null);
+  useFunnelDepth(root, { slug: "saju-grade", on: true, points: GRADE_SHORT_POINTS });
+  useFunnelDwell(root, { slug: "saju-grade", on: true, points: GRADE_SHORT_POINTS });
+  const viewed = useRef(false);
+  useEffect(() => { if (!viewed.current) { viewed.current = true; track("grade_result_view", { slug: "saju-grade", variant: "short" }); } }, []);
+  return <article data-short-result ref={root}>
     <section className={s.scene} data-short-scene="past">
       <Cut src={art("04")} />
       <p className={`${s.bubble} ${s.up}`}>{name && <>{name},{name.length > 3 ? <br /> : " "}</>}{short.past ? <>지나온 해부터 맞혀 볼게.<br />맞나 봐.</> : <>네 여덟 글자,<br />내가 먼저 봤어.</>}</p>
@@ -123,8 +134,9 @@ export function GradeShortResult({ grade, short, pillars, name, dosa, onBuy }: {
     <section className={s.scene} data-short-scene="end">
       <Cut src={art("62")} />
       <p className={`${s.bubble} ${s.up}`}>제일 큰 게 남았어.<br />네 진짜 팔자.</p>
-      <button ref={end} type="button" className={s.btn} onClick={onBuy} data-short-buy="end">내 진짜 팔자 보기 <span aria-hidden="true">→</span></button>
+      <button ref={end} type="button" className={s.btn} onClick={() => onBuy("end")} data-short-buy="end">내 진짜 팔자 보기 <span aria-hidden="true">→</span></button>
     </section>
-    {bar && <div className={s.bar}><button type="button" className={s.btn} onClick={onBuy} data-short-buy="bar">가린 것 전부 보기 <span aria-hidden="true">→</span></button></div>}
+    {bar && <div className={s.bar}><button type="button" className={s.btn} onClick={() => onBuy("bar")} data-short-buy="bar">가린 것 전부 보기 <span aria-hidden="true">→</span></button></div>}
+    <SajuGradeRevisitGift surface="result" markResult onPay={() => onBuy("gift")} />
   </article>;
 }

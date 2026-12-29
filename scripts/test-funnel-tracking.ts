@@ -149,6 +149,11 @@ function metaCallSitesUnchanged() {
     // 12/23 결제 시작을 두 상품 같은 순간·방문당 한 번으로 — 위 metaIsolation 이 실제 나가는 횟수를 본다.
     "const std = conversion?.name ?? META_STANDARD[event];",
     'const std = conversion?.name ?? (guisinSheet ? "InitiateCheckout" : META_STANDARD[event]);',
+    // 12/29 사주 등급 짧은 길 — 새 파일이 지금 길과 같은 이름·같은 때(정보 남김·무료 결과·풀이 봄·결제로 감)에 한 번씩 보낸다.
+    'track("grade_lead", { slug: "saju-grade" });',
+    'track("teaser_view", { slug: "saju-grade" });',
+    'track("grade_checkout", { slug: "saju-grade" });',
+    'useEffect(() => { if (!viewed.current) { viewed.current = true; track("grade_result_view", { slug: "saju-grade", variant: "short" }); } }, []);',
   ];
   const changed = diff.split("\n").filter(l => /^[+-]/.test(l) && !/^(\+\+\+|---) /.test(l))
     .map(l => l.slice(1)).filter(l => !/^\s*(\/\/|\*|\/\*)/.test(l)) // 주석 줄 제외
@@ -165,9 +170,10 @@ function metaCallSitesUnchanged() {
 
 function payloadKeys() {
   // method = 누른 결제수단 이름(kakaopay·naverpay·tosspay·card) — funnel-points.ts 의 funnel_pay 값 이름(W56 부터 실제로 씀)
+  // way = 어느 길로 왔나(two|old) — 등급 반반 시험
   // W61 — t·st 초 · miss 빈 칸 이름 · tf·ld 화면 뜬 초 · d·d2·d3 지점별 초 · tap·lock 누른 자리 · done 기다림 결과 · kind·screen·src·ln 오류 자리
   const ALLOWED = new Set(["at", "n", "name", "how", "code", "s", "direct", "found", "field", "pts", "deep", "cut", "sec", "last", "pct", "slug", "utm", "fb", "method",
-    "t", "st", "miss", "tf", "ld", "d", "d2", "d3", "tap", "lock", "done", "kind", "screen", "src", "ln"]);
+    "t", "st", "miss", "tf", "ld", "d", "d2", "d3", "tap", "lock", "done", "kind", "screen", "src", "ln", "way"]);
   const PII = /\b(birth|email|mail|gender|nickname|phone|calendar|birthDate|birthTime|form\.|guestEmail|saved\.)/;
   let calls = 0;
   for (const file of walk(SRC)) {
@@ -211,7 +217,7 @@ function payloadKeys() {
   assert.ok(!/@\/lib\/analytics/.test(look), "보기 기록 훅은 analytics 를 직접 안 부른다(funnel() 만)");
   assert.ok(/import \{ trackOwn \} from "@\/lib\/analytics";/.test(fs.readFileSync("src/components/analytics/ErrorBeacon.tsx", "utf8")), "오류 기록은 trackOwn 만");
   const hitSrc = fs.readFileSync("src/lib/funnel-hit.ts", "utf8");
-  assert.ok(!/fbq|clarity/.test(hitSrc.replace(/\/\/.*$/gm, "")) && /var p=\{slug:\$\{JSON\.stringify\(slug\)\},fb:q\.has\("fbclid"\)\?1:0\};if\(u\)p\.utm=u;/.test(hitSrc), "첫 줄 스크립트는 slug·fb·utm 만 /api/track 으로");
+  assert.ok(!/fbq|clarity/.test(hitSrc.replace(/\/\/.*$/gm, "")) && /var p=\{slug:\$\{JSON\.stringify\(slug\)\},fb:q\.has\("fbclid"\)\?1:0\$\{way \? `,way:\$\{JSON\.stringify\(way\)\}` : ""\}\};if\(u\)p\.utm=u;/.test(hitSrc), "첫 줄 스크립트는 slug·fb·utm·way(two 고정 글자) 만 /api/track 으로");
   assert.ok(w61Calls >= 8, `W61 부르는 곳 ${w61Calls}`);
   console.log(`✓ 새 사건 값 이름: 부르는 곳 ${calls}곳 + W61 훅·오류 ${w61Calls}곳 모두 허용 목록 안(지점·순번·초·코드만, 개인 정보 0)`);
 }

@@ -1,0 +1,44 @@
+// 사주 등급 두 길 — 나누기 규칙과 집계(두 길 표·짧은 길 계단·매출). 네트워크·DB 없음.
+import assert from "node:assert/strict";
+import { GRADE_TWO_SHARE, pickGradeWay } from "@/lib/saju-grade/way";
+import { buildFunnelReport, type FunnelEventRow } from "@/lib/funnel-aggregate";
+import { funnelHitScript } from "@/lib/funnel-hit";
+
+const ua = "Mozilla/5.0 (Linux; Android 14) Chrome/131 Mobile Safari/537.36";
+const at = (q: string, o: Partial<Parameters<typeof pickGradeWay>[0]> = {}) => pickGradeWay({ params: new URLSearchParams(q), ua, share: 50, roll: () => .1, ...o });
+assert.deepEqual(at("fbclid=x&v=webtoon&utm_content=G3"), { way: "two", fresh: true });
+assert.deepEqual(at("fbclid=x", { roll: () => .5 }), { way: "old", fresh: true });
+assert.deepEqual(at("fbclid=x", { cookie: "old" }), { way: "old", fresh: false });
+assert.deepEqual(at("", { cookie: "two" }), { way: "two", fresh: false }, "광고 없이 다시 와도 같은 길");
+assert.equal(at("").way, null, "광고 손님이 아니면 나누지 않는다");
+assert.equal(at("fbclid=x&for=family").way, null); assert.equal(at("fbclid=x&demo=1", { cookie: "two" }).way, null);
+assert.equal(at("fbclid=x", { ua: "facebookexternalhit/1.1" }).way, null);
+assert.equal(at("fbclid=x", { share: 0, cookie: "two" }).way, null, "0이면 모두 지금 길");
+assert.equal(at("fbclid=x", { cookie: "뭐" }).fresh, true);
+let two = 0; for (let i = 0; i < 20000; i++) if (pickGradeWay({ params: new URLSearchParams("fbclid=1"), ua, share: 50 }).way === "two") two++;
+assert.ok(two > 9600 && two < 10400, `반반 ${two}`);
+
+const now = Date.parse("2026-12-30T06:00:00Z"), t0 = now - 3600_000;
+const ev = (sid: string, event: string, props: Record<string, unknown>, i: number): FunnelEventRow => ({ event, props: { slug: "saju-grade", ...props }, session_id: sid, visitor_id: `v${sid}`, created_at: new Date(t0 + i * 1000).toISOString() });
+const walk = (sid: string, way: "old" | "two" | undefined, buy: boolean) => [
+  ev(sid, "funnel_land", { fb: 1, ...(way ? { way } : {}), utm: "G3" }, 0), ev(sid, "funnel_start", {}, 1), ev(sid, "grade_lead", {}, 2), ev(sid, "teaser_view", {}, 3),
+  ev(sid, "funnel_reach", { pts: way === "two" ? "s_past,s_why" : "cut01,chart" }, 4),
+  ...(buy ? [ev(sid, "funnel_buy", { at: "end" }, 5), ev(sid, "funnel_pay", { s: "arrive" }, 6), ev(sid, "pay_view", { via: "pay-page", method: "kakaopay" }, 7)] : []),
+];
+const events = [...walk("a", "two", true), ...walk("b", "two", false), ...walk("c", "old", true), ...walk("d", undefined, false)];
+const purchases = [{ context: { session: "a", environment: "production" }, product_slug: "saju-grade", paid_at: new Date(now).toISOString(), addon: true, amount: 44800 },
+  { context: { session: "c", environment: "production" }, product_slug: "saju-grade", paid_at: new Date(now).toISOString(), amount: 34900 }];
+const base = { product: "saju-grade" as const, periodKey: "today" as const, events, purchases, startedAt: "2026-12-22T15:00:00Z", fbStartedAt: "2026-12-22T15:00:00Z", now };
+const all = buildFunnelReport(base);
+assert.equal(all.total, 4);
+assert.deepEqual(all.ways.map(w => [w.key, w.arrive, w.lead, w.pay, w.method, w.purchase, w.addon, w.revenue]), [["old", 1, 1, 1, 1, 1, 0, 34900], ["two", 2, 2, 1, 1, 1, 1, 44800]]);
+const r = buildFunnelReport({ ...base, way: "two" });
+assert.equal(r.total, 2);
+assert.equal(r.steps.find(s => s.key === "pt:s_why")?.people, 2);
+assert.equal(r.steps.find(s => s.key === "pt:s_fix")?.people, 1);
+assert.ok(!r.steps.some(s => s.key === "pt:cut01"));
+assert.equal(buildFunnelReport({ ...base, way: "old" }).total, 1);
+assert.deepEqual(buildFunnelReport({ ...base, product: "guisin-saju" }).ways, []);
+assert.match(funnelHitScript("saju-grade", "two"), /way:"two"/); assert.doesNotMatch(funnelHitScript("saju-grade"), /way/);
+new Function(funnelHitScript("saju-grade", "two"));
+console.log(`통과 · 지금 비율 ${GRADE_TWO_SHARE}%`);

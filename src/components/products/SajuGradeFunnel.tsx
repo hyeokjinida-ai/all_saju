@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ComponentProps } from "react";
 import { SajuWizard } from "@/components/saju/SajuWizard";
 import { useCampaignAttribution } from "@/hooks/useCampaignAttribution";
 import { fromAdClick, funnel, loadTiming } from "@/lib/funnel-track";
+import { readGradeWay } from "@/lib/saju-grade/way";
 import { isFamilyVisit } from "@/lib/saju-grade/family-visit";
 import { useLandingLook } from "@/lib/funnel-look";
 import { SajuGradeLandingLayer } from "./SajuGradeLandingLayer";
@@ -21,7 +22,7 @@ export function SajuGradeFunnel(props: Props) {
   const [phase, setPhase] = useState<Phase>(props.demo ? "result" : "intro");
   const opened = useRef(false);
   // W53 — 랜딩 도착(데모 아님) 한 번. 메타로는 안 나간다(funnel-track → trackOwn).
-  useEffect(() => { if (!props.demo) funnel("funnel_land", "saju-grade", { fb: fromAdClick(), ...loadTiming() }); }, [props.demo]);
+  useEffect(() => { if (!props.demo) funnel("funnel_land", "saju-grade", { fb: fromAdClick(), way: readGradeWay() && "old", ...loadTiming() }); }, [props.demo]);
   // W61 B1 — 첫 화면을 얼마나·어디까지 보다 떠났나(시작 단추를 봤나). 입력 창이 열리면 how=start 로 한 번.
   const landLook = useLandingLook("saju-grade", phase === "intro" && !props.demo, "[data-grade-phase]");
 

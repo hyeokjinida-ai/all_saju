@@ -6,7 +6,7 @@
 // 스크롤은 IntersectionObserver 하나로만 본다(스크롤 이벤트를 걸지 않는다).
 import { useCallback, useEffect, useRef, type RefObject } from "react";
 import { trackOwn, trackSlotWait } from "@/lib/analytics";
-import { FUNNEL_POINTS, type FunnelBuyAt, type FunnelPayStep, type FunnelSlug, BUY_AT } from "@/lib/funnel-points";
+import { FUNNEL_POINTS, type FunnelBuyAt, type FunnelPayStep, type FunnelPoint, type FunnelSlug, BUY_AT } from "@/lib/funnel-points";
 
 type Params = Record<string, string | number | boolean | undefined>;
 
@@ -71,7 +71,7 @@ const REACH_BUDGET = 14;
  *  - 지점: 화면에 들어오거나 이미 위로 지나간 첫 순간 한 번 → funnel_reach 로 묶어 보낸다.
  *  - 떠남: visibilitychange(hidden)·pagehide 때 funnel_leave(화면 가운데 컷·제일 깊은 지점·본 초·내린 %). 값이 같으면 다시 안 보낸다.
  */
-export function useFunnelDepth(rootRef: RefObject<HTMLElement | null>, { slug, on, cutAttr }: { slug: FunnelSlug; on: boolean; cutAttr?: string }) {
+export function useFunnelDepth(rootRef: RefObject<HTMLElement | null>, { slug, on, cutAttr, points = FUNNEL_POINTS[slug] }: { slug: FunnelSlug; on: boolean; cutAttr?: string; points?: readonly FunnelPoint[] }) {
   useEffect(() => {
     const root = rootRef.current;
     if (!on || !root || typeof window === "undefined" || typeof IntersectionObserver === "undefined") return;
@@ -79,7 +79,7 @@ export function useFunnelDepth(rootRef: RefObject<HTMLElement | null>, { slug, o
     type Target = { kind: "p"; code: string; n: number } | { kind: "c"; idx: number; no: string };
     const targets = new Map<Element, Target>();
     const pointEls: { code: string; el: Element }[] = [];
-    FUNNEL_POINTS[slug].forEach((p, i) => {
+    points.forEach((p, i) => {
       let el: Element | null = null;
       try { el = root.querySelector(p.sel); } catch { el = null; }
       if (!el) return; // 이 손님 화면에 없는 지점(만화·말버릇 등)
@@ -193,7 +193,7 @@ export function useFunnelDepth(rootRef: RefObject<HTMLElement | null>, { slug, o
       if (timer) window.clearTimeout(timer);
       while (pending.length) send();
     };
-  }, [rootRef, slug, on, cutAttr]);
+  }, [rootRef, slug, on, cutAttr, points]);
 }
 
 /** W61 B2 — 입력 창 시계: 창을 연 뒤 탭이 보이는 동안 흐른 초(t)와 지금 단계에 머문 초(st). 떠나면(숨김·닫힘) funnel_input_leave 한 번.

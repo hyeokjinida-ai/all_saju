@@ -4,7 +4,7 @@ import { createServiceClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/env";
 import {
   buildFunnelReport, funnelPeriod, readAllPages, FUNNEL_READ_EVENTS, FUNNEL_TAIL_MS,
-  type FunnelEventRow, type FunnelPeriodKey, type FunnelPurchaseRow, type FunnelReport, type FunnelWho,
+  type FunnelEventRow, type FunnelPeriodKey, type FunnelPurchaseRow, type FunnelReport, type FunnelWay, type FunnelWho,
 } from "@/lib/funnel-aggregate";
 import { demoFunnelData } from "@/lib/funnel-demo";
 import type { FunnelSlug } from "@/lib/funnel-points";
@@ -15,7 +15,7 @@ import { hasGradeWealthAddon } from "@/lib/saju/grade-wealth-addon";
 /** 이탈 기록(W53 A)을 처음 내보낸 날 — 「처음 기록」 찾기를 이 뒤로만 훑게 해 옛 줄 전체를 훑지 않는다 */
 const TRACKING_SINCE = "2026-12-22T15:00:00.000Z"; // 2026-12-23 00:00 한국시간
 
-export type FunnelQuery = { product: FunnelSlug; periodKey: FunnelPeriodKey; ad: string | null; who: FunnelWho };
+export type FunnelQuery = { product: FunnelSlug; periodKey: FunnelPeriodKey; ad: string | null; who: FunnelWho; way: FunnelWay | null };
 
 export function parseFunnelQuery(sp: Record<string, string | string[] | undefined>): FunnelQuery {
   const one = (k: string) => { const v = sp[k]; return (Array.isArray(v) ? v[0] : v) ?? ""; };
@@ -24,7 +24,9 @@ export function parseFunnelQuery(sp: Record<string, string | string[] | undefine
   const periodKey: FunnelPeriodKey = d === "yesterday" || d === "3d" || d === "7d" ? d : "today";
   const ad = one("ad").slice(0, 60) || null;
   const who: FunnelWho = one("who") === "all" ? "all" : "ad";
-  return { product, periodKey, ad, who };
+  const w = one("way");
+  const way: FunnelWay | null = product === "saju-grade" && (w === "two" || w === "old") ? w : null;
+  return { product, periodKey, ad, who, way };
 }
 
 /** 결제했는데 풀이를 아직 못 받은 주문(최근 3일 · 모든 상품) — 수와 기다린 시간만. null = 확인 못 함 */
@@ -79,7 +81,7 @@ export async function loadFunnelReport(q: FunnelQuery): Promise<FunnelReport & {
     }),
     readAllPages<FunnelPurchaseRow>(async (a, b, withCount) => {
       const { data, count, error } = await service.from("purchase_tracking")
-        .select("order_id, context, product_slug, paid_at", withCount ? { count: "exact" } : undefined)
+        .select("order_id, context, product_slug, paid_at, amount", withCount ? { count: "exact" } : undefined)
         .eq("product_slug", q.product)
         .gte("paid_at", from).lt("paid_at", until)
         .order("order_id", { ascending: true })

@@ -23,6 +23,7 @@ function href(q: FunnelQuery, patch: Partial<FunnelQuery>) {
   if (n.periodKey !== "today") sp.set("d", n.periodKey);
   if (n.ad) sp.set("ad", n.ad);
   if (n.who === "all") sp.set("who", "all");
+  if (n.way && n.product === "saju-grade") sp.set("way", n.way);
   const s = sp.toString();
   return `/admin/funnel${s ? `?${s}` : ""}`;
 }
@@ -190,6 +191,15 @@ export default async function AdminFunnelPage({ searchParams }: { searchParams: 
           <Pill to={href(q, { who: "ad" })} on={q.who === "ad"}>광고 눌러 온 손님</Pill>
           <Pill to={href(q, { who: "all" })} on={q.who === "all"}>전체 방문</Pill>
         </div>
+        {(r.ways.length > 0 || q.way) && <div className="flex gap-2">
+          <Pill to={href(q, { way: null })} on={!q.way}>두 길 모두</Pill>
+          <Pill to={href(q, { way: "old" })} on={q.way === "old"}>지금 길</Pill>
+          <Pill to={href(q, { way: "two" })} on={q.way === "two"}>짧은 길</Pill>
+        </div>}
+        {r.ways.length > 0 && <table className="w-full text-[13px] border border-hairline rounded-lg" data-ways>
+          <thead><tr className="text-mute"><th className="text-left p-2">길</th><th>도착</th><th>입력 끝</th><th>결제 화면</th><th>구매</th><th>매출</th></tr></thead>
+          <tbody>{r.ways.map(w => <tr key={w.key} className="border-t border-hairline text-center"><td className="text-left p-2">{w.label}</td><td>{w.arrive}</td><td>{w.lead}</td><td>{w.pay}</td><td>{w.purchase}</td><td>{w.revenue.toLocaleString("ko-KR")}원</td></tr>)}</tbody>
+        </table>}
       </div>
 
       {r.missing === null ? (

@@ -6,7 +6,7 @@
 // 값은 지점 코드·초·번 수뿐 — 입력 값·이메일·결제 키는 이 파일 어디에도 없다.
 import { useEffect, useRef, type RefObject } from "react";
 import { funnel, type FunnelEvent } from "@/lib/funnel-track";
-import { FUNNEL_POINTS, LANDING_POINTS, LOCK_SEL, PAY_LOOK_POINTS, READ_POINTS, type FunnelSlug, type LookPoint } from "@/lib/funnel-points";
+import { FUNNEL_POINTS, LANDING_POINTS, LOCK_SEL, PAY_LOOK_POINTS, READ_POINTS, type FunnelPoint, type FunnelSlug, type LookPoint } from "@/lib/funnel-points";
 
 type Params = Record<string, string | number | boolean | undefined>;
 export type LookHow = "start" | "close" | "back" | "pay" | "nav" | "hide" | "pagehide";
@@ -257,8 +257,8 @@ export function useScreenLook(opts: ScreenLookOptions): ScreenLook {
 export function resetScreenLooks(): void { stores.clear(); }
 
 /** W61 B3 — 무료 결과 지점마다 화면에 보인 초 · 단추 아닌 곳/잠긴 칸 누름(funnel_dwell). 닿음·가운데·%는 funnel_reach·leave 가 이미 싣는다. */
-export function useFunnelDwell(rootRef: RefObject<HTMLElement | null>, { slug, on }: { slug: FunnelSlug; on: boolean }) {
-  useScreenLook({ event: "funnel_dwell", slug, on, slim: true, root: () => rootRef.current, points: r => findPoints(r, FUNNEL_POINTS[slug]) });
+export function useFunnelDwell(rootRef: RefObject<HTMLElement | null>, { slug, on, points = FUNNEL_POINTS[slug] }: { slug: FunnelSlug; on: boolean; points?: readonly FunnelPoint[] }) {
+  useScreenLook({ event: "funnel_dwell", slug, on, slim: true, root: () => rootRef.current, points: r => findPoints(r, points) });
 }
 
 /** W61 B4 — 결제칸 보기 기록(funnel_paylook). 결제수단을 누르면 .pay(), 결제창에서 돌아오면 .resume(). */
