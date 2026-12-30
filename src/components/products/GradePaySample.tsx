@@ -161,7 +161,7 @@ function SampleHead({ variant, at }: { variant: PaySampleVariant; at: number }) 
   );
 }
 
-export function GradePaySample({ variant, dosa, binderFront }: { variant: PaySampleVariant; dosa: "m" | "f"; binderFront?: string | null }) {
+export function GradePaySample({ variant, dosa, binderFront, lead = "내 사주로는" }: { variant: PaySampleVariant; dosa: "m" | "f"; binderFront?: string | null; lead?: string }) {
   const seenEl = useRef<HTMLElement | null>(null);
   const track = useRef<HTMLDivElement | null>(null);
   const [at, setAt] = useState(1);
@@ -246,7 +246,8 @@ export function GradePaySample({ variant, dosa, binderFront }: { variant: PaySam
     <section className={styles.sample} data-pay-sample={variant} aria-labelledby="pay-sample-h">
       <SampleHead variant={variant} at={at} />
       {body}
-      <p className={styles.foot}>내 사주로는 어떻게 나올지, <b>결제하면 바로 열려요</b></p>
+      {/* W70 3차 — 견본 세 장은 진짜 것 그대로, 밑 한 줄만 가족판이면 부르는 말로(아이 사주로는…) */}
+      <p className={styles.foot}>{lead} 어떻게 나올지, <b>결제하면 바로 열려요</b></p>
     </section>
   );
 }

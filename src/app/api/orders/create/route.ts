@@ -12,6 +12,8 @@ import { EMAIL_LATER_SLUGS, noEmailFor } from "@/lib/no-email";
 import { mgPack, mgPickedSlugs } from "@/config/myeonggwa";
 import { mgSwitchOn } from "@/lib/mg-sale";
 import { gradeRequestQuote, GRADE_SINGLE_SKU, GRADE_WEALTH_SKU } from "@/lib/saju/grade-upsell";
+import { afterBuyOn } from "@/config/after-buy";
+import { guisinBuyerAmount } from "@/lib/saju-grade/coupon";
 import { withoutAddonTags } from "@/lib/saju/grade-wealth-addon";
 import { createPreviewOrder, previewEnabled, readPreviewChart, wealthInputSchema, PREVIEW_COOKIE } from "@/lib/saju/wealth-preview-store";
 
@@ -26,6 +28,7 @@ const bodySchema = z.object({
   calendar: z.enum(["solar", "lunar"]),
   concerns: z.array(z.string().max(500)).max(20),
   email: z.string().email().optional(), // 비회원 결과 수령용
+  buyerToken: z.string().max(600).optional(), // 등급 결과지에서 온 손님의 귀신사주 값(서버 서명)
 });
 
 export async function POST(request: NextRequest) {
@@ -111,11 +114,25 @@ export async function POST(request: NextRequest) {
     return respond({ error: "로그인 또는 결과 받을 이메일이 필요합니다" }, 400);
   }
 
+  // 12/26 이어 팔기 — 등급 결과지가 서명해 준 표가 있으면 귀신사주를 24,900원에(회원 할인은 안 얹는다).
+  // W70 — 표의 끝 = 등급 결제 + 24시간. 지났거나 고친 표는 정가(39,900원)다. 화면이 24,900원을 보였으면(displayedAmount) 아래에서
+  // 주문을 만들지 않고 새 값을 알린다(PRICE_CHANGED) — 손님이 모르는 값으로 결제창이 열리지 않는다. 다른 상품에 쓴 표는 거절.
+  if (body.buyerToken !== undefined) {
+    if (product.slug !== "guisin-saju" || !afterBuyOn("guisin")) {
+      return respond({ code: "BUYER_PRICE_EXPIRED", error: "화면을 새로 열고 다시 눌러 주세요." }, 409);
+    }
+    fixedCharge = { productId: product.id, amount: guisinBuyerAmount(body.buyerToken, product.price) };
+  }
+
   // 회원 1,900원 할인(비회원은 정가). 금액은 서버에서만 산정.
   const amount = fixedCharge?.amount ?? (mg ? mg.price : chargeFor(product.price, !!user));
   // 토스 최소 결제금액 방어 — 가격/할인 오설정으로 0원 위젯 에러 방지.
   if (amount < MIN_CHARGE) {
     return respond({ error: "결제 금액이 올바르지 않습니다" }, 400);
+  }
+  // W70 — 귀신 카드가 보인 값과 서버 값이 다르면(24시간이 지남·고친 표) 만들다 만 주문을 다시 쓰기 전에 먼저 알린다.
+  if (body.buyerToken !== undefined && body.displayedAmount !== undefined && body.displayedAmount !== amount) {
+    return respond({ code: "PRICE_CHANGED", amount, error: "24시간이 지나 값이 바뀌었어요. 새 값을 보고 다시 눌러 주세요." }, 409);
   }
 
   const inputRow = {
@@ -143,6 +160,7 @@ export async function POST(request: NextRequest) {
     .order("created_at", { ascending: false })
     .limit(1);
   if (!user) pendingQuery = pendingQuery.is("user_id", null);
+  if (body.buyerToken) pendingQuery = pendingQuery.eq("amount", amount); // 정가로 만들다 만 주문을 다시 쓰지 않는다
   const { data: existing, error: pendingError } = samePerson
     ? await timed("pending", () => pendingQuery.maybeSingle()) : { data: null, error: null };
   if (pendingError) {

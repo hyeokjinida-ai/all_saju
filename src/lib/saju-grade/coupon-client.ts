@@ -18,6 +18,8 @@ export type StoredGradeCoupon = {
   code: string; token: string; amount: number; discount: number; listPrice: number; expiresAt: string; claimedAt: number;
   /** exit 쿠폰만: 시트에서 「쿠폰 쓰기」를 눌렀는가. 누르기 전엔 값에 안 들어가고 결제 버튼 위 알약으로만 남는다(천기문 그대로). */
   applied?: boolean;
+  /** family 쿠폰만: 결제 화면에서 「네 재물운도」 세트를 권해도 되는가(재물운을 이미 가진 손님은 없음). */
+  ownWealth?: boolean;
 };
 
 /** 저장된 한 종류의 쿠폰(서버 서명 토큰). 만료·형식이 맞지 않으면 지우고 없는 것으로 본다. */
@@ -44,7 +46,9 @@ export function readGradeCoupon(): StoredGradeCoupon | null {
   for (const kind of GRADE_COUPON_KIND_LIST) {
     const coupon = readStoredCoupon(kind);
     if (!coupon || (kind === "exit" && !coupon.applied)) continue;
-    if (!best || coupon.discount > best.discount) best = coupon;
+    // 할인이 같으면 가족 쿠폰이 나중에 받은 것일 때만 가족 쪽 — 가족 카드를 누르고 온 손님은 가족 쿠폰(세트)이 쓰이게.
+    // 가족 쿠폰이 없는 본인 결제는 예전(종류 차례 · 할인 큰 것) 그대로다.
+    if (!best || coupon.discount > best.discount || (kind === "family" && coupon.discount === best.discount && coupon.claimedAt > best.claimedAt)) best = coupon;
   }
   return best;
 }

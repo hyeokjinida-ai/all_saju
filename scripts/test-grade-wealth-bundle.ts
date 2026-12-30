@@ -337,11 +337,24 @@ function check(name: string, pass: boolean, detail?: unknown) {
 const gradeGen = { fail: false, calls: 0, md: "" };
 const fakeGradeSave = {
   GRADE_PAID_SLUG: "saju-grade",
-  async buildAndSaveGradePaid(args: { service: import("@supabase/supabase-js").SupabaseClient; orderUuid: string; chart: { myeongsik: unknown; rawAnalysis: unknown } }) {
+  async buildAndSaveGradePaid(args: { service: import("@supabase/supabase-js").SupabaseClient; orderUuid: string; chart: { myeongsik: unknown; rawAnalysis: unknown };
+    input?: { birth_date: string; concerns?: string[] | null } }) {
     gradeGen.calls++;
     if (gradeGen.fail) return { ok: false as const, reason: "llm" as const, detail: "가짜 등급 실패" };
+    // W70 — 진짜 save.ts 처럼 「가족 풀이」 표시 + 관계 표시로 읽는 사람(부모·식구)을 정하고, 장마다 「해 줄 한 가지」를 붙인 판을 저장한다(AI 0)
+    let md = gradeGen.md;
+    const concerns = args.input?.concerns ?? [];
+    const { isFamilyReading } = await import("../src/lib/saju/grade-wealth-addon");
+    if (isFamilyReading(concerns)) {
+      const fv = await import("../src/lib/saju-grade/family-voice");
+      const { parseGradeResult, serializeGradeResult } = await import("../src/lib/saju-grade/paid/markdown");
+      const r = parseGradeResult(md)!;
+      r.family = fv.familyVoice({ relation: fv.familyRelationOf(concerns), birthDate: args.input!.birth_date });
+      for (const p of r.parts) for (const c of p.chapters) if (!c.pending) c.help = "다 끝낸 날엔 잘했다고 한마디 해 주세요";
+      md = serializeGradeResult(r);
+    }
     const { data, error } = await args.service.from("saju_results").upsert({
-      order_id: args.orderUuid, product_slug: "saju-grade", myeongsik: args.chart.myeongsik as never, interpretation_md: gradeGen.md,
+      order_id: args.orderUuid, product_slug: "saju-grade", myeongsik: args.chart.myeongsik as never, interpretation_md: md,
       llm_provider: "fake", llm_model: "fake-grade", raw_analysis: args.chart.rawAnalysis as never,
     }, { onConflict: "order_id,product_slug" }).select("id").single();
     if (error || !data) return { ok: false as const, reason: "save" as const, detail: error?.message };
@@ -613,6 +626,144 @@ async function main() {
   check("복구: 등급만 채움(재물운 행 id 그대로) · 메일 한 통 단추 둘", !!gradeC && rowsC().length === 2 && rowsC().find((r) => r.product_slug === GRADE_WEALTH_SKU)?.id === wealthC?.id &&
     mails.filter((m) => String(m.to).includes(String(c.row!.guest_email))).length === 1 &&
     mails.filter((m) => String(m.to).includes(String(c.row!.guest_email)))[0].html.includes(`/results/${wealthC?.id}`), rec.outcomes);
+
+  // ── 7. 이어 팔기(12/26): 세트 29,900 = 가족 등급 + 산 손님 재물운 · 귀신사주 24,900 · 다른 풀이 손님 → 등급 19,900 ──
+  const { issueGuisinBuyerToken } = await import("../src/lib/saju-grade/coupon");
+  const { isFamilyReading, ownWealthOrder } = await import("../src/lib/saju/grade-wealth-addon");
+  const { familyRelationOf } = await import("../src/lib/saju-grade/family-voice");
+  const GUISIN_PRODUCT = randomUUID();
+  db.table("products").push({ id: GUISIN_PRODUCT, slug: "guisin-saju", name: "귀신사주", price: 39900, is_active: true, is_addon: false, bundle_slugs: null, compare_at_price: 54600 });
+  const KID = { name: "아이", birthDate: "1978-08-14", birthTime: "", timeUnknown: true, gender: "male" as const, calendar: "solar" as const };
+  const kidChart = JSON.parse(await readFile("scripts/fixtures/grade-siksang-1978-analysis.json", "utf8"));
+  db.table("saju_analysis_cache").push({ birth_key: birthCacheKey({ birthYear: "1978", birthMonth: "8", birthDay: "14", calendarType: "양력", gender: "male" } as never, []), analysis: kidChart });
+  // W75 — 산 뒤 카드 스위치(after-buy.ts). 운영 기본값은 셋 다 꺼짐 = 지금 사이트(재물운 카드 하나). 시험 환경에서만 AFTER_BUY_PREVIEW 로 켠다.
+  const { AFTER_BUY_ON } = await import("../src/config/after-buy");
+  check("W75 운영 스위치: 자식·명과학·귀신 카드 모두 꺼짐", !AFTER_BUY_ON.family && !AFTER_BUY_ON.myeonggwa && !AFTER_BUY_ON.guisin, AFTER_BUY_ON);
+  delete process.env.AFTER_BUY_PREVIEW;
+  const mum = await order({ email: "set-mum@example.com" });
+  res = await confirm({ paymentKey: "tpk_set_mum", orderId: mum.data.orderId, amount: 34900, purchaseTrackingVersion: 2 });
+  const mumGrade = String(((await res.json()) as { resultId: string }).resultId);
+  const page = (id: string) => draw("/results/[resultId]", resultPage({ params: Promise.resolve({ resultId: id }) }));
+  let html = await page(mumGrade);
+  check("W75 스위치 다 꺼짐: 결과지 끝 = 재물운 카드 하나(지금 운영 그대로) · 자식·귀신 카드·끝 구역 없음", html.includes("data-wealth-buy") &&
+    !html.includes("data-family-upsell") && !html.includes("data-guisin-xsell") && !html.includes("data-grade-cross-sell") && !html.includes("data-mg-"));
+  process.env.AFTER_BUY_PREVIEW = "family,guisin";
+  html = await page(mumGrade);
+  check("결과지 끝: 가족 카드(세트 29,900 · 따로 34,800) → 귀신 카드(39,900 → 24,900) 차례", html.includes("data-family-set") && html.includes("29,900원") && html.includes("34,800원") && html.includes("24,900원") && html.includes("39,900원") && html.indexOf("data-family-set") < html.indexOf("data-guisin-xsell"));
+  check("W75 차례: 재물운(안 산 분) → 자식 → 귀신", html.indexOf("data-wealth-buy") >= 0 && html.indexOf("data-wealth-buy") < html.indexOf("data-family-upsell") && html.indexOf("data-family-upsell") < html.indexOf("data-guisin-xsell"),
+    [html.indexOf("data-wealth-buy"), html.indexOf("data-family-upsell"), html.indexOf("data-guisin-xsell")]);
+  process.env.AFTER_BUY_PREVIEW = "guisin";
+  const ghostOnlyHtml = await page(mumGrade);
+  check("W75 카드마다 따로: 귀신만 켜면 자식 카드 없음 · 귀신 카드만", !ghostOnlyHtml.includes("data-family-upsell") && ghostOnlyHtml.includes("data-guisin-xsell"));
+  process.env.AFTER_BUY_PREVIEW = "family,guisin";
+  // W70 2차 — 끝 카드 표의 「내 값」에도 「언제 트이는지」 줄이 늘 선다(옛 저장본이라 큰돈 해 대신 트이는 해)
+  const cardRows = [...html.slice(html.indexOf("data-family-upsell")).matchAll(/<th scope="row">([^<]+)<\/th><td>([^<]+)<\/td>/g)].map((m) => `${m[1]} ${m[2]}`);
+  check("W70 2차 끝 카드 표: 등급 · 트이는 해(또는 큰돈 오는 해) · 조심할 해 세 줄", cardRows.length === 3 && /^등급 \d등급$/.test(cardRows[0]) && /^(트이는 해|큰돈 오는 해) 20\d\d년$/.test(cardRows[1]) && /^조심할 해 20\d\d년$/.test(cardRows[2]), cardRows);
+  const setToken = issueGradeCoupon("family", Date.now(), mumGrade).token, plainFamily = issueGradeCoupon("family").token;
+  const count = db.table("orders").length;
+  const bad: [string, Row, number, string][] = [
+    ["세트를 29,800으로", { input: KID, couponToken: setToken, addon: "own", displayedAmount: 29800 }, 409, "PRICE_MISMATCH"],
+    ["누구 재물운인지 없는 가족 쿠폰", { input: KID, couponToken: plainFamily, addon: "own", displayedAmount: 29900 }, 409, "PRICE_MISMATCH"],
+    ["가족 쿠폰 없이 세트", { input: KID, addon: "own", displayedAmount: 44900 }, 409, "PRICE_MISMATCH"],
+    ["없는 결과지로 서명된 세트", { input: KID, couponToken: issueGradeCoupon("family", Date.now(), randomUUID()).token, addon: "own", displayedAmount: 29900 }, 409, "PRICE_MISMATCH"],
+  ];
+  for (const [label, body, status] of bad) { const r = await order(body); check(`세트 거절: ${label}`, r.status === status && !r.data.orderId, r.data); }
+  check("거절된 세트는 주문 행 0", db.table("orders").length === count);
+  // W75 — 자식 카드 스위치를 끄면: 결과지 끝 자식 카드 없음 · 받아 둔 세트 쿠폰으로 와도 서버가 세트를 409 ADDON_OFF(등급 값 19,900만) · 주문 행 0
+  process.env.AFTER_BUY_PREVIEW = "guisin";
+  {
+    const offHtml = await page(mumGrade);
+    const before = db.table("orders").length;
+    const off = await order({ input: KID, couponToken: setToken, addon: "own", displayedAmount: 29900 });
+    check("W75 자식 카드 꺼짐: 끝 카드 0 · 세트 주문 409 ADDON_OFF(등급 값 19,900만) · 주문 행 0",
+      !offHtml.includes("data-family-upsell") && !offHtml.includes("data-family-set") &&
+      off.status === 409 && off.data.code === "ADDON_OFF" && off.data.amount === 19900 && db.table("orders").length === before, off.data);
+  }
+  process.env.AFTER_BUY_PREVIEW = "family,guisin";
+  const set = await order({ input: KID, email: "set-mum@example.com", couponToken: setToken, addon: "own", displayedAmount: 29900, relation: "son" });
+  check("세트 주문 29,900 · 주문 생일은 아이 · 재물운 주인 = 산 손님 등급 주문 · 가족 풀이 표시", set.status === 200 && set.row?.amount === 29900 && set.input?.birth_date === KID.birthDate &&
+    ownWealthOrder(set.input?.concerns as string[]) === mum.row?.id && isFamilyReading(set.input?.concerns as string[]), { data: set.data, concerns: set.input?.concerns });
+  // W70 — 입력 창에서 고른 관계는 가족 쿠폰 주문에만 표시로 남는다(본인 주문에 보내도 버린다)
+  check("W70 가족 주문: 관계 표시 「[프로필] 가족 관계: 아들」", familyRelationOf(set.input?.concerns as string[]) === "son", set.input?.concerns);
+  const selfRel = await order({ email: "rel-self@example.com", relation: "son" });
+  check("W70 본인 주문에 관계를 보내도 표시 없음", selfRel.status === 200 && familyRelationOf(selfRel.input?.concerns as string[]) === null && !isFamilyReading(selfRel.input?.concerns as string[]), selfRel.input?.concerns);
+  res = await confirm({ paymentKey: "tpk_set_kid", orderId: set.data.orderId, amount: 29900, purchaseTrackingVersion: 2 });
+  const kidGrade = String(((await res.json()) as { resultId: string }).resultId);
+  const setRows = db.table("saju_results").filter((r) => r.order_id === set.row?.id);
+  const setWealth = setRows.find((r) => r.product_slug === GRADE_WEALTH_SKU), kidRow = setRows.find((r) => r.product_slug === "saju-grade");
+  check("세트 결과 두 장: 등급 = 아이 원국 · 재물운 = 산 손님 원국(손님이 따로 산 재물운과 같은 글)", setRows.length === 2 && JSON.stringify(kidRow?.raw_analysis) === JSON.stringify(kidChart) &&
+    JSON.stringify(setWealth?.raw_analysis) !== JSON.stringify(kidChart) && setWealth?.interpretation_md === wealthA?.interpretation_md, setRows.map((r) => r.product_slug));
+  const setMail = mails.filter((m) => String(m.to).includes("set-mum@example.com") && m.html.includes(`/results/${kidGrade}`));
+  check("세트 메일 한 통에 두 장 다", setMail.length === 1 && setMail[0].html.includes(`/results/${setWealth?.id}`), setMail.length);
+  html = await page(kidGrade);
+  check("아이 결과지: 「네 재물운 8부도 같이 받았어」 · 끝은 다른 식구 카드(세트 없음) · 재물운 사기·귀신 없음", html.includes("네 재물운 8부도") && html.includes("다른 식구는") &&
+    !html.includes("data-family-set") && !html.includes("data-wealth-buy") && !html.includes("data-guisin-xsell"));
+  // 이 시험의 가짜 결과지(dev 견본 a — 옛 저장본)엔 큰돈 해가 money·4장 표시에 없고 글 속 2030은 5장 조심할 해(2030)와 같아서,
+  // W70 2차부터 「언제 트이는지」 칸은 아이 원국 세운 점수로 고른 「트이는 해」(가장 좋은 흐름이 시작되는 해)로 늘 선다
+  const kidFlow = /트이는 해<\/dt><dd[^>]*>(20\d\d)년/.exec(html)?.[1];
+  check("W70 아이 결과지는 부모에게: 「네 아이 사주,」 · 장마다 「부모가 해 줄 한 가지」 · 맨 앞 「아이 등급」·「트이는 해」·「조심할 해 2030년」 · 「자리」 대신 「팔자」", html.includes("네 아이 사주,") && (html.match(/data-help/g) ?? []).length >= 10 &&
+    html.includes("부모가 해 줄 한 가지") && html.includes("아이 등급") && !!kidFlow && Number(kidFlow) !== 2030 && /조심할 해<\/dt><dd[^>]*>2030년/.test(html) && !html.includes("님의 사주,<br/>전부 열었어") &&
+    html.includes("이 아이가 타고난 팔자") && !html.includes("타고난 자리"),
+    { ne: html.includes("네 아이 사주,"), help: (html.match(/data-help/g) ?? []).length, tier: html.includes("아이 등급"), kidFlow, leak: /조심할 해<\/dt><dd[^>]*>2030년/.test(html) });
+  html = await page(mumGrade);
+  check("엄마 결과지: 이미 받은 재물운 → 보기 카드 · 사기 카드 0 · 세트 줄도 사라짐", !html.includes("data-wealth-buy") && html.includes(`/results/${setWealth?.id}`) && html.includes("벌써 받았지") && !html.includes("data-family-set"));
+  const kidWealthEl = (await inRequest("/results/[resultId]", () => resultPage({ params: Promise.resolve({ resultId: String(setWealth?.id) }) }))) as ReactNS.ReactElement<Row>;
+  const setWealthHtml = renderToStaticMarkup(await inRequest("/results/[resultId]", async () => (kidWealthEl.type as (p: Row) => Promise<ReactNS.ReactElement>)(kidWealthEl.props)));
+  check("세트 재물운 화면의 생일 = 산 손님(1993) — 아이(1978) 아님", setWealthHtml.includes("1993") && !/1978\s*[.년]/.test(setWealthHtml));
+
+  const mumRow = db.table("saju_results").find((r) => r.id === mumGrade)!;
+  const buyGuisin = async (extra: Row, email: string) => {
+    const r = await post("/api/orders/create", { productId: GUISIN_PRODUCT, ...BUYER, email, concerns: [], ...extra }, createRoute.POST);
+    const d = (await r.json()) as { orderId?: string; amount?: number; code?: string };
+    return { status: r.status, ...d, row: db.table("orders").find((o) => o.order_id === d.orderId) };
+  };
+  const full39 = await buyGuisin({}, "set-mum@example.com");
+  // W70 — 표의 끝 = 등급 결제(paid_at) + 24시간. 결과지가 그 값으로 만든다.
+  const mumOrder = () => db.table("orders").find((o) => o.order_id === mum.data.orderId)!;
+  const mumPaidAt = Date.parse(String(mumOrder().paid_at));
+  const offerNow = issueGuisinBuyerToken(mumPaidAt);
+  check("엄마 등급 주문의 결제 시각으로 표가 나온다(끝 = 결제 + 24시간)", Number.isFinite(mumPaidAt) && !!offerNow && Date.parse(offerNow.until) === mumPaidAt + 24 * 3_600_000, { paid: mumOrder().paid_at, until: offerNow?.until });
+  const g = await buyGuisin({ buyerToken: offerNow!.token, displayedAmount: 24900 }, "set-mum@example.com");
+  check("귀신사주: 표 없이 39,900 · 24시간 안 표 24,900(정가 미결제 주문을 다시 안 씀)", full39.row?.amount === 39900 && g.status === 200 && g.row?.amount === 24900 && g.orderId !== full39.orderId, { full: full39.row?.amount, buyer: g.row?.amount });
+  const fresh = issueGuisinBuyerToken(Date.now() - 3_600_000)!.token;
+  const lateToken = issueGuisinBuyerToken(Date.now() - 25 * 3_600_000, Date.now() - 25 * 3_600_000 + 1)!.token; // 결제 직후 받아 둔 표를 25시간 뒤에 씀
+  const forgedGhost = `${fresh.split(".")[0]}.xxxx`;
+  const gForgedShown = await buyGuisin({ buyerToken: forgedGhost, displayedAmount: 24900 }, "x1@example.com");
+  const gLateShown = await buyGuisin({ buyerToken: lateToken, displayedAmount: 24900 }, "x2@example.com");
+  check("고친 표·지난 표로 24,900원을 보이고 누르면 → 주문 없이 39,900원을 알림(PRICE_CHANGED)", [gForgedShown, gLateShown].every((r) => r.status === 409 && r.code === "PRICE_CHANGED" && r.amount === 39900 && !r.orderId), [gForgedShown, gLateShown].map((r) => [r.status, r.code, r.amount]));
+  const gForged = await buyGuisin({ buyerToken: forgedGhost }, "x1@example.com");
+  const gLate = await buyGuisin({ buyerToken: lateToken, displayedAmount: 39900 }, "x2@example.com");
+  check("고친 표·지난 표는 39,900원 주문(화면만 막지 않는다 — 값이 내려가지 않음)", gForged.status === 200 && gForged.row?.amount === 39900 && gLate.status === 200 && gLate.row?.amount === 39900, [gForged.row?.amount, gLate.row?.amount]);
+  const gOther = await buyGuisin({ productId: WEALTH_PRODUCT, buyerToken: fresh }, "x3@example.com");
+  check("귀신 표를 다른 상품에 쓰기 → 409", gOther.status !== 200 && !gOther.orderId, gOther.status);
+
+  // W70 — 결과지 끝 카드: 24시간 안 = 줄 그은 39,900 → 24,900 · 「등급 보신 분만」 / 지남·결제 시각 없음 = 39,900 하나
+  const ghostCard = (h: string) => h.slice(h.indexOf("data-guisin-xsell"));
+  html = await page(mumGrade);
+  check("24시간 안 결과지: 귀신 카드 24,900 · 줄 그은 39,900 · 「등급 보신 분만」", ghostCard(html).includes('data-guisin-xsell-price="buyer"') && ghostCard(html).includes("<del>39,900원</del>") && ghostCard(html).includes("24,900원") && ghostCard(html).includes("등급 보신 분만"));
+  const savedPaid = mumOrder().paid_at;
+  mumOrder().paid_at = new Date(Date.now() - 25 * 3_600_000).toISOString();
+  html = await page(mumGrade);
+  check("결제 25시간 뒤 결과지: 귀신 카드 39,900 하나 · 줄 그은 값·「등급 보신 분만」 없음", ghostCard(html).includes('data-guisin-xsell-price="regular"') && ghostCard(html).includes("39,900원") && !ghostCard(html).includes("<del>") && !ghostCard(html).includes("24,900원") && !ghostCard(html).includes("등급 보신 분만"));
+  mumOrder().paid_at = null;
+  html = await page(mumGrade);
+  check("결제 시각 없는 주문 결과지: 할인 없음(39,900 하나)", ghostCard(html).includes('data-guisin-xsell-price="regular"') && !ghostCard(html).includes("24,900원"));
+  mumOrder().paid_at = savedPaid;
+
+  g.row!.status = "paid";
+  const ghostResult = randomUUID();
+  db.table("saju_results").push({ id: ghostResult, order_id: g.row!.id, product_slug: "guisin-saju", myeongsik: mumRow.myeongsik, interpretation_md: "## 1편\n글", llm_provider: "fake", llm_model: "fake", raw_analysis: mumRow.raw_analysis, created_at: new Date().toISOString() });
+  html = await page(mumGrade);
+  check("귀신사주까지 산 손님: 귀신 카드 사라지고 가족 카드만", !html.includes("data-guisin-xsell") && html.includes("data-family-price"));
+  html = await page(ghostResult);
+  check("등급을 이미 산 손님의 귀신 결과지: 등급 카드 없음", !html.includes("data-grade-guest"));
+  const onlyGhost = await buyGuisin({}, "ghost-only@example.com");
+  onlyGhost.row!.status = "paid";
+  const ghostOnly = randomUUID();
+  db.table("saju_results").push({ ...db.table("saju_results").find((r) => r.id === ghostResult)!, id: ghostOnly, order_id: onlyGhost.row!.id });
+  html = await page(ghostOnly);
+  // W75 — 다른 풀이 결과지의 「내 등급」 카드(GradeGuestCard)는 이번에 안 옮겼다 → 귀신만 산 손님 결과지도 지금 운영 그대로(등급 카드 없음)
+  check("W75 귀신사주만 산 손님: 등급 카드 없음(안 옮김)", !html.includes("data-grade-guest"));
 
   check("외부 호출(AI·만세력 등) 0", blocked.length === 0, blocked);
 

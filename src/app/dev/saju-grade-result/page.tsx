@@ -6,8 +6,11 @@
 //   ?file=전/A → <폴더>/전/A/result.json(사주 등급) · ?wealth=재물운/후_A → <폴더>/재물운/후_A.json(scripts/dump-wealth-reading.ts 출력)
 //   ?xsell=guisin  W62 ② — 결과지 끝(재물운 카드 다음)에 귀신사주 권하기 시안. 귀신 값은 &free 사람(없으면 bigyeop)의 원국으로 고른다.
 //   ?xsell=wealth  12/29 — 명과학 넣기 전 운영 결과지 끝(재물운 카드만) · ?xsell=mg 넣은 뒤(재물운 카드 다음 명과학 한 줄 링크, 고침4) — 앞뒤 비교용
+//   ?xsell=after  12/30 feat/after-buy — 운영과 같은 차례(재물운 → 자식 → 명과학 → 귀신)로 켜진 카드만. 켜기는 env AFTER_BUY_PREVIEW=family,myeonggwa,guisin(또는 all)
+//     &late=1  W70 — 등급 결제 뒤 24시간이 지난 손님(표 없음 → 39,900원 하나). 없으면 결제 1시간 뒤 손님(24,900원).
 //   ?wealthfix=bigyeop|siksang|inseong  12/29 고침4 — 재물운 결과지(WealthResultScreen 과 같은 조판 + 끝 명과학 카드)를 scripts/fixtures 원국으로 바로 조립
 //     &facts=0 숫자 카드를 못 만든 옛 행(raw_analysis·입력 없음)처럼 · &mg=0 명과학 카드 빼고(앞 그림)
+//   &fam=daughter|son|husband|wife|minor  W70 — 가족 풀이(부모가 읽는 판) 머리·맨 앞 카드. 견본엔 장마다 help 줄이 없어서 그 상자는 안 보인다. minor = 만 12세 아들.
 //   &free=siksang|bigyeop|inseong  W50 — 운영 결과 화면처럼 「무료 쪽 값」을 그 원국으로 다시 돌려 넘긴다(맨 위 「왜 N등급이냐면」 확인용 · siksang 은 4등급)
 import fs from "node:fs";
 import path from "node:path";
@@ -23,13 +26,16 @@ import { gradeFreeSide } from "@/lib/saju-grade/paid/free-side";
 import { ganjiToMyeongsik, type SajuAnalysisResponse } from "@/lib/saju/saju-api";
 import type { Myeongsik } from "@/lib/saju/manseryeok";
 import { WealthUpsellCard } from "@/components/products/WealthUpsellCard";
-import { GuisinCrossSellDraft } from "@/components/saju-grade/GuisinCrossSellDraft";
+import { GuisinCrossSell } from "@/components/saju-grade/GuisinCrossSell";
 import { FamilyUpsellCard } from "@/components/products/FamilyUpsellCard";
-import { issueGradeCoupon } from "@/lib/saju-grade/coupon";
-import { gradeBigYear, gradeLeakYears } from "@/lib/saju-grade/paid/money-year";
+import { issueGradeCoupon, issueGuisinBuyerToken } from "@/lib/saju-grade/coupon";
+import { gradeLeakYears, gradeTurnYear } from "@/lib/saju-grade/paid/money-year";
 import { GradeMgLine, GradeMgPastCard } from "@/components/saju-grade/GradeMgCard";
 import { mgPastTeaserFor } from "@/lib/saju/mg-past-teaser";
+import { afterBuyCrossSell } from "@/components/saju-grade/after-buy";
+import { afterBuyOn } from "@/config/after-buy";
 import { guisinGhostPublic } from "@/lib/saju/guisin";
+import { familyVoice, isFamilyRelation } from "@/lib/saju-grade/family-voice";
 import a from "./fixtures/a.json";
 import b from "./fixtures/b.json";
 import c from "./fixtures/c.json";
@@ -57,9 +63,9 @@ function readLocal(rel: string | undefined, suffix: string): unknown | null {
   try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return null; }
 }
 
-export default async function DevSajuGradeResult({ searchParams }: { searchParams: Promise<{ p?: string; screen?: string; dosa?: string; file?: string; wealth?: string; free?: string; xsell?: string; tier?: string; money?: string; wealthfix?: string; facts?: string; mg?: string }> }) {
+export default async function DevSajuGradeResult({ searchParams }: { searchParams: Promise<{ p?: string; screen?: string; dosa?: string; file?: string; wealth?: string; free?: string; xsell?: string; tier?: string; money?: string; wealthfix?: string; facts?: string; mg?: string; late?: string; fam?: string }> }) {
   if (process.env.NODE_ENV !== "development") notFound();
-  const { p, screen, dosa, file, wealth, free: freeKey, xsell, tier, money, wealthfix, facts: factsParam, mg } = await searchParams;
+  const { p, screen, dosa, file, wealth, free: freeKey, xsell, tier, money, wealthfix, facts: factsParam, mg, late, fam } = await searchParams;
   if (screen === "wait") return <GradeAnalyzingScreen dosa={dosa === "f" ? "f" : "m"} name="검수" />;
   const w = readLocal(wealth, ".json") as { markdown: string; facts: Parameters<typeof WealthResult>[0]["facts"]; input: Parameters<typeof wealthBirthLine>[0] } | null;
   if (w) return <div style={{ minHeight: "100vh", background: "#0F0F12" }}><WealthResult preview chapters={parseWealthMarkdown(w.markdown)} facts={w.facts} birthLine={wealthBirthLine(w.input)} /></div>;
@@ -77,7 +83,10 @@ export default async function DevSajuGradeResult({ searchParams }: { searchParam
     );
   }
   const loaded = (readLocal(file, "/result.json") as Result | null) ?? SAMPLES[p ?? "a"] ?? SAMPLES.a;
-  const result = /^20\d\d$/.test(money ?? "") ? { ...loaded, money: { year: Number(money), age: null } } : loaded;
+  const moneyed = /^20\d\d$/.test(money ?? "") ? { ...loaded, money: { year: Number(money), age: null } } : loaded;
+  const famVoice = fam === "minor" ? familyVoice({ relation: "son", birthDate: "2014-03-02" })
+    : fam && isFamilyRelation(fam) ? familyVoice({ relation: fam, birthDate: "1993-04-17" }) : null;
+  const result: Result = famVoice ? { ...moneyed, family: famVoice } : moneyed;
   const who = FREE_PEOPLE[freeKey ?? ""];
   const analysis = who ? JSON.parse(fs.readFileSync(path.join(process.cwd(), "scripts/fixtures", who.file), "utf8")) as SajuAnalysisResponse : null;
   const base = who && analysis ? gradeFreeSide({ analysis, myeongsik: ganjiToMyeongsik(analysis),
@@ -87,14 +96,29 @@ export default async function DevSajuGradeResult({ searchParams }: { searchParam
   let upsell: ReactNode = undefined;
   let crossSell: ReactNode = undefined;
   // ?xsell=family — 12/26 결과지 끝 「자식 앞길은 언제 트일까?」 카드(운영과 같은 값으로)
-  if (xsell === "family") crossSell = <FamilyUpsellCard coupon={issueGradeCoupon("family")}
-    mine={{ tier: free?.tier ?? 3, moneyYear: gradeBigYear(result), leakYear: gradeLeakYears(result)[0] ?? null }} />;
+  if (xsell === "family") crossSell = <FamilyUpsellCard coupon={issueGradeCoupon("family", Date.now(), "00000000-0000-4000-8000-000000000001")}
+    mine={{ tier: free?.tier ?? 3, turn: gradeTurnYear(result, free?.flowYear), leakYear: gradeLeakYears(result)[0] ?? null }} />;
   if (xsell === "guisin") {
     const person = FREE_PEOPLE[freeKey ?? ""] ?? FREE_PEOPLE.bigyeop;
     const gAnalysis = analysis ?? JSON.parse(fs.readFileSync(path.join(process.cwd(), "scripts/fixtures", person.file), "utf8")) as SajuAnalysisResponse;
     const input = { name: "검수", birthDate: person.birthDate, birthTime: person.birthTime, timeUnknown: !person.birthTime, gender: "female" as const, calendar: "solar" as const };
     upsell = <WealthUpsellCard input={input} email="preview@example.com" placement="grade-result-end" />;
-    crossSell = <GuisinCrossSellDraft ghost={guisinGhostPublic(gAnalysis, input.gender)} />;
+    crossSell = <><FamilyUpsellCard coupon={issueGradeCoupon("family", Date.now(), "00000000-0000-4000-8000-000000000001")}
+      mine={{ tier: free?.tier ?? 3, turn: gradeTurnYear(result, free?.flowYear), leakYear: gradeLeakYears(result)[0] ?? null }} /><GuisinCrossSell ghost={guisinGhostPublic(gAnalysis, input.gender)} input={input} productId="00000000-0000-4000-8000-000000000000" regular={39900} offer={late === "1" ? null : issueGuisinBuyerToken(Date.now() - 3_600_000)} email={null} /></>;
+  }
+  if (xsell === "after") {
+    const person = FREE_PEOPLE[freeKey ?? ""] ?? FREE_PEOPLE.bigyeop;
+    const aAnalysis = analysis ?? JSON.parse(fs.readFileSync(path.join(process.cwd(), "scripts/fixtures", person.file), "utf8")) as SajuAnalysisResponse;
+    const input = { name: "검수", birthDate: person.birthDate, birthTime: person.birthTime, timeUnknown: !person.birthTime, gender: "female" as const, calendar: "solar" as const };
+    const past = mgPastTeaserFor(input.gender, aAnalysis);
+    upsell = <WealthUpsellCard input={input} email="preview@example.com" placement="grade-result-end" />;
+    crossSell = afterBuyCrossSell({
+      family: afterBuyOn("family") && <FamilyUpsellCard coupon={issueGradeCoupon("family", Date.now(), "00000000-0000-4000-8000-000000000001")}
+        mine={{ tier: free?.tier ?? 3, turn: gradeTurnYear(result, free?.flowYear), leakYear: gradeLeakYears(result)[0] ?? null }} />,
+      mg: afterBuyOn("myeonggwa") && (past ? <GradeMgPastCard past={past} input={input} /> : <GradeMgLine placement="grade-result-line" />),
+      guisin: afterBuyOn("guisin") && <GuisinCrossSell ghost={guisinGhostPublic(aAnalysis, input.gender)} input={input} productId="00000000-0000-4000-8000-000000000000" regular={39900}
+        offer={late === "1" ? null : issueGuisinBuyerToken(Date.now() - 3_600_000)} email={null} />,
+    });
   }
   if (xsell === "wealth" || xsell === "mg") {
     const person = FREE_PEOPLE[freeKey ?? ""] ?? FREE_PEOPLE.bigyeop;

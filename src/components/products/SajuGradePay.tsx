@@ -10,7 +10,7 @@ import { GRADE_LOCK_HEAD, GRADE_LOCK_MASK, gradeLockLines, type GradeLockLine, t
 import { gradeBinderOpen, type GradeBinderOpen } from "@/lib/saju/grade-binder-open";
 import { BrushMask, GradeLockText } from "./GradeLockText";
 import { GRADE_PAY_OPEN, GRADE_PAY_SAMPLE, GRADE_WEALTH_ADDON, SAJU_GRADE_HIDDEN_COUPONS, SAJU_GRADE_PRICE, type GradeCouponKind } from "@/config/saju-grade-checkout";
-import { GRADE_WEALTH_ADDON_PRICE } from "@/lib/saju/grade-upsell";
+import { GRADE_OWN_WEALTH_PRICE, GRADE_WEALTH_ADDON_PRICE } from "@/lib/saju/grade-upsell";
 import { SAJU_GRADE_WEBTOON_REVIEWS } from "./SajuGradeWebtoonReviews";
 import { readGradeCoupon } from "@/lib/saju-grade/coupon-client";
 import { track, uid } from "@/lib/analytics";
@@ -26,6 +26,8 @@ import { paySampleVariant, type PaySampleVariant } from "@/lib/saju-grade/pay-sa
 import { GradePaySample } from "./GradePaySample";
 import { PAY_LEAVE_ART, PayExitPill, PayExitSheet, PayLeaveSheet, SajuGradeRevisitGift, usePayExitCoupon } from "./SajuGradeHiddenCoupons";
 import styles from "./SajuGradePay.module.css";
+import { familyTocAsk, familyVoice, gradePayVoice, isFamilyRelation, type FamilyVoice, type GradePayVoice } from "@/lib/saju-grade/family-voice";
+import { GRADE_REPORT_OUTLINE } from "@/lib/saju/grade-reading";
 
 // 「사주 등급」 v11.2 /pay 결제 페이지 — 피그마 10_사주등급_v11_상페_디자인 › v11.2_결제페이지_pay_390(146:2) 정본.
 // 4개 블록(항목별 구성표 · 100% 환불 보장 · 후기/분석 정보/결과 받을 휴대번호 · 결제수단) + 각 블록 하단 금빛 결제 바.
@@ -41,6 +43,8 @@ type SavedResult = {
   gender?: "male" | "female"; calendar?: "solar" | "lunar"; grade?: SajuGrade;
   /** 짧은 길(/two)에서 온 손님 — 첫 칸을 그림자부터 */
   short?: boolean;
+  /** W70 — 가족 풀이(for=family)에서 고른 관계. 무료 결과 저장 때 같이 담긴다 */
+  family?: { relation?: string | null } | null;
 };
 type Snapshot = {
   person?: string; typeName?: string; price?: number; listPrice?: number;
@@ -142,7 +146,11 @@ export function SajuGradePay() {
   // W63 — 결제수단 바로 위 「재물운 같이 보기」 체크 한 줄(공용 주문 흐름만). 처음엔 안 체크. 값은 서버가 다시 정한다.
   // 12/26 형님 — 쿠폰 없는 제값(34,900) 손님에게만. 쿠폰 손님은 기다리는 화면·결과지 카드에서 14,900원에 산다.
   //   값을 아직 못 받았으면 안 보인다. 체크한 뒤 쿠폰이 들어가면 줄이 사라지고 체크도 풀린다. 서버도 쿠폰+묶음을 거절한다.
-  const addonShown = !!saved?.short && shared && GRADE_WEALTH_ADDON && !!snapshot && !couponKind && (snapshot.price ?? SAJU_GRADE_PRICE) === SAJU_GRADE_PRICE;
+  // 12/26 세트(12/30 after-buy 자식 카드) — 자식 카드에서 받은 가족 쿠폰에 「내 등급 결과지」가 적혀 있으면(재물운을 아직 안 가진 손님)
+  //   결제 단추를 누른 다음 같은 창이 「내 재물운도 같이 봐 줄게」(+10,000 = 29,900원)를 한 번 묻는다. 가족 쿠폰이 없는 본인 결제 화면은 그대로.
+  const [ownWealth, setOwnWealth] = useState(false);
+  const ownSet = shared && ownWealth && couponKind === "family";
+  const addonShown = ownSet || (!!saved?.short && shared && GRADE_WEALTH_ADDON && !!snapshot && !couponKind && (snapshot.price ?? SAJU_GRADE_PRICE) === SAJU_GRADE_PRICE);
   // 12/29 형님 「이거를 이렇게 하는데 결제가 날까?」 → 결제 바의 체크 줄을 빼고, 결제 단추를 누른 다음 한 번 묻는다.
   // 「이것만」을 고른 손님에게는 다시 안 묻는다. 「같이」를 골랐다가 결제창을 닫은 손님은 다시 물어 바꿀 수 있게 한다.
   const [ask, setAsk] = useState<{ method?: PayMethodId } | null>(null);
@@ -161,6 +169,7 @@ export function SajuGradePay() {
     if (!response.ok) throw new Error(data.error || "결제 정보를 불러오지 못했어요.");
     setSnapshot(data as Snapshot);
     setCouponKind(coupon?.kind ?? (coupon ? "landing" : null));
+    setOwnWealth(coupon?.kind === "family" && !!coupon.ownWealth);
     return data as Snapshot;
   }, []);
 
@@ -257,19 +266,27 @@ export function SajuGradePay() {
   // W23 — 무료 결과 총평의 잠긴 넷과 같은 손님 말(웹툰 미끼를 받는 말, 유료 15장에 실제로 있는 장만). 머리글도 무료 목차와 같은 꼴.
   // W50 — 무료 카드와 같은 「아직 안 푼 네 가지」(앞은 읽히고 핵심만 가림, 답은 화면에 없다)
   const open = !GRADE_PAY_OPEN || direct || saved?.short ? null : gradeBinderOpen(saved?.grade?.binderFront);
-  const lockLines = gradeLockLines({ focusYear: gradeFocusYear(), fillTarget: saved?.grade ? gradeFillTarget(saved.grade).target : "" });
+  // W70 3차 — 가족 결제 화면(자식 카드에서 온 풀이 · 가족 쿠폰): 부모(식구)가 읽는 말로. 부르는 말은 family-voice.ts(자식=아이, 남편·며느리…, 모르면 이 사람).
+  //   fam 이 null 이면(본인 결제 화면) 글은 한 글자도 안 바뀐다 — 고정 글은 gradePayVoice 한 곳(test-grade-family-voice 「본인 결제 화면」).
+  const famRelation = saved?.family?.relation;
+  const fam: FamilyVoice | null = !direct && saved?.birthDate && (saved.family || couponKind === "family")
+    ? familyVoice({ relation: isFamilyRelation(famRelation) ? famRelation : null, birthDate: saved.birthDate }) : null;
+  const voice = gradePayVoice(fam);
+  const lockLines = gradeLockLines({ focusYear: gradeFocusYear(), fillTarget: saved?.grade ? gradeFillTarget(saved.grade).target : "",
+    ...(fam ? { who: { topic: fam.topic, minor: fam.minor } } : {}) });
   // W30 — 토스 결제(위젯·자체창)에서는 우리가 그린 수단 칸(N pay·pay·toss pay·카드 결제)을 그리지 않는다.
   //   그 칸에서 고른 값은 결제에 쓰이지 않아, 카카오페이를 눌러도 위젯 기본값(계좌이체) 창이 열릴 수 있었다(손님은 수단을 두 번 고른다).
   //   위젯이면 토스 위젯 칸 하나만, 자체창이면(카드 창을 바로 연다) 수단 칸 자체가 없다. 무통장·수동은 그대로.
   const tossPay = !!snapshot?.liveReady && snapshot?.mode !== "manual" && (snapshot?.tossUi === "widget" || snapshot?.tossUi === "direct");
   const widgetPay = tossPay && snapshot?.tossUi === "widget";
-  const tocHeadline = gradeTocHeadline(15);
+  const tocHeadline = fam ? gradeTocHeadline(15).replace(/^네 /, `${fam.ne} `) : gradeTocHeadline(15);
+  const tocAsk = (title: string) => (fam && familyTocAsk(title, fam, gradeFocusYear())) || gradeTocAsk(title);
   // W63 — 위젯이면 체크할 때마다 위젯 금액도 합계로(결제창은 주문 응답 금액으로 한 번 더 맞춘다).
   useEffect(() => {
     if (!widgetReady || !widgets.current) return;
     void widgets.current.setAmount({ currency: "KRW", value: price }).catch(() => {});
   }, [widgetReady, price]);
-  const part2Asks = gradePart2Asks();
+  const part2Asks = fam ? GRADE_REPORT_OUTLINE[1].solved.map(tocAsk) : gradePart2Asks();
 
   /** methodId = 자체창 큰 버튼에서 누른 수단(W37). 위젯·무통장은 버튼 하나라 없다. */
   async function payNow(methodId?: PayMethodId, wealth?: boolean) {
@@ -328,7 +345,8 @@ export function SajuGradePay() {
 
   // 공용 주문 흐름(스위치 켜짐) — 주문은 서버가 쿠폰을 검증해 금액을 정하고, 승인은 /checkout/success 가 한다.
   async function paySharedOrder(methodId?: PayMethodId, withAddon = false) {
-    const total = price + (withAddon ? GRADE_WEALTH_ADDON_PRICE : 0);
+    const own = withAddon && ownSet; // 12/26 세트 — 같이 담는 재물운이 산 손님 본인 것(+10,000)
+    const total = price + (withAddon ? (own ? GRADE_OWN_WEALTH_PRICE : GRADE_WEALTH_ADDON_PRICE) : 0);
     const input = direct ? directInput(saved) : savedInput(id, saved);
     if (!input) {
       if (!direct) { funnelPay("order_fail", { code: "no_free_result", method: methodId }); throw new Error("먼저 사주 등급 무료 풀이를 본 뒤 결제해 주세요."); }
@@ -341,12 +359,14 @@ export function SajuGradePay() {
       funnelPay("order_fail", { code: "not_ready", method: methodId });
       throw new Error("카드결제 준비 중이에요. 잠시 후 다시 시도해 주세요.");
     }
+    const savedRelation = direct ? null : saved?.family?.relation;
     let response: Response;
     try {
       response = await fetch("/api/saju-grade/order", {
         method: "POST", headers: { "Content-Type": "application/json" },
         // 묶음이면 화면에 보인 합계를 같이 보낸다 — 서버 견적과 다르면 주문을 안 만들고 새 값을 알려 준다(409).
-        body: JSON.stringify({ input, couponToken: readGradeCoupon()?.token, ...(withAddon ? { addon: "wealth", displayedAmount: total } : {}) }),
+        body: JSON.stringify({ input, couponToken: readGradeCoupon()?.token, ...(withAddon ? { addon: own ? "own" : "wealth", displayedAmount: total } : {}),
+          ...(isFamilyRelation(savedRelation) ? { relation: savedRelation } : {}) }),
       });
     } catch {
       funnelPay("order_fail", { code: "network", method: methodId });
@@ -361,13 +381,13 @@ export function SajuGradePay() {
       }
       throw new Error(data.error || "결제를 시작하지 못했어요. 한 번만 더 눌러 주세요.");
     }
-    funnelPay("order", { method: methodId, ...(couponKind === "family" ? { family: 1 } : {}), ...(data.addon ? { addon: 1 } : {}) });
+    funnelPay("order", { method: methodId, ...(couponKind === "family" ? { family: 1 } : {}), ...(data.addon ? { addon: 1, ...(own ? { set: 1 } : {}) } : {}) });
     try {
       localStorage.setItem("saju-grade-latest", id);
       sessionStorage.setItem(LAST_ORDER_SLUG_KEY, "saju-grade");
     } catch { /* noop */ }
     const urls = {
-      orderId: data.orderId as string, orderName: data.addon ? "명운록 사주 등급 전체 풀이 + 재물운" : "명운록 사주 등급 전체 풀이",
+      orderId: data.orderId as string, orderName: data.addon ? (own ? "명운록 가족 사주 등급 + 내 재물운" : "명운록 사주 등급 전체 풀이 + 재물운") : "명운록 사주 등급 전체 풀이",
       successUrl: `${window.location.origin}/checkout/success`,
       failUrl: `${window.location.origin}/checkout/fail`,
     };
@@ -401,18 +421,19 @@ export function SajuGradePay() {
       {/* 12/29 형님 「ㄱㄱ해봐」 — 무료 끝에서 가린 말 하나를 열어 주고 이어 간다: 막은 사람 → 그림자 → 남은 셋 → 손님 10장 한 장.
           앞 토막이 없는 옛 결과(binderFront 없음)는 예전 첫 칸 그대로. */}
       {open && <PayOpen open={open} />}
-      {!direct && !saved?.short && <PayTier hint={saved?.grade?.tierHint} />}
+      {!direct && !saved?.short && <PayTier hint={saved?.grade?.tierHint} voice={voice} />}
       {!direct && saved?.short && <PayShort front={saved.grade?.binderFront} moneyAhead={!!saved.grade?.moneyAhead} />}
       {open && <PayRest lines={[lockLines[0], lockLines[2], lockLines[3]]} />}
       {open && <PayMine open={open} person={personLabel} />}
-      {!direct && !open && !saved?.short && <PayHook />}
+      {/* W70 3차 — 가족판에선 이 칸을 뺀다: 그림이 금 간 항아리에서 돈이 쏟아지는 「돈이 샌다」 그림이라 「아이가 막힌다」 글과 안 맞는다(새 그림은 안 만든다). */}
+      {!direct && !open && !saved?.short && voice.hook && <PayHook />}
       {/* W62 — 다른 분 견본. 손님 자기 10장(PayMine)을 보여 줄 때는 겹치니 뺀다. */}
-      {!direct && !open && sample && <GradePaySample variant={sample} dosa={dosaFor(saved?.gender)} binderFront={saved?.grade?.binderFront} />}
+      {!direct && !open && sample && <GradePaySample variant={sample} dosa={dosaFor(saved?.gender)} binderFront={saved?.grade?.binderFront} lead={voice.sampleLead} />}
       {/* Screen 1 — 항목별 구성표 */}
       <section className={styles.card} aria-labelledby="pay-s1">
         {/* 12/24 형님 「ㄱㄱ」 — 큰 줄을 손님 마음 말로(「누구는 집 샀다는데 넌 작년이랑 똑같고」 형님 문장). 언제 풀리는지는 바로 밑 빨간 두 줄이 받는다. 전: W35(12/22 형님 「천기문 따라서」) — 무료 잠금 칸 「그래서 언제 풀리는지, 여기부터 잠겨 있어」와 같은 말이 큰 줄(유료 4·15장),
             돈 질문은 그 밑 작은 줄(유료 4장 제목 그대로 — grade-paywall.ts gradePart2Asks), 그 아래는 12/24 형님 말 「언제 뭘 조심해야 하는지」(유료 5장 조심할 해 · 6장 피할 달). 「2부」 같은 우리 말은 큰 줄에 안 쓴다. */}
-        <h1 id="pay-s1" className={`font-myeongjo ${styles.heroTitle}`} data-pay-title>누구는 집 샀다는데<br />넌 작년이랑 똑같지?</h1>
+        <h1 id="pay-s1" className={`font-myeongjo ${styles.heroTitle}`} data-pay-title>{voice.title[0]}<br />{voice.title[1]}</h1>
         <p className={`font-myeongjo ${styles.heroAsk}`} data-pay-ask>{part2Asks[0]}</p>
         <p className={`font-myeongjo ${styles.heroAsk} ${styles.heroAskNext}`} data-pay-ask>언제, 뭘 조심해야 할까?</p>
         <p className={styles.heroSub}>{direct ? "내 사주 그대로 답해 드려요. 아래는 무료 풀이에서 보이는 것과 전체 풀이에서 보실 것이에요." : `${displayName ? `${displayName}님` : "내"} 사주 그대로 답해 드려요. 아래는 지금까지 보신 것과 이어서 열릴 것이에요.`}</p>
@@ -429,9 +450,9 @@ export function SajuGradePay() {
             </tr>
             <tr className={styles.rowSub}><td colSpan={3}>
               <ol>
-                <li>01　{gradeTocAsk("맞는 일과 피해야 할 일")}</li>
-                <li>02　{gradeTocAsk("사업이냐 조직이냐 — 어느 쪽이 남는가")}</li>
-                <li>03　{gradeTocAsk("돈이 새는 선택과 거래 습관")}</li>
+                <li>01　{tocAsk("맞는 일과 피해야 할 일")}</li>
+                <li>02　{tocAsk("사업이냐 조직이냐 — 어느 쪽이 남는가")}</li>
+                <li>03　{tocAsk("돈이 새는 선택과 거래 습관")}</li>
               </ol>
             </td></tr>
             <tr><td>4부 · 관계와 연애</td><td className={styles.muted}>[미공개]</td><td className={styles.tdAll}>3장 <span className={styles.check}>✓</span></td></tr>
@@ -464,7 +485,7 @@ export function SajuGradePay() {
         <ol className={styles.refundList}>
           <li>
             <span className={styles.refundNo}>01</span>
-            <div><h3>받고 7일 안에는 전액 환불</h3><p>읽고 나서 내 얘기 같지 않으면, 한 푼 남김없이 환불해 드려요.</p></div>
+            <div><h3>받고 7일 안에는 전액 환불</h3><p>읽고 나서 {voice.refundWho} 같지 않으면, 한 푼 남김없이 환불해 드려요.</p></div>
           </li>
           <li>
             <span className={styles.refundNo}>02</span>
@@ -604,14 +625,14 @@ export function SajuGradePay() {
       <PayBar price={price} listPrice={listPrice} couponKind={couponKind} busy={busy} error={error} onPay={() => void payNow()}
         easyLine={widgetPay ? "widget" : false} easyPay={tossPay && !widgetPay} payMethod={payMethod} onPayMethod={m => void payNow(m)}
         pill={exit.phase === "mini" && exit.coupon ? <PayExitPill coupon={exit.coupon} onOpen={exit.open} /> : null} />
-      {ask && addonShown && !exit.leave && <WealthAskSheet price={price} onClose={() => setAsk(null)} onPick={wealth => {
+      {ask && addonShown && !exit.leave && <WealthAskSheet price={price} own={ownSet} onClose={() => setAsk(null)} onPick={wealth => {
         const { method } = ask;
         onlyGrade.current = !wealth;
         funnelPay(wealth ? "addon_on" : "addon_off");
         setAsk(null); void payNow(method, wealth);
       }} />}
       {exit.leave && (
-        <PayLeaveSheet ask={exit.leave} applying={exit.applying} onClose={() => exit.stay("close")} onGo={exit.goOut}
+        <PayLeaveSheet ask={exit.leave} applying={exit.applying} lead={voice.leaveLead} onClose={() => exit.stay("close")} onGo={exit.goOut}
           onKeep={() => {
             if (exit.leave?.mode !== "offer") { exit.stay("apply"); return; }
             void exit.apply().then(ok => { exit.stay("apply"); if (!ok) setError("쿠폰을 넣지 못했어요. 원래 값으로는 그대로 결제할 수 있어요."); });
@@ -677,16 +698,18 @@ function PayMine({ open, person }: { open: GradeBinderOpen; person: string }) {
 
 /** 결제 화면 맨 위(12/24 형님 「나무 패 말고 비주얼 후킹」) — 평범한 손님 뒤로 큰 짐승 그림자. 「어느 게 나인지」와 「왜」만 흐리게 가린다.
  *  답은 산 뒤 첫 화면(GradeTierOpen). 상위 %는 쓰지 않는다. 가린 자리에는 답을 싣지 않는다(채움 글자는 CSS). */
-function PayTier({ hint }: { hint?: GradeLockPart[] }) {
+function PayTier({ hint, voice }: { hint?: GradeLockPart[]; voice: GradePayVoice }) {
   const parts = hint?.length ? hint : [{ mask: 10 }];
+  // W70 3차 — 가족판: 「이 아이가 타고난 건 이거야.」 · 표 줄 「아이 팔자 / 왜 그 팔자」. 본인 글은 voice 기본값(지금 운영 글 그대로).
+  const { tierWho: who, tierRow, tierSeat: seat, tierWhy } = voice;
   return (
-    <section className={styles.tier} aria-label="평범한 줄 알았지? 네가 타고난 건 이거야." data-pay-tier>
-      <h2 className={`font-myeongjo ${styles.tierTitle}`}>평범한 줄 알았지?<br /><em>네가 타고난 건 이거야.</em></h2>
+    <section className={styles.tier} aria-label={`평범한 줄 알았지? ${who}`} data-pay-tier>
+      <h2 className={`font-myeongjo ${styles.tierTitle}`}>평범한 줄 알았지?<br /><em>{who}</em></h2>
       <div className={styles.tierCard}>
         <p>이 그림자, 용일까 호랑이일까?</p>
         <dl>
-          <div><dt>내 팔자</dt><dd><span className={styles.nowrap}><BrushMask em={2.6} /> 팔자</span></dd></div>
-          <div><dt>왜 그럴까</dt><dd data-pay-tier-hint>{parts.map((p, i) => {
+          <div><dt>{tierRow}</dt><dd><span className={styles.nowrap}><BrushMask em={2.6} /> {seat}</span></dd></div>
+          <div><dt>{tierWhy}</dt><dd data-pay-tier-hint>{parts.map((p, i) => {
             if (typeof p === "string") return p;
             const before = parts[i - 1], next = typeof before === "string" && before.endsWith(", "); // 앞 까닭 다음 줄 — 둘째 까닭 한 줄을 통째로 흐린다
             return <Fragment key={i}>{next && <br />}<BrushMask em={next ? 10.5 : p.mask} /></Fragment>;
@@ -752,8 +775,10 @@ function ReviewSlide({ review }: { review: (typeof SAJU_GRADE_WEBTOON_REVIEWS)[n
   );
 }
 
-/** 결제 단추를 누른 다음 한 번 묻는 창(짧은 길만). 두 단추 모두 바로 결제창으로 간다. 달은 앞으로 열두 달(재물운 풀이가 실제로 짚는 범위)이다. */
-function WealthAskSheet({ price, onPick, onClose }: { price: number; onPick: (wealth: boolean) => void; onClose: () => void }) {
+/** 결제 단추를 누른 다음 한 번 묻는 창(짧은 길만). 두 단추 모두 바로 결제창으로 간다. 달은 앞으로 열두 달(재물운 풀이가 실제로 짚는 범위)이다.
+ *  own = 12/26 세트 — 자식 카드에서 온 가족 결제 화면에서 「산 손님 본인 재물운」을 +10,000원에(W63 세트 줄 글 그대로). 본인 결제 화면은 own 없이 예전 글 그대로. */
+function WealthAskSheet({ price, own = false, onPick, onClose }: { price: number; own?: boolean; onPick: (wealth: boolean) => void; onClose: () => void }) {
+  const add = own ? GRADE_OWN_WEALTH_PRICE : GRADE_WEALTH_ADDON_PRICE;
   const box = useRef<HTMLDivElement | null>(null);
   const close = useRef(onClose);
   useEffect(() => { close.current = onClose; });
@@ -772,14 +797,14 @@ function WealthAskSheet({ price, onPick, onClose }: { price: number; onPick: (we
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/products/wealth/toon/months.webp" alt="" width={900} height={675} />
           <button type="button" className={styles.askClose} onClick={onClose} aria-label="닫기">×</button>
-          <h2 id="wealth-ask" className="font-myeongjo">돈 들어오는 달도<br /><em>찍어 줄까?</em></h2>
+          <h2 id="wealth-ask" className="font-myeongjo">{own ? <>내 재물운도<br /><em>같이 봐 줄게</em></> : <>돈 들어오는 달도<br /><em>찍어 줄까?</em></>}</h2>
         </div>
         <dl className={styles.askRows}>
           <div><dt>돈 들어오는 달</dt><dd><BrushMask em={1.7} />월</dd></div>
           <div><dt>돈 새는 달</dt><dd><BrushMask em={1.7} />월</dd></div>
         </dl>
-        <p className={styles.askNote}>앞으로 열두 달 재물운 · <b>{won(GRADE_WEALTH_ADDON_PRICE)}</b>만 더하면 돼</p>
-        <button type="button" className={styles.askYes} onClick={() => onPick(true)} data-wealth-ask-yes>응, 같이 볼래 <b>{won(price + GRADE_WEALTH_ADDON_PRICE)}</b></button>
+        <p className={styles.askNote}>{own ? "내 재물운 풀이 8부 추가" : "앞으로 열두 달 재물운"} · <b>{won(add)}</b>만 더하면 돼</p>
+        <button type="button" className={styles.askYes} onClick={() => onPick(true)} data-wealth-ask-yes>응, 같이 볼래 <b>{won(price + add)}</b></button>
         <button type="button" className={styles.askNo} onClick={() => onPick(false)} data-wealth-ask-no>아니, 이것만 볼래 <b>{won(price)}</b></button>
       </div>
     </div>

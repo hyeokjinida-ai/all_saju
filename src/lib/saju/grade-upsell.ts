@@ -1,4 +1,6 @@
 /** Shared display/server quote. */
+import { GRADE_FAMILY_SET_PRICE, gradeCouponPrice } from "@/config/saju-grade-checkout";
+
 export const GRADE_SINGLE_SKU = "saju-grade";
 export const GRADE_PACK_SKU = "saju-grade-wealth-pack";
 export const GRADE_WEALTH_SKU = "saju-grade-wealth";
@@ -35,9 +37,12 @@ export const GRADE_WEALTH_ADDON_PRICE = GRADE_UPSELL_CATALOG.wealth.price - GRAD
  * W63 묶음 견적 — 등급 값(서버가 쿠폰 토큰으로 정한 34,900 · 24,900 · 19,900)에 재물운을 얹은 합계.
  * 쿠폰은 등급 값에만 걸리고 재물운은 언제나 +9,900원이다. 화면과 서버(/api/saju-grade/order)가 같은 함수를 쓴다.
  */
-export function gradeWealthAddonQuote(gradeAmount: number, addon: boolean) {
-  const wealth = addon ? GRADE_WEALTH_ADDON_PRICE : 0;
-  return { addon, grade: gradeAmount, wealth, wealthListPrice: GRADE_UPSELL_CATALOG.wealth.price, total: gradeAmount + wealth };
+/** 12/26 세트 — 가족 풀이(19,900)에 「내(산 손님) 재물운」을 얹는 값 10,000원 → 29,900원. */
+export const GRADE_OWN_WEALTH_PRICE = GRADE_FAMILY_SET_PRICE - gradeCouponPrice("family");
+/** addon: true = 풀이 주인의 재물운(+9,900) · "own" = 가족 풀이를 사는 손님 본인의 재물운(+10,000, 가족 쿠폰 값에만) */
+export function gradeWealthAddonQuote(gradeAmount: number, addon: boolean | "own") {
+  const wealth = addon === "own" ? GRADE_OWN_WEALTH_PRICE : addon ? GRADE_WEALTH_ADDON_PRICE : 0;
+  return { addon: !!addon, grade: gradeAmount, wealth, wealthListPrice: GRADE_UPSELL_CATALOG.wealth.price, total: gradeAmount + wealth };
 }
 
 /** Stable, non-security allocation: a visitor keeps their group when the page reloads. */

@@ -6,6 +6,7 @@ import { plainBlock } from "./plain";
 import { gradeBinderType, type GradeBinderType } from "@/lib/saju/grade-binder";
 import type { SajuGrade } from "@/lib/saju/grade";
 import { gradeFillTarget, gradeLockedHeads } from "@/lib/saju/grade-paywall";
+import { FAMILY_RELATION_KO, type FamilyVoice } from "@/lib/saju-grade/family-voice";
 import {
   computeDaeunTimeline,
   computeInyeonFacts,
@@ -69,6 +70,8 @@ export type GradeFacts = {
   hasHarmfulSinsal: boolean;
   /** W49·W50 10장 「네 앞을 막은 사람」 — 코드 표에서 고른 유형(grade-binder.ts). 무료 장면 큰 글자 앞 토막과 같은 함수. */
   binder: GradeBinderType;
+  /** W70 — 가족 카드로 산 풀이만. 읽는 사람 = 부모·식구(프롬프트가 말하는 상대를 바꾼다). 본인 풀이엔 없다 — 없으면 글이 한 글자도 안 바뀐다 */
+  family?: FamilyVoice;
 };
 
 const rec = (v: unknown): Record<string, unknown> => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
@@ -108,7 +111,7 @@ function relOf(o: Record<string, unknown>): string {
   return [str(r.gan), str(r.ji)].filter(Boolean).join("·");
 }
 
-export function buildGradeFacts(args: { analysis: SajuAnalysisResponse; grade: SajuGrade; input: FactsInput; now?: Date }): GradeFacts {
+export function buildGradeFacts(args: { analysis: SajuAnalysisResponse; grade: SajuGrade; input: FactsInput; now?: Date; family?: FamilyVoice | null }): GradeFacts {
   const { analysis, grade, input } = args;
   const now = args.now ?? new Date();
   const kst = new Date(now.getTime() + 9 * 3600_000);
@@ -275,6 +278,7 @@ export function buildGradeFacts(args: { analysis: SajuAnalysisResponse; grade: S
     lockedLines: reportParts.map((p) => p.locked),
     hasHarmfulSinsal: sinsal.some((s) => s.kind === "흉살"),
     binder: gradeBinderType(analysis, input.gender),
+    ...(args.family ? { family: args.family } : {}),
   };
 }
 
@@ -285,6 +289,13 @@ export function factsBlock(f: GradeFacts): string {
   const L: string[] = [];
   const p = f.person;
   L.push(`[사실 묶음 — 이미 계산된 값이다. 다시 계산하지 말고, 여기 없는 숫자·연도·달·나이·퍼센트는 한 글자도 쓰지 말 것]`);
+  const fam = f.family;
+  if (fam) {
+    // W70 가족 풀이 — 풀이 주인과 읽는 사람이 다르다(읽는 사람 = 부모·식구). 계산값은 모두 풀이 주인 것.
+    const rel = fam.relation ? FAMILY_RELATION_KO[fam.relation] : null;
+    L.push(`- 풀이 주인: ${p.nameVoc} · ${p.gender === "male" ? "남성" : "여성"} · ${p.birthYear}년생${p.ageKorean != null ? ` · 지금 ${p.ageKorean}세(세는나이)` : ""}${fam.ageMan != null ? ` · 만 ${fam.ageMan}세${fam.minor ? "(미성년)" : ""}` : ""}`);
+    L.push(`- 이 결과지를 읽는 사람: 풀이 주인의 ${fam.reader}${rel ? `(읽는 사람에게 풀이 주인은 「${rel}」)` : "(관계는 모른다)"} — 아래 값은 모두 풀이 주인의 사주다`);
+  } else
   L.push(`- 손님: ${p.nameVoc} · ${p.gender === "male" ? "남성" : "여성"} · ${p.birthYear}년생${p.ageKorean != null ? ` · 지금 ${p.ageKorean}세(세는나이)` : ""}`);
   L.push(`- 기준 시점: ${p.today} · 「올해의 한 가지」는 ${p.focusYear}년 기준으로 쓴다`);
   L.push(`- 원국 범위: ${p.timeUnknown ? `태어난 시간 모름 → 확인된 ${p.knownChars}글자로만 본다(시주 이야기 금지)` : "사주팔자 8글자 확인"}`);
@@ -325,7 +336,7 @@ export function factsBlock(f: GradeFacts): string {
   if (f.inyeon.pattern) L.push(`- 관계에서 되풀이되는 버릇(판정): ${f.inyeon.pattern}`);
   {
     const b = f.binder;
-    L.push(`- 네 앞을 막은 사람(코드가 고른 유형 — 바꾸거나 다른 유형을 지어내지 않는다): ${b.name} — ${b.who} · 어디서 만난 쪽: ${b.where} · 자주 하는 말: ${b.says.map((x) => `「${x}」`).join(" ")}(무료 장면은 첫 말을 「${b.front} ██」로 가렸다) · 비켜서게 하는 법: 먼저 할 말 「${b.first}」 / 하지 말 것: ${b.dont} · 근거: ${b.basis}`);
+    L.push(`- ${fam ? (fam.minor ? `앞으로 ${fam.self} 앞을 막을 수 있는 사람` : `${fam.ne} 앞을 막은 사람`) : "네 앞을 막은 사람"}(코드가 고른 유형 — 바꾸거나 다른 유형을 지어내지 않는다): ${b.name} — ${b.who} · 어디서 만난 쪽: ${b.where} · 자주 하는 말: ${b.says.map((x) => `「${x}」`).join(" ")}(무료 장면은 첫 말을 「${b.front} ██」로 가렸다) · 비켜서게 하는 법: 먼저 할 말 「${b.first}」 / 하지 말 것: ${b.dont} · 근거: ${b.basis}`);
   }
   L.push(`- 사업이냐 조직이냐(판정): ${f.workLean.side} — ${f.workLean.reason}`);
   L.push(`- 재능 지표(100점 만점): ${f.potential.map((x) => `${x.label} ${x.score}점${x.percent ? `(상위 ${x.percent}%)` : ""}`).join(" · ")}`);

@@ -43,6 +43,8 @@ function chapter(no: number, bad: boolean, years: number[], u: string) {
     detail: deep ? [pad(p1, 180), pad(p2, 180, 1), pad(p3, 180, 2)] : [pad(p1, 140), pad(p2, 140, 1)],
     bold: ["손으로 만드는 쪽", "이번 달에 마칠 일"],
     next: "다음 장에서는 다른 이야기를 볼게요.",
+    // W70 가족 풀이 — 스키마에 help 가 있을 때만(본인 풀이 응답은 그대로)
+    ...(u.includes(`"help":"…"`) ? { help: "다 끝낸 날엔 잘했다고 한마디 해 주세요" } : {}),
   };
 }
 

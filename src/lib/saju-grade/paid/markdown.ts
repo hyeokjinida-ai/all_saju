@@ -133,6 +133,7 @@ export function renderGradeResultMarkdown(r: GradePaidResult): string {
       for (const para of c.detail) { L.push(bold(para, c.bold)); L.push(""); }
       L.push("</details>");
       L.push("");
+      if (c.help) { L.push(`**${r.family?.helpLabel ?? "해 줄 한 가지"}** ${c.help}`); L.push(""); } // W70 가족 풀이만
       L.push(`_${c.next}_`);
       L.push("");
     }

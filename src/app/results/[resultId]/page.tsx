@@ -36,23 +36,32 @@ import { parseGradeResult } from "@/lib/saju-grade/paid/markdown";
 import { GRADE_PAID_SLUG } from "@/lib/saju-grade/shared-flow";
 import { WealthUpsellCard } from "@/components/products/WealthUpsellCard";
 import { FamilyUpsellCard } from "@/components/products/FamilyUpsellCard";
-import { GRADE_FAMILY_UPSELL } from "@/config/saju-grade-checkout";
-import { issueGradeCoupon } from "@/lib/saju-grade/coupon";
+import { GuisinCrossSell } from "@/components/saju-grade/GuisinCrossSell";
+import { issueGradeCoupon, issueGuisinBuyerToken } from "@/lib/saju-grade/coupon";
+import { boughtBefore } from "@/lib/saju/bought-before";
+import { guisinGhostPublic } from "@/lib/saju/guisin";
 import { WealthOwnedCard } from "@/components/products/WealthOwnedCard";
-import { hasGradeWealthAddon } from "@/lib/saju/grade-wealth-addon";
+import { hasGradeWealthAddon, isFamilyReading, ownWealthOrder } from "@/lib/saju/grade-wealth-addon";
 import { WealthResultScreen } from "@/components/saju/WealthResultScreen";
 import { WEALTH_RESULT_SLUG } from "@/lib/saju/wealth-result";
 import { wealthTeaserFor } from "@/lib/saju/wealth-teaser";
-import { gradeBigYear, gradeLeakYears, gradeMoneyYear } from "@/lib/saju-grade/paid/money-year";
+import { gradeLeakYears, gradeMoneyYear, gradeTurnYear } from "@/lib/saju-grade/paid/money-year";
 import { GradeMgLine, GradeMgPastCard } from "@/components/saju-grade/GradeMgCard";
 import { mgPastTeaserFor } from "@/lib/saju/mg-past-teaser";
 import { MgResultView, type MgShelfItem } from "@/components/myeonggwa/MgResultView";
-import { isMgVolumeSlug } from "@/lib/saju/myeonggwa";
+import { isMgVolumeSlug, MG_VOLUME_SLUGS } from "@/lib/saju/myeonggwa";
 import { mgPickedSlugs } from "@/config/myeonggwa";
 import { mgSalePacks } from "@/lib/mg-sale";
 import { countPendingChapters, hasRealInterpretation } from "@/lib/saju/chapters";
+import { afterBuyOn } from "@/config/after-buy";
+import { afterBuyCrossSell } from "@/components/saju-grade/after-buy";
 
 export const metadata = { title: "결과지" };
+
+/** 귀신 값을 못 만들어도 결과지는 열려야 한다 — 카드는 그림 칸 없이 선다 */
+function ghostFor(raw: SajuAnalysisResponse, gender: "male" | "female") {
+  try { return guisinGhostPublic(raw, gender); } catch { return null; }
+}
 
 export default async function ResultPage({
   params,
@@ -105,17 +114,28 @@ export default async function ResultPage({
         .eq("order_id", result.order_id)
         .maybeSingle();
       // W63 결제 화면에서 재물운까지 같이 산 주문 — 같은 두 자리(5장 뒤·편지 다음)에 추가 판매 카드 대신 「재물운 보기」.
-      const bundled = hasGradeWealthAddon((gradeInput as { concerns?: string[] | null } | null)?.concerns);
+      const concerns = (gradeInput as { concerns?: string[] | null } | null)?.concerns;
+      const bundled = hasGradeWealthAddon(concerns);
+      const own = !!ownWealthOrder(concerns);          // 세트 — 같이 받은 재물운이 산 손님 것
+      const family = isFamilyReading(concerns);        // 이 풀이의 주인이 가족
+      const buyerEmail = realEmail((order as { guest_email?: string | null }).guest_email) ?? memberEmail;
+      // 12/30 산 뒤 카드 스위치 — 셋 다 꺼져 있으면(기본) 아래 「이미 산 것」도 안 읽어서 결과지 끝이 지금 운영과 같다.
+      const famOn = afterBuyOn("family"), mgCardOn = afterBuyOn("myeonggwa"), ghostOn = afterBuyOn("guisin");
+      // 12/26 이어 팔기 — 같은 손님(계정·결과 이메일)이 같은 사주로 이미 산 것은 다시 권하지 않는다(재물운·명과학·귀신).
+      const had = gradeInput && (famOn || mgCardOn || ghostOn) ? await boughtBefore(service, { userId: ownerId, email: buyerEmail },
+        { orderUuid: result.order_id, birthDate: gradeInput.birth_date, gender: gradeInput.gender }, [WEALTH_RESULT_SLUG, "guisin-saju", ...MG_VOLUME_SLUGS]) : {} as Record<string, string>;
       const { data: wealthRow } = bundled
         ? await service.from("saju_results").select("id").eq("order_id", result.order_id).eq("product_slug", WEALTH_RESULT_SLUG).maybeSingle()
         : { data: null };
       const upsell = bundled ? (
-        <WealthOwnedCard resultId={(wealthRow as { id?: string } | null)?.id ?? null} gradeResultId={resultId} placement="grade-result-end" />
+        <WealthOwnedCard resultId={(wealthRow as { id?: string } | null)?.id ?? null} gradeResultId={resultId} placement="grade-result-end" own={own} />
+      ) : had[WEALTH_RESULT_SLUG] ? (
+        <WealthOwnedCard resultId={had[WEALTH_RESULT_SLUG]} placement="grade-result-end" bought />
       ) : gradeInput ? (
         <WealthUpsellCard
           input={{ name: gradeInput.name, birthDate: gradeInput.birth_date, birthTime: gradeInput.birth_time,
             timeUnknown: gradeInput.time_unknown, gender: gradeInput.gender as "male" | "female", calendar: gradeInput.calendar as "solar" | "lunar" }}
-          email={realEmail((order as { guest_email?: string | null }).guest_email) ?? memberEmail}
+          email={buyerEmail}
           member={!!ownerId}
           // W29 첫 줄 = 끝 카드는 4장 「돈이 크게 붙는 해」, 5장 뒤 가운데 카드는 5장 「새는 해」 · 미리보기 = 저장된 원국으로 만든 재물운 1부 한 줄(결제 뒤 같은 글). 5장 뒤 가운데 카드도 이 값을 그대로 쓴다.
           hook={{ year: gradeMoneyYear(grade), typeName: grade.summary.typeName, leakYears: gradeLeakYears(grade) }}
@@ -131,20 +151,30 @@ export default async function ResultPage({
           gender: gradeInput.gender as "male" | "female", calendar: gradeInput.calendar as "solar" | "lunar" },
         oldTier: !!result.created_at && Date.parse(result.created_at as string) < Date.parse(GRADE_OPEN_FROM),
       }) : null;
-      const mgOn = !!(await mgSalePacks(service));
-      const past = !mgOn ? null : mgPastTeaserFor(gradeInput?.gender, (result as { raw_analysis?: unknown }).raw_analysis);
+      // 12/30 산 뒤 한 구역 — 재물운 카드(위 upsell, 편지 다음) 바로 밑에 자식 → 명과학 → 귀신사주. 카드마다 스위치(src/config/after-buy.ts, 기본 꺼짐).
+      //   가족 풀이(이 풀이의 주인이 자식·식구)면 명과학·귀신은 뺀다 — 풀이 주인의 사주로 권하게 되니까(자식 카드만 「다른 식구는」으로).
+      //   명과학은 판매 스위치(MG_SALE_ON)·운영 DB 0020 까지 켜져야 보인다. 귀신 24,900원은 이 등급 주문의 결제 시각(paid_at) + 24시간까지, 지났거나 결제 시각이 없으면 39,900원.
+      const raw = ((result as { raw_analysis?: unknown }).raw_analysis ?? null) as SajuAnalysisResponse | null;
+      const mgOn = mgCardOn && !family && !MG_VOLUME_SLUGS.some((s) => had[s]) && !!(await mgSalePacks(service));
+      const past = !mgOn ? null : mgPastTeaserFor(gradeInput?.gender, raw);
+      const { data: ghostProduct } = ghostOn && gradeInput && raw && !family && !had["guisin-saju"]
+        ? await service.from("products").select("id, price").eq("slug", "guisin-saju").eq("is_active", true).maybeSingle() : { data: null };
+      const crossSell = afterBuyCrossSell({
+        family: famOn && <FamilyUpsellCard again={family} coupon={issueGradeCoupon("family", Date.now(), family || bundled || had[WEALTH_RESULT_SLUG] ? undefined : resultId)}
+          mine={{ tier: free?.tier ?? null, turn: gradeTurnYear(grade, free?.flowYear), leakYear: gradeLeakYears(grade)[0] ?? null }} />,
+        // 12/29 명과학 — 본인 지나온 해 두 줄을 맞혀 보는 카드. 분석값 없는 옛 결과는 한 줄 링크. 누르면 /products/myeonggwa, 주소에 명식 없음.
+        mg: !mgOn ? null : gradeInput && past
+          ? <GradeMgPastCard past={past} input={{ name: gradeInput.name, birthDate: gradeInput.birth_date, birthTime: gradeInput.birth_time,
+              timeUnknown: !!gradeInput.time_unknown, gender: gradeInput.gender as "male" | "female", calendar: gradeInput.calendar as "solar" | "lunar" }} />
+          : <GradeMgLine placement="grade-result-line" />,
+        guisin: ghostProduct && gradeInput && raw && <GuisinCrossSell ghost={ghostFor(raw, gradeInput.gender as "male" | "female")} productId={ghostProduct.id as string} regular={ghostProduct.price as number}
+          offer={issueGuisinBuyerToken((order as { paid_at?: string | null }).paid_at)} email={buyerEmail}
+          input={{ name: gradeInput.name, birthDate: gradeInput.birth_date, birthTime: gradeInput.birth_time, timeUnknown: gradeInput.time_unknown,
+            gender: gradeInput.gender as "male" | "female", calendar: gradeInput.calendar as "solar" | "lunar" }} />,
+      });
       return (
         <div style={{ minHeight: "100vh", width: "100%", background: "#0F0F12" }}>
-          {/* 12/29 — 재물운 카드 다음·바닥글 앞에 명과학: 본인 지나온 해 두 줄을 맞혀 보는 카드. 분석값 없는 옛 결과는 한 줄 링크. 누르면 /products/myeonggwa, 주소에 명식 없음.
-              명과학을 안 팔 때(스위치 꺼짐·상품 행 없음)는 아무것도 안 그린다. 가족 카드가 켜지면 그 다음에 온다. */}
-          <GradePaidResult result={grade} upsell={upsell} free={free} crossSell={GRADE_FAMILY_UPSELL || mgOn ? <>
-            {GRADE_FAMILY_UPSELL && <FamilyUpsellCard coupon={issueGradeCoupon("family")}
-              mine={{ tier: free?.tier ?? null, moneyYear: gradeBigYear(grade), leakYear: gradeLeakYears(grade)[0] ?? null }} />}
-            {!mgOn ? null : gradeInput && past
-              ? <GradeMgPastCard past={past} input={{ name: gradeInput.name, birthDate: gradeInput.birth_date, birthTime: gradeInput.birth_time,
-                  timeUnknown: !!gradeInput.time_unknown, gender: gradeInput.gender as "male" | "female", calendar: gradeInput.calendar as "solar" | "lunar" }} />
-              : <GradeMgLine placement="grade-result-line" />}
-          </> : undefined} />
+          <GradePaidResult result={grade} upsell={upsell} free={free} crossSell={crossSell} />
           <ResultReadLook slug="saju-grade" />
         </div>
       );

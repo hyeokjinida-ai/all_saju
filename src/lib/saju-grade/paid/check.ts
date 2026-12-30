@@ -8,6 +8,7 @@
 // 금지어·말투·숫자 대조 항목은 W5의 check_content_v2.py 를 옮겨 온 것이다.
 import { binderOverlap } from "@/lib/saju/grade-binder";
 import { findFamilyAssertions } from "@/lib/saju/quality-gate";
+import { FAMILY_RELATION_KO } from "@/lib/saju-grade/family-voice";
 import type { GradeFacts } from "./facts";
 import { DATED_ONE_LINE, hasTodo, isDeep, PAPER_MAX, YEAR_CHAPTERS } from "./outline";
 import type { Bubble, GradeChapter, GradePaidResult } from "./types";
@@ -394,7 +395,9 @@ export function textIssues(texts: string[], f: GradeFacts, book: NumberBook, whe
   // 공용 가족 단정 검사(quality-gate)는 「아들」을 낱말 경계 없이 찾아서 「받아들여·알아들을」 같은 동사에도 걸린다
   // (W10 재생성 실측: 도사의 편지가 「…새로운 흐름을 받아들여」로 pending). v3 검사에서만 그 동사를 가린 뒤 넘긴다.
   // 「큰아들이」처럼 진짜 가족 낱말은 그대로 걸린다.
-  const fam = findFamilyAssertions(all.replace(VERB_ADEUL, "$1아드"));
+  // W70 가족 풀이 — 읽는 사람에게 풀이 주인을 부르는 관계 낱말(아들·딸·남편·아내)은 단정이 아니다. 그 낱말만 가리고 넘긴다.
+  const relWord = f.family?.relation ? FAMILY_RELATION_KO[f.family.relation] : "";
+  const fam = findFamilyAssertions((relWord ? all.split(relWord).join("이 사람") : all).replace(VERB_ADEUL, "$1아드"));
   if (fam.length) hard.push(`${where} 가족 단정: ${fam[0].slice(0, 30)}`);
   if (f.person.timeUnknown && /시주|태어난 시[간각]이? ?(이|가|은|는)? ?[가-힣]*(말해|보여)/.test(all)) warn.push(`${where} 시간 모름인데 시주 언급`);
   return { hard, warn };
@@ -461,7 +464,12 @@ export function checkChapter(c: GradeChapter, f: GradeFacts, book: NumberBook): 
   if (c.bold.length < 1 || c.bold.length > 5) warn.push(`${where} 굵게 ${c.bold.length}개(2~3)`);
   if (!c.card) hard.push(`${where} 데이터 카드 없음`);
   if (POLITE_END.test(c.jikeon.trim())) warn.push(`${where} 직언이 존댓말: …${c.jikeon.slice(-12)}`);
-  const ex = extraTexts(c);
+  // W70 가족 풀이 — 장마다 끝 「해 줄 한 가지」 한 줄(본인 풀이엔 없다)
+  if (f.family) {
+    if (!c.help) hard.push(`${where} 곁에서 해 줄 한 가지(help) 빠짐`);
+    else if (c.help.length < 8 || c.help.length > 60) hard.push(`${where} 해 줄 한 가지 ${c.help.length}자(14~36)`);
+  }
+  const ex = [...extraTexts(c), ...(f.family && c.help ? [c.help] : [])];
   const t = textIssues([...c.bubbles.map((b) => b.text), c.one_line, c.jikeon, ...c.detail, c.next, ...ex], f, book, where);
   // W33 「사람 결」 — 뒤집기 2번부터 다시 쓰기, 1번은 경고(W59: 남이 한 말은 어울릴 때만 — 억지로 붙은 대사가 많아 경고를 뺐다)
   const flips = flipCount([...c.bubbles.map((b) => b.text), c.one_line, c.jikeon, ...c.detail, c.next, ...ex]);

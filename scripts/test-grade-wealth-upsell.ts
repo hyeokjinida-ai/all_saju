@@ -40,6 +40,7 @@ Object.assign(process.env, {
   META_CAPI_START_AT: new Date(Date.now() - 3600_000).toISOString(),
   NEXT_PUBLIC_META_PIXEL_ID: "123456789012345",
   MG_SALE_PREVIEW: "1", // 명과학 스위치 켠 상태로 본다 — 끈 상태·상품 행 없는 상태는 아래 「스위치」 검사
+  AFTER_BUY_PREVIEW: "myeonggwa", // W75 산 뒤 명과학 카드 스위치(src/config/after-buy.ts, 운영 기본 꺼짐)도 켠 채로 — 끈 상태는 아래 「스위치」 검사
 });
 for (const key of ["RESEND_API_KEY", "OPENAI_API_KEY", "ANTHROPIC_API_KEY", "DEEPSEEK_API_KEY", "GOOGLE_GENERATIVE_AI_API_KEY", "TOSS_API_SECRET_KEY"]) {
   delete process.env[key];
@@ -633,7 +634,7 @@ async function main() {
     const renderGrade = async (id: string) => renderToStaticMarkup(ReactNS.createElement(AppRouterContext.Provider, { value: fakeRouter as never },
       (await inRequest("/results/[resultId]", () => resultPage({ params: Promise.resolve({ resultId: id }) }))) as ReactNS.ReactElement));
     const mgPage = (await import("../src/app/products/myeonggwa/page")).default;
-    const pageOpen = async () => { try { await inRequest("/products/myeonggwa", () => mgPage()); return true; } catch (e) { if (/404|NOT_FOUND/.test(String((e as { digest?: string }).digest ?? e))) return false; throw e; } };
+    const pageOpen = async () => { try { await inRequest("/products/myeonggwa", () => mgPage({ searchParams: Promise.resolve({}) })); return true; } catch (e) { if (/404|NOT_FOUND/.test(String((e as { digest?: string }).digest ?? e))) return false; throw e; } };
     const packRow = db.table("products").find((p) => p.slug === "mg-pack-1")!;
     const mgOrder = () => create({ productId: packRow.id, name: BUYER.name, birthDate: BUYER.birthDate, birthTime: BUYER.birthTime, timeUnknown: false, gender: BUYER.gender, calendar: BUYER.calendar, concerns: ["[권] 평생운"], displayedAmount: 30000 });
     const state = async () => ({ cards: mgCount(await renderGrade(gradeResultId)) + mgCount(await renderGrade(oldResultId)) + mgCount(await renderWealth(packWealthId)), page: await pageOpen(), order: (await mgOrder()).status });
@@ -648,12 +649,17 @@ async function main() {
     const none = await state();
     check("명과학 상품 행 없음(0020 실행 전 = 지금 운영): 스위치가 켜져도 카드 0 · 상품 화면 404 · 주문 404", none.cards === 0 && !none.page && none.order === 404, none);
     rows.push(...mgRows);
-    delete process.env.MG_SALE_PREVIEW;
+    // W75 — 명과학 판매는 켜져 있어도 산 뒤 카드 스위치(after-buy myeonggwa)가 꺼지면 결과지 끝 카드만 0(상품 화면·주문은 판매 스위치를 따른다)
+    delete process.env.AFTER_BUY_PREVIEW;
+    const cardOff = await state();
+    check("W75 산 뒤 명과학 카드 스위치 끔: 카드 0 · 상품 화면·주문은 그대로(판매 스위치 따름)", cardOff.cards === 0 && cardOff.page && cardOff.order === 200, cardOff);
+    delete process.env.MG_SALE_PREVIEW; // 아래 「기본」 = 판매 스위치·산 뒤 카드 스위치 둘 다 꺼짐(지금 운영)
     const off = await state();
     const offHtml = await renderGrade(gradeResultId);
     check("명과학 스위치 끔(기본): 카드 0 · 상품 화면 404 · 주문 404 · 재물운 카드 둘은 그대로", off.cards === 0 && !off.page && off.order === 404 &&
       (offHtml.match(/data-wealth-buy/g) ?? []).length === 2 && !offHtml.includes("data-grade-cross-sell"), off);
     process.env.MG_SALE_PREVIEW = "1";
+    process.env.AFTER_BUY_PREVIEW = "myeonggwa";
   }
 
   // 3-12. 결제 대기 화면(/checkout/success) — 사주 등급 주문이면 15장 진행 표시 아래 재물운 카드(W13c)

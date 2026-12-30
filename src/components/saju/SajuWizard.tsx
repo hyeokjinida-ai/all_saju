@@ -1,6 +1,8 @@
 "use client";
 
 import { SajuGradeUnlockEntry } from "@/components/products/SajuGradeUnlockEntry";
+import { isFamilyVisit } from "@/lib/saju-grade/family-visit";
+import type { FamilyRelation } from "@/lib/saju-grade/family-voice";
 import { SajuGradeStepForm } from "@/components/products/SajuGradeStepForm";
 
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
@@ -642,6 +644,10 @@ export function SajuWizard({
     // 마운트 시 1회만
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // W70 — 가족 카드에서 온 손님(for=family)은 입력 창에서 관계를 고르고, 무료 풀이가 부모(식구)에게 말한다.
+  const [familyVisit] = useState(() => productSlug === "saju-grade" && !demo && isFamilyVisit());
+  const [familyRelation, setFamilyRelation] = useState<FamilyRelation | null>(null);
 
   // 초안 복원 등으로 birthDate가 밖에서 채워지면 마스크 입력 상태도 따라간다(타이핑 중 빈값일 땐 건드리지 않음)
   useEffect(() => {
@@ -1495,7 +1501,7 @@ export function SajuWizard({
         gender={form.gender as "male" | "female"} calendar={form.calendar as "solar" | "lunar"}
         upsellVariant={gradeUpsellActive} packSelection={gradePackSelection}
         onPackChange={value => { setGradePackSelection(value); if (value === "wealth") setPayOpen(false); }}
-        pillars={pillars} chartRows={teaser?.chartRows} />
+        pillars={pillars} chartRows={teaser?.chartRows} {...(familyVisit ? { family: { relation: familyRelation } } : {})} />
       : demo ? <p role="status" className={gradeStyles.demoLoading}>만세력에서 사주를 꺼내는 중이에요…</p>
       // 천기문 랜딩식 단계형 입력 창(성별 → 생년월일 → 시간 → 이름). 랜딩은 창 뒤에 그대로 깔린다.
       : <SajuGradeStepForm gender={form.gender} calendar={form.calendar} birthDate={form.birthDate}
@@ -1512,7 +1518,8 @@ export function SajuWizard({
           track("grade_lead", { slug: productSlug });
           void loadTeaser();
         } }}
-        onClose={() => onGradeBack?.()} />}
+        onClose={() => onGradeBack?.()}
+        {...(familyVisit ? { relation: familyRelation, onRelation: setFamilyRelation } : {})} />}
       <PaySheet open={payOpen} onClose={() => {
         try {
           track("pay_close", { slug: productSlug, email_started: guestEmail.length > 0,

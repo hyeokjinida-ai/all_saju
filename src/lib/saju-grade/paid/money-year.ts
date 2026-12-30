@@ -47,3 +47,49 @@ export function gradeLeakYears(result: GradePaidResult): number[] {
   const years = fromLine.length ? fromLine : yearsIn(result.skim.find((s) => s.no === 5)?.text);
   return [...new Set(years)].sort((a, b) => a - b).slice(0, 2);
 }
+
+/**
+ * W70 2차 — 원국 세운 점수(종합점수)로 고른 「가장 좋은 흐름이 시작되는 해」. 기준 해(11월부터는 다음 해)부터 10년 안에서
+ * 점수가 0보다 큰 해가 이어지는 구간마다 점수를 더해, 합이 가장 큰 구간의 첫 해(같으면 이른 구간). 0보다 큰 해가 없으면 null.
+ * 계산만 한다(AI 없음). 결과 화면이 원국(raw_analysis)으로 돌린다(free-side.ts).
+ */
+export function gradeFlowYear(analysis: unknown, now = new Date()): number | null {
+  const rec = (v: unknown): Record<string, unknown> => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
+  const se = rec(rec(analysis).seun);
+  const kst = new Date(now.getTime() + 9 * 3600_000);
+  const focus = kst.getUTCMonth() + 1 >= 11 ? kst.getUTCFullYear() + 1 : kst.getUTCFullYear();
+  const byYear = new Map<number, number>();
+  for (const o of [se.currentSeun, se.nextSeun, ...(Array.isArray(se.upcomingSeuns) ? se.upcomingSeuns : [])].map(rec)) {
+    const y = Number(o.year), sc = Number(rec(o.yongsinJudgment)["종합점수"]);
+    if (Number.isInteger(y) && y >= focus && y < focus + 10 && Number.isFinite(sc) && !byYear.has(y)) byYear.set(y, sc);
+  }
+  let best: { start: number; sum: number } | null = null, run: { start: number; sum: number } | null = null;
+  for (const y of [...byYear.keys()].sort((a, b) => a - b)) {
+    const sc = byYear.get(y)!;
+    if (sc > 0) run = run && byYear.get(y - 1)! > 0 ? { start: run.start, sum: run.sum + sc } : { start: y, sum: sc };
+    else run = null;
+    if (run && (!best || run.sum > best.sum)) best = { ...run };
+  }
+  return best?.start ?? null;
+}
+
+/**
+ * W70 2차 — 「언제 트이는지」 한 칸(가족판 맨 앞 · 결과지 끝 자식 카드의 내 값). 계산에 있는 해만 쓰고 지어내지 않는다.
+ *  ① 큰돈 오는 해(gradeMoneyYear — 지난 해는 건너뜀) → big: true
+ *  ② 없으면 가장 좋은 흐름이 시작되는 해: flowYear(원국 세운 점수, gradeFlowYear) → 4장 「앞으로 5년」 표의 첫 오름 해 → big: false
+ * 「큰돈 오는 해」가 빠지던 까닭: W59(12/23) 전 저장본엔 result.money 가 없고, 4장 표에 「돈이 크게 붙는 해」 표시도 없거나 4장이 비어 있으면
+ * 해를 못 찾았다(dev 견본 a 가 그 옛 저장본). 새 저장본은 원국에 세운이 있으면 facts.wealth.best 로 money 가 들어간다.
+ * 새 저장본(why·money 가 있는 W59 뒤)은 큰돈 해를 result.money 하나로만 본다 — 글에 적힌 해를 「큰돈」으로 끌어오지 않는다.
+ * 바로 아래 「조심할 해」(gradeLeakYears)와 같은 해는 쓰지 않는다(옛 저장본 견본 a: 4장 「2026년과 2030년」 · 5장 2030 — 한 화면에서 모순).
+ */
+export function gradeTurnYear(result: GradePaidResult, flowYear?: number | null, now = new Date()): { year: number; big: boolean } | null {
+  const floor = Math.max(WEALTH_ANCHOR_YEAR, now.getFullYear() - 1);
+  const leak = new Set(gradeLeakYears(result));
+  const ok = (y: number | null | undefined): y is number => !!y && y > floor && !leak.has(y);
+  const big = result.why || result.money ? result.money?.year : gradeMoneyYear(result, now);
+  if (ok(big)) return { year: big, big: true };
+  if (ok(flowYear)) return { year: flowYear, big: false };
+  const ch4 = result.parts.flatMap((p) => p.chapters).find((c) => c.no === 4);
+  const up = ch4 && !ch4.pending && ch4.extra?.kind === "yearPlan" ? ch4.extra.items.find((i) => i.tone === "up" && ok(i.year)) : undefined;
+  return up ? { year: up.year, big: false } : null;
+}

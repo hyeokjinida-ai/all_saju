@@ -830,6 +830,8 @@
 .stepGender { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 4px; }
 .stepGender button { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 22px 10px; border: 1.5px solid rgba(var(--gold-rgb), .25); border-radius: 10px; background: #ffffff04; color: var(--bone-soft); font-size: 15px; font-weight: 700; }
 .stepGender button span { color: var(--grade-gold); font-size: 26px; line-height: 1; }
+/* W70 가족 방문 — 관계 여섯(두 줄씩 세 단) */
+.stepRelation button { padding: 16px 10px; font-size: 16px; }
 .stepToggle { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .stepToggle button { min-height: 40px; border: 1.5px solid rgba(var(--gold-rgb), .22); border-radius: 8px; background: #ffffff03; color: var(--bone-faint); font-size: 13px; font-weight: 700; }
 .stepGender button[aria-pressed="true"], .stepToggle button[aria-pressed="true"] { border-color: var(--grade-gold); background: rgba(var(--gold-rgb), .14); color: var(--grade-gold-bright); }

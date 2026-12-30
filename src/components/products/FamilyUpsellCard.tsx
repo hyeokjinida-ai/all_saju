@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { track } from "@/lib/analytics";
-import { SAJU_GRADE_PRICE, gradeCouponPrice } from "@/config/saju-grade-checkout";
+import { GRADE_FAMILY_SET_PRICE, SAJU_GRADE_PRICE, gradeCouponPrice } from "@/config/saju-grade-checkout";
+import { GRADE_UPSELL_CATALOG } from "@/lib/saju/grade-upsell";
 import { writeStoredCoupon, type StoredGradeCoupon } from "@/lib/saju-grade/coupon-client";
 import { FAMILY_VISIT_URL } from "@/lib/saju-grade/family-visit";
 import styles from "./FamilyUpsellCard.module.css";
@@ -16,9 +17,13 @@ export type FamilyCoupon = Omit<StoredGradeCoupon, "claimedAt">;
 const SLUG = "saju-grade";
 const won = (n: number) => `${n.toLocaleString("ko-KR")}원`;
 
-export function FamilyUpsellCard({ mine, coupon }: {
-  mine: { tier: number | null; moneyYear: number | null; leakYear: number | null };
+export function FamilyUpsellCard({ mine, coupon, placement = "grade-result-end", again = false }: {
+  /** turn — W70 2차: 큰돈 오는 해(big) 또는 가장 좋은 흐름이 시작되는 해(「트이는 해」). money-year.ts gradeTurnYear */
+  mine: { tier: number | null; turn: { year: number; big: boolean } | null; leakYear: number | null };
   coupon: FamilyCoupon;
+  placement?: string;
+  /** 가족 풀이의 결과지 끝 — 이번엔 다른 식구를 권한다 */
+  again?: boolean;
 }) {
   const root = useRef<HTMLElement>(null);
   const [busy, setBusy] = useState(false);
@@ -30,15 +35,15 @@ export function FamilyUpsellCard({ mine, coupon }: {
     const io = new IntersectionObserver((entries) => {
       if (!entries.some((e) => e.isIntersecting)) return;
       io.disconnect();
-      track("family_upsell_view", { slug: SLUG, placement: "grade-result-end" });
+      track("family_upsell_view", { slug: SLUG, placement, set: coupon.ownWealth ? 1 : 0 });
     }, { threshold: 0.25 });
     io.observe(el);
     return () => io.disconnect();
-  }, []);
+  }, [placement, coupon.ownWealth]);
 
   const rows: [string, string, "tier" | "year"][] = [
     ...(mine.tier ? [["등급", `${mine.tier}등급`, "tier"] as [string, string, "tier"]] : []),
-    ...(mine.moneyYear ? [["큰돈 오는 해", `${mine.moneyYear}년`, "year"] as [string, string, "year"]] : []),
+    ...(mine.turn ? [[mine.turn.big ? "큰돈 오는 해" : "트이는 해", `${mine.turn.year}년`, "year"] as [string, string, "year"]] : []),
     ...(mine.leakYear ? [["조심할 해", `${mine.leakYear}년`, "year"] as [string, string, "year"]] : []),
   ];
 
@@ -46,7 +51,7 @@ export function FamilyUpsellCard({ mine, coupon }: {
     if (busy) return;
     setBusy(true);
     writeStoredCoupon("family", { ...coupon, claimedAt: Date.now() });
-    track("family_upsell_click", { slug: SLUG, placement: "grade-result-end" });
+    track("family_upsell_click", { slug: SLUG, placement, set: coupon.ownWealth ? 1 : 0 });
     window.location.assign(FAMILY_VISIT_URL);
   }
 
@@ -55,13 +60,13 @@ export function FamilyUpsellCard({ mine, coupon }: {
       <div className={styles.scene}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/products/saju-grade/family/gate.webp" alt="닫힌 문 앞에 선 자식을 바라보는 엄마" width={1080} height={1230} loading="lazy" />
-        <h2 className={styles.title}>자식 앞길은<br /><em>언제 트일까?</em></h2>
+        <h2 className={styles.title}>{again ? "다른 식구는" : "자식 앞길은"}<br /><em>언제 트일까?</em></h2>
       </div>
 
       <div className={styles.body}>
         {rows.length > 0 && (
           <table className={styles.table}>
-            <thead><tr><td /><th scope="col">나</th><th scope="col" className={styles.kid}>자식</th></tr></thead>
+            <thead><tr><td /><th scope="col">{again ? "방금 본 사람" : "나"}</th><th scope="col" className={styles.kid}>{again ? "다른 식구" : "자식"}</th></tr></thead>
             <tbody>
               {rows.map(([label, value, kind]) => (
                 <tr key={label}>
@@ -79,9 +84,10 @@ export function FamilyUpsellCard({ mine, coupon }: {
           </table>
         )}
         <button type="button" className={styles.cta} onClick={go} disabled={busy} data-family-go>
-          {busy ? "여는 중…" : "자식 사주 무료로 먼저 보기"}
+          {busy ? "여는 중…" : again ? "식구 사주 무료로 먼저 보기" : "자식 사주 무료로 먼저 보기"}
         </button>
         <p className={styles.price}>가린 것까지 다 보면 <s>{won(SAJU_GRADE_PRICE)}</s> <b data-family-price>{won(gradeCouponPrice("family"))}</b></p>
+        {coupon.ownWealth && <p className={styles.set} data-family-set>내 재물운까지 세트로 <s>{won(gradeCouponPrice("family") + GRADE_UPSELL_CATALOG.wealth.price)}</s> <b>{won(GRADE_FAMILY_SET_PRICE)}</b></p>}
         <p className={styles.note}>풀이 보신 분 가족만 이 값이에요<br />남편·며느리·사위도 볼 수 있어요</p>
       </div>
     </section>

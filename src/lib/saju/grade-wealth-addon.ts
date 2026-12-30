@@ -14,18 +14,31 @@
 import { PROFILE_PREFIX } from "./profile-tags";
 import { GRADE_WEALTH_SKU } from "./grade-upsell";
 import { GRADE_PAID_SLUG } from "@/lib/saju-grade/shared-flow";
+import { isFamilyRelationTag } from "@/lib/saju-grade/family-voice";
 
 /** saju_inputs.concerns 에 남기는 표시. 글자를 바꾸면 이미 산 주문을 못 알아본다 — 바꾸지 말 것. */
 export const GRADE_WEALTH_ADDON_TAG = `${PROFILE_PREFIX} 같이 받는 풀이: 재물운`;
 
+// 12/26 세트(가족 풀이 + 내 재물운) — 주문의 생일은 가족 것이고 재물운만 산 손님 것이라, 손님의 등급 주문(uuid)을 표시에 같이 적는다.
+const OWN_WEALTH_PREFIX = `${PROFILE_PREFIX} 같이 받는 풀이: 내 재물운 `;
+export const ownWealthTag = (gradeOrderUuid: string) => `${OWN_WEALTH_PREFIX}${gradeOrderUuid}`;
+/** 재물운을 풀 사주가 들어 있는 주문(산 손님의 등급 주문). 세트가 아니면 null */
+export function ownWealthOrder(concerns: readonly string[] | null | undefined): string | null {
+  const t = Array.isArray(concerns) ? concerns.find((c) => typeof c === "string" && c.startsWith(OWN_WEALTH_PREFIX)) : undefined;
+  return t?.slice(OWN_WEALTH_PREFIX.length).trim() || null;
+}
+/** 가족 쿠폰으로 산 풀이 — 이 결과지에서는 「네 재물운 세트」·귀신사주를 권하지 않는다(산 사람 사주가 아니다). */
+export const GRADE_FAMILY_TAG = `${PROFILE_PREFIX} 가족 풀이: 네`;
+export const isFamilyReading = (concerns: readonly string[] | null | undefined) => Array.isArray(concerns) && concerns.includes(GRADE_FAMILY_TAG);
+
 export function hasGradeWealthAddon(concerns: readonly string[] | null | undefined): boolean {
-  return Array.isArray(concerns) && concerns.includes(GRADE_WEALTH_ADDON_TAG);
+  return Array.isArray(concerns) && (concerns.includes(GRADE_WEALTH_ADDON_TAG) || !!ownWealthOrder(concerns));
 }
 
 /** 손님이 보낸 concerns 에서 묶음 표시를 뺀다 — 표시는 서버(/api/saju-grade/order)만 쓴다.
  *  공용 주문(/api/orders/create)이 손님 값을 그대로 저장하므로, 표시를 직접 넣어 재물운을 공짜로 받는 길을 막는다. */
 export function withoutAddonTags(concerns: readonly string[]): string[] {
-  return concerns.filter((c) => c.trim() !== GRADE_WEALTH_ADDON_TAG);
+  return concerns.filter((c) => { const t = c.trim(); return t !== GRADE_WEALTH_ADDON_TAG && t !== GRADE_FAMILY_TAG && !t.startsWith(OWN_WEALTH_PREFIX.trim()) && !isFamilyRelationTag(t); });
 }
 
 /**

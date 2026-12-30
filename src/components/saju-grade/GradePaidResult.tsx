@@ -18,6 +18,8 @@ import { buildGradePromises, type GradeBinderExtra, type GradePromise } from "@/
 import { gradeTotalPotential } from "@/lib/saju/grade-potential";
 import type { Bubble, GradeCard, GradeChapter, GradeExtra, GradePaidResult as Result, GradeTodo, GradeWhy } from "@/lib/saju-grade/paid/types";
 import { GradeSaveLink } from "./GradeSaveLink";
+import { gradeLeakYears, gradeTurnYear } from "@/lib/saju-grade/paid/money-year";
+import { familyYouLine, josa as fjosa, type FamilyVoice } from "@/lib/saju-grade/family-voice";
 import { GRADE_BLOCKER_FIX, GRADE_BLOCKER_TITLE } from "@/lib/saju/grade-blocker-scene";
 import { GradeMidUpsell, MID_UPSELL_AFTER_CHAPTER } from "./GradeMidUpsell";
 
@@ -83,14 +85,14 @@ function Panel({ src, ratio, bubbles, guestName, top }: { src: string; ratio?: s
 
 // ── W59 큰 장면 ────────────────────────────────────────────
 /** 맨 위 — 무료에서 멈춘 물음 「왜 남들보다 뒤처지는 것 같지?」에 세 칸으로 답한다: 찌르기 → 까닭 → 풀리는 해. 옛 저장본엔 없다. */
-function WhyScene({ why, year, dosa, guestName }: { why: GradeWhy; year: number | null; dosa: "m" | "f"; guestName: string }) {
+function WhyScene({ why, year, dosa, guestName, fam }: { why: GradeWhy; year: number | null; dosa: "m" | "f"; guestName: string; fam?: FamilyVoice }) {
   const cap: CSSProperties = { position: "absolute", top: 0, left: 0, right: 0, textAlign: "center", fontFamily: SERIF, wordBreak: "keep-all", textShadow: "0 2px 14px rgba(8,8,12,.95), 0 0 4px rgba(8,8,12,.9)" };
   const say = (text: string): Bubble[] => [{ slot: 1, speaker: "dosa", text }];
   return (
     <section data-why aria-label="왜 남들보다 뒤처지는 것 같지?" style={{ marginTop: 34 }}>
       <Panel src={artSrc(WHY_ART[0], dosa)} bubbles={say(why.hit)} guestName={guestName} top={
         <h2 style={{ ...cap, margin: 0, padding: "34px 20px 0", fontSize: 27, lineHeight: "41px", fontWeight: 800, color: "#F3EAD8" }}>
-          <span style={{ display: "block", fontSize: 18, lineHeight: "30px", fontWeight: 700, color: "#CFC3A8" }}>이렇게 타고났는데</span>왜 남들보다<br />뒤처지는 것 같지?
+          <span style={{ display: "block", fontSize: 18, lineHeight: "30px", fontWeight: 700, color: "#CFC3A8" }}>이렇게 타고났는데</span>{fam ? <>왜 {fjosa(fam.self, "은")}<br />마음만큼 안 풀릴까?</> : <>왜 남들보다<br />뒤처지는 것 같지?</>}
         </h2>} />
       <Panel src={artSrc(WHY_ART[1], dosa)} bubbles={say(why.reason)} guestName={guestName} />
       <Panel src={artSrc(WHY_ART[2], dosa)} bubbles={say(why.turn)} guestName={guestName} top={year ? (
@@ -100,7 +102,7 @@ function WhyScene({ why, year, dosa, guestName }: { why: GradeWhy; year: number 
 }
 
 /** 4장 — 무료 돈 장면(형님 확정: 갈라지는 바위와 곳간 · 큰 숫자)과 같은 그림·같은 말인데, 흐렸던 해를 연다. */
-function MoneyYearScene({ year, age }: { year: number; age: number | null }) {
+function MoneyYearScene({ year, age, fam }: { year: number; age: number | null; fam?: FamilyVoice }) {
   const t: CSSProperties = { position: "relative", zIndex: 2, margin: 0, textShadow: "0 2px 14px rgba(8,8,12,.95), 0 0 4px rgba(8,8,12,.9)" };
   return (
     <div data-money-scene style={{ position: "relative", overflow: "hidden", aspectRatio: "390 / 700", background: C.ink, textAlign: "center", wordBreak: "keep-all", fontFamily: SERIF }}>
@@ -110,7 +112,7 @@ function MoneyYearScene({ year, age }: { year: number; age: number | null }) {
       <div style={{ position: "absolute", inset: 0, background: "linear-gradient(#0F0F12 0, #0F0F12 8%, rgba(15,15,18,.45) 22%, rgba(15,15,18,.35) 36%, rgba(15,15,18,0) 48%, rgba(15,15,18,0) 88%, #0F0F12 100%)" }} />
       <p style={{ ...t, paddingTop: 48, fontSize: 19, fontWeight: 700, color: "#CFC3A8" }}>막힌 길이 열리는 해</p>
       <p data-money-year style={{ ...t, marginTop: 26, fontSize: 96, lineHeight: 1, fontWeight: 800, letterSpacing: "-.04em", color: "#F0CF86" }}>{year}<span style={{ fontSize: 42 }}>년</span></p>
-      {age != null && <p style={{ ...t, marginTop: 12, fontSize: 17, fontWeight: 700, color: "#CFC3A8" }}>네 나이 {age}세</p>}
+      {age != null && <p style={{ ...t, marginTop: 12, fontSize: 17, fontWeight: 700, color: "#CFC3A8" }}>{fam ? (fam.topic === "이 사람" ? "그때 나이" : `${fam.topic} 나이`) : "네 나이"} {age}세</p>}
       <p style={{ ...t, marginTop: 14, fontSize: 26, lineHeight: 1.5, fontWeight: 800, color: "#FBF1DA" }}>그해, 큰돈이 들어온다</p>
     </div>
   );
@@ -350,17 +352,20 @@ function ExtraBox({ x, copy }: { x: GradeExtra; copy?: boolean }) {
   );
 }
 
+/** W70 가족 풀이 — 「네 앞을 막은 사람」 제목의 부르는 말. 미성년은 앞으로의 일로 */
+const familyBinderTitle = (fam: FamilyVoice) => (fam.minor ? `${fam.ne} 앞을 막을 사람` : `${fam.ne} 앞을 막은 사람`);
+
 /** W49·W50 10장 「네 앞을 막은 사람」 — 무료 장면에서 가린 답부터: 자주 하는 첫 말 전체(가린 뒷부분 형광) → 어디 사람(가린 곳 형광)
  *  → 어떤 사람 → 다른 말버릇 → 비켜서게 하는 법. 제목은 저장값이 아니라 지금 이름(W49 저장본 「네 줄을 쥔 사람」도 같은 이름으로 보인다).
  *  top: 「잠겨 있던 네 가지」 ② 맨 위에 크게 보여 주는 사본(장 안 칸과 표시를 나눈다). */
-function BinderBox({ x, top }: { x: GradeBinderExtra; top?: boolean }) {
+function BinderBox({ x, top, fam }: { x: GradeBinderExtra; top?: boolean; fam?: FamilyVoice }) {
   const say0 = x.says[0] ?? "";
   const front = x.front && say0.startsWith(x.front) ? x.front : "";
   const whereHead = x.where.replace(/\s*쪽$/, "");
   return (
     <div data-extra={top ? undefined : "binder"} data-promise-binder={top ? x.type : undefined}
       style={{ marginTop: top ? 4 : 0, background: C.card, border: `1.5px solid ${C.seal}`, borderRadius: 11, padding: "16px 16px 14px", color: C.text }}>
-      <div data-binder-title style={{ fontSize: 12, fontWeight: 700, color: C.seal, letterSpacing: 1 }}>{GRADE_BLOCKER_TITLE}</div>
+      <div data-binder-title style={{ fontSize: 12, fontWeight: 700, color: C.seal, letterSpacing: 1 }}>{fam ? familyBinderTitle(fam) : GRADE_BLOCKER_TITLE}</div>
       <div style={{ marginTop: 8, fontSize: 13, color: C.desc }}>이 말을 자주 해</div>
       <p data-binder-say0 style={{ margin: "4px 0 0", fontFamily: SERIF, fontSize: top ? 23 : 22, lineHeight: top ? "34px" : "33px", fontWeight: 800, wordBreak: "keep-all" }}>
         “{front}{front && /^\s/.test(say0.slice(front.length)) ? " " : ""}<InkMark style={HL}>{say0.slice(front.length).trimStart()}</InkMark>”
@@ -368,7 +373,7 @@ function BinderBox({ x, top }: { x: GradeBinderExtra; top?: boolean }) {
       <p data-binder-where style={{ margin: "12px 0 0", fontSize: 16, lineHeight: "25px", fontWeight: 700, wordBreak: "keep-all" }}>
         <InkMark style={HL}>{whereHead}</InkMark> 쪽 사람이야.
       </p>
-      <p data-binder-who style={{ margin: "8px 0 0", fontSize: 15, lineHeight: "23px", color: C.desc, wordBreak: "keep-all" }}>{x.who}</p>
+      <p data-binder-who style={{ margin: "8px 0 0", fontSize: 15, lineHeight: "23px", color: C.desc, wordBreak: "keep-all" }}>{fam ? familyYouLine(x.who, fam) : x.who}</p>
       {x.says.length > 1 && (
         <div style={{ marginTop: 12, background: C.inset, borderRadius: 9, padding: "12px 12px 8px" }}>
           <div style={{ fontSize: 12, color: C.desc, marginBottom: 8 }}>이런 말도 해</div>
@@ -447,7 +452,7 @@ function StarBadge() {
   return <span style={{ display: "inline-block", background: C.seal, color: "#fff", fontSize: 11, fontWeight: 700, padding: "3px 9px", borderRadius: 999 }}>★ 꼭 읽어</span>;
 }
 
-function ChapterView({ ch, partTitle, guestName, dosa, money }: { ch: GradeChapter; partTitle: string; guestName: string; dosa: "m" | "f"; money?: Result["money"] }) {
+function ChapterView({ ch, partTitle, guestName, dosa, money, fam }: { ch: GradeChapter; partTitle: string; guestName: string; dosa: "m" | "f"; money?: Result["money"]; fam?: FamilyVoice }) {
   const art = CHAPTER_ART[ch.no];
   const by = (slot: number) => ch.bubbles.filter((b) => b.slot === slot);
   const binder = ch.extra?.kind === "binder" ? ch.extra : null;
@@ -465,14 +470,14 @@ function ChapterView({ ch, partTitle, guestName, dosa, money }: { ch: GradeChapt
     <section id={`ch-${ch.no}`} data-chapter={ch.no} style={{ scrollMarginTop: 8 }}>
       <Panel src={artSrc(art.cover, dosa)} bubbles={ch.pending ? [] : by(1)} guestName={guestName} top={head} />
       {/* W50 — 10장은 무료 장면이 가린 답(말버릇 전체·어디 사람)을 장 맨 앞에서 먼저 */}
-      {!ch.pending && binder && <div data-binder-front style={{ background: C.hanji, padding: "20px 20px 4px" }}><BinderBox x={binder} /></div>}
+      {!ch.pending && binder && <div data-binder-front style={{ background: C.hanji, padding: "20px 20px 4px" }}><BinderBox x={binder} fam={fam} /></div>}
       {ch.pending ? (
         <div style={{ background: C.hanji, padding: "28px 20px", textAlign: "center", color: C.desc, fontSize: 14 }} data-pending>{PENDING_LINE}</div>
       ) : (
         <>
           {by(2).length > 0 && <Panel src={artSrc(art.scenes[0], dosa)} ratio={artRatio(art.scenes[0])} bubbles={by(2)} guestName={guestName} />}
           {/* W59 — 4장은 도사가 한 칸을 금빛으로 칠한 다음 그해를 화면 가득 연다 */}
-          {ch.no === 4 && money && <MoneyYearScene year={money.year} age={money.age} />}
+          {ch.no === 4 && money && <MoneyYearScene year={money.year} age={money.age} fam={fam} />}
           {by(3).length > 0 && <Panel src={artSrc(art.scenes[1], dosa)} ratio={artRatio(art.scenes[1])} bubbles={by(3)} guestName={guestName} />}
           <div style={{ background: C.hanji, padding: "22px 20px 30px" }}>
             {/* W59 — 결론과 겪은 일을 먼저, 계산 카드·할 일은 그 뒤에(찌르기 → 까닭 → 풀림 → 할 일). 접힌 장도 첫 문단은 펼쳐 둔다 */}
@@ -513,6 +518,13 @@ function ChapterView({ ch, partTitle, guestName, dosa, money }: { ch: GradeChapt
             <p data-jikeon style={{ margin: "18px 0 0", fontSize: 17, lineHeight: "27px", fontWeight: 700, color: C.text, wordBreak: "keep-all" }}>
               <span style={{ color: C.seal }}>[도사의 직언]</span> {ch.jikeon}
             </p>
+            {/* W70 가족 풀이만 — 장 끝 「부모가 해 줄 한 가지」 */}
+            {ch.help && (
+              <div data-help style={{ margin: "16px 0 0", background: "#FFFDF7", border: `1.5px solid ${C.seal}`, borderRadius: 11, padding: "12px 16px" }}>
+                <div style={{ fontSize: 12, fontWeight: 700, color: C.seal }}>{fam?.helpLabel ?? "해 줄 한 가지"}</div>
+                <p style={{ margin: "4px 0 0", fontSize: 16, lineHeight: "26px", fontWeight: 700, color: C.text, wordBreak: "keep-all" }}>{ch.help}</p>
+              </div>
+            )}
             {ch.next && (
               <div data-next style={{ margin: "22px auto 0", maxWidth: 300, background: "#FFFDF7", border: `1.5px solid ${C.bubbleLine}`, padding: "12px 16px", textAlign: "center" }}>
                 <div style={{ fontSize: 11, fontWeight: 700, color: C.seal }}>다음 장</div>
@@ -527,7 +539,7 @@ function ChapterView({ ch, partTitle, guestName, dosa, money }: { ch: GradeChapt
 }
 
 // ── 잠겨 있던 네 가지(W26) — 무료 잠긴 넷 머리 줄 그대로 + 15장에서 고른 대목 ─────────────
-function PromiseCard({ p, i, guestName }: { p: GradePromise; i: number; guestName: string }) {
+function PromiseCard({ p, i, guestName, fam }: { p: GradePromise; i: number; guestName: string; fam?: FamilyVoice }) {
   return (
     <div data-promise={p.key} style={{ background: C.card, border: `1px solid ${C.stroke}`, borderRadius: 11, padding: 16, marginBottom: 16 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 11, color: C.desc }}>
@@ -549,7 +561,7 @@ function PromiseCard({ p, i, guestName }: { p: GradePromise; i: number; guestNam
         <p style={{ fontSize: 14, color: C.desc }}>{PENDING_LINE}</p>
       ) : (
         <>
-          {p.binder && <div style={{ marginBottom: 14 }}><BinderBox x={p.binder} top /></div>}
+          {p.binder && <div style={{ marginBottom: 14 }}><BinderBox x={p.binder} top fam={fam} /></div>}
           <BubbleBox b={{ slot: 1, speaker: "dosa", text: p.dosa }} guestName={guestName} />
           {p.knots && p.knots.length > 0 && (
             <ol data-promise-knots style={{ margin: "14px 0 0", padding: 0, listStyle: "none", background: C.inset, borderRadius: 9 }}>
@@ -610,6 +622,9 @@ function introWithPotential(bubbles: Bubble[], summary: Result["summary"], total
 export function GradePaidResult({ result, upsell, free, crossSell }: { result: Result; upsell?: ReactNode; free?: GradeFreeSide | null; crossSell?: ReactNode }) {
   const { summary, dosa } = result;
   const name = summary.person || "손님";
+  // W70 가족 풀이 — 읽는 사람이 부모·식구. 손님 말풍선 이름표·고정 글의 부르는 말을 바꾼다(본인 풀이는 그대로)
+  const fam = result.family;
+  const guest = fam ? fam.reader : name;
   const chapters = result.parts.flatMap((p) => p.chapters);
   const done = chapters.filter((c) => !c.pending).length;
   const topBars = chapters.find((c) => c.no === 1)?.card;
@@ -630,23 +645,24 @@ export function GradePaidResult({ result, upsell, free, crossSell }: { result: R
       <header style={{ position: "relative" }}>
         <div style={{ position: "absolute", top: 16, left: 20, zIndex: 2, border: `1.5px solid ${C.gold}`, borderRadius: 999, padding: "6px 14px",
           fontSize: 12, fontWeight: 700, color: C.goldHi, background: "rgba(15,15,18,.6)" }}>결제 완료 · 전체 풀이 해금</div>
-        <Panel src={artSrc(HERO_ART, dosa)} guestName={name}
+        <Panel src={artSrc(HERO_ART, dosa)} guestName={guest}
           bubbles={[{ slot: 1, speaker: "dosa", text: "다 열었어. 하나도 빼놓지 말고 끝까지 봐." }]} />
       </header>
       <div style={{ padding: "26px 20px 8px", textAlign: "center" }}>
         <p style={{ margin: 0, color: C.gold, fontSize: 11, letterSpacing: 2.4, fontFamily: SERIF }}>— 全 書 · 5 部 15 章 —</p>
-        <h1 style={{ margin: "12px 0 0", fontFamily: SERIF, fontSize: 26, lineHeight: "37px", fontWeight: 700 }}>{name}님의 사주,<br />전부 열었어.</h1>
+        <h1 style={{ margin: "12px 0 0", fontFamily: SERIF, fontSize: 26, lineHeight: "37px", fontWeight: 700 }}>{fam ? `${fam.ne} 사주,` : `${name}님의 사주,`}<br />전부 열었어.</h1>
         <p style={{ margin: "10px 0 0", fontSize: 14, lineHeight: "22px", color: C.onDarkSoft }}>무료에서 멈췄던 자리부터 이어서,<br />다섯 부 열다섯 장을 끝까지 풀어 줄게.</p>
       </div>
 
       {/* 12/24 — 결제 화면에서 가린 「내 등급」을 맨 먼저 연다. 무료 쪽 값이 없으면(원국 없음) 그리지 않는다. */}
-      {free && <GradeTierOpen name={name} tier={free.tier} why={free.tierWhy} moneyYear={result.money?.year ?? null} />}
+      {free && <GradeTierOpen name={name} tier={free.tier} why={free.tierWhy} moneyYear={result.money?.year ?? null}
+        {...(fam ? { family: { self: fam.self, topic: fam.topic, leakYear: gradeLeakYears(result)[0] ?? null, turn: gradeTurnYear(result, free.flowYear), minor: fam.minor } } : {})} />}
 
       {/* 총 잠재력 — 무료 결과 「총 잠재력」 카드와 같은 숫자·같은 이름(W26). 원국 지표 총점·상위 %는 무료에 없던 숫자라 쓰지 않는다. */}
       <div data-first-card style={{ margin: "20px 20px 0", background: C.leaf, borderRadius: 14, padding: "22px 18px", color: C.text, textAlign: "center" }}>
         <div style={{ width: 40, height: 40, margin: "0 auto", border: `1.5px solid ${C.seal}`, borderRadius: 4, color: C.seal, fontFamily: SERIF,
           fontSize: 22, fontWeight: 700, display: "flex", alignItems: "center", justifyContent: "center" }}>符</div>
-        <div style={{ fontSize: 12, color: C.desc, marginTop: 10 }}>{name}님의 타고난 사주팔자{summary.ilju ? ` · ${summary.ilju}` : ""}</div>
+        <div style={{ fontSize: 12, color: C.desc, marginTop: 10 }}>{fam ? `${fam.ne} 타고난 사주팔자` : `${name}님의 타고난 사주팔자`}{summary.ilju ? ` · ${summary.ilju}` : ""}</div>
         <div style={{ fontFamily: SERIF, fontSize: 20, fontWeight: 700, marginTop: 4 }}>총 잠재력</div>
         {totalPotential != null && <div data-total-potential style={{ fontFamily: SERIF, fontSize: 56, lineHeight: "64px", fontWeight: 700 }}>{totalPotential}<span style={{ fontSize: 18 }}> 점</span></div>}
         <div style={{ fontSize: 12, fontWeight: 700, color: C.desc }}>{typeName}</div>
@@ -668,7 +684,7 @@ export function GradePaidResult({ result, upsell, free, crossSell }: { result: R
       </div>
 
       {/* ── W59 왜 뒤처지는 것 같지 ── */}
-      {result.why && <WhyScene why={result.why} year={result.money?.year ?? null} dosa={dosa} guestName={name} />}
+      {result.why && <WhyScene why={result.why} year={result.money?.year ?? null} dosa={dosa} guestName={guest} fam={fam} />}
 
       {/* ── 바쁘면 여기만 ── */}
       <nav data-skim aria-label="바쁘면 여기만" style={{ margin: "16px 20px 0", border: `1.5px solid ${C.gold}`, borderRadius: 14, padding: "16px 18px", background: C.darkBox }}>
@@ -691,11 +707,11 @@ export function GradePaidResult({ result, upsell, free, crossSell }: { result: R
       {/* ── 들어가며 ── */}
       <section id="intro" data-intro>
         {INTRO_ART.scenes[0] === INTRO_ART.cover ? (
-          <Panel src={artSrc(INTRO_ART.cover, dosa)} ratio={artRatio(INTRO_ART.cover)} bubbles={[...introSlot(1), ...introSlot(2)]} guestName={name} />
+          <Panel src={artSrc(INTRO_ART.cover, dosa)} ratio={artRatio(INTRO_ART.cover)} bubbles={[...introSlot(1), ...introSlot(2)]} guestName={guest} />
         ) : (
           <>
-            <Panel src={artSrc(INTRO_ART.cover, dosa)} ratio={artRatio(INTRO_ART.cover)} bubbles={introSlot(1)} guestName={name} />
-            {introSlot(2).length > 0 && <Panel src={artSrc(INTRO_ART.scenes[0], dosa)} ratio={artRatio(INTRO_ART.scenes[0])} bubbles={introSlot(2)} guestName={name} />}
+            <Panel src={artSrc(INTRO_ART.cover, dosa)} ratio={artRatio(INTRO_ART.cover)} bubbles={introSlot(1)} guestName={guest} />
+            {introSlot(2).length > 0 && <Panel src={artSrc(INTRO_ART.scenes[0], dosa)} ratio={artRatio(INTRO_ART.scenes[0])} bubbles={introSlot(2)} guestName={guest} />}
           </>
         )}
         <div style={{ background: C.hanji, padding: "22px 20px", color: C.text }}>
@@ -712,12 +728,12 @@ export function GradePaidResult({ result, upsell, free, crossSell }: { result: R
 
       {/* ── 잠겨 있던 네 가지(W26) — 무료 결제 직전 칸의 잠긴 넷(= /pay 표)과 같은 말. 답은 15장 대목에서 고른다 ── */}
       <section id="secrets" data-secrets>
-        <Panel src={artSrc(SECRETS_ART, dosa)} ratio={artRatio(SECRETS_ART)} guestName={name} bubbles={[{ slot: 1, speaker: "dosa", text: "무료에선 잠가 뒀던 네 가지야. 지금 다 풀어 줄게." }]} />
+        <Panel src={artSrc(SECRETS_ART, dosa)} ratio={artRatio(SECRETS_ART)} guestName={guest} bubbles={[{ slot: 1, speaker: "dosa", text: "무료에선 잠가 뒀던 네 가지야. 지금 다 풀어 줄게." }]} />
         <div style={{ background: C.hanji, padding: "24px 20px 8px", color: C.text }}>
           <p style={{ margin: 0, textAlign: "center", fontSize: 11, letterSpacing: 2, color: C.gold, fontFamily: SERIF }}>— 四 秘 · 잠긴 풀이 —</p>
           <h2 style={{ margin: "6px 0 0", textAlign: "center", fontFamily: SERIF, fontSize: 21 }}>잠겨 있던 네 가지를 풀어요</h2>
           <p style={{ margin: "4px 0 18px", textAlign: "center", fontSize: 12, color: C.desc }}>무료 결과에서 자물쇠로 닫혀 있던 줄이에요.</p>
-          {promises.map((p, i) => <PromiseCard key={p.key} p={p} i={i} guestName={name} />)}
+          {promises.map((p, i) => <PromiseCard key={p.key} p={p} i={i} guestName={guest} fam={fam} />)}
         </div>
       </section>
 
@@ -746,14 +762,14 @@ export function GradePaidResult({ result, upsell, free, crossSell }: { result: R
       </nav>
 
       {/* ── 1~15장 ── */}
-      {result.parts.map((p) => p.chapters.flatMap((c) => [<ChapterView key={c.no} ch={c} partTitle={p.title} guestName={name} dosa={dosa} money={result.money} />,
+      {result.parts.map((p) => p.chapters.flatMap((c) => [<ChapterView key={c.no} ch={c} partTitle={p.title} guestName={guest} dosa={dosa} money={result.money} fam={fam} />,
         ...(c.no === MID_UPSELL_AFTER_CHAPTER ? [<GradeMidUpsell key="mid-upsell" upsell={upsell} />] : [])]))}
 
       {/* ── 도사의 편지 ── */}
       <section id="letter" data-letter style={{ paddingTop: 30 }}>
         <p style={{ margin: 0, textAlign: "center", fontSize: 11, letterSpacing: 2, color: C.gold, fontFamily: SERIF }}>— 書 · 도사의 편지 —</p>
         <h2 style={{ margin: "6px 0 18px", textAlign: "center", fontFamily: SERIF, fontSize: 22 }}>마지막 장</h2>
-        <Panel src={artSrc(LETTER_ART, dosa)} ratio={artRatio(LETTER_ART)} guestName={name} bubbles={[{ slot: 1, speaker: "dosa", text: "마지막으로 한 장 적어 뒀어. 이건 너한테만 쓰는 거야." }]} />
+        <Panel src={artSrc(LETTER_ART, dosa)} ratio={artRatio(LETTER_ART)} guestName={guest} bubbles={[{ slot: 1, speaker: "dosa", text: "마지막으로 한 장 적어 뒀어. 이건 너한테만 쓰는 거야." }]} />
         <div style={{ margin: "18px 20px 0", background: C.card, padding: 8, borderRadius: 4 }}>
           <div style={{ border: `1px solid ${C.gold}`, padding: "22px 20px", color: C.text }}>
             {result.letter.pending ? (

@@ -9,9 +9,11 @@ import {
   type WealthInputRow,
 } from "@/lib/saju/wealth-result";
 import Link from "next/link";
+import { ownWealthOrder } from "@/lib/saju/grade-wealth-addon";
 import { WealthResult, wealthBirthLine } from "@/components/saju/WealthResult";
 import { GradeMgCard } from "@/components/saju-grade/GradeMgCard";
 import { mgSalePacks } from "@/lib/mg-sale";
+import { afterBuyOn } from "@/config/after-buy";
 
 /**
  * /results/<id> 가 재물운 결과지 행을 만나면 이 화면으로 간다(권한 검사는 호출한 페이지가 이미 끝냈다).
@@ -34,12 +36,17 @@ export async function WealthResultScreen({
   recordedAt: string | null;
 }) {
   const service = createServiceClient();
-  const mgOn = !!(await mgSalePacks(service)); // 명과학을 안 팔 때는 끝 카드를 안 그린다
-  const { data: row } = await service
+  // 명과학을 안 팔 때·산 뒤 명과학 카드 스위치(after-buy.ts myeonggwa)가 꺼졌을 때는 끝 카드를 안 그린다
+  const mgOn = afterBuyOn("myeonggwa") && !!(await mgSalePacks(service));
+  const inputOf = async (id: string) => (await service
     .from("saju_inputs")
-    .select("name, birth_date, birth_time, time_unknown, gender, calendar")
-    .eq("order_id", orderId)
-    .maybeSingle();
+    .select("name, birth_date, birth_time, time_unknown, gender, calendar, concerns")
+    .eq("order_id", id)
+    .maybeSingle()).data;
+  // 12/26 세트(가족 풀이 + 내 재물운)는 주문의 생일이 가족 것 — 재물운 주인(산 손님)의 등급 주문을 읽는다
+  let row = await inputOf(orderId);
+  const own = ownWealthOrder((row as { concerns?: string[] | null } | null)?.concerns);
+  if (own) row = await inputOf(own);
   const input = row ? wealthInputFromRow(row as WealthInputRow) : null;
   let facts = null;
   if (input && rawAnalysis) {

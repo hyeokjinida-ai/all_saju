@@ -8,8 +8,10 @@ import { resultInput } from "@/lib/saju-grade/schema";
 import { noEmailFor } from "@/lib/no-email";
 import { GRADE_PAID_SLUG, gradeSharedFlowEnabled } from "@/lib/saju-grade/shared-flow";
 import { GRADE_WEALTH_ADDON } from "@/config/saju-grade-checkout";
+import { afterBuyOn } from "@/config/after-buy";
 import { gradeWealthAddonQuote } from "@/lib/saju/grade-upsell";
-import { GRADE_WEALTH_ADDON_TAG } from "@/lib/saju/grade-wealth-addon";
+import { GRADE_FAMILY_TAG, GRADE_WEALTH_ADDON_TAG, ownWealthTag } from "@/lib/saju/grade-wealth-addon";
+import { FAMILY_RELATIONS, familyRelationTag } from "@/lib/saju-grade/family-voice";
 
 // 사주 등급 — 공용 주문 만들기(스위치 SAJU_GRADE_15JANG=1 일 때만).
 //
@@ -32,8 +34,11 @@ const body = z.object({
   // 토큰 하나 또는 여러 개 — 서버가 서명·종류·만료를 보고 할인이 가장 큰 하나로 값을 정한다.
   couponToken: gradeCouponTokenField,
   // W63 「재물운 같이 보기」 체크 — 값은 서버가 정한다. displayedAmount 는 손님 화면에 보인 합계(비교용일 뿐, 청구에 안 쓴다).
-  addon: z.literal("wealth").optional(),
+  // 12/26 "own" = 가족 풀이를 사는 손님 본인의 재물운(세트 29,900원). 누구 사주인지는 가족 쿠폰 토큰에 적힌 결과지로만 안다.
+  addon: z.enum(["wealth", "own"]).optional(),
   displayedAmount: z.number().int().nonnegative().optional(),
+  // W70 — 가족 풀이에서 고른 관계(아들·딸·남편·아내·사위·며느리). 가족 쿠폰 주문일 때만 표시로 남기고, 유료 풀이의 부르는 말을 정한다.
+  relation: z.enum(FAMILY_RELATIONS).optional(),
 });
 
 const noStore = { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" };
@@ -49,19 +54,32 @@ function sameOrigin(request: NextRequest): boolean {
   }
 }
 
+/** 등급 결과지 id → 그 풀이의 주문 uuid(생일이 남아 있을 때만). 세트의 「내 재물운」을 이 사주로 푼다. */
+async function gradeOrderOf(service: ReturnType<typeof createServiceClient>, resultId: string): Promise<string | null> {
+  const { data: result } = await service.from("saju_results").select("order_id, product_slug").eq("id", resultId).maybeSingle();
+  if (!result || result.product_slug !== GRADE_PAID_SLUG) return null;
+  const { data: input } = await service.from("saju_inputs").select("birth_date").eq("order_id", result.order_id).maybeSingle();
+  return input?.birth_date ? (result.order_id as string) : null;
+}
+
 export async function POST(request: NextRequest) {
   if (!gradeSharedFlowEnabled()) return reply({ error: "준비 중입니다." }, 404);
   if (!sameOrigin(request)) return reply({ error: "허용되지 않은 요청입니다." }, 403);
   const parsed = body.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return reply({ error: "입력 정보를 확인해 주세요." }, 400);
-  const { input, email, couponToken, displayedAmount } = parsed.data;
+  const { input, email, couponToken, displayedAmount, relation } = parsed.data;
 
   // 금액은 서버에서만 — 유효한 쿠폰 토큰이면 그 종류의 값(19,900·24,900), 아니면 34,900(기존 /api/saju-grade 와 같은 함수).
   const gradePrice = gradePriceFor(couponToken);
   if (!gradePrice.ok) return reply({ error: gradePrice.error, code: "COUPON_INVALID" }, 403);
   // W63 재물운 같이 — +9,900(묶음 견적). 스위치가 꺼져 있거나 쿠폰이 들어갔으면(12/26 형님 — 제값 손님만) 묶음을 안 받는다.
-  const wantsAddon = parsed.data.addon === "wealth";
-  const quote = gradeWealthAddonQuote(gradePrice.amount, wantsAddon && GRADE_WEALTH_ADDON && !gradePrice.couponApplied);
+  // 12/26 세트("own") — 자식 카드의 가족 쿠폰(19,900)에 「산 손님 본인 재물운」 +10,000 = 29,900. 누구 재물운인지는 가족 쿠폰 토큰에 서명된 등급 결과지로만 안다.
+  //   자식 카드 스위치(after-buy.ts family)가 꺼져 있으면 서버도 세트를 안 받는다(이미 받아 둔 쿠폰으로 와도 409 ADDON_OFF — 가족 쿠폰 19,900 등급만은 그대로).
+  const own = parsed.data.addon === "own";
+  const wantsAddon = !!parsed.data.addon;
+  const service = createServiceClient();
+  const ownOrder = own && afterBuyOn("family") && gradePrice.couponKind === "family" && gradePrice.from ? await gradeOrderOf(service, gradePrice.from) : null;
+  const quote = gradeWealthAddonQuote(gradePrice.amount, own ? !!ownOrder && "own" : wantsAddon && GRADE_WEALTH_ADDON && !gradePrice.couponApplied);
   // 묶음은 화면에 보인 합계가 서버 합계와 같아야 받는다(위조·옛 값·쿠폰 만료). 다르면 주문을 안 만들고 새 값을 알려 준다.
   // 등급만 사는 주문은 예전처럼 화면 값을 안 받는다 — 결제창은 응답 금액(서버 값)으로 열린다.
   if (wantsAddon && (!quote.addon || displayedAmount !== quote.total)) {
@@ -72,7 +90,6 @@ export async function POST(request: NextRequest) {
   }
   const price = { amount: quote.total };
 
-  const service = createServiceClient();
   const [{ data: { user } }, { data: product }] = await Promise.all([
     createClient().then((s) => s.auth.getUser()),
     service.from("products").select("id, slug").eq("slug", GRADE_PAID_SLUG).maybeSingle(),
@@ -87,7 +104,10 @@ export async function POST(request: NextRequest) {
     gender: input.gender,
     calendar: input.calendar,
     // W63 — 묶음 주문 표시(서버만 쓴다). 결과 생성·복구·메일이 이 표시를 보고 재물운 풀이를 같이 만든다(grade-wealth-addon.ts).
-    concerns: quote.addon ? [GRADE_WEALTH_ADDON_TAG] : [] as string[],
+    concerns: [
+      ...(quote.addon ? [ownOrder ? ownWealthTag(ownOrder) : GRADE_WEALTH_ADDON_TAG] : []),
+      ...(gradePrice.couponKind === "family" ? [GRADE_FAMILY_TAG, ...(relation ? [familyRelationTag(relation)] : [])] : []),
+    ] as string[],
   };
 
   // 이중 결제 방지 — 같은 손님·같은 금액의 30분 안 pending 주문은 다시 쓴다(공용 create 와 같은 규칙).

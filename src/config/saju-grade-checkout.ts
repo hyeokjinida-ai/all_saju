@@ -42,9 +42,13 @@ export const GRADE_PAY_SAMPLE: "a" | "b" | "off" = "b";
 //   이미 결제된 묶음 주문의 두 풀이·복구·메일은 이 값과 상관없이 그대로 나간다.
 export const GRADE_WEALTH_ADDON = true;
 
-/** 12/26 형님 「추가 셀링할 수 있는 요소들 만들어줘」 — 유료 등급 결과지 끝 「자식 앞길은 언제 트일까?」 카드(FamilyUpsellCard).
- *  무료 풀이를 먼저 보고 19,900원에 산다(뮤즈 1등). false = 카드를 안 그린다(이미 받은 쿠폰은 만료까지 통한다). */
-export const GRADE_FAMILY_UPSELL = false; // 12/26 밤: 풀이가 자식 본인에게 「너」로 말한다. 부모에게 말하는 글로 바꾼 뒤 켠다.
+/** 12/26 형님 「추가 셀링할 수 있는 요소들 만들어줘」 — 유료 등급 결과지 끝 「자식 앞길은 언제 트일까?」 카드(FamilyUpsellCard, 무료 풀이 먼저 → 19,900원).
+ *  12/30 켜고 끄기는 src/config/after-buy.ts 의 family 한 곳(기본 꺼짐). 꺼도 이미 받은 쿠폰은 만료까지 통한다. */
+/** 12/26 형님 「그 세개를 세트로」 — 가족 풀이 결제 화면(19,900원)에서 「10,000원만 더하면 네 재물운도」 = 세트 29,900원(따로 사면 34,800원).
+ *  세트는 자식 카드에서 받은 가족 쿠폰에 「내 등급 결과지」가 적혀 있을 때만(재물운을 아직 안 가진 손님). */
+export const GRADE_FAMILY_SET_PRICE = 29_900;
+/** 12/26 이어 팔기 — 등급 결과지 끝 귀신사주(정가 39,900원)를 등급 결제 뒤 24시간 이 값에. 켜고 끄기는 after-buy.ts 의 guisin(꺼지면 서버도 이 값을 안 받는다). */
+export const GUISIN_BUYER_PRICE = 24_900;
 
 export const CHECKOUT_MODE: "manual" | "live" = "manual";
 export function gradeCheckoutMode(): "manual" | "live" {

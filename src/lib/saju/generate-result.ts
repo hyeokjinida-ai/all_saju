@@ -4,7 +4,7 @@ import { buildGuisinPlainBlock } from "./guisin-plain";
 import { breakEndingRuns, fixStemKai, guisinChapterRetryNote } from "./guisin-check";
 import { buildResultView } from "./result-view";
 import { saveWealthResult, WEALTH_RESULT_SLUG } from "./wealth-result";
-import { addonResultSlugs, orderResultSlugs } from "./grade-wealth-addon";
+import { addonResultSlugs, orderResultSlugs, ownWealthOrder } from "./grade-wealth-addon";
 // =====================================================
 // 결과 생성 — 멱등 공유 함수
 // =====================================================
@@ -540,7 +540,21 @@ async function buildAndSaveOne(args: {
   // 사주 등급(15장 웹툰형)은 결과 구조가 달라(JSON + 계산 카드) 자기 생성기를 쓴다 — 저장 키·토큰·복구 표시는 같다.
   if (slug === GRADE_PAID_SLUG) return buildAndSaveGradePaid({ service, orderUuid, input, chart, allowPartial: args.allowPartial });
   // 재물운 사주는 규칙 기반 8부 — LLM 없이 바로 조립·저장한다(wealth-result.ts).
-  if (slug === WEALTH_RESULT_SLUG) return saveWealthResult({ service, orderUuid, input, chart });
+  if (slug === WEALTH_RESULT_SLUG) {
+    // 12/26 세트(가족 풀이 + 내 재물운) — 이 주문의 생일은 가족 것이다. 재물운은 산 손님의 등급 주문 사주로 푼다.
+    const own = ownWealthOrder(input.concerns);
+    if (!own) return saveWealthResult({ service, orderUuid, input, chart });
+    const [{ data: ownInput }, { data: ownResult }] = await Promise.all([
+      service.from("saju_inputs").select("name, birth_date, birth_time, time_unknown, gender, calendar, concerns").eq("order_id", own).maybeSingle(),
+      service.from("saju_results").select("myeongsik, raw_analysis").eq("order_id", own).eq("product_slug", GRADE_PAID_SLUG).maybeSingle(),
+    ]);
+    if (!ownInput) return { ok: false, reason: "no_input", detail: "own wealth: 산 손님의 등급 주문을 못 찾음" };
+    const ownChart = ownResult?.raw_analysis
+      ? { myeongsik: ownResult.myeongsik as unknown as Chart["myeongsik"], rawAnalysis: ownResult.raw_analysis }
+      : await fetchChart(ownInput as SajuInputRow);
+    if ("error" in ownChart) return { ok: false, reason: "manseryeok", detail: String(ownChart.error) };
+    return saveWealthResult({ service, orderUuid, input: ownInput as SajuInputRow, chart: ownChart });
+  }
   // 재회만 확정값이 비동기다(상대 명식 만세력 1콜). 다른 상품은 여기서 아무 일도 안 한다.
   const reunionFacts = slug === REUNION_SLUG ? await fetchReunionFacts(chart, input) : null;
   // 명과학 권: 지나온 해·2027년 열두 달·움직일/멈출 달을 계산값으로(모델이 지어내지 않게). 실패하면 쓰지 않는다 —
