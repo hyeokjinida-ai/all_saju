@@ -41,6 +41,8 @@ Object.assign(process.env, {
   NEXT_PUBLIC_META_PIXEL_ID: "123456789012345",
   MG_SALE_PREVIEW: "1", // 명과학 스위치 켠 상태로 본다 — 끈 상태·상품 행 없는 상태는 아래 「스위치」 검사
   AFTER_BUY_PREVIEW: "myeonggwa", // W75 산 뒤 명과학 카드 스위치(src/config/after-buy.ts, 운영 기본 꺼짐)도 켠 채로 — 끈 상태는 아래 「스위치」 검사
+  // W76 — 자식·귀신은 운영 기본이 켜짐이라, 명과학 카드만 보는 이 시험에서는 꺼 둔다(켜진 상태는 test-grade-wealth-bundle · test-after-buy-xsell)
+  AFTER_BUY_PREVIEW_OFF: "family,guisin",
 });
 for (const key of ["RESEND_API_KEY", "OPENAI_API_KEY", "ANTHROPIC_API_KEY", "DEEPSEEK_API_KEY", "GOOGLE_GENERATIVE_AI_API_KEY", "TOSS_API_SECRET_KEY"]) {
   delete process.env[key];
@@ -656,7 +658,7 @@ async function main() {
     delete process.env.MG_SALE_PREVIEW; // 아래 「기본」 = 판매 스위치·산 뒤 카드 스위치 둘 다 꺼짐(지금 운영)
     const off = await state();
     const offHtml = await renderGrade(gradeResultId);
-    check("명과학 스위치 끔(기본): 카드 0 · 상품 화면 404 · 주문 404 · 재물운 카드 둘은 그대로", off.cards === 0 && !off.page && off.order === 404 &&
+    check("명과학 스위치 끔(기본 · 자식·귀신은 이 시험에서 꺼 둠): 카드 0 · 상품 화면 404 · 주문 404 · 재물운 카드 둘은 그대로", off.cards === 0 && !off.page && off.order === 404 &&
       (offHtml.match(/data-wealth-buy/g) ?? []).length === 2 && !offHtml.includes("data-grade-cross-sell"), off);
     process.env.MG_SALE_PREVIEW = "1";
     process.env.AFTER_BUY_PREVIEW = "myeonggwa";

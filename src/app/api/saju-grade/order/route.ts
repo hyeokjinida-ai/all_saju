@@ -8,7 +8,7 @@ import { resultInput } from "@/lib/saju-grade/schema";
 import { noEmailFor } from "@/lib/no-email";
 import { GRADE_PAID_SLUG, gradeSharedFlowEnabled } from "@/lib/saju-grade/shared-flow";
 import { GRADE_WEALTH_ADDON } from "@/config/saju-grade-checkout";
-import { afterBuyOn } from "@/config/after-buy";
+import { afterBuyOn, xsellPlaceOf } from "@/config/after-buy";
 import { gradeWealthAddonQuote } from "@/lib/saju/grade-upsell";
 import { GRADE_FAMILY_TAG, GRADE_WEALTH_ADDON_TAG, ownWealthTag } from "@/lib/saju/grade-wealth-addon";
 import { FAMILY_RELATIONS, familyRelationTag } from "@/lib/saju-grade/family-voice";
@@ -39,6 +39,9 @@ const body = z.object({
   displayedAmount: z.number().int().nonnegative().optional(),
   // W70 — 가족 풀이에서 고른 관계(아들·딸·남편·아내·사위·며느리). 가족 쿠폰 주문일 때만 표시로 남기고, 유료 풀이의 부르는 말을 정한다.
   relation: z.enum(FAMILY_RELATIONS).optional(),
+  // 12/30 — 가족 쿠폰을 어느 자리 카드에서 받았나(결과지 끝 큰 카드·작은 줄 …). 구매 장부(purchase_tracking.context)에만 남겨
+  // 자식 카드 매출을 두 길 비교·등급 새 손님 수와 따로 센다. 정해진 자리 이름만 남기고, 모르는 값은 버린다(주문은 그대로 — 나이·생일 같은 건 싣지 않는다).
+  xsellAt: z.unknown().transform(xsellPlaceOf),
 });
 
 const noStore = { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" };
@@ -67,28 +70,34 @@ export async function POST(request: NextRequest) {
   if (!sameOrigin(request)) return reply({ error: "허용되지 않은 요청입니다." }, 403);
   const parsed = body.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return reply({ error: "입력 정보를 확인해 주세요." }, 400);
-  const { input, email, couponToken, displayedAmount, relation } = parsed.data;
+  const { input, email, couponToken, displayedAmount, relation, xsellAt } = parsed.data;
 
   // 금액은 서버에서만 — 유효한 쿠폰 토큰이면 그 종류의 값(19,900·24,900), 아니면 34,900(기존 /api/saju-grade 와 같은 함수).
   const gradePrice = gradePriceFor(couponToken);
   if (!gradePrice.ok) return reply({ error: gradePrice.error, code: "COUPON_INVALID" }, 403);
-  // W63 재물운 같이 — +9,900(묶음 견적). 스위치가 꺼져 있거나 쿠폰이 들어갔으면(12/26 형님 — 제값 손님만) 묶음을 안 받는다.
+  // W63 재물운 같이 — +9,900(묶음 견적). 스위치(GRADE_WEALTH_ADDON)가 꺼져 있으면 묶음을 안 받는다.
+  //   12/30 형님 「업셀링 잘 하게」 — 할인 손님(첫 방문·나가기·재방문 쿠폰)도 +9,900을 받는다(after-buy.ts pay).
+  //   19,900→29,800 · 24,900→34,800 · 34,900→44,800. 가족 쿠폰(19,900)은 예전대로 「내 재물운」 세트(own)만 받는다.
+  //   pay 스위치를 끄면 12/26 규칙(제값 손님만)으로 돌아간다.
   // 12/26 세트("own") — 자식 카드의 가족 쿠폰(19,900)에 「산 손님 본인 재물운」 +10,000 = 29,900. 누구 재물운인지는 가족 쿠폰 토큰에 서명된 등급 결과지로만 안다.
   //   자식 카드 스위치(after-buy.ts family)가 꺼져 있으면 서버도 세트를 안 받는다(이미 받아 둔 쿠폰으로 와도 409 ADDON_OFF — 가족 쿠폰 19,900 등급만은 그대로).
   const own = parsed.data.addon === "own";
   const wantsAddon = !!parsed.data.addon;
   const service = createServiceClient();
   const ownOrder = own && afterBuyOn("family") && gradePrice.couponKind === "family" && gradePrice.from ? await gradeOrderOf(service, gradePrice.from) : null;
-  const quote = gradeWealthAddonQuote(gradePrice.amount, own ? !!ownOrder && "own" : wantsAddon && GRADE_WEALTH_ADDON && !gradePrice.couponApplied);
+  const addonAllowed = afterBuyOn("pay") ? gradePrice.couponKind !== "family" : !gradePrice.couponApplied;
+  const quote = gradeWealthAddonQuote(gradePrice.amount, own ? !!ownOrder && "own" : wantsAddon && GRADE_WEALTH_ADDON && addonAllowed);
   // 묶음은 화면에 보인 합계가 서버 합계와 같아야 받는다(위조·옛 값·쿠폰 만료). 다르면 주문을 안 만들고 새 값을 알려 준다.
   // 등급만 사는 주문은 예전처럼 화면 값을 안 받는다 — 결제창은 응답 금액(서버 값)으로 열린다.
   if (wantsAddon && (!quote.addon || displayedAmount !== quote.total)) {
     return reply({
-      error: quote.addon ? "금액이 바뀌었어요. 새 금액을 확인하고 한 번만 더 눌러 주세요." : "재물운 같이 보기는 할인받은 결제에는 못 담아요. 등급 풀이만 결제할 수 있어요.",
+      error: quote.addon ? "금액이 바뀌었어요. 새 금액을 확인하고 한 번만 더 눌러 주세요." : "재물운은 이번 결제에 같이 못 담아요. 등급 풀이만 결제할 수 있어요.",
       code: quote.addon ? "PRICE_MISMATCH" : "ADDON_OFF", amount: quote.total, grade: quote.grade, addon: quote.addon,
     }, 409);
   }
   const price = { amount: quote.total };
+  // 12/30 — 자식 카드로 온 가족 주문은 구매 장부에 표시를 남긴다(보고서가 두 길·새 손님 수에서 빼고 「산 뒤 카드」 칸에 센다).
+  const xsell = gradePrice.couponKind === "family" ? { xsell: "family", ...(xsellAt ? { xsellAt } : {}) } : undefined;
 
   const [{ data: { user } }, { data: product }] = await Promise.all([
     createClient().then((s) => s.auth.getUser()),
@@ -128,7 +137,7 @@ export async function POST(request: NextRequest) {
     if (error) return reply({ error: "사주 정보를 저장하지 못했습니다. 다시 시도해 주세요." }, 503);
     // 회원이 이메일을 고쳐 적고 다시 누른 경우 — 결과 메일은 마지막에 적은 주소로 간다(비회원은 이 주소로 찾은 주문이라 같다).
     if (user && email) await service.from("orders").update({ guest_email: email }).eq("id", existing.id);
-    await capturePurchaseContext(service, request, existing.id);
+    await capturePurchaseContext(service, request, existing.id, false, undefined, xsell);
     return reply({ orderId: existing.order_id, amount: existing.amount, addon: quote.addon });
   }
 
@@ -145,6 +154,6 @@ export async function POST(request: NextRequest) {
     await service.from("orders").delete().eq("id", order.id);
     return reply({ error: "사주 정보를 저장하지 못했습니다. 다시 시도해 주세요." }, 500);
   }
-  await capturePurchaseContext(service, request, order.id, false, { id: order.id, order_id: orderId, status: "pending" });
+  await capturePurchaseContext(service, request, order.id, false, { id: order.id, order_id: orderId, status: "pending" }, xsell);
   return reply({ orderId, amount: price.amount, addon: quote.addon });
 }

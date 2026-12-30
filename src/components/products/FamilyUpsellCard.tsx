@@ -50,7 +50,7 @@ export function FamilyUpsellCard({ mine, coupon, placement = "grade-result-end",
   function go() {
     if (busy) return;
     setBusy(true);
-    writeStoredCoupon("family", { ...coupon, claimedAt: Date.now() });
+    writeStoredCoupon("family", { ...coupon, claimedAt: Date.now(), at: placement }); // 12/30 받은 자리 — 주문 때 구매 장부에만
     track("family_upsell_click", { slug: SLUG, placement, set: coupon.ownWealth ? 1 : 0 });
     window.location.assign(FAMILY_VISIT_URL);
   }

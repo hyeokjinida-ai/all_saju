@@ -6,8 +6,11 @@
 //   ?file=전/A → <폴더>/전/A/result.json(사주 등급) · ?wealth=재물운/후_A → <폴더>/재물운/후_A.json(scripts/dump-wealth-reading.ts 출력)
 //   ?xsell=guisin  W62 ② — 결과지 끝(재물운 카드 다음)에 귀신사주 권하기 시안. 귀신 값은 &free 사람(없으면 bigyeop)의 원국으로 고른다.
 //   ?xsell=wealth  12/29 — 명과학 넣기 전 운영 결과지 끝(재물운 카드만) · ?xsell=mg 넣은 뒤(재물운 카드 다음 명과학 한 줄 링크, 고침4) — 앞뒤 비교용
-//   ?xsell=after  12/30 feat/after-buy — 운영과 같은 차례(재물운 → 자식 → 명과학 → 귀신)로 켜진 카드만. 켜기는 env AFTER_BUY_PREVIEW=family,myeonggwa,guisin(또는 all)
+//   ?xsell=after  12/30 feat/after-buy — 운영과 같은 함수(after-buy-cards.tsx)로 재물운 카드 다음 큰 카드 하나 + 한 줄 칸. DB 는 안 읽는다.
+//     나이는 &free 사람 생일로 서버에서만 센다: siksang 1978(45세 이상 → 자식 크게) · bigyeop 1993(45세 미만 → 귀신 크게) · inseong 1968.
+//     끄기·켜기는 env AFTER_BUY_PREVIEW_OFF / AFTER_BUY_PREVIEW(gradeEnd·wealthEnd·family·guisin·myeonggwa·all). &had=guisin 이미 산 귀신 빼기 · &fam=… 가족 풀이(자식 카드만)
 //     &late=1  W70 — 등급 결제 뒤 24시간이 지난 손님(표 없음 → 39,900원 하나). 없으면 결제 1시간 뒤 손님(24,900원).
+//     ?wealthfix=…&xsell=after 재물운 결과지 끝에도 같은 규칙(세트·등급 없는 손님 견본은 없음 — 등급 산 손님으로 본다).
 //   ?wealthfix=bigyeop|siksang|inseong  12/29 고침4 — 재물운 결과지(WealthResultScreen 과 같은 조판 + 끝 명과학 카드)를 scripts/fixtures 원국으로 바로 조립
 //     &facts=0 숫자 카드를 못 만든 옛 행(raw_analysis·입력 없음)처럼 · &mg=0 명과학 카드 빼고(앞 그림)
 //   &fam=daughter|son|husband|wife|minor  W70 — 가족 풀이(부모가 읽는 판) 머리·맨 앞 카드. 견본엔 장마다 help 줄이 없어서 그 상자는 안 보인다. minor = 만 12세 아들.
@@ -32,8 +35,9 @@ import { issueGradeCoupon, issueGuisinBuyerToken } from "@/lib/saju-grade/coupon
 import { gradeLeakYears, gradeTurnYear } from "@/lib/saju-grade/paid/money-year";
 import { GradeMgLine, GradeMgPastCard } from "@/components/saju-grade/GradeMgCard";
 import { mgPastTeaserFor } from "@/lib/saju/mg-past-teaser";
-import { afterBuyCrossSell } from "@/components/saju-grade/after-buy";
+import { afterBuyCards } from "@/components/saju-grade/after-buy-cards";
 import { afterBuyOn } from "@/config/after-buy";
+import { createServiceClient } from "@/lib/supabase/server";
 import { guisinGhostPublic } from "@/lib/saju/guisin";
 import { familyVoice, isFamilyRelation } from "@/lib/saju-grade/family-voice";
 import a from "./fixtures/a.json";
@@ -63,9 +67,22 @@ function readLocal(rel: string | undefined, suffix: string): unknown | null {
   try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return null; }
 }
 
-export default async function DevSajuGradeResult({ searchParams }: { searchParams: Promise<{ p?: string; screen?: string; dosa?: string; file?: string; wealth?: string; free?: string; xsell?: string; tier?: string; money?: string; wealthfix?: string; facts?: string; mg?: string; late?: string; fam?: string }> }) {
+/** 개발 미리보기용 산 뒤 카드 — 운영과 같은 함수, DB 대신 견본 값 */
+function previewAfterBuy(at: "grade" | "wealth", o: { person: { birthDate: string; birthTime: string | null }; raw: SajuAnalysisResponse; family: boolean; had?: string;
+  late?: string; mine: Parameters<typeof afterBuyCards>[1]["mine"] }) {
+  const input = { name: "검수", birth_date: o.person.birthDate, birth_time: o.person.birthTime, time_unknown: !o.person.birthTime, gender: "female", calendar: "solar" };
+  const had: Record<string, string> = Object.fromEntries((o.had ?? "").split(",").filter(Boolean).map((k) => [k === "guisin" ? "guisin-saju" : k, "preview"]));
+  return afterBuyCards(createServiceClient(), {
+    at, input, own: !o.family, raw: o.raw, again: o.family, had, mine: o.mine,
+    familyFrom: at === "grade" && !o.family ? "00000000-0000-4000-8000-000000000001" : undefined,
+    guisinPaidAt: o.late === "1" ? new Date(Date.now() - 25 * 3_600_000).toISOString() : new Date(Date.now() - 3_600_000).toISOString(), email: null,
+    preview: { guisin: { id: "00000000-0000-4000-8000-000000000000", price: 39900 }, mg: true },
+  });
+}
+
+export default async function DevSajuGradeResult({ searchParams }: { searchParams: Promise<{ p?: string; screen?: string; dosa?: string; file?: string; wealth?: string; free?: string; xsell?: string; tier?: string; money?: string; wealthfix?: string; facts?: string; mg?: string; late?: string; fam?: string; had?: string }> }) {
   if (process.env.NODE_ENV !== "development") notFound();
-  const { p, screen, dosa, file, wealth, free: freeKey, xsell, tier, money, wealthfix, facts: factsParam, mg, late, fam } = await searchParams;
+  const { p, screen, dosa, file, wealth, free: freeKey, xsell, tier, money, wealthfix, facts: factsParam, mg, late, fam, had } = await searchParams;
   if (screen === "wait") return <GradeAnalyzingScreen dosa={dosa === "f" ? "f" : "m"} name="검수" />;
   const w = readLocal(wealth, ".json") as { markdown: string; facts: Parameters<typeof WealthResult>[0]["facts"]; input: Parameters<typeof wealthBirthLine>[0] } | null;
   if (w) return <div style={{ minHeight: "100vh", background: "#0F0F12" }}><WealthResult preview chapters={parseWealthMarkdown(w.markdown)} facts={w.facts} birthLine={wealthBirthLine(w.input)} /></div>;
@@ -74,6 +91,14 @@ export default async function DevSajuGradeResult({ searchParams }: { searchParam
     const wAnalysis = JSON.parse(fs.readFileSync(path.join(process.cwd(), "scripts/fixtures", wf.file), "utf8")) as SajuAnalysisResponse;
     const wInput = { birthDate: wf.birthDate, birthTime: wf.birthTime, timeUnknown: !wf.birthTime, gender: "female" as const, calendar: "solar" as const };
     const composed = composeWealthResult(wInput, wAnalysis, wealthViewFor(wInput, wAnalysis, ganjiToMyeongsik(wAnalysis) as unknown as Myeongsik));
+    const tail = xsell === "after" ? await previewAfterBuy("wealth", { person: wf, raw: wAnalysis, family: false, had, late, mine: { tier: 3, turn: null, leakYear: null } }) : undefined;
+    if (xsell === "after") return (
+      <div style={{ minHeight: "100vh", background: "#0F0F12" }}>
+        <WealthResult chapters={parseWealthMarkdown(composed.markdown)} facts={factsParam === "0" ? null : composed.facts}
+          name="검수" birthLine={wealthBirthLine(wInput)} recordedAt="2026-12-24T03:00:00.000Z" />
+        {tail && <div style={{ width: "100%", maxWidth: 448, margin: "0 auto", padding: "0 0 calc(40px + env(safe-area-inset-bottom))" }} data-wealth-cross-sell>{tail}</div>}
+      </div>
+    );
     return (
       <div style={{ minHeight: "100vh", background: "#0F0F12" }}>
         <WealthResult chapters={parseWealthMarkdown(composed.markdown)} facts={factsParam === "0" ? null : composed.facts}
@@ -110,15 +135,9 @@ export default async function DevSajuGradeResult({ searchParams }: { searchParam
     const person = FREE_PEOPLE[freeKey ?? ""] ?? FREE_PEOPLE.bigyeop;
     const aAnalysis = analysis ?? JSON.parse(fs.readFileSync(path.join(process.cwd(), "scripts/fixtures", person.file), "utf8")) as SajuAnalysisResponse;
     const input = { name: "검수", birthDate: person.birthDate, birthTime: person.birthTime, timeUnknown: !person.birthTime, gender: "female" as const, calendar: "solar" as const };
-    const past = mgPastTeaserFor(input.gender, aAnalysis);
     upsell = <WealthUpsellCard input={input} email="preview@example.com" placement="grade-result-end" />;
-    crossSell = afterBuyCrossSell({
-      family: afterBuyOn("family") && <FamilyUpsellCard coupon={issueGradeCoupon("family", Date.now(), "00000000-0000-4000-8000-000000000001")}
-        mine={{ tier: free?.tier ?? 3, turn: gradeTurnYear(result, free?.flowYear), leakYear: gradeLeakYears(result)[0] ?? null }} />,
-      mg: afterBuyOn("myeonggwa") && (past ? <GradeMgPastCard past={past} input={input} /> : <GradeMgLine placement="grade-result-line" />),
-      guisin: afterBuyOn("guisin") && <GuisinCrossSell ghost={guisinGhostPublic(aAnalysis, input.gender)} input={input} productId="00000000-0000-4000-8000-000000000000" regular={39900}
-        offer={late === "1" ? null : issueGuisinBuyerToken(Date.now() - 3_600_000)} email={null} />,
-    });
+    crossSell = afterBuyOn("gradeEnd") ? await previewAfterBuy("grade", { person, raw: aAnalysis, family: !!famVoice, had, late,
+      mine: { tier: free?.tier ?? 3, turn: gradeTurnYear(result, free?.flowYear), leakYear: gradeLeakYears(result)[0] ?? null } }) : undefined;
   }
   if (xsell === "wealth" || xsell === "mg") {
     const person = FREE_PEOPLE[freeKey ?? ""] ?? FREE_PEOPLE.bigyeop;

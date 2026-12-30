@@ -13,6 +13,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { track } from "@/lib/analytics";
 import { GUISIN_BUYER_PRICE } from "@/config/saju-grade-checkout";
+import { xsellPlaceOf } from "@/config/after-buy";
 import type { WealthUpsellInput } from "@/lib/saju/wealth-order";
 import type { GuisinGhostPublic } from "@/lib/saju/guisin-ghosts";
 import s from "./GuisinCrossSell.module.css";
@@ -27,8 +28,10 @@ function Hid({ n, label }: { n: number; label: string }) {
   return <><span className={s.hid} aria-hidden="true">{"목마른그림자밤길손".slice(0, Math.max(2, n))}</span><span className={s.srOnly}>{label}</span></>;
 }
 
-export function GuisinCrossSell({ ghost, input, productId, regular, offer, email }: {
+export function GuisinCrossSell({ ghost, input, productId, regular, offer, email, placement = "grade-result-end" }: {
   ghost: GuisinGhostPublic | null; input: WealthUpsellInput; productId: string; regular: number;
+  /** 12/30 자리(등급·재물운 결과지 끝 큰 카드 · 한 줄을 펼친 것). 봄·누름 기록과 주문(구매 장부)에 같이 실린다. */
+  placement?: string;
   /** 등급 결제 + 24시간 안일 때만 서버가 만든 표. null = 정가 */
   offer: { token: string; until: string } | null; email: string | null;
 }) {
@@ -46,7 +49,7 @@ export function GuisinCrossSell({ ghost, input, productId, regular, offer, email
     const io = new IntersectionObserver((entries) => {
       if (!entries.some((e) => e.isIntersecting)) return;
       io.disconnect();
-      track("guisin_xsell_view", { slug: "saju-grade", value: cheap ? GUISIN_BUYER_PRICE : regular });
+      track("guisin_xsell_view", { slug: "saju-grade", value: cheap ? GUISIN_BUYER_PRICE : regular, placement });
     }, { threshold: 0.15 });
     io.observe(el);
     return () => io.disconnect();
@@ -58,13 +61,14 @@ export function GuisinCrossSell({ ghost, input, productId, regular, offer, email
     if (busy) return;
     setBusy(true);
     setError("");
-    track("guisin_xsell_click", { slug: "saju-grade", value: price });
+    track("guisin_xsell_click", { slug: "saju-grade", value: price, placement });
     const time = !input.timeUnknown && input.birthTime ? input.birthTime.slice(0, 5) : null;
     try {
       const response = await fetch("/api/orders/create", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ productId, ...(offer ? { buyerToken: offer.token } : {}), displayedAmount: price, name: (input.name ?? "").trim().slice(0, 50), birthDate: input.birthDate, birthTime: time,
-          timeUnknown: !time, gender: input.gender, calendar: input.calendar, concerns: [], ...(email ? { email } : {}) }),
+          timeUnknown: !time, gender: input.gender, calendar: input.calendar, concerns: [], ...(email ? { email } : {}),
+          ...(xsellPlaceOf(placement) ? { xsellAt: placement } : {}) }),
       });
       const json = await response.json().catch(() => ({}));
       if (response.status === 409 && json.code === "PRICE_CHANGED" && json.amount === regular) {

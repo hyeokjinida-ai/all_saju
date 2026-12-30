@@ -12,7 +12,7 @@ import { EMAIL_LATER_SLUGS, noEmailFor } from "@/lib/no-email";
 import { mgPack, mgPickedSlugs } from "@/config/myeonggwa";
 import { mgSwitchOn } from "@/lib/mg-sale";
 import { gradeRequestQuote, GRADE_SINGLE_SKU, GRADE_WEALTH_SKU } from "@/lib/saju/grade-upsell";
-import { afterBuyOn } from "@/config/after-buy";
+import { afterBuyOn, xsellPlaceOf } from "@/config/after-buy";
 import { guisinBuyerAmount } from "@/lib/saju-grade/coupon";
 import { withoutAddonTags } from "@/lib/saju/grade-wealth-addon";
 import { createPreviewOrder, previewEnabled, readPreviewChart, wealthInputSchema, PREVIEW_COOKIE } from "@/lib/saju/wealth-preview-store";
@@ -29,6 +29,8 @@ const bodySchema = z.object({
   concerns: z.array(z.string().max(500)).max(20),
   email: z.string().email().optional(), // 비회원 결과 수령용
   buyerToken: z.string().max(600).optional(), // 등급 결과지에서 온 손님의 귀신사주 값(서버 서명)
+  // 12/30 산 뒤 카드 자리(결과지 끝 큰 카드·작은 줄·가운데·대기 화면). 구매 장부에만 남겨 귀신 광고 매출·재물운 단품 매출과 따로 센다.
+  xsellAt: z.unknown().transform(xsellPlaceOf), // 모르는 자리 이름은 버린다(주문은 그대로)
 });
 
 export async function POST(request: NextRequest) {
@@ -124,6 +126,11 @@ export async function POST(request: NextRequest) {
     fixedCharge = { productId: product.id, amount: guisinBuyerAmount(body.buyerToken, product.price) };
   }
 
+  // 12/30 — 산 뒤 카드에서 온 주문 표시(귀신·재물운 단품·명과학). 금액과는 상관없다.
+  const xsell = body.xsellAt
+    ? { xsell: product.slug === "guisin-saju" ? "guisin" : product.slug === GRADE_WEALTH_SKU ? "wealth" : mg ? "mg" : product.slug, xsellAt: body.xsellAt }
+    : undefined;
+
   // 회원 1,900원 할인(비회원은 정가). 금액은 서버에서만 산정.
   const amount = fixedCharge?.amount ?? (mg ? mg.price : chargeFor(product.price, !!user));
   // 토스 최소 결제금액 방어 — 가격/할인 오설정으로 0원 위젯 에러 방지.
@@ -176,7 +183,7 @@ export async function POST(request: NextRequest) {
     if (inputError) return respond({ error: "사주 정보를 저장하지 못했습니다. 다시 시도해 주세요." }, 503);
     await Promise.all([
       timed("gate", () => recordGateOrder(request.cookies.get(GATE_COOKIE)?.value, existing.order_id, product.slug, request.cookies.get(DETAIL_COOKIE)?.value, request.cookies.get(CTA_COOKIE)?.value)),
-      timed("context", () => capturePurchaseContext(service, request, existing.id)),
+      timed("context", () => capturePurchaseContext(service, request, existing.id, false, undefined, xsell)),
     ]);
     return respond({ orderId: existing.order_id, amount: existing.amount });
   }
@@ -214,7 +221,7 @@ export async function POST(request: NextRequest) {
       }
       return result;
     })(),
-    timed("context", () => capturePurchaseContext(service, request, order.id, false, { id: order.id, order_id: orderId, status: "pending" })),
+    timed("context", () => capturePurchaseContext(service, request, order.id, false, { id: order.id, order_id: orderId, status: "pending" }, xsell)),
   ]);
 
   if (inputErr) {

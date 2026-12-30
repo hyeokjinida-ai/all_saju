@@ -13,6 +13,7 @@ import { GRADE_PAY_OPEN, GRADE_PAY_SAMPLE, GRADE_WEALTH_ADDON, SAJU_GRADE_HIDDEN
 import { GRADE_OWN_WEALTH_PRICE, GRADE_WEALTH_ADDON_PRICE } from "@/lib/saju/grade-upsell";
 import { SAJU_GRADE_WEBTOON_REVIEWS } from "./SajuGradeWebtoonReviews";
 import { readGradeCoupon } from "@/lib/saju-grade/coupon-client";
+import { AFTER_BUY_ON, xsellPlaceOf } from "@/config/after-buy";
 import { track, uid } from "@/lib/analytics";
 import { funnelOnce, funnelPay } from "@/lib/funnel-track";
 import { usePayLook } from "@/lib/funnel-look";
@@ -150,12 +151,18 @@ export function SajuGradePay() {
   //   결제 단추를 누른 다음 같은 창이 「내 재물운도 같이 봐 줄게」(+10,000 = 29,900원)를 한 번 묻는다. 가족 쿠폰이 없는 본인 결제 화면은 그대로.
   const [ownWealth, setOwnWealth] = useState(false);
   const ownSet = shared && ownWealth && couponKind === "family";
-  const addonShown = ownSet || (!!saved?.short && shared && GRADE_WEALTH_ADDON && !!snapshot && !couponKind && (snapshot.price ?? SAJU_GRADE_PRICE) === SAJU_GRADE_PRICE);
+  // 12/30 형님 「업셀링 잘 하게」(after-buy.ts pay) — 할인 손님(첫 방문·나가기·재방문 쿠폰)에게도, 짧은 길·지금 길 둘 다 같은 창으로 묻는다.
+  //   19,900→29,800 · 24,900→34,800 · 34,900→44,800(값은 서버가 다시 정한다). 가족 쿠폰은 위 세트만, 바로결제(direct)는 안 묻는다.
+  //   스위치를 끄면 12/26 규칙(짧은 길 · 제값 손님만)으로 돌아간다. 화면은 설정 값(AFTER_BUY_ON.pay)을, 서버는 afterBuyOn("pay")를 본다(운영에선 같다).
+  const addonShown = ownSet || (shared && GRADE_WEALTH_ADDON && !!snapshot && (AFTER_BUY_ON.pay
+    ? !direct && couponKind !== "family"
+    : !!saved?.short && !couponKind && (snapshot.price ?? SAJU_GRADE_PRICE) === SAJU_GRADE_PRICE));
+  const addonTag = { ...(couponKind ? { cp: couponKind } : {}), ...(ownSet ? { set: 1 } : {}) };
   // 12/29 형님 「이거를 이렇게 하는데 결제가 날까?」 → 결제 바의 체크 줄을 빼고, 결제 단추를 누른 다음 한 번 묻는다.
   // 「이것만」을 고른 손님에게는 다시 안 묻는다. 「같이」를 골랐다가 결제창을 닫은 손님은 다시 물어 바꿀 수 있게 한다.
   const [ask, setAsk] = useState<{ method?: PayMethodId } | null>(null);
   const onlyGrade = useRef(false);
-  // 쿠폰을 쓰면 재물운은 같이 담을 수 없다 — 묻던 창을 닫는다(열어 둔 채 「같이」를 누르면 등급만 주문되던 구멍).
+  // 재물운을 같이 담을 수 없게 바뀌면(가족 쿠폰이 들어옴 · 스위치 끔) 묻던 창을 닫는다(열어 둔 채 「같이」를 누르면 등급만 주문되던 구멍).
   useEffect(() => { if (!addonShown) setAsk(null); }, [addonShown]);
   const refresh = useCallback(async (resultId: string, input?: GradeResultInput) => {
     const coupon = readGradeCoupon();
@@ -291,8 +298,8 @@ export function SajuGradePay() {
   /** methodId = 자체창 큰 버튼에서 누른 수단(W37). 위젯·무통장은 버튼 하나라 없다. */
   async function payNow(methodId?: PayMethodId, wealth?: boolean) {
     if (busy || !id || payLock.current) return;
-    if (addonShown && wealth === undefined && !onlyGrade.current) { setError(""); setAsk({ method: methodId }); funnelPay("addon_view"); return; }
-    if (wealth === true && !addonShown) { setError("쿠폰을 쓰면 재물운은 같이 담을 수 없어요. 지금 보이는 값으로 다시 눌러 주세요."); return; }
+    if (addonShown && wealth === undefined && !onlyGrade.current) { setError(""); setAsk({ method: methodId }); funnelPay("addon_view", addonTag); return; }
+    if (wealth === true && !addonShown) { setError("재물운은 이번 결제에 같이 못 담아요. 지금 보이는 값으로 다시 눌러 주세요."); return; }
     const withWealth = wealth === true;
     payLock.current = true;
     payLook.pay();
@@ -360,13 +367,16 @@ export function SajuGradePay() {
       throw new Error("카드결제 준비 중이에요. 잠시 후 다시 시도해 주세요.");
     }
     const savedRelation = direct ? null : saved?.family?.relation;
+    // 12/30 — 가족 쿠폰을 받은 자리(결과지 끝 큰 카드·한 줄 …). 구매 장부에만 남아 자식 카드 매출을 따로 센다.
+    const xsellAt = couponKind === "family" ? xsellPlaceOf(readGradeCoupon()?.at) : undefined;
     let response: Response;
     try {
       response = await fetch("/api/saju-grade/order", {
         method: "POST", headers: { "Content-Type": "application/json" },
         // 묶음이면 화면에 보인 합계를 같이 보낸다 — 서버 견적과 다르면 주문을 안 만들고 새 값을 알려 준다(409).
         body: JSON.stringify({ input, couponToken: readGradeCoupon()?.token, ...(withAddon ? { addon: own ? "own" : "wealth", displayedAmount: total } : {}),
-          ...(isFamilyRelation(savedRelation) ? { relation: savedRelation } : {}) }),
+          ...(isFamilyRelation(savedRelation) ? { relation: savedRelation } : {}),
+          ...(xsellAt ? { xsellAt } : {}) }),
       });
     } catch {
       funnelPay("order_fail", { code: "network", method: methodId });
@@ -628,7 +638,7 @@ export function SajuGradePay() {
       {ask && addonShown && !exit.leave && <WealthAskSheet price={price} own={ownSet} onClose={() => setAsk(null)} onPick={wealth => {
         const { method } = ask;
         onlyGrade.current = !wealth;
-        funnelPay(wealth ? "addon_on" : "addon_off");
+        funnelPay(wealth ? "addon_on" : "addon_off", addonTag);
         setAsk(null); void payNow(method, wealth);
       }} />}
       {exit.leave && (

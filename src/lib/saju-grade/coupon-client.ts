@@ -20,6 +20,8 @@ export type StoredGradeCoupon = {
   applied?: boolean;
   /** family 쿠폰만: 결제 화면에서 「네 재물운도」 세트를 권해도 되는가(재물운을 이미 가진 손님은 없음). */
   ownWealth?: boolean;
+  /** family 쿠폰만(12/30): 어느 자리 카드에서 받았나(grade-result-end·grade-result-more …). 주문 때 xsellAt 으로 보내 구매 장부에만 남는다. */
+  at?: string;
 };
 
 /** 저장된 한 종류의 쿠폰(서버 서명 토큰). 만료·형식이 맞지 않으면 지우고 없는 것으로 본다. */
