@@ -434,49 +434,67 @@ async function main() {
     ["묶음 44,800", { addon: "wealth", displayedAmount: 44800 }, 44800, true],
     ["다시 옴 쿠폰 · 등급만 24,900", { couponToken: revisit.token }, 24900, false],
     ["머뭇거림 쿠폰 · 등급만 19,900", { couponToken: exit.token }, 19900, false],
-    // 12/30 형님 「업셀링 잘 하게」(after-buy.ts pay) — 할인 손님도 재물운 +9,900: 네 경우(제값 44,800은 위)
-    ["W76 할인 손님 · 머뭇거림 쿠폰 + 재물운 29,800", { couponToken: exit.token, addon: "wealth", displayedAmount: 29800 }, 29800, true],
-    ["W76 할인 손님 · 다시 옴 쿠폰 + 재물운 34,800", { couponToken: revisit.token, addon: "wealth", displayedAmount: 34800 }, 34800, true],
-    ["W76 할인 손님 · 첫 화면(랜딩) 쿠폰 + 재물운 34,800", { couponToken: landing.token, addon: "wealth", displayedAmount: 34800 }, 34800, true],
   ];
-  for (const [label, body, amount, addon] of cases) {
-    const r = await order(body);
-    check(`주문 ${label}: 응답·주문 행 금액 · 표시 ${addon ? "있음" : "없음"} · 상품 saju-grade`, r.status === 200 && r.data.amount === amount && r.row?.amount === amount &&
-      r.data.addon === addon && hasGradeWealthAddon(r.input?.concerns as string[]) === addon && r.row?.product_id === GRADE_PRODUCT,
-      { status: r.status, data: r.data, row: r.row?.amount, concerns: r.input?.concerns });
-  }
+  const placeOrders = async (list: [string, Row, number, boolean][]) => {
+    for (const [label, body, amount, addon] of list) {
+      const r = await order(body);
+      check(`주문 ${label}: 응답·주문 행 금액 · 표시 ${addon ? "있음" : "없음"} · 상품 saju-grade`, r.status === 200 && r.data.amount === amount && r.row?.amount === amount &&
+        r.data.addon === addon && hasGradeWealthAddon(r.input?.concerns as string[]) === addon && r.row?.product_id === GRADE_PRODUCT,
+        { status: r.status, data: r.data, row: r.row?.amount, concerns: r.input?.concerns });
+    }
+  };
+  const refuse = async (list: [string, Row, number, string | null][]) => {
+    for (const [label, body, status, code] of list) {
+      const r = await order(body);
+      check(`위조 거절: ${label} → ${status}${code ? ` ${code}` : ""}`, r.status === status && (code === null || r.data.code === code) && !r.data.orderId, r.data);
+    }
+  };
+  await placeOrders(cases);
 
   // 4-4. 위조 — 주문 행을 하나도 안 만든다
+  // W76 — 이번 커밋은 살 때 스위치(after-buy.ts pay)를 꺼 둔다(1/1 아침까지 두 길 시험): 서버 허용·거절은 지금 사이트(15b7a7b) 규칙 그대로 — 제값 손님만 묶음.
+  //   바뀐 것은 ADDON_OFF 안내 글 하나(「할인」 낱말을 뺌).
   const before = db.table("orders").length;
-  const forged: [string, Row, number, string | null][] = [
+  await refuse([
     ["재물운을 등급 값에 끼움(화면 34,900)", { addon: "wealth", displayedAmount: 34900 }, 409, "PRICE_MISMATCH"],
     ["화면 금액 100원", { addon: "wealth", displayedAmount: 100 }, 409, "PRICE_MISMATCH"],
     ["화면 금액 없음", { addon: "wealth" }, 409, "PRICE_MISMATCH"],
-    // W76 — 할인 손님 묶음도 화면 합계가 서버 합계와 다르면 주문을 안 만든다(쿠폰 여러 장이면 서버가 가장 큰 할인 하나로 29,800)
-    ["W76 쿠폰 여러 장 + 묶음인데 화면 44,800", { couponToken: [revisit.token, exit.token], addon: "wealth", displayedAmount: 44800 }, 409, "PRICE_MISMATCH"],
-    ["W76 다시 옴 쿠폰 + 묶음인데 화면 29,800", { couponToken: revisit.token, addon: "wealth", displayedAmount: 29800 }, 409, "PRICE_MISMATCH"],
-    ["W76 머뭇거림 쿠폰 + 묶음인데 화면 34,900(등급 값)", { couponToken: exit.token, addon: "wealth", displayedAmount: 34900 }, 409, "PRICE_MISMATCH"],
-    // 가족 쿠폰은 예전 그대로 「내 재물운」 세트(own)만 — 그냥 재물운(wealth)은 안 받는다
+    ["머뭇거림 쿠폰 + 묶음 29,800(제값 손님만)", { couponToken: exit.token, addon: "wealth", displayedAmount: 29800 }, 409, "ADDON_OFF"],
+    ["다시 옴 쿠폰 + 묶음 34,800(제값 손님만)", { couponToken: revisit.token, addon: "wealth", displayedAmount: 34800 }, 409, "ADDON_OFF"],
+    ["W76 pay 끔 · 첫 화면(랜딩) 쿠폰 + 묶음 34,800(제값 손님만)", { couponToken: landing.token, addon: "wealth", displayedAmount: 34800 }, 409, "ADDON_OFF"],
+    ["쿠폰 여러 장 + 묶음 44,800", { couponToken: [revisit.token, exit.token], addon: "wealth", displayedAmount: 44800 }, 409, "ADDON_OFF"],
     ["W76 가족 쿠폰 + 그냥 재물운(세트 아님)", { couponToken: issueGradeCoupon("family").token, addon: "wealth", displayedAmount: 29800 }, 409, "ADDON_OFF"],
     ["위조 쿠폰 + 묶음", { couponToken: "forged", addon: "wealth", displayedAmount: 44800 }, 403, "COUPON_INVALID"],
     ["모르는 묶음 이름", { addon: "health", displayedAmount: 44800 }, 400, null],
-  ];
-  for (const [label, body, status, code] of forged) {
-    const r = await order(body);
-    check(`위조 거절: ${label} → ${status}${code ? ` ${code}` : ""}`, r.status === status && (code === null || r.data.code === code) && !r.data.orderId, r.data);
-  }
+  ]);
   const mismatch = await order({ couponToken: exit.token, addon: "wealth", displayedAmount: 44800 });
-  check("W76 409 응답이 새 합계(19,900 + 9,900 = 29,800)를 알려 줌", mismatch.data.code === "PRICE_MISMATCH" && mismatch.data.amount === 29800 && (mismatch.data as { grade?: number }).grade === 19900 && mismatch.data.addon === true, mismatch.data);
-  // W76 — 살 때 스위치(pay)를 끄면 12/26 규칙(제값 손님만)으로 돌아간다
-  process.env.AFTER_BUY_PREVIEW_OFF = "pay";
+  check("409 응답이 재물운 뺀 값(19,900)을 알려 줌 · 안내에 「할인」 낱말 없음", mismatch.data.code === "ADDON_OFF" && mismatch.data.amount === 19900 && mismatch.data.addon === false &&
+    !String(mismatch.data.error).includes("할인"), mismatch.data);
+  check("거절된 요청은 주문 행 0", db.table("orders").length === before, { before, after: db.table("orders").length });
+
+  // W76 — 두 길을 정한 뒤 켤 「살 때」 새 규칙(AFTER_BUY_PREVIEW=pay 로 미리 본다): 할인 손님도 재물운 +9,900
+  process.env.AFTER_BUY_PREVIEW = "pay";
+  await placeOrders([
+    ["W76 pay 켬 · 할인 손님 · 머뭇거림 쿠폰 + 재물운 29,800", { couponToken: exit.token, addon: "wealth", displayedAmount: 29800 }, 29800, true],
+    ["W76 pay 켬 · 할인 손님 · 다시 옴 쿠폰 + 재물운 34,800", { couponToken: revisit.token, addon: "wealth", displayedAmount: 34800 }, 34800, true],
+    ["W76 pay 켬 · 할인 손님 · 첫 화면(랜딩) 쿠폰 + 재물운 34,800", { couponToken: landing.token, addon: "wealth", displayedAmount: 34800 }, 34800, true],
+    ["W76 pay 켬 · 제값 묶음 44,800", { addon: "wealth", displayedAmount: 44800, email: "pay-on@example.com" }, 44800, true],
+  ]);
   {
-    const off = await order({ couponToken: exit.token, addon: "wealth", displayedAmount: 29800 });
-    const full = await order({ addon: "wealth", displayedAmount: 44800, email: "pay-off@example.com" });
-    check("W76 pay 끔: 할인 손님 묶음 409 ADDON_OFF(등급 값 19,900만 알려 줌 · 안내에 「할인」 낱말 없음) · 제값 묶음 44,800은 그대로", off.status === 409 && off.data.code === "ADDON_OFF" && off.data.amount === 19900 &&
-      !String(off.data.error).includes("할인") && full.status === 200 && full.row?.amount === 44800, { off: off.data, full: full.data });
+    const beforeOn = db.table("orders").length;
+    await refuse([
+      // 할인 손님 묶음도 화면 합계가 서버 합계와 다르면 주문을 안 만든다(쿠폰 여러 장이면 서버가 가장 큰 할인 하나로 29,800)
+      ["W76 pay 켬 · 쿠폰 여러 장 + 묶음인데 화면 44,800", { couponToken: [revisit.token, exit.token], addon: "wealth", displayedAmount: 44800 }, 409, "PRICE_MISMATCH"],
+      ["W76 pay 켬 · 다시 옴 쿠폰 + 묶음인데 화면 29,800", { couponToken: revisit.token, addon: "wealth", displayedAmount: 29800 }, 409, "PRICE_MISMATCH"],
+      ["W76 pay 켬 · 머뭇거림 쿠폰 + 묶음인데 화면 34,900(등급 값)", { couponToken: exit.token, addon: "wealth", displayedAmount: 34900 }, 409, "PRICE_MISMATCH"],
+      // 가족 쿠폰은 예전 그대로 「내 재물운」 세트(own)만 — 그냥 재물운(wealth)은 안 받는다
+      ["W76 pay 켬 · 가족 쿠폰 + 그냥 재물운(세트 아님)", { couponToken: issueGradeCoupon("family").token, addon: "wealth", displayedAmount: 29800 }, 409, "ADDON_OFF"],
+    ]);
+    const on = await order({ couponToken: exit.token, addon: "wealth", displayedAmount: 44800 });
+    check("W76 pay 켬: 409 응답이 새 합계(19,900 + 9,900 = 29,800)를 알려 줌", on.data.code === "PRICE_MISMATCH" && on.data.amount === 29800 && (on.data as { grade?: number }).grade === 19900 && on.data.addon === true, on.data);
+    check("W76 pay 켬: 거절된 요청은 주문 행 0", db.table("orders").length === beforeOn, { beforeOn, after: db.table("orders").length });
   }
-  delete process.env.AFTER_BUY_PREVIEW_OFF;
-  check("거절된 요청은 주문 행 0", db.table("orders").length === before + 1, { before, after: db.table("orders").length });
+  delete process.env.AFTER_BUY_PREVIEW;
   // 표시를 손님이 직접 넣는 길 — 등급 주문 본문(input)에 넣으면 버려지고, 공용 주문(create)도 지운다
   const sneak = await order({ input: { ...BUYER, concerns: [GRADE_WEALTH_ADDON_TAG] }, amount: 100 } as Row);
   check("등급 주문 본문에 표시·금액을 넣어도 무시(34,900 · 표시 없음)", sneak.status === 200 && sneak.row?.amount === 34900 && !hasGradeWealthAddon(sneak.input?.concerns as string[]), { data: sneak.data, concerns: sneak.input?.concerns });
@@ -652,10 +670,10 @@ async function main() {
   const KID = { name: "아이", birthDate: "1978-08-14", birthTime: "", timeUnknown: true, gender: "male" as const, calendar: "solar" as const };
   const kidChart = JSON.parse(await readFile("scripts/fixtures/grade-siksang-1978-analysis.json", "utf8"));
   db.table("saju_analysis_cache").push({ birth_key: birthCacheKey({ birthYear: "1978", birthMonth: "8", birthDay: "14", calendarType: "양력", gender: "male" } as never, []), analysis: kidChart });
-  // W76 — 산 뒤 카드 스위치(after-buy.ts). 이번 커밋 운영 값: 살 때·두 결과지 끝·자식·귀신 켬, 명과학 끔(운영 DB 0020 먼저).
+  // W76 — 산 뒤 카드 스위치(after-buy.ts). 이번 커밋 운영 값: 두 결과지 끝·자식·귀신 켬, 살 때(1/1 아침까지 두 길 시험)·명과학(운영 DB 0020 먼저) 끔.
   // 시험 환경에서는 AFTER_BUY_PREVIEW_OFF / AFTER_BUY_PREVIEW 로 끄고 켠다.
   const { AFTER_BUY_ON } = await import("../src/config/after-buy");
-  check("W76 운영 스위치: pay·gradeEnd·wealthEnd·family·guisin 켬 · myeonggwa 끔", AFTER_BUY_ON.pay && AFTER_BUY_ON.gradeEnd && AFTER_BUY_ON.wealthEnd &&
+  check("W76 운영 스위치: gradeEnd·wealthEnd·family·guisin 켬 · pay·myeonggwa 끔", !AFTER_BUY_ON.pay && AFTER_BUY_ON.gradeEnd && AFTER_BUY_ON.wealthEnd &&
     AFTER_BUY_ON.family && AFTER_BUY_ON.guisin && !AFTER_BUY_ON.myeonggwa, AFTER_BUY_ON);
   delete process.env.AFTER_BUY_PREVIEW;
   delete process.env.AFTER_BUY_PREVIEW_OFF;
@@ -747,6 +765,61 @@ async function main() {
   check("W76 재물운 결과지 끝: 귀신 큰 카드(24,900 · 본인 사주) → 「다른 식구는」 한 줄 · 큰 카드 하나", setWealthHtml.includes("data-wealth-cross-sell") &&
     wealthTail.includes("data-guisin-xsell") && wealthTail.includes("24,900원") && wealthTail.indexOf("data-guisin-xsell") < wealthTail.indexOf('data-after-more="family"') &&
     wealthTail.includes("다른 식구는 언제 트일까?") && !wealthTail.includes("data-family-upsell") && !wealthTail.includes("data-family-set") && bigCards(wealthTail) === 1);
+
+  // W76(12/30 지니사주) — 산 뒤 카드를 만들다 오류가 나도 돈 낸 결과지는 꼭 열린다: 카드만 빼고 본문은 그대로.
+  //   귀신 상품 값이 비어 있으면(운영 DB 의 price null) 카드 글을 만들다 TypeError 가 난다 — 그 상태로 두 결과지(엄마 등급 · 세트 재물운)를 그린다.
+  {
+    const drawWealth = async (id: string) => {
+      const el = (await inRequest("/results/[resultId]", () => resultPage({ params: Promise.resolve({ resultId: id }) }))) as ReactNS.ReactElement<Row>;
+      return renderToStaticMarkup(ReactNS.createElement(AppRouterContext.Provider, { value: fakeRouter as never },
+        await inRequest("/results/[resultId]", async () => (el.type as (p: Row) => Promise<ReactNS.ReactElement>)(el.props))));
+    };
+    const ghostProduct = db.table("products").find((p) => p.id === GUISIN_PRODUCT)!;
+    const keepPrice = ghostProduct.price;
+    ghostProduct.price = null;
+    const logged: string[] = [];
+    const keepError = console.error;
+    console.error = (...a: unknown[]) => { logged.push(a.map(String).join(" ")); };
+    let brokenGrade = "", brokenWealth = "";
+    try {
+      brokenGrade = await page(mumGrade);
+      brokenWealth = await drawWealth(String(setWealth?.id));
+    } finally {
+      console.error = keepError;
+      ghostProduct.price = keepPrice;
+    }
+    check("W76 카드 만들기 오류에도 등급 결과지는 열림: 15장 · 재물운 카드(벌써 받았지) 그대로 · 산 뒤 카드 구역만 빠짐 · 기록 남김",
+      brokenGrade.includes("data-grade-result") && (brokenGrade.match(/data-chapter="/g) ?? []).length === 15 && brokenGrade.includes("벌써 받았지") &&
+      !brokenGrade.includes("data-grade-cross-sell") && !brokenGrade.includes("data-guisin-xsell") && !brokenGrade.includes("data-after-more") &&
+      logged.some((l) => l.includes("[after-buy] grade")), { chapters: (brokenGrade.match(/data-chapter="/g) ?? []).length, logged });
+    check("W76 카드 만들기 오류에도 재물운 결과지는 열림: 8부 · 산 손님 생일(1993) 그대로 · 끝 카드 구역만 빠짐 · 기록 남김",
+      brokenWealth.includes("data-wealth-result") && (brokenWealth.match(/data-testid="wealth-chapter"/g) ?? []).length === 8 && brokenWealth.includes("1993") &&
+      !brokenWealth.includes("data-wealth-cross-sell") && !brokenWealth.includes("data-guisin-xsell") &&
+      logged.some((l) => l.includes("[after-buy] wealth")), { chapters: (brokenWealth.match(/data-testid="wealth-chapter"/g) ?? []).length, logged });
+    const healed = await page(mumGrade);
+    check("W76 오류가 걷히면 다음 열 때 카드가 돌아옴(귀신 큰 카드)", healed.includes("data-grade-cross-sell") && healed.includes("data-guisin-xsell"));
+  }
+
+  // W76(12/30 지니사주) — 등급만 산 뒤 재물운을 따로 산 손님: 자식 카드에 「내 재물운까지 세트」 줄이 안 붙는다(이미 가진 재물운을 또 팔지 않음).
+  {
+    const solo = await order({ email: "solo-wealth@example.com" });
+    res = await confirm({ paymentKey: "tpk_solo_grade", orderId: solo.data.orderId, amount: 34900, purchaseTrackingVersion: 2 });
+    const soloGrade = String(((await res.json()) as { resultId: string }).resultId);
+    process.env.AFTER_BUY_PREVIEW_OFF = "guisin"; // 33세 손님이라 귀신이 크게 나온다 — 자식 카드를 큰 카드로 올려서 세트 줄을 본다
+    const beforeWealth = await page(soloGrade);
+    // 따로 산 재물운(같은 결과 이메일 · 같은 생일·성별) — 결제된 재물운 주문 한 건과 그 결과지
+    const soloWealthOrder = randomUUID(), soloWealthResult = randomUUID();
+    db.table("orders").push({ id: soloWealthOrder, order_id: `w76-solo-wealth-${soloWealthOrder.slice(0, 8)}`, product_id: WEALTH_PRODUCT, amount: 14900, status: "paid",
+      guest_email: "solo-wealth@example.com", user_id: null, created_at: new Date().toISOString(), paid_at: new Date().toISOString() });
+    db.table("saju_inputs").push({ order_id: soloWealthOrder, name: BUYER.name, birth_date: BUYER.birthDate, birth_time: null, time_unknown: true, gender: BUYER.gender, calendar: BUYER.calendar, concerns: [] });
+    db.table("saju_results").push({ id: soloWealthResult, order_id: soloWealthOrder, product_slug: GRADE_WEALTH_SKU, interpretation_md: "", created_at: new Date().toISOString() });
+    const afterWealth = await page(soloGrade);
+    delete process.env.AFTER_BUY_PREVIEW_OFF;
+    check("W76 등급만 산 뒤 재물운을 따로 산 손님: 재물운 「보기」 카드 · 자식 카드에 「내 재물운까지 세트」 줄 없음(사기 전엔 있었음)",
+      beforeWealth.includes("data-family-set") && beforeWealth.includes("data-wealth-buy") &&
+      afterWealth.includes("data-family-upsell") && !afterWealth.includes("data-family-set") && !afterWealth.includes("data-wealth-buy") && afterWealth.includes(`/results/${soloWealthResult}`),
+      { before: beforeWealth.includes("data-family-set"), after: afterWealth.includes("data-family-set"), buy: afterWealth.includes("data-wealth-buy") });
+  }
 
   const mumRow = db.table("saju_results").find((r) => r.id === mumGrade)!;
   const buyGuisin = async (extra: Row, email: string) => {

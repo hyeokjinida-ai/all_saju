@@ -13,7 +13,7 @@ import { ownWealthOrder } from "@/lib/saju/grade-wealth-addon";
 import { WealthResult, wealthBirthLine } from "@/components/saju/WealthResult";
 import { GradeMgCard } from "@/components/saju-grade/GradeMgCard";
 import { afterBuyOn } from "@/config/after-buy";
-import { afterBuyCards, type AfterBuyInput } from "@/components/saju-grade/after-buy-cards";
+import { afterBuyCards, afterBuySafe, type AfterBuyInput } from "@/components/saju-grade/after-buy-cards";
 import { boughtBefore } from "@/lib/saju/bought-before";
 import { GRADE_PAID_SLUG } from "@/lib/saju-grade/shared-flow";
 import { MG_VOLUME_SLUGS } from "@/lib/saju/myeonggwa";
@@ -64,7 +64,8 @@ export async function WealthResultScreen({
       facts = null; // 카드 계산이 실패해도 산 글(8부)은 그대로 보여 준다
     }
   }
-  const tail = buyer && row ? await wealthEndCards(service, { orderId, own, row: row as AfterBuyInput, rawAnalysis, gradeResultId, buyer }) : undefined;
+  // 12/30 지니사주 — 산 뒤 카드를 만들다 오류가 나도(이미 산 것 찾기·등급 결과지 읽기·카드 만들기) 카드만 빼고 산 글(8부)은 그대로 연다.
+  const tail = buyer && row ? await afterBuySafe("wealth", () => wealthEndCards(service, { orderId, own, row: row as AfterBuyInput, rawAnalysis, gradeResultId, buyer })) : undefined;
   return (
     <div style={{ minHeight: "100vh", background: "#0F0F12" }}>
       {gradeResultId && (

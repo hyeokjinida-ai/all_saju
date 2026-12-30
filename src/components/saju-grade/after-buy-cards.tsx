@@ -24,6 +24,17 @@ export type AfterBuyInput = {
   name: string | null; birth_date: string; birth_time: string | null; time_unknown: boolean | null; gender: string; calendar: string;
 };
 
+/** 12/30 지니사주 — 산 뒤 카드는 덤이다. 이미 산 것 찾기·카드 만들기가 오류를 던지면 카드만 빼고(undefined) 돈 낸 결과지는 그대로 연다.
+ *  기록에는 어느 결과지인지와 오류 글만 남긴다(손님 이름·생일·이메일은 안 싣는다). */
+export async function afterBuySafe<T>(at: "grade" | "wealth", make: () => Promise<T>): Promise<T | undefined> {
+  try {
+    return await make();
+  } catch (error) {
+    console.error(`[after-buy] ${at} 결과지 끝 카드를 못 만들어서 빼고 결과지만 연다:`, error instanceof Error ? error.message : String(error));
+    return undefined;
+  }
+}
+
 export async function afterBuyCards(service: SupabaseClient, o: {
   at: "grade" | "wealth";
   /** 권할 사주(이 결과지 주인). own=false 면 자식 카드만 쓴다 */

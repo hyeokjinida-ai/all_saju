@@ -47,7 +47,7 @@ import { isMgVolumeSlug, MG_VOLUME_SLUGS } from "@/lib/saju/myeonggwa";
 import { mgPickedSlugs } from "@/config/myeonggwa";
 import { countPendingChapters, hasRealInterpretation } from "@/lib/saju/chapters";
 import { afterBuyOn } from "@/config/after-buy";
-import { afterBuyCards } from "@/components/saju-grade/after-buy-cards";
+import { afterBuyCards, afterBuySafe } from "@/components/saju-grade/after-buy-cards";
 
 export const metadata = { title: "결과지" };
 
@@ -144,12 +144,13 @@ export default async function ResultPage({
       //   가족 풀이(이 풀이의 주인이 자식·식구)면 명과학·귀신은 뺀다 — 풀이 주인의 사주로 권하게 되니까(자식 카드만 「다른 식구는」으로).
       //   명과학은 판매 스위치(MG_SALE_ON)·운영 DB 0020 까지 켜져야 보인다. 귀신 24,900원은 이 등급 주문의 결제 시각(paid_at) + 24시간까지, 지났거나 결제 시각이 없으면 39,900원.
       const raw = ((result as { raw_analysis?: unknown }).raw_analysis ?? null) as SajuAnalysisResponse | null;
-      const crossSell = endOn ? await afterBuyCards(service, {
+      //   카드를 만들다 오류가 나면(상품 조회·「나」 칸 계산 …) 카드만 빼고 결과지는 그대로 연다(afterBuySafe).
+      const crossSell = endOn ? await afterBuySafe("grade", () => afterBuyCards(service, {
         at: "grade", input: gradeInput, own: !family, raw, again: family, had,
         familyFrom: family || bundled || had[WEALTH_RESULT_SLUG] ? undefined : resultId,
         mine: { tier: free?.tier ?? null, turn: gradeTurnYear(grade, free?.flowYear), leakYear: gradeLeakYears(grade)[0] ?? null },
         guisinPaidAt: (order as { paid_at?: string | null }).paid_at ?? null, email: buyerEmail,
-      }) : undefined;
+      })) : undefined;
       return (
         <div style={{ minHeight: "100vh", width: "100%", background: "#0F0F12" }}>
           <GradePaidResult result={grade} upsell={upsell} free={free} crossSell={crossSell} />

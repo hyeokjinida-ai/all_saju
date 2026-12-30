@@ -1,6 +1,7 @@
 import { Fragment, type ReactNode } from "react";
 import { afterBuyPlace, type AfterBuyCard } from "@/config/after-buy";
 import { AfterBuyMore } from "./AfterBuyMore";
+import { AfterBuyGuard } from "./AfterBuyGuard";
 import s from "./AfterBuyMore.module.css";
 
 // 산 뒤 결과지 끝 한 구역(12/30, feat/after-buy). 결과지는 편지 다음에 재물운 카드(지금 그대로)를 먼저 그리고 그 밑에 이 구역을 붙인다.
@@ -24,8 +25,9 @@ export function afterBuyEnd({ at, order, cards }: {
   if (!on.length) return undefined;
   const [[bigKey, big], ...rest] = on;
   const more = afterBuyPlace(at, "more");
+  // 그리다 오류가 나면 이 구역만 빼고 결과지는 그대로(AfterBuyGuard)
   return (
-    <>
+    <AfterBuyGuard>
       <Fragment key={bigKey}>{big.node(afterBuyPlace(at, "big"))}</Fragment>
       {rest.length > 0 && (
         <div className={s.list} data-after-more-list>
@@ -34,6 +36,6 @@ export function afterBuyEnd({ at, order, cards }: {
           ))}
         </div>
       )}
-    </>
+    </AfterBuyGuard>
   );
 }

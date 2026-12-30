@@ -37,12 +37,16 @@ async function main() {
   ok(afterBuyAge("1993-04-17", NOW) === 33 && afterBuyAge("1978-08-14", NOW) === 48, "견본 손님 나이(1993 → 33 · 1978 → 48)");
   ok([afterBuyAge("", NOW), afterBuyAge("1993/04/17", NOW), afterBuyAge("2030-01-01", NOW), afterBuyAge("1800-01-01", NOW)].every((v) => v === null), "모르는 생일은 null(이상한 값·미래·1900 전)");
   ok(afterBuyOrder(45)[0] === "family" && afterBuyOrder(44)[0] === "guisin" && afterBuyOrder(null)[0] === "family", "차례: 45세 이상 자식 먼저 · 미만 귀신 먼저 · 모르면 자식 먼저");
-  ok(AFTER_BUY_ON.pay && AFTER_BUY_ON.gradeEnd && AFTER_BUY_ON.wealthEnd && AFTER_BUY_ON.family && AFTER_BUY_ON.guisin && !AFTER_BUY_ON.myeonggwa, "이번 커밋 운영 값: 살 때·두 결과지 끝·자식·귀신 켬 · 명과학 끔", AFTER_BUY_ON);
+  ok(!AFTER_BUY_ON.pay && AFTER_BUY_ON.gradeEnd && AFTER_BUY_ON.wealthEnd && AFTER_BUY_ON.family && AFTER_BUY_ON.guisin && !AFTER_BUY_ON.myeonggwa, "이번 커밋 운영 값: 두 결과지 끝·자식·귀신 켬 · 살 때(두 길 시험 중)·명과학 끔", AFTER_BUY_ON);
+  ok(!afterBuyOn("pay") && afterBuyOn("gradeEnd"), "env 없으면 설정 값 그대로(살 때 끔 · 결과지 끝 켬)");
+  process.env.AFTER_BUY_PREVIEW = "pay";
+  ok(afterBuyOn("pay"), "시험·로컬에선 AFTER_BUY_PREVIEW=pay 로 살 때를 켜 본다");
+  delete process.env.AFTER_BUY_PREVIEW;
   process.env.AFTER_BUY_PREVIEW_OFF = "pay,gradeEnd";
   ok(!afterBuyOn("pay") && !afterBuyOn("gradeEnd") && afterBuyOn("wealthEnd") && afterBuyOn("family"), "1번(살 때)과 2·3번(결과지 끝)을 따로 끈다");
-  process.env.VERCEL = "1";
-  ok(afterBuyOn("pay") && afterBuyOn("gradeEnd"), "운영(Vercel)에선 미리보기 env 를 무시하고 설정 값 그대로");
-  delete process.env.VERCEL; delete process.env.AFTER_BUY_PREVIEW_OFF;
+  process.env.VERCEL = "1"; process.env.AFTER_BUY_PREVIEW = "pay";
+  ok(!afterBuyOn("pay") && afterBuyOn("gradeEnd"), "운영(Vercel)에선 미리보기 env 를 무시하고 설정 값 그대로");
+  delete process.env.VERCEL; delete process.env.AFTER_BUY_PREVIEW_OFF; delete process.env.AFTER_BUY_PREVIEW;
   ok(xsellPlaceOf("grade-result-more") === "grade-result-more" && xsellPlaceOf("grade-paid") === undefined && xsellPlaceOf(45) === undefined, "자리 이름은 정해진 것만(모르는 값은 버림)");
 
   // ── ② 큰 카드 하나 + 한 줄 칸 ──

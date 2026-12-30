@@ -95,7 +95,8 @@ export function GuisinCrossSell({ ghost, input, productId, regular, offer, email
       </div>
       <p className={s.lead}>
         <span className={s.ln}>사주는 다 봤제.</span>
-        {lines("니 앞에 떡하니\n버티고 선 놈이\n하나 있데이.")}
+        {/* 12/30 지니사주(뮤즈 의견): 등급 풀이의 「앞을 막은 사람」과 겹치지 않게 — 귀신은 따로 있는 이야기. 귀신 상품 무료 화면 글(guisin-reveal-talk.ts)은 그대로 */}
+        {lines("니한테 붙은 놈은\n아직 못 봤데이.")}
       </p>
 
       <div className={s.paper}>
