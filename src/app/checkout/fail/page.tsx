@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 import { track } from "@/lib/analytics";
 import { checkoutFailureCode, checkoutFailureMessage, checkoutMode, checkoutRetryPath, isCheckoutCancellation, safeCheckoutTrack } from "@/lib/checkout-recovery";
 import { LAST_ORDER_SLUG_KEY } from "@/components/checkout/TossWidget";
-import { PAY_RETURN_KEY, gradePayReturn, markPayReturnActed } from "@/lib/saju-grade/pay-return";
+import { PAY_RETURN_KEY, gradePayReturn, markPayReturnActed, payBackHref } from "@/lib/saju-grade/pay-return";
 
 export default function CheckoutFailPage() {
   return (
@@ -34,10 +34,12 @@ function CheckoutFailInner() {
   // 다른 상품 주문이면 null 이라 이 화면은 예전 그대로다.
   const [gradeBack, setGradeBack] = useState<string | null>(null);
   useEffect(() => {
-    const back = (() => {
+    const saved = (() => {
       try { return gradePayReturn(sessionStorage.getItem(LAST_ORDER_SLUG_KEY), sessionStorage.getItem(PAY_RETURN_KEY)); }
       catch { return null; } // 저장소가 막히면 예전 화면
     })();
+    // 주문번호가 있으면 서버가 앞 주문이 이미 결제됐는지 보고 보낸다(결제됐으면 그 주문 화면 → 결과지, 또 결제하지 않게).
+    const back = saved && payBackHref(orderId, saved);
     setGradeBack(back);
     if (!back) return;
     // 뒤로 가기 — 토스의 끝난 결제 화면(「이미 종료된 세션」)으로 가지 않고 보던 결제 화면으로 한 번 보낸다.
@@ -48,6 +50,7 @@ function CheckoutFailInner() {
     const onPop = () => { if (!window.history.state?.__gradeFailBack) { markPayReturnActed(); window.location.replace(back); } };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 주문번호는 주소에서 한 번 정해진다
   }, []);
 
   return (

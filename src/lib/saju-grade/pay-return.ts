@@ -36,3 +36,14 @@ export function takePayReturnActed(now = Date.now()): boolean {
     return at > 0 && now >= at && now - at < ACTED_MS;
   } catch { return false; }
 }
+
+// 「결제 화면으로 돌아가기」는 새 주문을 만들 결제 화면으로 간다. 그 전에 앞 주문이 이미 결제됐는지 서버가 본다(/api/saju-grade/pay-back).
+// 결제 앱이 승인하고 돌아오는 주소가 다른 브라우저에서 열려 그쪽에서 승인됐는데, 이 브라우저는 취소 화면을 연 경우 —
+// 또 결제하지 않게 그 주문 화면(/checkout/주문번호 → 결과지, 「같은 주문으로 다시 시도」와 같은 곳)으로 보낸다.
+export const PAY_BACK_ROUTE = "/api/saju-grade/pay-back";
+const ORDER_ID = /^ord_[A-Za-z0-9_-]{20}$/;
+
+/** 실패 화면의 돌아가기 주소 — 주문번호가 있으면 서버 확인을 거치고, 없으면 바로 결제 화면. */
+export function payBackHref(orderId: string | null | undefined, back: string): string {
+  return orderId && ORDER_ID.test(orderId) ? `${PAY_BACK_ROUTE}?orderId=${encodeURIComponent(orderId)}&to=${encodeURIComponent(back)}` : back;
+}
