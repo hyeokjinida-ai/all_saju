@@ -64,4 +64,5 @@ assert.equal(buildFunnelReport({ ...base, way: "old" }).total, 1);
 assert.deepEqual(buildFunnelReport({ ...base, product: "guisin-saju" }).ways, []);
 assert.match(funnelHitScript("saju-grade", "two"), /way:"two"/); assert.doesNotMatch(funnelHitScript("saju-grade"), /way/);
 new Function(funnelHitScript("saju-grade", "two"));
+assert.equal(GRADE_TWO_SHARE, 0, "짧은 길은 12/31 11:52에 닫았다(8f22aa1) — 다시 켤 때는 형님 확인 뒤 이 줄도 같이 바꾼다");
 console.log(`통과 · 지금 비율 ${GRADE_TWO_SHARE}%`);
