@@ -13,6 +13,8 @@ import { directPayReady } from "@/lib/toss/keys";
 import { checkoutRetryPath } from "@/lib/checkout-recovery";
 import { GRADE_WEALTH_SKU } from "@/lib/saju/grade-upsell";
 import { canHaveAddon, hasGradeWealthAddon } from "@/lib/saju/grade-wealth-addon";
+import { GRADE_PAID_SLUG } from "@/lib/saju-grade/shared-flow";
+import { gradeReceipt } from "@/lib/saju-grade/receipt";
 import { EasyPayLine } from "@/components/checkout/EasyPayLine";
 
 export const metadata = { title: "결제" };
@@ -132,20 +134,23 @@ export default async function CheckoutPage({
   //    정가(compare_at_price)는 0010 컬럼이라 따로 읽고, 없으면 할인 줄이 조용히 빠진다.
   // 재물운 단품은 견적 고정가(14,900원)라 회원 할인을 얹지 않았다 — 영수증에도 할인 줄을 세우지 않는다.
   const fixedPrice = slug === GRADE_WEALTH_SKU;
-  const memberOff = isMember && !fixedPrice ? MEMBER_DISCOUNT : 0;
+  // 등급 + 재물운을 한 주문으로 고른 손님이 카드 실패 뒤 여기로 오면, 영수증에도 두 권이라고 적는다.
+  const { data: bundleInput } = canHaveAddon(product)
+    ? await service.from("saju_inputs").select("concerns").eq("order_id", order.id).maybeSingle()
+    : { data: null };
+  const withWealth = hasGradeWealthAddon((bundleInput as { concerns?: string[] | null } | null)?.concerns);
+  // 12/31 ④ 사주 등급은 만들 때 회원 할인을 안 받는다 — 금액을 등급 값(정가·쿠폰) + 재물운으로 나눠 세운다(lib/saju-grade/receipt.ts).
+  //   회원이 34,900원에 만든 주문 = 34,900원, 로그인해 33,000원이 된 주문 = 34,900 − 1,900. 나눠지지 않으면 아래 공용 셈 그대로.
+  const gradeBill = slug === GRADE_PAID_SLUG ? gradeReceipt({ amount: order.amount, isMember, withWealth }) : null;
+  const memberOff = gradeBill ? gradeBill.memberOff : isMember && !fixedPrice ? MEMBER_DISCOUNT : 0;
   const baseCharge = order.amount + memberOff; // 회원할인 전 = 그 시점의 판매가
-  const listPrice = compareAt != null && compareAt > baseCharge ? compareAt : baseCharge;
+  const listPrice = gradeBill ? gradeBill.listPrice : compareAt != null && compareAt > baseCharge ? compareAt : baseCharge;
   const saleOff = listPrice - baseCharge; // 상시할인
   const salePct = saleOff > 0 ? Math.round((saleOff / listPrice) * 100) : 0;
   const totalOff = listPrice - order.amount; // 배너에 쓸 총 할인
 
   // 이름은 줄표 앞까지(운영 DB 이름에 설명이 붙어 있다: "직녀 연애사주 — 만나는 달")
   const name = (product?.name ?? "사주 상품").split(/\s—\s|\s-\s/)[0].trim();
-  // 등급 + 재물운을 한 주문으로 고른 손님이 카드 실패 뒤 여기로 오면, 영수증에도 두 권이라고 적는다.
-  const { data: bundleInput } = canHaveAddon(product)
-    ? await service.from("saju_inputs").select("concerns").eq("order_id", order.id).maybeSingle()
-    : { data: null };
-  const withWealth = hasGradeWealthAddon((bundleInput as { concerns?: string[] | null } | null)?.concerns);
   // 한 줄 설명 — 티저·랜딩이 쓰는 분량 표기와 같은 말. 없는 상품은 비운다.
   const desc: Record<string, string> = {
     "sangun-sinjeom": "장부 열한 장 · 앞으로 12개월",
