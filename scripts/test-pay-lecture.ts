@@ -61,6 +61,14 @@ assert.doesNotMatch(rows, /GPT|챗|지피티|AI|천기문|청월|양반|점신|�
 const nums = [...rows.replace(/\/\*\*[\s\S]*?\*\//g, "").matchAll(/\d+/g)].map(m => m[0]);
 assert.deepEqual([...new Set(nums)].sort(), ["15", "5"], `비교 칸 숫자 ${nums}`);
 assert.match(rows, /5부 15장/);
+// 1/1 글 — 이 화면 손님은 방금 우리 무료 풀이를 보고 온 분이라 「공짜·무료 운세」라고 부르지 않는다(띠별 운세 이름 그대로)
+const compareJsx = src.slice(src.indexOf("function PayCompare"), src.indexOf("const REVIEW_COUNT"));
+assert.match(compareJsx, />띠별 운세랑<br \/><em>뭐가 다르냐고\?<\/em><\/h2>/);
+assert.match(compareJsx, /<th scope="col">흔한 띠별 운세<\/th>/);
+assert.doesNotMatch(compareJsx, /공짜|무료/, "비교 칸에 공짜·무료 운세가 남았다");
+// 1/1 셋째 줄 — 6장은 열두 달에 추진·점검·피함 표시만 있고 달별 풀이 글은 없다 → 「달마다 짚어요」 대신 6장 제목 말 그대로
+assert.ok(rows.includes('"앞으로 5년은 해마다,\\n열두 달은\\n좋은 달·피할 달로 짚어요"'), "셋째 줄 글");
+assert.doesNotMatch(rows.replace(/\/\*\*[\s\S]*?\*\//g, ""), /달마다 짚어요/);
 
 assert.equal(PAY_LECTURE_SHARE, 0, "강의 판은 형님 확인 전까지 꺼 둔다(12/31 「그림으로 먼저」) — 켤 때는 이 줄도 같이 바꾼다");
 console.log(`통과 · 지금 비율 ${PAY_LECTURE_SHARE}%`);

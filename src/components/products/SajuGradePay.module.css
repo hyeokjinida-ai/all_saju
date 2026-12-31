@@ -227,7 +227,7 @@
 /* 12/31 강의 판(pay-lecture.ts) — 지금 판에는 아래 칸이 하나도 그려지지 않는다. */
 /* 돈 항아리 칸 맨 위 잇는 한 줄(그림자 → 돈) */
 .hookBridge { padding-bottom: 4px; font-size: 16px; font-weight: 700; line-height: 1.45; color: #F6DFA6; }
-/* 흔한 무료 운세와 비교 — 두 칸 세로 표. 50~60대가 읽게 글을 크게, 오른쪽 칸만 붉게 */
+/* 흔한 띠별 운세와 비교 — 두 칸 세로 표. 50~60대가 읽게 글을 크게, 오른쪽 칸만 붉게 */
 .compareTitle { margin: 0; font-size: 25px; font-weight: 700; line-height: 1.35; letter-spacing: -.02em; color: #1D1812; word-break: keep-all; }
 .compareTitle em { font-style: normal; color: #9E3B2E; }
 .compareTable { width: 100%; margin-top: 16px; border-collapse: separate; border-spacing: 0; table-layout: fixed; font-size: 15px; line-height: 1.45; word-break: keep-all; }

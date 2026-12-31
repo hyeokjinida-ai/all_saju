@@ -588,7 +588,7 @@ export function SajuGradePay() {
       {open && <PayMine open={open} person={personLabel} />}
       {/* W70 3차 — 가족판에선 이 칸을 뺀다: 그림이 금 간 항아리에서 돈이 쏟아지는 「돈이 샌다」 그림이라 「아이가 막힌다」 글과 안 맞는다(새 그림은 안 만든다). */}
       {!direct && !open && !saved?.short && voice.hook && <PayHook bridge={lec} />}
-      {/* 12/31 강의 판 — 후기를 먼저, 그다음 흔한 무료 운세와 다른 점, 그다음 견본. 견본 끝 표지를 지나면 아래 바에 값이 나온다. 목차 표는 맨 뒤(환불 다음). */}
+      {/* 12/31 강의 판 — 후기를 먼저, 그다음 흔한 띠별 운세와 다른 점, 그다음 견본. 견본 끝 표지를 지나면 아래 바에 값이 나온다. 목차 표는 맨 뒤(환불 다음). */}
       {lec ? <>
         {reviewCard}
         <PayCompare />
@@ -845,24 +845,24 @@ function PayHook({ bridge = false }: { bridge?: boolean }) {
   );
 }
 
-/** 12/31 강의 판 — 흔한 무료 운세와 이 풀이(두 칸 세로 표). 오른쪽 칸은 코드·실제 유료 풀이에서 확인되는 것만 쓴다(줄마다 근거는 아래).
+/** 12/31 강의 판 — 흔한 띠별 운세와 이 풀이(두 칸 세로 표). 오른쪽 칸은 코드·실제 유료 풀이에서 확인되는 것만 쓴다(줄마다 근거는 아래).
  *  · 태어난 해·달·날·시 — 유료 풀이 사실 묶음(paid/facts.ts FactsInput: 생년월일·태어난 시간·성별·양력/음력 → 만세력)
  *  · 5부 15장 — GRADE_REPORT_OUTLINE 5부 × 3장(유료 시험 결과 A·B·C 모두 15장)
- *  · 앞으로 5년은 해마다 — 4장 「앞으로 5년, 해마다 할 일」(facts.years 5개 · generate.ts buildExtra) / 열두 달은 달마다 — 6장 「좋은 달과 피할 달」(facts.months 앞으로 12달)
+ *  · 앞으로 5년은 해마다 — 4장 「앞으로 5년, 해마다 할 일」(facts.years 5개 · generate.ts buildExtra) / 열두 달은 좋은 달·피할 달로 — 6장 「시험·이직·계약에 좋은 달과 피할 달」(facts.months 앞으로 12달, 달마다 추진·점검·피함 표시만 있고 달별 풀이 글은 없어 「달마다 짚어요」라고 쓰지 않는다)
  *  · 크게 오르는 해·새는 해 한 장씩 — 4장 「가장 크게 오르는 대운과 세운」 · 5장 「돈이 새는 해와 조심할 선택」(15장 목차 그대로)
  *  왼쪽 칸은 흔한 띠별·오늘의 운세의 일반적인 모습(특정 회사 아님). 다른 회사·챗GPT 이름, 지어낸 숫자·후기·판매량은 쓰지 않는다. */
 const COMPARE_ROWS: readonly [string, string][] = [
   ["띠 하나로 봐요", "태어난 해·달·날·시로 봐요"],
   ["몇 줄로 끝나요", "5부 15장으로 써요"],
-  ["오늘 하루 얘기예요", "앞으로 5년은 해마다,\n열두 달은 달마다 짚어요"],
+  ["오늘 하루 얘기예요", "앞으로 5년은 해마다,\n열두 달은\n좋은 달·피할 달로 짚어요"],
   ["돈은 좋다, 나쁘다", "크게 오르는 해, 새는 해를\n한 장씩 따로 써요"],
 ];
 function PayCompare() {
   return (
     <section className={styles.card} aria-labelledby="pay-compare" data-pay-compare>
-      <h2 id="pay-compare" className={`font-myeongjo ${styles.compareTitle}`}>공짜 운세랑<br /><em>뭐가 다르냐고?</em></h2>
+      <h2 id="pay-compare" className={`font-myeongjo ${styles.compareTitle}`}>띠별 운세랑<br /><em>뭐가 다르냐고?</em></h2>
       <table className={styles.compareTable}>
-        <thead><tr><th scope="col">흔한 무료 운세</th><th scope="col" className={styles.compareMine}>내 사주 전체 풀이</th></tr></thead>
+        <thead><tr><th scope="col">흔한 띠별 운세</th><th scope="col" className={styles.compareMine}>내 사주 전체 풀이</th></tr></thead>
         <tbody>
           {COMPARE_ROWS.map(([free, mine]) => (
             <tr key={free}><td>{free}</td><td className={styles.compareMine}>{mine.split("\n").map((t, i) => <Fragment key={i}>{i > 0 && <br />}{t}</Fragment>)}</td></tr>

@@ -140,7 +140,7 @@ export const PAY_LOOK_POINTS: Record<FunnelSlug, readonly LookPoint[]> = {
     { code: "mine", label: "손님 풀이 한 장(10장)", sel: "[data-pay-mine]" },
     { code: "hook", label: "첫 그림(돈 새는 해)", sel: "[data-pay-hook]" },
     { code: "sample", label: "풀이 견본(세 장 넘기기)", sel: "[data-pay-sample]" },
-    { code: "compare", label: "흔한 무료 운세와 비교(강의 판만)", sel: "[data-pay-compare]" },
+    { code: "compare", label: "흔한 띠별 운세와 비교(강의 판만)", sel: "[data-pay-compare]" },
     { code: "what", label: "받는 것(항목별 구성표)", sel: 'section[aria-labelledby="pay-s1"]' },
     { code: "refund", label: "환불 약속", sel: 'section[aria-labelledby="pay-s2"]' },
     { code: "review", label: "후기", sel: 'section[aria-label="이용 후기"]' },
