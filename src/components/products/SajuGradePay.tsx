@@ -26,6 +26,7 @@ import { EasyPayButtons, easyPayCard, type PayMethodId } from "@/components/chec
 import { dosaFor } from "@/lib/saju-grade/paid/art";
 import { paySampleVariant, type PaySampleVariant } from "@/lib/saju-grade/pay-sample";
 import { GradePaySample } from "./GradePaySample";
+import { NearImg } from "./NearImg";
 import { PAY_LEAVE_ART, PayExitPill, PayExitSheet, PayLeaveSheet, SajuGradeRevisitGift, usePayExitCoupon, type PayAction } from "./SajuGradeHiddenCoupons";
 import styles from "./SajuGradePay.module.css";
 import { familyTocAsk, familyVoice, gradePayVoice, isFamilyRelation, type FamilyVoice, type GradePayVoice } from "@/lib/saju-grade/family-voice";
@@ -477,8 +478,6 @@ export function SajuGradePay() {
   // 12/31 — 아래 칸들은 두 판이 같은 것을 순서만 바꿔 쓴다(지금 판: 견본 → 목차 → 지금 보는 사람 → 환불 → 후기 · 강의 판: 후기 → 비교 → 견본 → 지금 보는 사람 → 환불 → 목차).
   // W62 — 다른 분 견본. 손님 자기 10장(PayMine)을 보여 줄 때는 겹치니 뺀다.
   const sampleEl = !direct && !open && sample && <GradePaySample variant={sample} dosa={dosaFor(saved?.gender)} binderFront={saved?.grade?.binderFront} lead={voice.sampleLead} book={lec} />;
-  // 1/1 강의 판 디자인 — 「[미공개]」 글자 대신 봉인 표시(화면 읽기용 글은 그대로 남긴다). 지금 판은 글자 그대로.
-  const locked = lec ? <span className={styles.lecSeal}><img src="/products/saju-grade/lock-seal-96.webp" alt="" width={24} height={24} loading="lazy" decoding="async" /><span className={styles.srOnly}>[미공개]</span></span> : "[미공개]";
   // Screen 1 — 항목별 구성표
   const tocCard = (
     <section className={styles.card} aria-labelledby="pay-s1">
@@ -487,7 +486,6 @@ export function SajuGradePay() {
       <h1 id="pay-s1" className={`font-myeongjo ${styles.heroTitle}`} data-pay-title>{voice.title[0]}<br />{voice.title[1]}</h1>
       <p className={`font-myeongjo ${styles.heroAsk}`} data-pay-ask>{part2Asks[0]}</p>
       <p className={`font-myeongjo ${styles.heroAsk} ${styles.heroAskNext}`} data-pay-ask>언제, 뭘 조심해야 할까?</p>
-      {lec && <img className={styles.lecOrn} src="/products/saju-grade/ornament-divider-gold.webp" alt="" width={384} height={64} loading="lazy" decoding="async" />}
       <p className={styles.heroSub}>{direct ? "내 사주 그대로 답해 드려요. 아래는 무료 풀이에서 보이는 것과 전체 풀이에서 보실 것이에요." : `${displayName ? `${displayName}님` : "내"} 사주 그대로 답해 드려요. 아래는 지금까지 보신 것과 이어서 열릴 것이에요.`}</p>
       <table className={styles.table}>
         <thead>
@@ -496,9 +494,9 @@ export function SajuGradePay() {
         <tbody>
           <tr><td>들어가며</td><td>{saved?.short ? "맛보기" : "공개 1장"}</td><td className={styles.tdAll}>1장 <span className={styles.check}>✓</span></td></tr>
           <tr><td>1부 · 나를 알아보기</td><td>{saved?.short ? "맛보기" : "2 / 3장 공개"}</td><td className={styles.tdAll}>3장 <span className={styles.check}>✓</span></td></tr>
-          <tr><td>2부 · 타이밍의 기술</td><td className={styles.muted}>{locked}</td><td className={styles.tdAll}>3장 <span className={styles.check}>✓</span></td></tr>
+          <tr><td>2부 · 타이밍의 기술</td><td className={styles.muted}>[미공개]</td><td className={styles.tdAll}>3장 <span className={styles.check}>✓</span></td></tr>
           <tr className={styles.rowOpen}>
-            <td>3부 · 재물과 직업</td><td className={styles.muted}>{locked}</td><td className={styles.tdAll}>3장 <span className={styles.check}>✓</span></td>
+            <td>3부 · 재물과 직업</td><td className={styles.muted}>[미공개]</td><td className={styles.tdAll}>3장 <span className={styles.check}>✓</span></td>
           </tr>
           <tr className={styles.rowSub}><td colSpan={3}>
             <ol>
@@ -507,11 +505,11 @@ export function SajuGradePay() {
               <li>03　{tocAsk("돈이 새는 선택과 거래 습관")}</li>
             </ol>
           </td></tr>
-          <tr><td>4부 · 관계와 연애</td><td className={styles.muted}>{locked}</td><td className={styles.tdAll}>3장 <span className={styles.check}>✓</span></td></tr>
-          <tr><td>5부 · 실천 전략</td><td className={styles.muted}>{locked}</td><td className={styles.tdAll}>3장 <span className={styles.check}>✓</span></td></tr>
+          <tr><td>4부 · 관계와 연애</td><td className={styles.muted}>[미공개]</td><td className={styles.tdAll}>3장 <span className={styles.check}>✓</span></td></tr>
+          <tr><td>5부 · 실천 전략</td><td className={styles.muted}>[미공개]</td><td className={styles.tdAll}>3장 <span className={styles.check}>✓</span></td></tr>
           {!open && <>
           <tr className={styles.rowOpen} data-pay-locked>
-            <td>{GRADE_LOCK_HEAD}</td><td className={styles.muted}>{locked}</td><td className={styles.tdAll}>4가지 <span className={styles.check}>✓</span></td>
+            <td>{GRADE_LOCK_HEAD}</td><td className={styles.muted}>[미공개]</td><td className={styles.tdAll}>4가지 <span className={styles.check}>✓</span></td>
           </tr>
           <tr className={styles.rowSub}><td colSpan={3}>
             <ol>
@@ -524,6 +522,53 @@ export function SajuGradePay() {
       <p className={styles.tableNote}>{tocHeadline} · 한 번 결제로 평생 다시 열어 봐요</p>
     </section>
   );
+  // 1/2 강의 판 다듬기(형님 「글만 너무 많은거아냐??」) — 칸 하나에 그림 하나, 할 말 하나. 지금 판 칸(tocCard·refundCard·분석 정보 표)은 그대로 두고 강의 판만 따로 그린다.
+  //   차례: 표 대신 책 다섯 권(부 이름만) + 「아직 안 푼 네 가지」 네 줄을 크게. 3부 작은 물음 셋·안내 두 줄·세 칸 머리·「언제, 뭘 조심해야 할까?」는 뺀다.
+  const tocLec = (
+    <section className={styles.lecToc} aria-labelledby="pay-s1">
+      <h1 id="pay-s1" className={`font-myeongjo ${styles.lecTocTitle}`} data-pay-title>{voice.title[0]}<br />{voice.title[1]}</h1>
+      <p className={`font-myeongjo ${styles.lecTocAsk}`} data-pay-ask>{part2Asks[0]}</p>
+      <ol className={styles.lecPile} aria-label="전체 풀이 5부">
+        {GRADE_REPORT_OUTLINE.map((part, i) => (
+          <li key={part.title} className={styles.lecVol} data-vol={i + 1}>
+            <span className={styles.srOnly}>{i + 1}부 </span>
+            <span className={styles.lecVolName}>{part.title}</span>
+            {i === 0
+              ? <span className={styles.lecVolSeen}>두 장은 방금 봤어</span>
+              : <><NearImg className={styles.lecVolSeal} src="/products/saju-grade/lock-seal-96.webp" alt="" width={26} height={26} /><span className={styles.srOnly}> [미공개]</span></>}
+          </li>
+        ))}
+      </ol>
+      <div className={styles.lecLocked} data-pay-locked>
+        <h2 className={`font-myeongjo ${styles.lecLockedHead}`}>{GRADE_LOCK_HEAD}</h2>
+        <ol className={styles.lecLockedList}>
+          {lockLines.map((line, i) => <li key={line.no} data-pay-lock-line={i + 1}><GradeLockText line={line} /></li>)}
+        </ol>
+      </div>
+      <p className={styles.lecTocNote}>한 번 결제로 평생 다시 열어 봐요</p>
+    </section>
+  );
+  //   환불: 제목 · 큰 글 「받고 7일 안에는 전액 환불」 · 붉은 도장 · 작은 한 줄 「카드 할부도 받아요」. 꼬리표·설명 세 줄은 뺀다(약속은 그대로 — 7일 안 전액, 할부 가능).
+  const refundLec = (
+    <section className={styles.lecCert} aria-labelledby="pay-s2">
+      <h2 id="pay-s2" className={`font-myeongjo ${styles.lecCertTitle}`}>풀이가 와닿지 않으면,<br />낸 돈 전부 돌려드려요</h2>
+      <div className={styles.lecCertRow}>
+        <p className={`font-myeongjo ${styles.lecCertBig}`}>받고 7일 안에는<br />전액 환불</p>
+        <NearImg className={styles.lecStamp} src="/products/saju-grade/seal-myeong.webp" alt="" width={384} height={384} />
+      </div>
+      <p className={styles.lecCertSmall}>카드 할부도 받아요</p>
+    </section>
+  );
+  //   분석 정보: 다섯 줄 표를 한 덩이로 — 이름·성별 / 생년월일(양력·음력) 태어난 시간. 틀리면 다른 사람 풀이가 나가니 날짜·시간은 크게. MBTI 는 비어 있어 안 보인다.
+  const infoLec = (
+    <section className={styles.lecInfo} aria-labelledby="pay-info">
+      <h2 id="pay-info" className={styles.srOnly}>분석 정보</h2>
+      <p className={styles.lecInfoWho}>{displayName ? `${displayName} · ${genderKo}` : genderKo}</p>
+      <Link href="/products/saju-grade" className={styles.editPill} onClick={() => markAction("saju_info")}>✎ 수정</Link>
+      <p className={styles.lecInfoBirth}><span>{dateText ? `${dateText}(${calendarKo})` : "생년월일 없음"}</span> <span>{timeLabel(saved)}</span></p>
+      <p className={styles.lecInfoCheck}>결제 전에 한 번 더 봐 주세요</p>
+    </section>
+  );
   const liveRow = (
     <section className={styles.liveRow} aria-label="지금 보는 사람">
       <span className={styles.liveDot} aria-hidden="true" />
@@ -534,7 +579,6 @@ export function SajuGradePay() {
   const refundCard = (
     <section className={styles.card} aria-labelledby="pay-s2">
       <div className={styles.refundBadge}>환불 100% 약속</div>
-      {lec && <img className={styles.lecOrn} src="/products/saju-grade/ornament-divider-seal.webp" alt="" width={384} height={64} loading="lazy" decoding="async" />}
       <h2 id="pay-s2" className={`font-myeongjo ${styles.sectionTitle}`}>풀이가 와닿지 않으면,<br />낸 돈 전부 돌려드려요</h2>
       <p className={styles.refundSub}><strong>{personLabel}</strong> 사주 하나로만 쓴 풀이, 받아 보고 정하셔도 늦지 않아요.</p>
       <ol className={styles.refundList}>
@@ -547,7 +591,6 @@ export function SajuGradePay() {
           <div><h3>카드 할부도 받아요</h3><p>한꺼번에 내기 버거우시면, 몇 달로 나눠 내셔도 괜찮아요.</p></div>
         </li>
       </ol>
-      {lec && <img className={styles.lecStamp} src="/products/saju-grade/seal-myeong.webp" alt="" width={384} height={384} loading="lazy" decoding="async" />}
     </section>
   );
   const reviewCard = (<>
@@ -596,15 +639,15 @@ export function SajuGradePay() {
       {/* 12/31 강의 판 — 후기를 먼저, 그다음 흔한 띠별 운세와 다른 점, 그다음 견본. 견본 끝 표지를 지나면 아래 바에 값이 나온다. 목차 표는 맨 뒤(환불 다음). */}
       {/* 1/1 디자인 — 위 두 칸(먹·금)에서 이어지는 한 권의 풀이집: 종이 띠(후기 편지) → 먹 띠(쪽지 vs 풀이집) → 종이 띠(견본 책장) → 먹 띠(약속 증서) → 종이 띠(차례). */}
       {lec ? <>
-        <div className={`${styles.lecBand} ${styles.lecPaper} ${styles.lecFirst}`}>{reviewCard}</div>
+        <div className={`${styles.lecBand} ${styles.lecPaper}`}>{reviewCard}</div>
         <div className={`${styles.lecBand} ${styles.lecInk}`}><PayCompare /></div>
         <div className={`${styles.lecBand} ${styles.lecPaper}`}>
           {sampleEl}
           <div ref={revealAt} className={styles.revealAt} aria-hidden="true" data-pay-reveal />
           {liveRow}
         </div>
-        <div className={`${styles.lecBand} ${styles.lecInk}`}>{refundCard}</div>
-        <div className={`${styles.lecBand} ${styles.lecPaper}`}>{tocCard}</div>
+        <div className={`${styles.lecBand} ${styles.lecInk}`}>{refundLec}</div>
+        <div className={`${styles.lecBand} ${styles.lecPaper}`}>{tocLec}</div>
       </> : <>
         {sampleEl}
         {tocCard}
@@ -612,7 +655,7 @@ export function SajuGradePay() {
         {refundCard}
         {reviewCard}
       </>}
-      <p className={styles.checkNotice}>ⓘ 생일·태어난 시간이 맞는지 결제 전에 한 번 더 봐 주세요.</p>
+      {!lec && <p className={styles.checkNotice}>ⓘ 생일·태어난 시간이 맞는지 결제 전에 한 번 더 봐 주세요.</p>}
 
       {direct ? (
       <section className={styles.card} aria-labelledby="pay-info" data-grade-direct-form>
@@ -653,7 +696,7 @@ export function SajuGradePay() {
         </div>
         {fieldErr.birth && <p id="pay-birth-err" className={styles.fieldErr} data-field-err>{fieldErr.birth}</p>}
       </section>
-      ) : (
+      ) : lec ? infoLec : (
       <section className={styles.card} aria-labelledby="pay-info">
         <div className={styles.infoHead}>
           <h2 id="pay-info" className={`font-myeongjo ${styles.sectionTitleLeft}`}>분석 정보</h2>
@@ -853,31 +896,30 @@ function PayHook({ bridge = false }: { bridge?: boolean }) {
   );
 }
 
-/** 12/31 강의 판 — 흔한 띠별 운세와 이 풀이(두 칸 세로 표). 오른쪽 칸은 코드·실제 유료 풀이에서 확인되는 것만 쓴다(줄마다 근거는 아래).
+/** 12/31 강의 판 — 흔한 띠별 운세와 이 풀이. 1/2 다듬기 — 줄은 셋만, 짧고 굵게(돈은 좋다·나쁘다 줄은 돈 항아리·견본이 이미 말해서 뺐다). 오른쪽 칸은 실제 유료 풀이에서 확인되는 것만.
  *  · 태어난 해·달·날·시 — 유료 풀이 사실 묶음(paid/facts.ts FactsInput: 생년월일·태어난 시간·성별·양력/음력 → 만세력)
- *  · 5부 15장 — GRADE_REPORT_OUTLINE 5부 × 3장(유료 시험 결과 A·B·C 모두 15장)
- *  · 앞으로 5년은 해마다 — 4장 「앞으로 5년, 해마다 할 일」(facts.years 5개 · generate.ts buildExtra) / 열두 달은 좋은 달·피할 달로 — 6장 「시험·이직·계약에 좋은 달과 피할 달」(facts.months 앞으로 12달, 달마다 추진·점검·피함 표시만 있고 달별 풀이 글은 없어 「달마다 짚어요」라고 쓰지 않는다)
- *  · 크게 오르는 해·새는 해 한 장씩 — 4장 「가장 크게 오르는 대운과 세운」 · 5장 「돈이 새는 해와 조심할 선택」(15장 목차 그대로)
+ *  · 15장 — GRADE_REPORT_OUTLINE 5부 × 3장(유료 시험 결과 A·B·C 모두 15장)
+ *  · 5년, 그리고 열두 달 — 4장 「앞으로 5년, 해마다 할 일」(facts.years 5개) · 6장 「시험·이직·계약에 좋은 달과 피할 달」(facts.months 앞으로 12달 전부에 추진·점검·피함 표시)
  *  왼쪽 칸은 흔한 띠별·오늘의 운세의 일반적인 모습(특정 회사 아님). 다른 회사·챗GPT 이름, 지어낸 숫자·후기·판매량은 쓰지 않는다. */
 const COMPARE_ROWS: readonly [string, string][] = [
-  ["띠 하나로 봐요", "태어난 해·달·날·시로 봐요"],
-  ["몇 줄로 끝나요", "5부 15장으로 써요"],
-  ["오늘 하루 얘기예요", "앞으로 5년은 해마다,\n열두 달은 좋은 달·\n피할 달로 짚어요"],
-  ["돈은 좋다, 나쁘다", "크게 오르는 해, 새는 해를\n한 장씩 따로 써요"],
+  ["띠 하나", "태어난 해·달·날·시"],
+  ["몇 줄", "15장"],
+  ["오늘 하루", "5년, 그리고 열두 달"],
 ];
 function PayCompare() {
   return (
     <section className={styles.compare} aria-labelledby="pay-compare" data-pay-compare>
       <h2 id="pay-compare" className={`font-myeongjo ${styles.compareTitle}`}>띠별 운세랑<br /><em>뭐가 다르냐고?</em></h2>
-      {/* 1/1 디자인 — 왼쪽 칸 뒤엔 빛바랜 쪽지 한 장, 오른쪽 칸 뒤엔 붉은 책등·겹친 책장의 풀이집(그림만 봐도 두께 차이). 줄은 표 그대로 나란히 읽힌다. */}
+      {/* 왼쪽은 빛바랜 쪽지 한 장, 오른쪽은 붉은 책등·겹친 책장의 두툼한 풀이집 — 그림만 봐도 두께 차이. 칸 이름은 화면 읽기용으로만 남긴다. */}
       <div className={styles.compareDesk}>
       <span className={styles.compareSlip} aria-hidden="true" />
       <span className={styles.compareBook} aria-hidden="true" />
       <table className={styles.compareTable}>
-        <thead><tr><th scope="col">흔한 띠별 운세</th><th scope="col" className={styles.compareMine}>내 사주 전체 풀이</th></tr></thead>
+        <colgroup><col className={styles.compareColFree} /><col /></colgroup>
+        <thead className={styles.srOnly}><tr><th scope="col">흔한 띠별 운세</th><th scope="col">내 사주 전체 풀이</th></tr></thead>
         <tbody>
           {COMPARE_ROWS.map(([free, mine]) => (
-            <tr key={free}><td>{free}</td><td className={styles.compareMine}>{mine.split("\n").map((t, i) => <span key={i} className={styles.compareLine}>{t}</span>)}</td></tr>
+            <tr key={free}><td>{free}</td><td className={styles.compareMine}>{mine}</td></tr>
           ))}
         </tbody>
       </table>

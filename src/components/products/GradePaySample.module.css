@@ -125,23 +125,36 @@
   .slide .binderFirst > b { font-size: 14px; line-height: 21px; }
 }
 
-/* 1/1 결제 화면 강의 판 디자인(book) — 넘기는 책장: 다음 장이 크게 비치고, 장마다 책장이 겹친 두께와 안쪽 접힘 그늘. 지금 판엔 안 붙는다. */
+/* 1/1 결제 화면 강의 판(book) — 장마다 도사 그림을 크게, 말풍선 → 한 줄 결론 → 본문 두 줄만(아래로 흐려짐). 넘기는 책장 두께는 그대로. 지금 판엔 안 붙는다. */
 .book { margin-top: 0; }
-.book .head { padding: 0 2px; }
-.book .pill { padding: 4px 10px; border: 0; border-radius: 3px; background: #9E3B2E; color: #FBF1DC; font-size: 14px; }
-.book .title { font-size: 26px; color: #241C14; }
-.book .sub { margin-top: 6px; font-size: 16px; color: #4A4033; }
-.book .swipeHint { display: inline-block; margin-left: 8px; padding: 2px 10px; border-radius: 999px; background: #241C14; color: #F3E7CC; font-size: 14px; animation: bookNudge 1.4s ease-in-out .9s 2; }
+.book .head { position: relative; padding: 0 2px; }
+.book .title { margin: 0; font-size: 26px; color: #241C14; }
+/* 「옆으로 넘겨 봐」는 제목 둘째 줄 오른쪽 끝 */
+.book .swipeHint { position: absolute; right: 2px; bottom: 3px; margin: 0; padding: 3px 11px; border-radius: 999px; background: #241C14; color: #F3E7CC; font-size: 14px; line-height: 20px; }
+/* 흔들기는 견본이 화면에 들어온 첫 순간에만 두 번(GradePaySample 의 nudge) — 안 보일 때 끝나 버리는 움직임은 두지 않는다 */
+.book .swipeHint.nudge { animation: bookNudge 1.2s ease-in-out .2s 2; }
 @keyframes bookNudge { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(6px); } }
-.book .track { gap: 14px; padding: 8px 14px 20px; }
+/* 책장 줄은 화면 끝까지(강의 판 띠 안쪽 여백 18px 만큼 밖으로 — 다음 장이 화면 끝 앞에서 잘리지 않게) */
+.book .track { gap: 14px; margin: 12px -18px 0; padding: 4px 18px 12px; scroll-padding: 0 18px; }
+@media (max-width: 374px) { .book .track { margin-left: -14px; margin-right: -14px; padding-left: 14px; padding-right: 14px; scroll-padding: 0 14px; } }
 .book .slide { position: relative; flex-basis: calc(100% - 58px); border-radius: 3px 10px 10px 3px; background: #F4EBD8; box-shadow: 1px 1px 0 #E2D4B5, 3px 3px 0 #FBF5E6, 4px 4px 0 #D4C29C, 6px 6px 0 #F1E6CE, 7px 7px 0 #C8B489, 10px 14px 22px rgba(60, 40, 15, .24); }
-.book .slide::before { content: ""; position: absolute; z-index: 3; top: 0; bottom: 0; left: 0; width: 16px; background: linear-gradient(90deg, rgba(40, 25, 10, .3), rgba(40, 25, 10, 0)); pointer-events: none; }
-.book .dots { margin-top: 4px; }
+.book .slide::before { content: ""; position: absolute; z-index: 3; top: 0; bottom: 0; left: 0; width: 14px; background: linear-gradient(90deg, rgba(40, 25, 10, .28), rgba(40, 25, 10, 0)); pointer-events: none; }
+/* 그림 — 5:4, 받기 전엔 먹 바탕 */
+.bookArt { position: relative; aspect-ratio: 4 / 3; background: #15161C; }
+.bookImg { display: block; width: 100%; height: 100%; object-fit: cover; }
+.bookCh { position: absolute; top: 10px; left: 12px; padding: 2px 8px; border-radius: 2px; background: rgba(12, 12, 16, .72); color: #D4A037; font-family: var(--font-serif-kr), var(--font-myeongjo), 'Noto Serif KR', serif; font-size: 12px; letter-spacing: 2px; }
+/* 말풍선 — 그림 아래 끝에 살짝 걸치고 꼬리는 위(도사) 쪽으로. 얼굴은 그림 위쪽이라 안 가린다 */
+/* 말풍선은 그림 아래 끝에 살짝만 걸친다(-8px) — 도사 얼굴·턱을 덮지 않게 */
+.bookSay { position: relative; z-index: 2; margin: -8px 12px 0; }
+.bookSay .bubble { position: relative; display: inline-block; padding: 9px 14px; font-size: 17px; line-height: 25px; }
+.bookSay .bubble::before { content: ""; position: absolute; top: -9px; left: 26px; width: 14px; height: 14px; border-left: 1.5px solid #1A1410; border-top: 1.5px solid #1A1410; background: #FFFDF7; transform: skewX(-24deg) rotate(12deg); }
+.bookLead { display: block; font-size: 13px; line-height: 19px; font-weight: 700; color: #64543E; }
+.bookBody { padding: 10px 16px 12px; color: #2A2219; }
+.book .oneLine { margin: 0; font-size: 19px; line-height: 30px; }
+/* 본문 — 두 줄만 보이고 둘째 줄부터 흐려진다(나머지는 결제하면 열리는 풀이 안쪽) */
+.bookMore { margin: 6px 0 0; max-height: 52px; overflow: hidden; font-size: 16px; line-height: 26px; -webkit-mask-image: linear-gradient(180deg, #000 48%, transparent 100%); mask-image: linear-gradient(180deg, #000 48%, transparent 100%); }
+.book .dots { margin-top: 2px; }
 .book .dot::before { width: 10px; height: 10px; background: #BBA982; }
 .book .dotOn::before { width: 28px; background: #9E3B2E; }
-.book .foot { margin-top: 10px; font-size: 16px; color: #3B3227; }
-/* 견본 본문 글도 16px 아래로 안 내린다(장 번호·「한 줄 결론」 같은 작은 표시는 유료 결과지 모양 그대로) */
-.book .slide .scene { font-size: 16px; line-height: 26px; }
-.book .slide .binderWho, .book .slide .chip, .book .slide .bubbleGuest, .book .slide .binderFirst > b { font-size: 16px; line-height: 24px; }
-.book .slide .binderWhere { font-size: 16px; }
-@media (prefers-reduced-motion: reduce) { .book .swipeHint { animation: none; } }
+@media (max-width: 374px) { .book .title { font-size: 24px; } .bookSay .bubble { font-size: 16px; line-height: 24px; } .book .oneLine { font-size: 18px; line-height: 28px; } }
+@media (prefers-reduced-motion: reduce) { .book .swipeHint.nudge { animation: none; } }
