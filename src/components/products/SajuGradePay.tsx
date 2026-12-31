@@ -19,6 +19,7 @@ import { funnelOnce, funnelPay } from "@/lib/funnel-track";
 import { usePayLook } from "@/lib/funnel-look";
 import { gradeSharedFlowEnabled } from "@/lib/saju-grade/shared-flow";
 import { LAST_ORDER_SLUG_KEY } from "@/components/checkout/TossWidget";
+import { PAY_RETURN_KEY, payReturnPath, takePayReturnActed } from "@/lib/saju-grade/pay-return";
 import { PaidReturnBar } from "@/components/checkout/PaidReturnBar";
 import { EasyPayLine } from "@/components/checkout/EasyPayLine";
 import { EasyPayButtons, easyPayCard, type PayMethodId } from "@/components/checkout/PayMethods";
@@ -192,6 +193,8 @@ export function SajuGradePay() {
     },
   });
   const { markAction } = exit;
+  // 12/31 ② 실패 화면에서 돌아온 손님 — 떠나기 전 결제 단추를 누른 화면을 이어 받는다(숨은 쿠폰 판정이 떠나기 전과 같게, 기록은 안 보냄).
+  useEffect(() => { if (takePayReturnActed()) markAction("pay_button"); }, [markAction]);
   // 토스 결제수단 칸(iframe)을 누르면 「결제수단을 건드림」으로 본다(천기문 pay_method).
   useEffect(() => {
     const onBlur = () => window.setTimeout(() => {
@@ -401,6 +404,7 @@ export function SajuGradePay() {
     try {
       localStorage.setItem("saju-grade-latest", id);
       sessionStorage.setItem(LAST_ORDER_SLUG_KEY, "saju-grade");
+      sessionStorage.setItem(PAY_RETURN_KEY, payReturnPath(direct, id)); // 12/31 ② 결제창을 닫으면 이 결제 화면으로
     } catch { /* noop */ }
     const urls = {
       orderId: data.orderId as string, orderName: data.addon ? (own ? "명운록 가족 사주 등급 + 내 재물운" : "명운록 사주 등급 전체 풀이 + 재물운") : "명운록 사주 등급 전체 풀이",

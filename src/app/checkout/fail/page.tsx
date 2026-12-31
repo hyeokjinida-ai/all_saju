@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -8,6 +8,8 @@ import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { track } from "@/lib/analytics";
 import { checkoutFailureCode, checkoutFailureMessage, checkoutMode, checkoutRetryPath, isCheckoutCancellation, safeCheckoutTrack } from "@/lib/checkout-recovery";
+import { LAST_ORDER_SLUG_KEY } from "@/components/checkout/TossWidget";
+import { PAY_RETURN_KEY, gradePayReturn, markPayReturnActed } from "@/lib/saju-grade/pay-return";
 
 export default function CheckoutFailPage() {
   return (
@@ -28,6 +30,26 @@ function CheckoutFailInner() {
     safeCheckoutTrack(track, "checkout_fail_view", { orderId, code, retryAvailable: !!retryPath, checkout_mode: mode });
   }, [code, mode, orderId, retryPath]);
 
+  // 12/31 ② 사주 등급 주문만 — 보던 결제 화면(값·쿠폰은 그 화면이 지금처럼 다시 정한다)으로 돌아가는 단추를 맨 위에.
+  // 다른 상품 주문이면 null 이라 이 화면은 예전 그대로다.
+  const [gradeBack, setGradeBack] = useState<string | null>(null);
+  useEffect(() => {
+    const back = (() => {
+      try { return gradePayReturn(sessionStorage.getItem(LAST_ORDER_SLUG_KEY), sessionStorage.getItem(PAY_RETURN_KEY)); }
+      catch { return null; } // 저장소가 막히면 예전 화면
+    })();
+    setGradeBack(back);
+    if (!back) return;
+    // 뒤로 가기 — 토스의 끝난 결제 화면(「이미 종료된 세션」)으로 가지 않고 보던 결제 화면으로 한 번 보낸다.
+    // 한 칸만 건다(결제 화면에서 뒤로 와 이 칸이 다시 열린 때는 또 걸지 않는다) — 가두지 않는다.
+    try {
+      if (!window.history.state?.__gradeFailBack) window.history.pushState({ ...(window.history.state ?? {}), __gradeFailBack: 1 }, "", window.location.href);
+    } catch { return; }
+    const onPop = () => { if (!window.history.state?.__gradeFailBack) { markPayReturnActed(); window.location.replace(back); } };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+
   return (
     <div className="container py-16 max-w-md">
       <Card>
@@ -36,8 +58,13 @@ function CheckoutFailInner() {
           <CardDescription>{checkoutFailureMessage(code)}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
+          {gradeBack && (
+            <a href={gradeBack} className={cn(buttonVariants(), "w-full")} data-grade-pay-back onClick={() => markPayReturnActed()}>
+              결제 화면으로 돌아가기
+            </a>
+          )}
           {retryPath && (
-            <Link href={retryPath} className={cn(buttonVariants(), "w-full")}>
+            <Link href={retryPath} className={cn(buttonVariants(gradeBack ? { variant: "outline" } : undefined), "w-full")}>
               같은 주문으로 다시 시도
             </Link>
           )}
