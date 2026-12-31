@@ -24,7 +24,7 @@ import { familyKnotLine, familyTocAsk, familyVoice, josa as fjosa, type FamilyRe
 import styles from "./SajuGrade.module.css";
 
 // 웹툰 말풍선형 무료 결과(v11 → v11.2 64컷) — 천기문 result-v9 구조를 참고해 명운록 톤으로 다시 쓴 판.
-// 기본 v6 결과지(SajuGradeTeaser)는 그대로 두고, `?v=webtoon`·쿠키 `saju_grade_rv=webtoon`일 때만 이 본문이 선다.
+// 12/31 ⑤ 이 본문이 기본이다. 옛 v6 결과지(SajuGradeTeaser)는 주소에 `?v=control` 이 있을 때만 선다.
 // v11.2 배치 원칙(피그마 10_사주등급_v11_상페_디자인 v11.2 · 남 119:2 / 여 119:232 · /pay 146:2):
 //  · 64컷 = 여자 도사 f01~f64(남성 손님) / 남자 도사 m01~m64(여성·미상 손님). 성별 반대 분기.
 //  · 컷 비율: 01 = 4:5 · 03·10·11·15·17·25·29·34·41·44·48·57·58 = 3:2 가로 · 나머지 2:3 세로.

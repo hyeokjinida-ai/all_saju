@@ -20,7 +20,7 @@ export function SajuGradeUnlockEntry(props: Props) {
   const [message, setMessage] = useState("");
   // 랜딩에서 받은 10,000원 쿠폰이 있으면 무료 결과지 오퍼·고정바도 24,900원으로 맞춘다.
   const coupon = useGradeCoupon();
-  // `?v=webtoon`/쿠키 saju_grade_rv=webtoon 이면 웹툰 말풍선형(v9)으로, 아니면 기존 v6 그대로.
+  // 기본 웹툰 말풍선형(v9). 주소에 `?v=control` 이 있을 때만 옛 v6(12/31 ⑤).
   const variant = useGradeResultVariant();
   const price = coupon ? coupon.amount : SAJU_GRADE_PRICE;
   const compareAtPrice = coupon ? SAJU_GRADE_PRICE : undefined;
