@@ -53,6 +53,8 @@ assert.deepEqual(order(lecBlock), ["reviewCard", "PayCompare", "sampleEl", "reve
 assert.deepEqual(order(nowBlock), ["sampleEl", "tocCard", "liveRow", "refundCard", "reviewCard"]);
 // 결제 단추를 누른 손님(실패 화면에서 돌아온 손님 포함)은 강의 판에서만 바를 값으로 둔다 — 지금 판의 숨은 쿠폰 판정은 그대로 exitMark 로
 assert.match(src, /if \(action === "pay_button" && lecPickRef\.current\?\.view === "lec"\) setLecOpened\(cur => cur \|\| "back"\);\n    exitMark\(action\);/);
+// 시험 중엔 주문 기록에도 어느 판을 봤는지(pv) — 스위치가 꺼져 있으면 payLecTag 가 {} 라 지금 기록과 같다
+assert.equal((src.match(/funnelPay\("order", (?:payLecTag\(lecPickRef\.current\)|\{[^\n]*\.\.\.payLecTag\(lecPickRef\.current\) \})\);/g) ?? []).length, 2, "주문 기록 두 곳에 pv");
 // 비교 칸 글 — 다른 회사·챗GPT 이름, 지어낸 숫자(5·15·12 말고) 없음
 const rows = src.slice(src.indexOf("const COMPARE_ROWS"), src.indexOf("function PayCompare"));
 assert.doesNotMatch(rows, /GPT|챗|지피티|AI|천기문|청월|양반|점신|포스텔러/i);

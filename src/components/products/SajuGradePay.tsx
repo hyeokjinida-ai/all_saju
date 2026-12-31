@@ -366,7 +366,7 @@ export function SajuGradePay() {
       });
       const data = await response.json();
       if (!response.ok) { funnelPay("order_fail", { code: response.status }); throw new Error(data.error || "결제를 시작하지 못했어요."); }
-      funnelPay("order");
+      funnelPay("order", payLecTag(lecPickRef.current));
       const order = data.order as Snapshot["order"];
       if (!order || order.status === "paid") { window.location.assign(`/products/saju-grade/unlock#${id}`); return; }
       if (order.method === "toss") {
@@ -441,7 +441,7 @@ export function SajuGradePay() {
       }
       throw new Error(data.error || "결제를 시작하지 못했어요. 한 번만 더 눌러 주세요.");
     }
-    funnelPay("order", { method: methodId, ...(couponKind === "family" ? { family: 1 } : {}), ...(data.addon ? { addon: 1, ...(own ? { set: 1 } : {}) } : {}) });
+    funnelPay("order", { method: methodId, ...(couponKind === "family" ? { family: 1 } : {}), ...(data.addon ? { addon: 1, ...(own ? { set: 1 } : {}) } : {}), ...payLecTag(lecPickRef.current) });
     try {
       localStorage.setItem("saju-grade-latest", id);
       sessionStorage.setItem(LAST_ORDER_SLUG_KEY, "saju-grade");
