@@ -527,7 +527,7 @@ export function SajuGradePay() {
   const tocLec = (
     <section className={styles.lecToc} aria-labelledby="pay-s1">
       <h1 id="pay-s1" className={`font-myeongjo ${styles.lecTocTitle}`} data-pay-title>{voice.title[0]}<br />{voice.title[1]}</h1>
-      <p className={`font-myeongjo ${styles.lecTocAsk}`} data-pay-ask>{part2Asks[0]}</p>
+      <p className={styles.lecTocAsk} data-pay-ask>{part2Asks[0]}</p>
       <ol className={styles.lecPile} aria-label="전체 풀이 5부">
         {GRADE_REPORT_OUTLINE.map((part, i) => (
           <li key={part.title} className={styles.lecVol} data-vol={i + 1}>
@@ -535,10 +535,12 @@ export function SajuGradePay() {
             <span className={styles.lecVolName}>{part.title}</span>
             {i === 0
               ? <span className={styles.lecVolSeen}>두 장은 방금 봤어</span>
-              : <><NearImg className={styles.lecVolSeal} src="/products/saju-grade/lock-seal-96.webp" alt="" width={26} height={26} /><span className={styles.srOnly}> [미공개]</span></>}
+              : <><NearImg className={styles.lecVolSeal} src="/products/saju-grade/lock-seal-96.webp" alt="" width={36} height={36} /><span className={styles.srOnly}> [미공개]</span></>}
           </li>
         ))}
       </ol>
+      {/* 1/2 가독성 — 자물쇠가 무슨 뜻인지 책 더미 바로 아래 한 줄로 */}
+      <p className={styles.lecPileNote}>잠긴 네 권, 결제하면 바로 열려요</p>
       <div className={styles.lecLocked} data-pay-locked>
         <h2 className={`font-myeongjo ${styles.lecLockedHead}`}>{GRADE_LOCK_HEAD}</h2>
         <ol className={styles.lecLockedList}>
@@ -554,7 +556,8 @@ export function SajuGradePay() {
       <h2 id="pay-s2" className={`font-myeongjo ${styles.lecCertTitle}`}>풀이가 와닿지 않으면,<br />낸 돈 전부 돌려드려요</h2>
       <div className={styles.lecCertRow}>
         <p className={`font-myeongjo ${styles.lecCertBig}`}>받고 7일 안에는<br />전액 환불</p>
-        <NearImg className={styles.lecStamp} src="/products/saju-grade/seal-myeong.webp" alt="" width={384} height={384} />
+        {/* 1/2 가독성 — 「命」 도장은 환불과 이어지지 않아, 같은 붉은 도장 모양에 한글 「환불 약속」(그림 글자가 아니라 글꼴). 화면 읽기에서는 장식. */}
+        <span className={styles.lecStamp} aria-hidden="true"><span className={styles.lecStampText}>환불<br />약속</span></span>
       </div>
       <p className={styles.lecCertSmall}>카드 할부도 받아요</p>
     </section>
@@ -757,7 +760,7 @@ export function SajuGradePay() {
       {/* 천기문 v9 결제 단계 그대로: 결제 버튼은 화면 맨 아래에 붙은 하나뿐(본문 안 버튼·요약 칸 없음). 쿠폰을 쓴 손님만 버튼 위에 할인 줄. */}
       {/* W37 — 자체창이면 결제 바 약관을 한 줄로 줄이고, 둘째 줄(안전한 결제 · 토스페이먼츠)은 본문 끝으로 내린다(바 높이). */}
       {tossPay && !widgetPay && <p className={styles.safeNote} data-grade-pay-safe>· 안전한 결제 · 토스페이먼츠</p>}
-      <PayBar price={price} listPrice={listPrice} couponKind={couponKind} busy={busy} error={error} onPay={() => void payNow()}
+      <PayBar lec={lec} price={price} listPrice={listPrice} couponKind={couponKind} busy={busy} error={error} onPay={() => void payNow()}
         hidePrice={priceHidden} onOpen={() => openPrice("tap")}
         easyLine={widgetPay ? "widget" : false} easyPay={tossPay && !widgetPay} payMethod={payMethod} onPayMethod={m => void payNow(m)}
         pill={exit.phase === "mini" && exit.coupon ? <PayExitPill coupon={exit.coupon} onOpen={exit.open} /> : null} />
@@ -910,10 +913,11 @@ function PayCompare() {
   return (
     <section className={styles.compare} aria-labelledby="pay-compare" data-pay-compare>
       <h2 id="pay-compare" className={`font-myeongjo ${styles.compareTitle}`}>띠별 운세랑<br /><em>뭐가 다르냐고?</em></h2>
-      {/* 왼쪽은 빛바랜 쪽지 한 장, 오른쪽은 붉은 책등·겹친 책장의 두툼한 풀이집 — 그림만 봐도 두께 차이. 칸 이름은 화면 읽기용으로만 남긴다. */}
+      {/* 왼쪽은 빛바랜 쪽지 한 장, 오른쪽은 붉은 책등·겹친 책장의 두툼한 풀이집 — 그림만 봐도 두께 차이.
+          1/2 가독성 — 무엇과 무엇을 견주는지 바로 보이게 쪽지 머리 「띠별 운세」, 책 머리띠(붉은) 「내 사주 풀이」. 화면 읽기는 아래 표 머리(흔한 띠별 운세 / 내 사주 전체 풀이)가 맡아 이름표는 장식으로. */}
       <div className={styles.compareDesk}>
-      <span className={styles.compareSlip} aria-hidden="true" />
-      <span className={styles.compareBook} aria-hidden="true" />
+      <span className={styles.compareSlip} aria-hidden="true"><span className={styles.compareSlipTag}>띠별 운세</span></span>
+      <span className={styles.compareBook} aria-hidden="true"><span className={styles.compareBookTag}>내 사주 풀이</span></span>
       <table className={styles.compareTable}>
         <colgroup><col className={styles.compareColFree} /><col /></colgroup>
         <thead className={styles.srOnly}><tr><th scope="col">흔한 띠별 운세</th><th scope="col">내 사주 전체 풀이</th></tr></thead>
@@ -981,7 +985,9 @@ function WealthAskSheet({ price, own = false, onPick, onClose }: { price: number
   );
 }
 
-function PayBar({ price, listPrice, couponKind, busy, error, onPay, pill, easyLine = false, easyPay = false, payMethod = null, onPayMethod, hidePrice = false, onOpen }: {
+function PayBar({ lec = false, price, listPrice, couponKind, busy, error, onPay, pill, easyLine = false, easyPay = false, payMethod = null, onPayMethod, hidePrice = false, onOpen }: {
+  /** 1/2 강의 판 가독성 — 약속 줄을 「결제하면 바로 열려요 · 7일 안에 전액 환불」로 짧게(16px 굵게, 좁은 폰에선 가운뎃점에서 나뉨). 지금 판 바 글은 그대로. */
+  lec?: boolean;
   price: number; listPrice: number; couponKind: GradeCouponKind | null; busy: boolean; error: string; onPay: () => void; pill?: ReactNode;
   /** 12/31 강의 판 — 값 없이 단추 하나(누르면 onOpen → 그 자리에서 값과 결제수단으로 펼친다). 이 상태에선 결제 단추가 아예 없다(값을 보기 전엔 결제 못 함). */
   hidePrice?: boolean; onOpen?: () => void;
@@ -1011,10 +1017,13 @@ function PayBar({ price, listPrice, couponKind, busy, error, onPay, pill, easyLi
     observer.observe(el);
     return () => { observer.disconnect(); root.style.scrollPaddingBottom = ""; };
   }, [easyPay]);
+  const promise = lec
+    ? <p className={`${styles.payPromise} ${styles.lecPromise}`} data-pay-promise><span>결제하면 바로 열려요 ·</span> <b>7일 안에 전액 환불</b></p>
+    : <p className={styles.payPromise} data-pay-promise>결제하면 <b>전체 풀이 15장</b>이 바로 열려요 · <b>7일 안에 전액 환불</b></p>;
   if (hidePrice) return (
     <div ref={bar} className={`${styles.payBar} ${easyPay ? styles.payBarEasy : ""}`} data-grade-paybar data-grade-paybar-closed>
       {error && <p role="alert" className={styles.payErr}>{error}</p>}
-      <p className={styles.payPromise} data-pay-promise>결제하면 <b>전체 풀이 15장</b>이 바로 열려요 · <b>7일 안에 전액 환불</b></p>
+      {promise}
       <button type="button" className={styles.openBtn} onClick={onOpen} aria-expanded={false} data-grade-pay-open>내 사주 전체 풀이 보기</button>
     </div>
   );
@@ -1029,7 +1038,7 @@ function PayBar({ price, listPrice, couponKind, busy, error, onPay, pill, easyLi
       )}
       {error && <p role="alert" className={styles.payErr}>{error}</p>}
       {easyLine && <EasyPayLine tone="grade" />}
-      {easyPay && <p className={styles.payPromise} data-pay-promise>결제하면 <b>전체 풀이 15장</b>이 바로 열려요 · <b>7일 안에 전액 환불</b></p>}
+      {easyPay && promise}
       {easyPay && onPayMethod ? (
         <EasyPayButtons tone="grade" amount={price} paying={busy} method={payMethod} onPay={onPayMethod} />
       ) : (

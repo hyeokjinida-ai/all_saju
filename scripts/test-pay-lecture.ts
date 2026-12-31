@@ -44,7 +44,12 @@ const closed = src.slice(src.indexOf("if (hidePrice) return ("), src.indexOf("  
 assert.ok(closed.length > 50, "값 없는 바를 못 찾음");
 assert.doesNotMatch(closed, /onPay\b|EasyPayButtons|won\(|price|data-grade-pay-btn/, "값 없는 바에 결제 단추·값이 섞였다");
 assert.match(closed, /onClick=\{onOpen\}/);
-assert.match(closed, /전체 풀이 15장.*7일 안에 전액 환불/);
+assert.match(closed, /\{promise\}/);
+// 1/2 가독성 — 강의 판 바의 약속 줄만 짧게(가운뎃점에서만 나뉜다), 지금 판 바는 그대로
+const promiseDef = src.slice(src.indexOf("const promise = lec"), src.indexOf(";", src.indexOf("const promise = lec")));
+assert.match(promiseDef, /<span>결제하면 바로 열려요 ·<\/span> <b>7일 안에 전액 환불<\/b>/, "강의 판 바 약속 줄");
+assert.match(promiseDef, /: <p className=\{styles\.payPromise\} data-pay-promise>결제하면 <b>전체 풀이 15장<\/b>이 바로 열려요 · <b>7일 안에 전액 환불<\/b><\/p>/, "지금 판 바 약속 줄은 그대로");
+assert.match(src, /<PayBar lec=\{lec\} /);
 // 지금 판 순서(견본 → 목차 → 지금 보는 사람 → 환불 → 후기)와 강의 판 순서(후기 → 비교 → 견본 → 표지 → 지금 보는 사람 → 환불 → 목차)
 const order = (block: string) => [...block.matchAll(/\{(reviewCard|sampleEl|liveRow|refundCard|tocCard|refundLec|tocLec)\}|<(PayCompare) \/>|data-pay-(reveal)/g)].map(m => m[1] ?? m[2] ?? m[3]);
 const lecBlock = src.slice(src.indexOf("{lec ? <>"), src.indexOf("</> : <>"));
@@ -92,9 +97,17 @@ assert.match(infoLec, /결제 전에 한 번 더 봐 주세요/);
 assert.match(infoLec, /markAction\("saju_info"\)/, "수정 단추 기록은 지금 판과 같다");
 // 새 그림은 화면 가까이 왔을 때만 받는다(첫 화면에서 안 받음) — 강의 판 그림은 전부 NearImg
 assert.ok(![...src.matchAll(/<img [^>]*\/products\/saju-grade\/[^>]*>/g)].some(m => /seal-myeong|lock-seal|pay-book/.test(m[0])), "강의 판 그림이 바로 받는 <img> 로 들어갔다");
-assert.equal((src.match(/<NearImg /g) ?? []).length, 2, "강의 판 그림 둘(도장·봉인)");
+assert.equal((src.match(/<NearImg /g) ?? []).length, 1, "강의 판 그림 하나(봉인) — 환불 도장은 그림이 아니라 글꼴 글자");
+// 1/2 가독성 — 도장은 같은 붉은 도장 모양에 한글 「환불 약속」 두 줄(화면 읽기에선 장식), 비교 칸 이름표 둘, 책 더미 한 줄, 견본 「第 N 章」 없음
+assert.match(refundLec, /<span className=\{styles\.lecStamp\} aria-hidden="true"><span className=\{styles\.lecStampText\}>환불<br \/>약속<\/span><\/span>/);
+assert.doesNotMatch(src, /seal-myeong/);
+assert.match(compareJsx, /compareSlipTag\}>띠별 운세</);
+assert.match(compareJsx, /compareBookTag\}>내 사주 풀이</);
+assert.match(tocLec, /lecPileNote\}>잠긴 네 권, 결제하면 바로 열려요</);
 const sampleSrc = readFileSync("src/components/products/GradePaySample.tsx", "utf8");
 assert.match(sampleSrc, /<NearImg [^>]*bookImg/, "견본 그림도 가까이 와서 받는다");
+assert.doesNotMatch(sampleSrc, /bookCh/, "견본 「第 N 章」은 뺐다");
+assert.doesNotMatch(sampleSrc.slice(sampleSrc.indexOf("function BookPage"), sampleSrc.indexOf("function SampleHead")), /\{no\}|章<\//, "책장 견본에 章 꼬리표가 남았다");
 for (const k of ["y", "b", "l"]) for (const g of ["m", "f"]) {
   const n = statSync(`public/products/saju-grade/pay-book/${k}-${g}.webp`).size;
   assert.ok(n < 40_000, `pay-book/${k}-${g}.webp ${n}B`);
