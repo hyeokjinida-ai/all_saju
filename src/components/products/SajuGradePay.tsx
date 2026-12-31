@@ -26,11 +26,13 @@ import { EasyPayButtons, easyPayCard, type PayMethodId } from "@/components/chec
 import { dosaFor } from "@/lib/saju-grade/paid/art";
 import { paySampleVariant, type PaySampleVariant } from "@/lib/saju-grade/pay-sample";
 import { GradePaySample } from "./GradePaySample";
-import { PAY_LEAVE_ART, PayExitPill, PayExitSheet, PayLeaveSheet, SajuGradeRevisitGift, usePayExitCoupon } from "./SajuGradeHiddenCoupons";
+import { PAY_LEAVE_ART, PayExitPill, PayExitSheet, PayLeaveSheet, SajuGradeRevisitGift, usePayExitCoupon, type PayAction } from "./SajuGradeHiddenCoupons";
 import styles from "./SajuGradePay.module.css";
 import { familyTocAsk, familyVoice, gradePayVoice, isFamilyRelation, type FamilyVoice, type GradePayVoice } from "@/lib/saju-grade/family-voice";
 import { familyPayOf } from "@/lib/saju-grade/family-visit";
 import { GRADE_REPORT_OUTLINE } from "@/lib/saju/grade-reading";
+import { payLecPriceHidden, payLecTag, readPayLecture, type PayLecPick } from "@/lib/saju-grade/pay-lecture";
+import { revisitOfferActive } from "@/lib/saju-grade/revisit-offer";
 
 // 「사주 등급」 v11.2 /pay 결제 페이지 — 피그마 10_사주등급_v11_상페_디자인 › v11.2_결제페이지_pay_390(146:2) 정본.
 // 4개 블록(항목별 구성표 · 100% 환불 보장 · 후기/분석 정보/결과 받을 휴대번호 · 결제수단) + 각 블록 하단 금빛 결제 바.
@@ -141,8 +143,13 @@ export function SajuGradePay() {
   const [fieldErr, setFieldErr] = useState<{ birth?: string }>({});
   // 값에 들어간 쿠폰 종류 — 결제 바 할인 줄 글(천기문: 결제 쿠폰은 「…쿠폰 적용」 줄, 재방문 선물은 맨 위 띠만).
   const [couponKind, setCouponKind] = useState<GradeCouponKind | null>(null);
+  // 12/31 강의 판(pay-lecture.ts) — 어느 판인지(반반 시험이면 기록에 pv) · 값 없이 시작한 아래 바가 펼쳐졌는지(scroll 견본을 지남 · tap 단추 · back 결제창에서 돌아옴)
+  //   · 화면을 열 때 다시 온 손님 선물이 살아 있었는지(이미 값을 본 손님). 스위치가 꺼져 있으면(기본) lecPick 은 늘 now — 화면·기록이 지금과 같다.
+  const [lecPick, setLecPick] = useState<PayLecPick | null>(null);
+  const [lecOpened, setLecOpened] = useState<"" | "scroll" | "tap" | "back">("");
+  const [revisitAtOpen, setRevisitAtOpen] = useState(false);
   // W61 B4 — 결제 페이지 보기 기록(funnel_paylook): 본 초 · 닿은 지점 · 끝에 가운데 지점 · 나간 방법. 결제 단추를 누르면 pay().
-  const payLook = usePayLook("saju-grade", ready && !!id, () => document.querySelector("[data-grade-pay]"));
+  const payLook = usePayLook("saju-grade", ready && !!id, () => document.querySelector("[data-grade-pay]"), payLecTag(lecPick));
   // W62 「다른 분 풀이 견본」 시안(설정값 · 주소 ?sample=a|b|off)
   const [sample, setSample] = useState<PaySampleVariant | null>(null);
   useEffect(() => { setSample(paySampleVariant(window.location.search, GRADE_PAY_SAMPLE)); }, []);
@@ -192,7 +199,13 @@ export function SajuGradePay() {
       try { await refresh(id, savedInput(id, saved)); return true; } catch { return false; }
     },
   });
-  const { markAction } = exit;
+  const lecPickRef = useRef(lecPick); lecPickRef.current = lecPick;
+  // 12/31 강의 판 — 결제 단추를 누른 손님(실패 화면에서 돌아온 손님 포함)은 이미 값을 본 손님이니 아래 바를 값으로 둔다. 지금 판에선 아무것도 안 바뀐다.
+  const { markAction: exitMark } = exit;
+  const markAction = useCallback((action: PayAction) => {
+    if (action === "pay_button" && lecPickRef.current?.view === "lec") setLecOpened(cur => cur || "back");
+    exitMark(action);
+  }, [exitMark]);
   // 12/31 ② 실패 화면에서 돌아온 손님 — 떠나기 전 결제 단추를 누른 화면을 이어 받는다(숨은 쿠폰 판정이 떠나기 전과 같게, 기록은 안 보냄).
   useEffect(() => { if (takePayReturnActed()) markAction("pay_button"); }, [markAction]);
   // 토스 결제수단 칸(iframe)을 누르면 「결제수단을 건드림」으로 본다(천기문 pay_method).
@@ -223,9 +236,13 @@ export function SajuGradePay() {
       try { resultId = localStorage.getItem("saju-grade-latest") ?? ""; } catch { /* noop */ }
     }
     if (!isUuid(resultId)) { funnelPay("arrive", { found: 0 }); setReady(true); return; }
-    funnelPay("arrive", { found: 1 });
-    setId(resultId);
     const record = readSaved(resultId);
+    // 12/31 강의 판은 본인 풀이 · 지금 길 · 그림자 첫 칸 손님만(짧은 길·가족 풀이·말버릇 첫 칸은 지금 판 그대로)
+    const pick = !record?.short && !record?.family && !(GRADE_PAY_OPEN && gradeBinderOpen(record?.grade?.binderFront)) ? readPayLecture() : null;
+    setLecPick(pick);
+    setRevisitAtOpen(revisitOfferActive());
+    funnelPay("arrive", { found: 1, ...payLecTag(pick) });
+    setId(resultId);
     setSaved(record);
     try {
       const cachedPhone = localStorage.getItem("saju-grade-pay-phone");
@@ -301,6 +318,30 @@ export function SajuGradePay() {
     void widgets.current.setAmount({ currency: "KRW", value: price }).catch(() => {});
   }, [widgetReady, price]);
   const part2Asks = fam ? GRADE_REPORT_OUTLINE[1].solved.map(tocAsk) : gradePart2Asks();
+  // 12/31 강의 판 — 본인 풀이 · 지금 길 · 그림자 첫 칸에서만. 아래 바는 이미 값을 본 손님이 아니면 값 없이 단추 하나로 시작한다.
+  const lec = lecPick?.view === "lec" && !direct && !open && !saved?.short && !fam;
+  const priceHidden = payLecPriceHidden({ lec, couponKind, exitShown: exit.phase !== "none" || !!exit.leave?.coupon, revisit: revisitAtOpen, opened: !!lecOpened });
+  const priceOpenSent = useRef(false);
+  const openPrice = useCallback((how: "scroll" | "tap") => {
+    setLecOpened(cur => cur || how);
+    if (priceOpenSent.current) return;
+    priceOpenSent.current = true;
+    funnelPay("price_open", { how, ...payLecTag(lecPickRef.current) });
+  }, []);
+  // 견본 칸 끝 표지가 아래 바 위로 올라오면(= 견본을 다 지남) 값과 결제수단을 펼친다. 한 번 펼치면 다시 접지 않는다.
+  const revealAt = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const el = revealAt.current;
+    if (!ready || !priceHidden || !el || typeof IntersectionObserver === "undefined") return;
+    const barH = Math.ceil(document.querySelector("[data-grade-paybar]")?.getBoundingClientRect().height ?? 0);
+    const io = new IntersectionObserver(entries => {
+      if (!entries.some(e => e.isIntersecting || e.boundingClientRect.top < 0)) return;
+      io.disconnect();
+      openPrice("scroll");
+    }, { rootMargin: `0px 0px -${barH}px 0px` });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [ready, priceHidden, openPrice]);
 
   /** methodId = 자체창 큰 버튼에서 누른 수단(W37). 위젯·무통장은 버튼 하나라 없다. */
   async function payNow(methodId?: PayMethodId, wealth?: boolean) {
@@ -433,6 +474,106 @@ export function SajuGradePay() {
     </div>
   );
 
+  // 12/31 — 아래 칸들은 두 판이 같은 것을 순서만 바꿔 쓴다(지금 판: 견본 → 목차 → 지금 보는 사람 → 환불 → 후기 · 강의 판: 후기 → 비교 → 견본 → 지금 보는 사람 → 환불 → 목차).
+  // W62 — 다른 분 견본. 손님 자기 10장(PayMine)을 보여 줄 때는 겹치니 뺀다.
+  const sampleEl = !direct && !open && sample && <GradePaySample variant={sample} dosa={dosaFor(saved?.gender)} binderFront={saved?.grade?.binderFront} lead={voice.sampleLead} />;
+  // Screen 1 — 항목별 구성표
+  const tocCard = (
+    <section className={styles.card} aria-labelledby="pay-s1">
+      {/* 12/24 형님 「ㄱㄱ」 — 큰 줄을 손님 마음 말로(「누구는 집 샀다는데 넌 작년이랑 똑같고」 형님 문장). 언제 풀리는지는 바로 밑 빨간 두 줄이 받는다. 전: W35(12/22 형님 「천기문 따라서」) — 무료 잠금 칸 「그래서 언제 풀리는지, 여기부터 잠겨 있어」와 같은 말이 큰 줄(유료 4·15장),
+          돈 질문은 그 밑 작은 줄(유료 4장 제목 그대로 — grade-paywall.ts gradePart2Asks), 그 아래는 12/24 형님 말 「언제 뭘 조심해야 하는지」(유료 5장 조심할 해 · 6장 피할 달). 「2부」 같은 우리 말은 큰 줄에 안 쓴다. */}
+      <h1 id="pay-s1" className={`font-myeongjo ${styles.heroTitle}`} data-pay-title>{voice.title[0]}<br />{voice.title[1]}</h1>
+      <p className={`font-myeongjo ${styles.heroAsk}`} data-pay-ask>{part2Asks[0]}</p>
+      <p className={`font-myeongjo ${styles.heroAsk} ${styles.heroAskNext}`} data-pay-ask>언제, 뭘 조심해야 할까?</p>
+      <p className={styles.heroSub}>{direct ? "내 사주 그대로 답해 드려요. 아래는 무료 풀이에서 보이는 것과 전체 풀이에서 보실 것이에요." : `${displayName ? `${displayName}님` : "내"} 사주 그대로 답해 드려요. 아래는 지금까지 보신 것과 이어서 열릴 것이에요.`}</p>
+      <table className={styles.table}>
+        <thead>
+          <tr><th>항목</th><th>방금 본 무료</th><th className={styles.thAll}>전체 풀이</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>들어가며</td><td>{saved?.short ? "맛보기" : "공개 1장"}</td><td className={styles.tdAll}>1장 <span className={styles.check}>✓</span></td></tr>
+          <tr><td>1부 · 나를 알아보기</td><td>{saved?.short ? "맛보기" : "2 / 3장 공개"}</td><td className={styles.tdAll}>3장 <span className={styles.check}>✓</span></td></tr>
+          <tr><td>2부 · 타이밍의 기술</td><td className={styles.muted}>[미공개]</td><td className={styles.tdAll}>3장 <span className={styles.check}>✓</span></td></tr>
+          <tr className={styles.rowOpen}>
+            <td>3부 · 재물과 직업</td><td className={styles.muted}>[미공개]</td><td className={styles.tdAll}>3장 <span className={styles.check}>✓</span></td>
+          </tr>
+          <tr className={styles.rowSub}><td colSpan={3}>
+            <ol>
+              <li>01　{tocAsk("맞는 일과 피해야 할 일")}</li>
+              <li>02　{tocAsk("사업이냐 조직이냐 — 어느 쪽이 남는가")}</li>
+              <li>03　{tocAsk("돈이 새는 선택과 거래 습관")}</li>
+            </ol>
+          </td></tr>
+          <tr><td>4부 · 관계와 연애</td><td className={styles.muted}>[미공개]</td><td className={styles.tdAll}>3장 <span className={styles.check}>✓</span></td></tr>
+          <tr><td>5부 · 실천 전략</td><td className={styles.muted}>[미공개]</td><td className={styles.tdAll}>3장 <span className={styles.check}>✓</span></td></tr>
+          {!open && <>
+          <tr className={styles.rowOpen} data-pay-locked>
+            <td>{GRADE_LOCK_HEAD}</td><td className={styles.muted}>[미공개]</td><td className={styles.tdAll}>4가지 <span className={styles.check}>✓</span></td>
+          </tr>
+          <tr className={styles.rowSub}><td colSpan={3}>
+            <ol>
+              {lockLines.map((line, i) => <li key={line.no} data-pay-lock-line={i + 1}>0{i + 1}　<GradeLockText line={line} /></li>)}
+            </ol>
+          </td></tr>
+          </>}
+        </tbody>
+      </table>
+      <p className={styles.tableNote}>{tocHeadline} · 한 번 결제로 평생 다시 열어 봐요</p>
+    </section>
+  );
+  const liveRow = (
+    <section className={styles.liveRow} aria-label="지금 보는 사람">
+      <span className={styles.liveDot} aria-hidden="true" />
+      <span className={styles.liveText}>지금 10명이 같은 화면을 보는 중이에요</span>
+      <span className={styles.liveTime}>방금 전</span>
+    </section>
+  );
+  const refundCard = (
+    <section className={styles.card} aria-labelledby="pay-s2">
+      <div className={styles.refundBadge}>환불 100% 약속</div>
+      <h2 id="pay-s2" className={`font-myeongjo ${styles.sectionTitle}`}>풀이가 와닿지 않으면,<br />낸 돈 전부 돌려드려요</h2>
+      <p className={styles.refundSub}><strong>{personLabel}</strong> 사주 하나로만 쓴 풀이, 받아 보고 정하셔도 늦지 않아요.</p>
+      <ol className={styles.refundList}>
+        <li>
+          <span className={styles.refundNo}>01</span>
+          <div><h3>받고 7일 안에는 전액 환불</h3><p>읽고 나서 {voice.refundWho} 같지 않으면, 한 푼 남김없이 환불해 드려요.</p></div>
+        </li>
+        <li>
+          <span className={styles.refundNo}>02</span>
+          <div><h3>카드 할부도 받아요</h3><p>한꺼번에 내기 버거우시면, 몇 달로 나눠 내셔도 괜찮아요.</p></div>
+        </li>
+      </ol>
+    </section>
+  );
+  const reviewCard = (<>
+    {/* Screen 3 — 후기 캐러셀 + 분석 정보 + 결과 받을 휴대번호 */}
+    <section className={styles.card} aria-label="이용 후기">
+      {reviewAt === 0 ? (
+        <>
+          <div className={styles.reviewTop}>
+            <span className={styles.reviewStars} aria-label="별점 5점 만점에 5점">★★★★★</span>
+            <span className={styles.reviewVia}>네이버페이 결제</span>
+          </div>
+          <blockquote className={styles.reviewQuote}>
+            애들 키우면서 진 빚은 지금도 남편만 알아요. 그런데{' '}
+            <mark>돈이 새던 해가 그 해 그대로 찍혀 있어서</mark> 한참을 멈춰 있었어요. 이제 갚는 순서부터 정했습니다.
+          </blockquote>
+          <p className={styles.reviewWho}>정OO · 50대</p>
+        </>
+      ) : (
+        // 2~30번째 = 이용 후기 1~29번(SajuGradeWebtoonReviews.ts) — 긴 글은 pay 줄(두세 줄)로 보여 준다(천기문 결제 단계 후기 길이)
+        <ReviewSlide review={SAJU_GRADE_WEBTOON_REVIEWS[reviewAt - 1]} />
+      )}
+      <div className={styles.carousel} aria-label={`후기 ${reviewAt + 1} / ${REVIEW_COUNT}`}>
+        <button type="button" className={styles.carouselBtn} aria-label="이전 후기"
+          onClick={() => setReviewAt(i => (i + REVIEW_COUNT - 1) % REVIEW_COUNT)}>‹</button>
+        <span>{reviewAt + 1} / {REVIEW_COUNT}</span>
+        <button type="button" className={styles.carouselBtn} aria-label="다음 후기"
+          onClick={() => setReviewAt(i => (i + 1) % REVIEW_COUNT)}>›</button>
+      </div>
+    </section>
+  </>);
+
   return (
     <div className={styles.page} data-grade-pay="v11.2">
       {/* 숨은 쿠폰 ② — 다시 온 손님 선물이 살아 있으면 맨 위 붉은 띠(천기문 결제 단계 그대로). */}
@@ -446,100 +587,23 @@ export function SajuGradePay() {
       {open && <PayRest lines={[lockLines[0], lockLines[2], lockLines[3]]} />}
       {open && <PayMine open={open} person={personLabel} />}
       {/* W70 3차 — 가족판에선 이 칸을 뺀다: 그림이 금 간 항아리에서 돈이 쏟아지는 「돈이 샌다」 그림이라 「아이가 막힌다」 글과 안 맞는다(새 그림은 안 만든다). */}
-      {!direct && !open && !saved?.short && voice.hook && <PayHook />}
-      {/* W62 — 다른 분 견본. 손님 자기 10장(PayMine)을 보여 줄 때는 겹치니 뺀다. */}
-      {!direct && !open && sample && <GradePaySample variant={sample} dosa={dosaFor(saved?.gender)} binderFront={saved?.grade?.binderFront} lead={voice.sampleLead} />}
-      {/* Screen 1 — 항목별 구성표 */}
-      <section className={styles.card} aria-labelledby="pay-s1">
-        {/* 12/24 형님 「ㄱㄱ」 — 큰 줄을 손님 마음 말로(「누구는 집 샀다는데 넌 작년이랑 똑같고」 형님 문장). 언제 풀리는지는 바로 밑 빨간 두 줄이 받는다. 전: W35(12/22 형님 「천기문 따라서」) — 무료 잠금 칸 「그래서 언제 풀리는지, 여기부터 잠겨 있어」와 같은 말이 큰 줄(유료 4·15장),
-            돈 질문은 그 밑 작은 줄(유료 4장 제목 그대로 — grade-paywall.ts gradePart2Asks), 그 아래는 12/24 형님 말 「언제 뭘 조심해야 하는지」(유료 5장 조심할 해 · 6장 피할 달). 「2부」 같은 우리 말은 큰 줄에 안 쓴다. */}
-        <h1 id="pay-s1" className={`font-myeongjo ${styles.heroTitle}`} data-pay-title>{voice.title[0]}<br />{voice.title[1]}</h1>
-        <p className={`font-myeongjo ${styles.heroAsk}`} data-pay-ask>{part2Asks[0]}</p>
-        <p className={`font-myeongjo ${styles.heroAsk} ${styles.heroAskNext}`} data-pay-ask>언제, 뭘 조심해야 할까?</p>
-        <p className={styles.heroSub}>{direct ? "내 사주 그대로 답해 드려요. 아래는 무료 풀이에서 보이는 것과 전체 풀이에서 보실 것이에요." : `${displayName ? `${displayName}님` : "내"} 사주 그대로 답해 드려요. 아래는 지금까지 보신 것과 이어서 열릴 것이에요.`}</p>
-        <table className={styles.table}>
-          <thead>
-            <tr><th>항목</th><th>방금 본 무료</th><th className={styles.thAll}>전체 풀이</th></tr>
-          </thead>
-          <tbody>
-            <tr><td>들어가며</td><td>{saved?.short ? "맛보기" : "공개 1장"}</td><td className={styles.tdAll}>1장 <span className={styles.check}>✓</span></td></tr>
-            <tr><td>1부 · 나를 알아보기</td><td>{saved?.short ? "맛보기" : "2 / 3장 공개"}</td><td className={styles.tdAll}>3장 <span className={styles.check}>✓</span></td></tr>
-            <tr><td>2부 · 타이밍의 기술</td><td className={styles.muted}>[미공개]</td><td className={styles.tdAll}>3장 <span className={styles.check}>✓</span></td></tr>
-            <tr className={styles.rowOpen}>
-              <td>3부 · 재물과 직업</td><td className={styles.muted}>[미공개]</td><td className={styles.tdAll}>3장 <span className={styles.check}>✓</span></td>
-            </tr>
-            <tr className={styles.rowSub}><td colSpan={3}>
-              <ol>
-                <li>01　{tocAsk("맞는 일과 피해야 할 일")}</li>
-                <li>02　{tocAsk("사업이냐 조직이냐 — 어느 쪽이 남는가")}</li>
-                <li>03　{tocAsk("돈이 새는 선택과 거래 습관")}</li>
-              </ol>
-            </td></tr>
-            <tr><td>4부 · 관계와 연애</td><td className={styles.muted}>[미공개]</td><td className={styles.tdAll}>3장 <span className={styles.check}>✓</span></td></tr>
-            <tr><td>5부 · 실천 전략</td><td className={styles.muted}>[미공개]</td><td className={styles.tdAll}>3장 <span className={styles.check}>✓</span></td></tr>
-            {!open && <>
-            <tr className={styles.rowOpen} data-pay-locked>
-              <td>{GRADE_LOCK_HEAD}</td><td className={styles.muted}>[미공개]</td><td className={styles.tdAll}>4가지 <span className={styles.check}>✓</span></td>
-            </tr>
-            <tr className={styles.rowSub}><td colSpan={3}>
-              <ol>
-                {lockLines.map((line, i) => <li key={line.no} data-pay-lock-line={i + 1}>0{i + 1}　<GradeLockText line={line} /></li>)}
-              </ol>
-            </td></tr>
-            </>}
-          </tbody>
-        </table>
-        <p className={styles.tableNote}>{tocHeadline} · 한 번 결제로 평생 다시 열어 봐요</p>
-      </section>
-
-      {/* Screen 2 — 실시간 열람 + 환불 안내 */}
-      <section className={styles.liveRow} aria-label="지금 보는 사람">
-        <span className={styles.liveDot} aria-hidden="true" />
-        <span className={styles.liveText}>지금 10명이 같은 화면을 보는 중이에요</span>
-        <span className={styles.liveTime}>방금 전</span>
-      </section>
-      <section className={styles.card} aria-labelledby="pay-s2">
-        <div className={styles.refundBadge}>환불 100% 약속</div>
-        <h2 id="pay-s2" className={`font-myeongjo ${styles.sectionTitle}`}>풀이가 와닿지 않으면,<br />낸 돈 전부 돌려드려요</h2>
-        <p className={styles.refundSub}><strong>{personLabel}</strong> 사주 하나로만 쓴 풀이, 받아 보고 정하셔도 늦지 않아요.</p>
-        <ol className={styles.refundList}>
-          <li>
-            <span className={styles.refundNo}>01</span>
-            <div><h3>받고 7일 안에는 전액 환불</h3><p>읽고 나서 {voice.refundWho} 같지 않으면, 한 푼 남김없이 환불해 드려요.</p></div>
-          </li>
-          <li>
-            <span className={styles.refundNo}>02</span>
-            <div><h3>카드 할부도 받아요</h3><p>한꺼번에 내기 버거우시면, 몇 달로 나눠 내셔도 괜찮아요.</p></div>
-          </li>
-        </ol>
-      </section>
-
-      {/* Screen 3 — 후기 캐러셀 + 분석 정보 + 결과 받을 휴대번호 */}
-      <section className={styles.card} aria-label="이용 후기">
-        {reviewAt === 0 ? (
-          <>
-            <div className={styles.reviewTop}>
-              <span className={styles.reviewStars} aria-label="별점 5점 만점에 5점">★★★★★</span>
-              <span className={styles.reviewVia}>네이버페이 결제</span>
-            </div>
-            <blockquote className={styles.reviewQuote}>
-              애들 키우면서 진 빚은 지금도 남편만 알아요. 그런데{' '}
-              <mark>돈이 새던 해가 그 해 그대로 찍혀 있어서</mark> 한참을 멈춰 있었어요. 이제 갚는 순서부터 정했습니다.
-            </blockquote>
-            <p className={styles.reviewWho}>정OO · 50대</p>
-          </>
-        ) : (
-          // 2~30번째 = 이용 후기 1~29번(SajuGradeWebtoonReviews.ts) — 긴 글은 pay 줄(두세 줄)로 보여 준다(천기문 결제 단계 후기 길이)
-          <ReviewSlide review={SAJU_GRADE_WEBTOON_REVIEWS[reviewAt - 1]} />
-        )}
-        <div className={styles.carousel} aria-label={`후기 ${reviewAt + 1} / ${REVIEW_COUNT}`}>
-          <button type="button" className={styles.carouselBtn} aria-label="이전 후기"
-            onClick={() => setReviewAt(i => (i + REVIEW_COUNT - 1) % REVIEW_COUNT)}>‹</button>
-          <span>{reviewAt + 1} / {REVIEW_COUNT}</span>
-          <button type="button" className={styles.carouselBtn} aria-label="다음 후기"
-            onClick={() => setReviewAt(i => (i + 1) % REVIEW_COUNT)}>›</button>
-        </div>
-      </section>
+      {!direct && !open && !saved?.short && voice.hook && <PayHook bridge={lec} />}
+      {/* 12/31 강의 판 — 후기를 먼저, 그다음 흔한 무료 운세와 다른 점, 그다음 견본. 견본 끝 표지를 지나면 아래 바에 값이 나온다. 목차 표는 맨 뒤(환불 다음). */}
+      {lec ? <>
+        {reviewCard}
+        <PayCompare />
+        {sampleEl}
+        <div ref={revealAt} className={styles.revealAt} aria-hidden="true" data-pay-reveal />
+        {liveRow}
+        {refundCard}
+        {tocCard}
+      </> : <>
+        {sampleEl}
+        {tocCard}
+        {liveRow}
+        {refundCard}
+        {reviewCard}
+      </>}
       <p className={styles.checkNotice}>ⓘ 생일·태어난 시간이 맞는지 결제 전에 한 번 더 봐 주세요.</p>
 
       {direct ? (
@@ -643,6 +707,7 @@ export function SajuGradePay() {
       {/* W37 — 자체창이면 결제 바 약관을 한 줄로 줄이고, 둘째 줄(안전한 결제 · 토스페이먼츠)은 본문 끝으로 내린다(바 높이). */}
       {tossPay && !widgetPay && <p className={styles.safeNote} data-grade-pay-safe>· 안전한 결제 · 토스페이먼츠</p>}
       <PayBar price={price} listPrice={listPrice} couponKind={couponKind} busy={busy} error={error} onPay={() => void payNow()}
+        hidePrice={priceHidden} onOpen={() => openPrice("tap")}
         easyLine={widgetPay ? "widget" : false} easyPay={tossPay && !widgetPay} payMethod={payMethod} onPayMethod={m => void payNow(m)}
         pill={exit.phase === "mini" && exit.coupon ? <PayExitPill coupon={exit.coupon} onOpen={exit.open} /> : null} />
       {ask && addonShown && !exit.leave && <WealthAskSheet price={price} own={ownSet} onClose={() => setAsk(null)} onPick={wealth => {
@@ -760,12 +825,14 @@ function PayShort({ front, moneyAhead }: { front?: string; moneyAhead: boolean }
 
 /** 결제 화면 첫 칸(12/23 형님 「불안과 궁금증을 증폭」 → 「너 이렇지?」 → 「돈 쓸 데가 생기지?」) — 두 손으로 붙잡아도 밑으로 돈이 새는 항아리로 자기 얘기임을 짚고, 바로 밑에 가린 해 둘을 둔다.
  *  답은 둘 다 유료에 있다: 돈이 새는 해(5장) · 크게 오르는 해(4장). 답은 화면에 싣지 않는다(가림은 고정 폭). */
-function PayHook() {
+function PayHook({ bridge = false }: { bridge?: boolean }) {
   return (
     <section className={styles.hook} aria-label="아직 못 들은 것" data-pay-hook>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img className={styles.hookArt} src="/products/saju-grade/webtoon/w51/E3_pay.webp" alt="" width={780} height={975} />
       <div className={styles.hookText}>
+        {/* 12/31 강의 판 — 그림자(타고난 팔자)에서 돈 얘기로 넘어가는 자리를 한 줄로 잇는다(강의: 「뭐지?」 싶은 순간 나간다). 지금 판엔 없다. */}
+        {bridge && <p className={styles.hookBridge} data-pay-hook-bridge>그 팔자, 돈에서 먼저 티가 나.</p>}
         <p className={`font-myeongjo ${styles.hookLead}`}>이제 좀 모이나 싶으면</p>
         <p className={`font-myeongjo ${styles.hookBig}`}>꼭 돈 쓸 데가 생기지?</p>
         <p className={styles.hookWhy}>새는 데가 따로 있어서야.</p>
@@ -774,6 +841,34 @@ function PayHook() {
           <div><dt>네 큰돈 들어오는 해</dt><dd>20<BrushMask em={GRADE_LOCK_MASK.year} />년</dd></div>
         </dl>
       </div>
+    </section>
+  );
+}
+
+/** 12/31 강의 판 — 흔한 무료 운세와 이 풀이(두 칸 세로 표). 오른쪽 칸은 코드·실제 유료 풀이에서 확인되는 것만 쓴다(줄마다 근거는 아래).
+ *  · 태어난 해·달·날·시 — 유료 풀이 사실 묶음(paid/facts.ts FactsInput: 생년월일·태어난 시간·성별·양력/음력 → 만세력)
+ *  · 5부 15장 — GRADE_REPORT_OUTLINE 5부 × 3장(유료 시험 결과 A·B·C 모두 15장)
+ *  · 앞으로 5년은 해마다 — 4장 「앞으로 5년, 해마다 할 일」(facts.years 5개 · generate.ts buildExtra) / 열두 달은 달마다 — 6장 「좋은 달과 피할 달」(facts.months 앞으로 12달)
+ *  · 크게 오르는 해·새는 해 한 장씩 — 4장 「가장 크게 오르는 대운과 세운」 · 5장 「돈이 새는 해와 조심할 선택」(15장 목차 그대로)
+ *  왼쪽 칸은 흔한 띠별·오늘의 운세의 일반적인 모습(특정 회사 아님). 다른 회사·챗GPT 이름, 지어낸 숫자·후기·판매량은 쓰지 않는다. */
+const COMPARE_ROWS: readonly [string, string][] = [
+  ["띠 하나로 봐요", "태어난 해·달·날·시로 봐요"],
+  ["몇 줄로 끝나요", "5부 15장으로 써요"],
+  ["오늘 하루 얘기예요", "앞으로 5년은 해마다,\n열두 달은 달마다 짚어요"],
+  ["돈은 좋다, 나쁘다", "크게 오르는 해, 새는 해를\n한 장씩 따로 써요"],
+];
+function PayCompare() {
+  return (
+    <section className={styles.card} aria-labelledby="pay-compare" data-pay-compare>
+      <h2 id="pay-compare" className={`font-myeongjo ${styles.compareTitle}`}>공짜 운세랑<br /><em>뭐가 다르냐고?</em></h2>
+      <table className={styles.compareTable}>
+        <thead><tr><th scope="col">흔한 무료 운세</th><th scope="col" className={styles.compareMine}>내 사주 전체 풀이</th></tr></thead>
+        <tbody>
+          {COMPARE_ROWS.map(([free, mine]) => (
+            <tr key={free}><td>{free}</td><td className={styles.compareMine}>{mine.split("\n").map((t, i) => <Fragment key={i}>{i > 0 && <br />}{t}</Fragment>)}</td></tr>
+          ))}
+        </tbody>
+      </table>
     </section>
   );
 }
@@ -831,8 +926,10 @@ function WealthAskSheet({ price, own = false, onPick, onClose }: { price: number
   );
 }
 
-function PayBar({ price, listPrice, couponKind, busy, error, onPay, pill, easyLine = false, easyPay = false, payMethod = null, onPayMethod }: {
+function PayBar({ price, listPrice, couponKind, busy, error, onPay, pill, easyLine = false, easyPay = false, payMethod = null, onPayMethod, hidePrice = false, onOpen }: {
   price: number; listPrice: number; couponKind: GradeCouponKind | null; busy: boolean; error: string; onPay: () => void; pill?: ReactNode;
+  /** 12/31 강의 판 — 값 없이 단추 하나(누르면 onOpen → 그 자리에서 값과 결제수단으로 펼친다). 이 상태에선 결제 단추가 아예 없다(값을 보기 전엔 결제 못 함). */
+  hidePrice?: boolean; onOpen?: () => void;
   /** W30 — 결제위젯이면 버튼 바로 위에 「카카오페이·네이버페이·토스페이로 3초 결제」(운영 위젯에 켜진 수단만). */
   easyLine?: "widget" | false;
   /** W37 — 자체창이면 파란 버튼 하나 대신 큰 버튼 묶음(카카오페이 한 줄 + 네이버페이·토스페이·카드). 누른 수단 창이 바로 열린다. */
@@ -852,6 +949,13 @@ function PayBar({ price, listPrice, couponKind, busy, error, onPay, pill, easyLi
     observer.observe(el);
     return () => { observer.disconnect(); root.style.scrollPaddingBottom = ""; };
   }, [easyPay]);
+  if (hidePrice) return (
+    <div ref={bar} className={`${styles.payBar} ${easyPay ? styles.payBarEasy : ""}`} data-grade-paybar data-grade-paybar-closed>
+      {error && <p role="alert" className={styles.payErr}>{error}</p>}
+      <p className={styles.payPromise} data-pay-promise>결제하면 <b>전체 풀이 15장</b>이 바로 열려요 · <b>7일 안에 전액 환불</b></p>
+      <button type="button" className={styles.openBtn} onClick={onOpen} aria-expanded={false} data-grade-pay-open>내 사주 전체 풀이 보기</button>
+    </div>
+  );
   return (
     <div ref={bar} className={`${styles.payBar} ${easyPay ? styles.payBarEasy : ""}`} data-grade-paybar data-grade-paybar-easy={easyPay ? "" : undefined}>
       {pill}

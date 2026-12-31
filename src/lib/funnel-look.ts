@@ -262,8 +262,9 @@ export function useFunnelDwell(rootRef: RefObject<HTMLElement | null>, { slug, o
 }
 
 /** W61 B4 — 결제칸 보기 기록(funnel_paylook). 결제수단을 누르면 .pay(), 결제창에서 돌아오면 .resume(). */
-export function usePayLook(slug: FunnelSlug, on: boolean, root: () => Element | null): ScreenLook {
-  return useScreenLook({ event: "funnel_paylook", slug, on, root, points: r => findPoints(r, PAY_LOOK_POINTS[slug]) });
+export function usePayLook(slug: FunnelSlug, on: boolean, root: () => Element | null, extra?: Params): ScreenLook {
+  // extra — 12/31 강의 판 시험이면 pv(어느 판을 봤나). 보낼 때 읽으니 화면이 열린 뒤 정해져도 실린다.
+  return useScreenLook({ event: "funnel_paylook", slug, on, root, points: r => findPoints(r, PAY_LOOK_POINTS[slug]), extra });
 }
 
 /** W61 B1 — 첫 화면 보기 기록(funnel_land_leave). 시작 단추를 누르면 .how("start") 뒤 화면을 바꾼다. */

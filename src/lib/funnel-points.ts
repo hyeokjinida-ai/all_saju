@@ -140,6 +140,7 @@ export const PAY_LOOK_POINTS: Record<FunnelSlug, readonly LookPoint[]> = {
     { code: "mine", label: "손님 풀이 한 장(10장)", sel: "[data-pay-mine]" },
     { code: "hook", label: "첫 그림(돈 새는 해)", sel: "[data-pay-hook]" },
     { code: "sample", label: "풀이 견본(세 장 넘기기)", sel: "[data-pay-sample]" },
+    { code: "compare", label: "흔한 무료 운세와 비교(강의 판만)", sel: "[data-pay-compare]" },
     { code: "what", label: "받는 것(항목별 구성표)", sel: 'section[aria-labelledby="pay-s1"]' },
     { code: "refund", label: "환불 약속", sel: 'section[aria-labelledby="pay-s2"]' },
     { code: "review", label: "후기", sel: 'section[aria-label="이용 후기"]' },
@@ -181,5 +182,6 @@ export type FunnelBuyAt = (typeof BUY_AT)[number];
 /** 등급 결제 화면 단계 — 이미 있는 사건(pay_view·grade_checkout·checkout_fail_view·purchase)이 맡는 칸은 다시 보내지 않는다 */
 /** W62 — sample_view: 결제 화면 「다른 분 풀이 견본」 한 줄 결론이 화면에 들어옴(at=a|b 시안) · sample_swipe: (나) 세 장에서 2·3장을 봄(n) */
 /** W63 — addon_view: 결제 단추를 누른 다음 「돈 들어오는 달도 찍어 줄까?」 창이 뜸(짧은 길) · addon_on/addon_off: 「같이 볼래」/「이것만 볼래」. 주문(order)에는 묶음이면 addon=1 */
-export const PAY_STEPS = ["arrive", "email_focus", "email_ok", "blocked", "order", "order_fail", "return", "sample_view", "sample_swipe", "addon_view", "addon_on", "addon_off"] as const;
+/** 12/31 — price_open: 강의 판(pay-lecture.ts)에서 값 없이 시작한 아래 바가 값과 결제수단으로 펼쳐짐(how=scroll 견본을 지남 · tap 단추를 누름). 시험 중엔 pv=lec|now 를 arrive·price_open·order 에 싣는다 */
+export const PAY_STEPS = ["arrive", "email_focus", "email_ok", "blocked", "order", "order_fail", "return", "sample_view", "sample_swipe", "addon_view", "addon_on", "addon_off", "price_open"] as const;
 export type FunnelPayStep = (typeof PAY_STEPS)[number];
