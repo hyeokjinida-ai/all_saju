@@ -37,8 +37,11 @@ const body = z.object({
   // 12/26 "own" = 가족 풀이를 사는 손님 본인의 재물운(세트 29,900원). 누구 사주인지는 가족 쿠폰 토큰에 적힌 결과지로만 안다.
   addon: z.enum(["wealth", "own"]).optional(),
   displayedAmount: z.number().int().nonnegative().optional(),
-  // W70 — 가족 풀이에서 고른 관계(아들·딸·남편·아내·사위·며느리). 가족 쿠폰 주문일 때만 표시로 남기고, 유료 풀이의 부르는 말을 정한다.
+  // W70 — 가족 풀이에서 고른 관계(아들·딸·남편·아내·사위·며느리). 가족 풀이 표시(family)가 있을 때만 남기고, 유료 풀이의 부르는 말을 정한다.
   relation: z.enum(FAMILY_RELATIONS).optional(),
+  // 12/31 — 가족 카드(for=family)로 들어온 무료 풀이에서 연 결제라는 표시. 주문의 가족 풀이·관계 표시와 세트(own)는 이 표시가 있을 때만 붙는다.
+  //   쿠폰 종류로 정하지 않는다 — 가족 쿠폰만 남은 본인 풀이가 가족 말투로 잡히거나, 가족 쿠폰이 만료된 가족 풀이가 본인 말투로 잡히지 않게. 값에는 안 쓴다.
+  family: z.literal(true).optional(),
   // 12/30 — 가족 쿠폰을 어느 자리 카드에서 받았나(결과지 끝 큰 카드·작은 줄 …). 구매 장부(purchase_tracking.context)에만 남겨
   // 자식 카드 매출을 두 길 비교·등급 새 손님 수와 따로 센다. 정해진 자리 이름만 남기고, 모르는 값은 버린다(주문은 그대로 — 나이·생일 같은 건 싣지 않는다).
   xsellAt: z.unknown().transform(xsellPlaceOf),
@@ -84,7 +87,8 @@ export async function POST(request: NextRequest) {
   const own = parsed.data.addon === "own";
   const wantsAddon = !!parsed.data.addon;
   const service = createServiceClient();
-  const ownOrder = own && afterBuyOn("family") && gradePrice.couponKind === "family" && gradePrice.from ? await gradeOrderOf(service, gradePrice.from) : null;
+  const familyReading = parsed.data.family === true;
+  const ownOrder = own && familyReading && afterBuyOn("family") && gradePrice.couponKind === "family" && gradePrice.from ? await gradeOrderOf(service, gradePrice.from) : null;
   const addonAllowed = afterBuyOn("pay") ? gradePrice.couponKind !== "family" : !gradePrice.couponApplied;
   const quote = gradeWealthAddonQuote(gradePrice.amount, own ? !!ownOrder && "own" : wantsAddon && GRADE_WEALTH_ADDON && addonAllowed);
   // 묶음은 화면에 보인 합계가 서버 합계와 같아야 받는다(위조·옛 값·쿠폰 만료). 다르면 주문을 안 만들고 새 값을 알려 준다.
@@ -115,7 +119,7 @@ export async function POST(request: NextRequest) {
     // W63 — 묶음 주문 표시(서버만 쓴다). 결과 생성·복구·메일이 이 표시를 보고 재물운 풀이를 같이 만든다(grade-wealth-addon.ts).
     concerns: [
       ...(quote.addon ? [ownOrder ? ownWealthTag(ownOrder) : GRADE_WEALTH_ADDON_TAG] : []),
-      ...(gradePrice.couponKind === "family" ? [GRADE_FAMILY_TAG, ...(relation ? [familyRelationTag(relation)] : [])] : []),
+      ...(familyReading ? [GRADE_FAMILY_TAG, ...(relation ? [familyRelationTag(relation)] : [])] : []),
     ] as string[],
   };
 

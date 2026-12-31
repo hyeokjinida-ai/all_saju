@@ -710,10 +710,10 @@ async function main() {
   const setToken = issueGradeCoupon("family", Date.now(), mumGrade).token, plainFamily = issueGradeCoupon("family").token;
   const count = db.table("orders").length;
   const bad: [string, Row, number, string][] = [
-    ["세트를 29,800으로", { input: KID, couponToken: setToken, addon: "own", displayedAmount: 29800 }, 409, "PRICE_MISMATCH"],
-    ["누구 재물운인지 없는 가족 쿠폰", { input: KID, couponToken: plainFamily, addon: "own", displayedAmount: 29900 }, 409, "PRICE_MISMATCH"],
-    ["가족 쿠폰 없이 세트", { input: KID, addon: "own", displayedAmount: 44900 }, 409, "PRICE_MISMATCH"],
-    ["없는 결과지로 서명된 세트", { input: KID, couponToken: issueGradeCoupon("family", Date.now(), randomUUID()).token, addon: "own", displayedAmount: 29900 }, 409, "PRICE_MISMATCH"],
+    ["세트를 29,800으로", { input: KID, family: true, couponToken: setToken, addon: "own", displayedAmount: 29800 }, 409, "PRICE_MISMATCH"],
+    ["누구 재물운인지 없는 가족 쿠폰", { input: KID, family: true, couponToken: plainFamily, addon: "own", displayedAmount: 29900 }, 409, "PRICE_MISMATCH"],
+    ["가족 쿠폰 없이 세트", { input: KID, family: true, addon: "own", displayedAmount: 44900 }, 409, "PRICE_MISMATCH"],
+    ["없는 결과지로 서명된 세트", { input: KID, family: true, couponToken: issueGradeCoupon("family", Date.now(), randomUUID()).token, addon: "own", displayedAmount: 29900 }, 409, "PRICE_MISMATCH"],
   ];
   for (const [label, body, status] of bad) { const r = await order(body); check(`세트 거절: ${label}`, r.status === status && !r.data.orderId, r.data); }
   check("거절된 세트는 주문 행 0", db.table("orders").length === count);
@@ -722,17 +722,20 @@ async function main() {
   {
     const offHtml = await page(mumGrade);
     const before = db.table("orders").length;
-    const off = await order({ input: KID, couponToken: setToken, addon: "own", displayedAmount: 29900 });
+    const off = await order({ input: KID, family: true, couponToken: setToken, addon: "own", displayedAmount: 29900 });
     check("W75 자식 카드 꺼짐: 끝 카드 0 · 세트 주문 409 ADDON_OFF(등급 값 19,900만) · 주문 행 0",
       !offHtml.includes("data-family-upsell") && !offHtml.includes("data-family-set") &&
       off.status === 409 && off.data.code === "ADDON_OFF" && off.data.amount === 19900 && db.table("orders").length === before, off.data);
   }
   delete process.env.AFTER_BUY_PREVIEW_OFF;
-  const set = await order({ input: KID, email: "set-mum@example.com", couponToken: setToken, addon: "own", displayedAmount: 29900, relation: "son" });
+  const set = await order({ input: KID, email: "set-mum@example.com", family: true, couponToken: setToken, addon: "own", displayedAmount: 29900, relation: "son" });
   check("세트 주문 29,900 · 주문 생일은 아이 · 재물운 주인 = 산 손님 등급 주문 · 가족 풀이 표시", set.status === 200 && set.row?.amount === 29900 && set.input?.birth_date === KID.birthDate &&
     ownWealthOrder(set.input?.concerns as string[]) === mum.row?.id && isFamilyReading(set.input?.concerns as string[]), { data: set.data, concerns: set.input?.concerns });
-  // W70 — 입력 창에서 고른 관계는 가족 쿠폰 주문에만 표시로 남는다(본인 주문에 보내도 버린다)
+  // W70 — 입력 창에서 고른 관계는 가족 풀이 주문(결제 화면이 family 표시를 보냄, 12/31)에만 남는다(본인 주문에 보내도 버린다)
   check("W70 가족 주문: 관계 표시 「[프로필] 가족 관계: 아들」", familyRelationOf(set.input?.concerns as string[]) === "son", set.input?.concerns);
+  // 12/31 — 같은 세트 쿠폰이라도 가족 카드로 들어온 풀이가 아니면(family 표시 없음) 세트를 안 받는다(본인 풀이가 가족으로 잡히지 않게).
+  const noFam = await order({ input: KID, email: "set-nofam@example.com", couponToken: setToken, addon: "own", displayedAmount: 29900, relation: "son" });
+  check("12/31 가족 표시 없이 세트 → 409 ADDON_OFF · 주문 행 0", noFam.status === 409 && noFam.data.code === "ADDON_OFF" && !noFam.data.orderId, noFam.data);
   const selfRel = await order({ email: "rel-self@example.com", relation: "son" });
   check("W70 본인 주문에 관계를 보내도 표시 없음", selfRel.status === 200 && familyRelationOf(selfRel.input?.concerns as string[]) === null && !isFamilyReading(selfRel.input?.concerns as string[]), selfRel.input?.concerns);
   res = await confirm({ paymentKey: "tpk_set_kid", orderId: set.data.orderId, amount: 29900, purchaseTrackingVersion: 2 });
@@ -755,6 +758,19 @@ async function main() {
     { ne: html.includes("네 아이 사주,"), help: (html.match(/data-help/g) ?? []).length, tier: html.includes("아이 등급"), kidFlow, leak: /조심할 해<\/dt><dd[^>]*>2030년/.test(html) });
   html = await page(mumGrade);
   check("엄마 결과지: 이미 받은 재물운 → 보기 카드 · 사기 카드 0 · 세트 줄도 사라짐", !html.includes("data-wealth-buy") && html.includes(`/results/${setWealth?.id}`) && html.includes("벌써 받았지") && !html.includes("data-family-set"));
+  // 12/31 ⑦ — 세트 없이 산 가족 풀이(자식 19,900): 결과지 두 자리(5장 뒤·끝)와 결제 대기 화면에 재물운 14,900원 카드가 없다(카드 글이 산 손님 본인에게 하는 말).
+  {
+    const fam1 = await order({ input: KID, email: "fam-only@example.com", family: true, couponToken: setToken, relation: "daughter" });
+    const famRes = await confirm({ paymentKey: "tpk_fam_only", orderId: fam1.data.orderId, amount: 19900, purchaseTrackingVersion: 2 });
+    const famGrade = String(((await famRes.json()) as { resultId: string }).resultId);
+    const famHtml = await page(famGrade);
+    const famWait = await draw("/checkout/success", successPage({ searchParams: Promise.resolve({ paymentKey: "tpk_fam_only", orderId: String(fam1.data.orderId), amount: "19900" }) }));
+    check("12/31 가족 풀이(세트 없음) 결과지: 재물운 사기 카드 0(5장 뒤·끝) · 가족 표시 · 끝은 「다른 식구는」", fam1.status === 200 && fam1.row?.amount === 19900 &&
+      isFamilyReading(fam1.input?.concerns as string[]) && !famHtml.includes("data-wealth-buy") && !famHtml.includes("data-wealth-upsell=") && famHtml.includes("다른 식구는"),
+      { status: fam1.status, buy: famHtml.includes("data-wealth-buy"), upsell: famHtml.includes("data-wealth-upsell=") });
+    check("12/31 가족 풀이(세트 없음) 결제 대기 화면: 재물운 사기 카드 0", !famWait.includes("data-wealth-upsell") && !famWait.includes("data-wealth-buy") && famWait.includes("data-grade-analyzing"),
+      { upsell: famWait.includes("data-wealth-upsell") });
+  }
   const kidWealthEl = (await inRequest("/results/[resultId]", () => resultPage({ params: Promise.resolve({ resultId: String(setWealth?.id) }) }))) as ReactNS.ReactElement<Row>;
   const setWealthHtml = renderToStaticMarkup(ReactNS.createElement(AppRouterContext.Provider, { value: fakeRouter as never },
     await inRequest("/results/[resultId]", async () => (kidWealthEl.type as (p: Row) => Promise<ReactNS.ReactElement>)(kidWealthEl.props))));

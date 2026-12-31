@@ -135,7 +135,8 @@ export default async function DevSajuGradeResult({ searchParams }: { searchParam
     const person = FREE_PEOPLE[freeKey ?? ""] ?? FREE_PEOPLE.bigyeop;
     const aAnalysis = analysis ?? JSON.parse(fs.readFileSync(path.join(process.cwd(), "scripts/fixtures", person.file), "utf8")) as SajuAnalysisResponse;
     const input = { name: "검수", birthDate: person.birthDate, birthTime: person.birthTime, timeUnknown: !person.birthTime, gender: "female" as const, calendar: "solar" as const };
-    upsell = <WealthUpsellCard input={input} email="preview@example.com" placement="grade-result-end" />;
+    // 12/31 — 운영과 같게: 가족 풀이(&fam=…)엔 재물운 카드가 없다(results/[resultId]/page.tsx).
+    upsell = famVoice ? undefined : <WealthUpsellCard input={input} email="preview@example.com" placement="grade-result-end" />;
     crossSell = afterBuyOn("gradeEnd") ? await previewAfterBuy("grade", { person, raw: aAnalysis, family: !!famVoice, had, late,
       mine: { tier: free?.tier ?? 3, turn: gradeTurnYear(result, free?.flowYear), leakYear: gradeLeakYears(result)[0] ?? null } }) : undefined;
   }

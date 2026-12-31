@@ -6,7 +6,7 @@ import { GRADE_WEALTH_SKU } from "@/lib/saju/grade-upsell";
 import { dosaFor } from "@/lib/saju-grade/paid/art";
 import { isEmailConfigured } from "@/lib/email";
 import { EMAIL_LATER_SLUGS, realEmail } from "@/lib/no-email";
-import { hasGradeWealthAddon, ownWealthOrder } from "@/lib/saju/grade-wealth-addon";
+import { hasGradeWealthAddon, isFamilyReading, ownWealthOrder } from "@/lib/saju/grade-wealth-addon";
 
 /** wealthIncluded = W63 등급 묶음 주문(결제 화면에서 「재물운 같이」) — 재물운 추가 판매 카드 대신 「재물운 보기」 */
 type OrderLook = { world: World | null; slug: string | null; dosa: "m" | "f" | null; name: string | null; upsell: GradeWaitUpsell | null; askEmail: boolean; wealthIncluded: boolean; wealthOwn: boolean };
@@ -71,7 +71,9 @@ async function worldOfOrder(orderId?: string): Promise<OrderLook | null> {
       // 재물운 카드는 사주 등급 주문일 때만. 회원 주문은 이메일 없이 계정으로 받는다.
       const member = !!(order as { user_id?: string | null }).user_id;
       const email = realEmail((order as { guest_email?: string | null }).guest_email);
-      if (!wealthIncluded && input?.birth_date && (input.gender === "male" || input.gender === "female")) {
+      // 12/31 — 가족 풀이(자식·식구 것) 주문은 결제 대기 화면에도 재물운 카드를 안 둔다(결과지와 같은 기준, 카드 글이 본인에게 하는 말).
+      const family = isFamilyReading((input as { concerns?: string[] | null } | null)?.concerns);
+      if (!wealthIncluded && !family && input?.birth_date && (input.gender === "male" || input.gender === "female")) {
         upsell = {
           input: { name: input.name, birthDate: input.birth_date, birthTime: input.birth_time, timeUnknown: input.time_unknown,
             gender: input.gender, calendar: input.calendar === "lunar" ? "lunar" : "solar" },

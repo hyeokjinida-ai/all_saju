@@ -119,7 +119,8 @@ export default async function ResultPage({
         <WealthOwnedCard resultId={(wealthRow as { id?: string } | null)?.id ?? null} gradeResultId={resultId} placement="grade-result-end" own={own} />
       ) : had[WEALTH_RESULT_SLUG] ? (
         <WealthOwnedCard resultId={had[WEALTH_RESULT_SLUG]} placement="grade-result-end" bought />
-      ) : gradeInput ? (
+      ) : gradeInput && !family ? (
+        // 12/31 — 가족 풀이(자식·식구 것) 결과지엔 재물운 14,900원 카드를 안 둔다(5장 뒤·편지 다음 둘 다). 카드 글이 산 손님 본인에게 하는 말이라서. 본인 풀이는 그대로.
         <WealthUpsellCard
           input={{ name: gradeInput.name, birthDate: gradeInput.birth_date, birthTime: gradeInput.birth_time,
             timeUnknown: gradeInput.time_unknown, gender: gradeInput.gender as "male" | "female", calendar: gradeInput.calendar as "solar" | "lunar" }}

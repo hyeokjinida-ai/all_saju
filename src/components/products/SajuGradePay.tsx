@@ -28,6 +28,7 @@ import { GradePaySample } from "./GradePaySample";
 import { PAY_LEAVE_ART, PayExitPill, PayExitSheet, PayLeaveSheet, SajuGradeRevisitGift, usePayExitCoupon } from "./SajuGradeHiddenCoupons";
 import styles from "./SajuGradePay.module.css";
 import { familyTocAsk, familyVoice, gradePayVoice, isFamilyRelation, type FamilyVoice, type GradePayVoice } from "@/lib/saju-grade/family-voice";
+import { familyPayOf } from "@/lib/saju-grade/family-visit";
 import { GRADE_REPORT_OUTLINE } from "@/lib/saju/grade-reading";
 
 // 「사주 등급」 v11.2 /pay 결제 페이지 — 피그마 10_사주등급_v11_상페_디자인 › v11.2_결제페이지_pay_390(146:2) 정본.
@@ -150,7 +151,9 @@ export function SajuGradePay() {
   // 12/26 세트(12/30 after-buy 자식 카드) — 자식 카드에서 받은 가족 쿠폰에 「내 등급 결과지」가 적혀 있으면(재물운을 아직 안 가진 손님)
   //   결제 단추를 누른 다음 같은 창이 「내 재물운도 같이 봐 줄게」(+10,000 = 29,900원)를 한 번 묻는다. 가족 쿠폰이 없는 본인 결제 화면은 그대로.
   const [ownWealth, setOwnWealth] = useState(false);
-  const ownSet = shared && ownWealth && couponKind === "family";
+  // 12/31 — 가족 풀이·세트는 가족 카드로 들어온 풀이(for=family, saved.family)에서만(family-visit.ts familyPayOf). 가족 쿠폰만 남은 본인 풀이엔 「내 재물운도」를 안 묻는다(서버도 같은 조건).
+  const famPay = familyPayOf({ direct, savedFamily: saved?.family, couponKind, ownWealth });
+  const ownSet = shared && famPay.ownSet;
   // 12/30 형님 「업셀링 잘 하게」(after-buy.ts pay) — 할인 손님(첫 방문·나가기·재방문 쿠폰)에게도, 짧은 길·지금 길 둘 다 같은 창으로 묻는다.
   //   19,900→29,800 · 24,900→34,800 · 34,900→44,800(값은 서버가 다시 정한다). 가족 쿠폰은 위 세트만, 바로결제(direct)는 안 묻는다.
   //   스위치를 끄면 12/26 규칙(짧은 길 · 제값 손님만)으로 돌아간다. 화면은 설정 값(AFTER_BUY_ON.pay)을, 서버는 afterBuyOn("pay")를 본다(운영에선 같다).
@@ -276,7 +279,8 @@ export function SajuGradePay() {
   // W70 3차 — 가족 결제 화면(자식 카드에서 온 풀이 · 가족 쿠폰): 부모(식구)가 읽는 말로. 부르는 말은 family-voice.ts(자식=아이, 남편·며느리…, 모르면 이 사람).
   //   fam 이 null 이면(본인 결제 화면) 글은 한 글자도 안 바뀐다 — 고정 글은 gradePayVoice 한 곳(test-grade-family-voice 「본인 결제 화면」).
   const famRelation = saved?.family?.relation;
-  const fam: FamilyVoice | null = !direct && saved?.birthDate && (saved.family || couponKind === "family")
+  //   12/31 — 가족 풀이인지는 가족 카드로 들어온 무료 풀이(saved.family)로만 정한다. 가족 쿠폰만 남은 본인 풀이는 본인 글, 가족 쿠폰이 만료된 가족 풀이는 가족 글(주문 표시도 같은 기준).
+  const fam: FamilyVoice | null = famPay.reading && saved?.birthDate
     ? familyVoice({ relation: isFamilyRelation(famRelation) ? famRelation : null, birthDate: saved.birthDate }) : null;
   const voice = gradePayVoice(fam);
   const lockLines = gradeLockLines({ focusYear: gradeFocusYear(), fillTarget: saved?.grade ? gradeFillTarget(saved.grade).target : "",
@@ -375,6 +379,8 @@ export function SajuGradePay() {
         method: "POST", headers: { "Content-Type": "application/json" },
         // 묶음이면 화면에 보인 합계를 같이 보낸다 — 서버 견적과 다르면 주문을 안 만들고 새 값을 알려 준다(409).
         body: JSON.stringify({ input, couponToken: readGradeCoupon()?.token, ...(withAddon ? { addon: own ? "own" : "wealth", displayedAmount: total } : {}),
+          // 12/31 — 가족 카드로 들어온 풀이라는 표시. 서버는 이 표시가 있을 때만 주문에 가족 풀이·관계를 남긴다(쿠폰 종류로 정하지 않는다).
+          ...(famPay.reading ? { family: true } : {}),
           ...(isFamilyRelation(savedRelation) ? { relation: savedRelation } : {}),
           ...(xsellAt ? { xsellAt } : {}) }),
       });

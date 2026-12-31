@@ -44,13 +44,17 @@ export function readStoredCoupon(kind: GradeCouponKind): StoredGradeCoupon | nul
 
 /** 값에 들어가는 쿠폰 — 저장된 것 중 할인이 가장 큰 하나(exit 는 「쿠폰 쓰기」를 누른 뒤에만). */
 export function readGradeCoupon(): StoredGradeCoupon | null {
+  // 12/31 — 살아 있는 가족 쿠폰(자식 카드에서 받음)이 있으면 언제나 가족 먼저. 남은 나가기·다시 옴 쿠폰과 할인이 같아도(15,000)
+  //   받은 시각·폰 시계에 기대지 않고 가족 세트·산 뒤 매출 표시가 붙게. 만료된 가족 쿠폰은 readStoredCoupon 이 지워 여기 안 온다.
+  const family = readStoredCoupon("family");
+  if (family) return family;
+  // 가족 쿠폰이 없는 손님은 예전(종류 차례 · 할인 큰 것) 그대로다.
   let best: StoredGradeCoupon | null = null;
   for (const kind of GRADE_COUPON_KIND_LIST) {
+    if (kind === "family") continue;
     const coupon = readStoredCoupon(kind);
     if (!coupon || (kind === "exit" && !coupon.applied)) continue;
-    // 할인이 같으면 가족 쿠폰이 나중에 받은 것일 때만 가족 쪽 — 가족 카드를 누르고 온 손님은 가족 쿠폰(세트)이 쓰이게.
-    // 가족 쿠폰이 없는 본인 결제는 예전(종류 차례 · 할인 큰 것) 그대로다.
-    if (!best || coupon.discount > best.discount || (kind === "family" && coupon.discount === best.discount && coupon.claimedAt > best.claimedAt)) best = coupon;
+    if (!best || coupon.discount > best.discount) best = coupon;
   }
   return best;
 }
