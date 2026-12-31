@@ -4,7 +4,7 @@
 export type GradeWay = "old" | "two";
 
 /** 짧은 길로 보내는 비율(%). 0 = 아무도 안 보낸다 — 이미 짧은 길로 정해진 손님도 지금 길로 돌아온다(끄는 스위치). */
-export const GRADE_TWO_SHARE: number = 50;
+export const GRADE_TWO_SHARE: number = 0;
 
 export const WAY_COOKIE = "mr_way";
 export const WAY_MAX_AGE = 30 * 24 * 60 * 60;
