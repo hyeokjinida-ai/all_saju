@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Fragment, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { TossPaymentsWidgets } from "@tosspayments/tosspayments-sdk";
 import type { GradeResultInput } from "@/lib/saju-grade/schema";
 import type { SajuGrade } from "@/lib/saju/grade";
@@ -476,7 +476,9 @@ export function SajuGradePay() {
 
   // 12/31 — 아래 칸들은 두 판이 같은 것을 순서만 바꿔 쓴다(지금 판: 견본 → 목차 → 지금 보는 사람 → 환불 → 후기 · 강의 판: 후기 → 비교 → 견본 → 지금 보는 사람 → 환불 → 목차).
   // W62 — 다른 분 견본. 손님 자기 10장(PayMine)을 보여 줄 때는 겹치니 뺀다.
-  const sampleEl = !direct && !open && sample && <GradePaySample variant={sample} dosa={dosaFor(saved?.gender)} binderFront={saved?.grade?.binderFront} lead={voice.sampleLead} />;
+  const sampleEl = !direct && !open && sample && <GradePaySample variant={sample} dosa={dosaFor(saved?.gender)} binderFront={saved?.grade?.binderFront} lead={voice.sampleLead} book={lec} />;
+  // 1/1 강의 판 디자인 — 「[미공개]」 글자 대신 봉인 표시(화면 읽기용 글은 그대로 남긴다). 지금 판은 글자 그대로.
+  const locked = lec ? <span className={styles.lecSeal}><img src="/products/saju-grade/lock-seal-96.webp" alt="" width={24} height={24} loading="lazy" decoding="async" /><span className={styles.srOnly}>[미공개]</span></span> : "[미공개]";
   // Screen 1 — 항목별 구성표
   const tocCard = (
     <section className={styles.card} aria-labelledby="pay-s1">
@@ -485,6 +487,7 @@ export function SajuGradePay() {
       <h1 id="pay-s1" className={`font-myeongjo ${styles.heroTitle}`} data-pay-title>{voice.title[0]}<br />{voice.title[1]}</h1>
       <p className={`font-myeongjo ${styles.heroAsk}`} data-pay-ask>{part2Asks[0]}</p>
       <p className={`font-myeongjo ${styles.heroAsk} ${styles.heroAskNext}`} data-pay-ask>언제, 뭘 조심해야 할까?</p>
+      {lec && <img className={styles.lecOrn} src="/products/saju-grade/ornament-divider-gold.webp" alt="" width={384} height={64} loading="lazy" decoding="async" />}
       <p className={styles.heroSub}>{direct ? "내 사주 그대로 답해 드려요. 아래는 무료 풀이에서 보이는 것과 전체 풀이에서 보실 것이에요." : `${displayName ? `${displayName}님` : "내"} 사주 그대로 답해 드려요. 아래는 지금까지 보신 것과 이어서 열릴 것이에요.`}</p>
       <table className={styles.table}>
         <thead>
@@ -493,9 +496,9 @@ export function SajuGradePay() {
         <tbody>
           <tr><td>들어가며</td><td>{saved?.short ? "맛보기" : "공개 1장"}</td><td className={styles.tdAll}>1장 <span className={styles.check}>✓</span></td></tr>
           <tr><td>1부 · 나를 알아보기</td><td>{saved?.short ? "맛보기" : "2 / 3장 공개"}</td><td className={styles.tdAll}>3장 <span className={styles.check}>✓</span></td></tr>
-          <tr><td>2부 · 타이밍의 기술</td><td className={styles.muted}>[미공개]</td><td className={styles.tdAll}>3장 <span className={styles.check}>✓</span></td></tr>
+          <tr><td>2부 · 타이밍의 기술</td><td className={styles.muted}>{locked}</td><td className={styles.tdAll}>3장 <span className={styles.check}>✓</span></td></tr>
           <tr className={styles.rowOpen}>
-            <td>3부 · 재물과 직업</td><td className={styles.muted}>[미공개]</td><td className={styles.tdAll}>3장 <span className={styles.check}>✓</span></td>
+            <td>3부 · 재물과 직업</td><td className={styles.muted}>{locked}</td><td className={styles.tdAll}>3장 <span className={styles.check}>✓</span></td>
           </tr>
           <tr className={styles.rowSub}><td colSpan={3}>
             <ol>
@@ -504,11 +507,11 @@ export function SajuGradePay() {
               <li>03　{tocAsk("돈이 새는 선택과 거래 습관")}</li>
             </ol>
           </td></tr>
-          <tr><td>4부 · 관계와 연애</td><td className={styles.muted}>[미공개]</td><td className={styles.tdAll}>3장 <span className={styles.check}>✓</span></td></tr>
-          <tr><td>5부 · 실천 전략</td><td className={styles.muted}>[미공개]</td><td className={styles.tdAll}>3장 <span className={styles.check}>✓</span></td></tr>
+          <tr><td>4부 · 관계와 연애</td><td className={styles.muted}>{locked}</td><td className={styles.tdAll}>3장 <span className={styles.check}>✓</span></td></tr>
+          <tr><td>5부 · 실천 전략</td><td className={styles.muted}>{locked}</td><td className={styles.tdAll}>3장 <span className={styles.check}>✓</span></td></tr>
           {!open && <>
           <tr className={styles.rowOpen} data-pay-locked>
-            <td>{GRADE_LOCK_HEAD}</td><td className={styles.muted}>[미공개]</td><td className={styles.tdAll}>4가지 <span className={styles.check}>✓</span></td>
+            <td>{GRADE_LOCK_HEAD}</td><td className={styles.muted}>{locked}</td><td className={styles.tdAll}>4가지 <span className={styles.check}>✓</span></td>
           </tr>
           <tr className={styles.rowSub}><td colSpan={3}>
             <ol>
@@ -531,6 +534,7 @@ export function SajuGradePay() {
   const refundCard = (
     <section className={styles.card} aria-labelledby="pay-s2">
       <div className={styles.refundBadge}>환불 100% 약속</div>
+      {lec && <img className={styles.lecOrn} src="/products/saju-grade/ornament-divider-seal.webp" alt="" width={384} height={64} loading="lazy" decoding="async" />}
       <h2 id="pay-s2" className={`font-myeongjo ${styles.sectionTitle}`}>풀이가 와닿지 않으면,<br />낸 돈 전부 돌려드려요</h2>
       <p className={styles.refundSub}><strong>{personLabel}</strong> 사주 하나로만 쓴 풀이, 받아 보고 정하셔도 늦지 않아요.</p>
       <ol className={styles.refundList}>
@@ -543,6 +547,7 @@ export function SajuGradePay() {
           <div><h3>카드 할부도 받아요</h3><p>한꺼번에 내기 버거우시면, 몇 달로 나눠 내셔도 괜찮아요.</p></div>
         </li>
       </ol>
+      {lec && <img className={styles.lecStamp} src="/products/saju-grade/seal-myeong.webp" alt="" width={384} height={384} loading="lazy" decoding="async" />}
     </section>
   );
   const reviewCard = (<>
@@ -575,7 +580,7 @@ export function SajuGradePay() {
   </>);
 
   return (
-    <div className={styles.page} data-grade-pay="v11.2">
+    <div className={lec ? `${styles.page} ${styles.lecPage}` : styles.page} data-grade-pay="v11.2">
       {/* 숨은 쿠폰 ② — 다시 온 손님 선물이 살아 있으면 맨 위 붉은 띠(천기문 결제 단계 그대로). */}
       <SajuGradeRevisitGift surface="pay" />
       <PaidReturnBar slug="saju-grade" />
@@ -589,14 +594,17 @@ export function SajuGradePay() {
       {/* W70 3차 — 가족판에선 이 칸을 뺀다: 그림이 금 간 항아리에서 돈이 쏟아지는 「돈이 샌다」 그림이라 「아이가 막힌다」 글과 안 맞는다(새 그림은 안 만든다). */}
       {!direct && !open && !saved?.short && voice.hook && <PayHook bridge={lec} />}
       {/* 12/31 강의 판 — 후기를 먼저, 그다음 흔한 띠별 운세와 다른 점, 그다음 견본. 견본 끝 표지를 지나면 아래 바에 값이 나온다. 목차 표는 맨 뒤(환불 다음). */}
+      {/* 1/1 디자인 — 위 두 칸(먹·금)에서 이어지는 한 권의 풀이집: 종이 띠(후기 편지) → 먹 띠(쪽지 vs 풀이집) → 종이 띠(견본 책장) → 먹 띠(약속 증서) → 종이 띠(차례). */}
       {lec ? <>
-        {reviewCard}
-        <PayCompare />
-        {sampleEl}
-        <div ref={revealAt} className={styles.revealAt} aria-hidden="true" data-pay-reveal />
-        {liveRow}
-        {refundCard}
-        {tocCard}
+        <div className={`${styles.lecBand} ${styles.lecPaper} ${styles.lecFirst}`}>{reviewCard}</div>
+        <div className={`${styles.lecBand} ${styles.lecInk}`}><PayCompare /></div>
+        <div className={`${styles.lecBand} ${styles.lecPaper}`}>
+          {sampleEl}
+          <div ref={revealAt} className={styles.revealAt} aria-hidden="true" data-pay-reveal />
+          {liveRow}
+        </div>
+        <div className={`${styles.lecBand} ${styles.lecInk}`}>{refundCard}</div>
+        <div className={`${styles.lecBand} ${styles.lecPaper}`}>{tocCard}</div>
       </> : <>
         {sampleEl}
         {tocCard}
@@ -854,21 +862,26 @@ function PayHook({ bridge = false }: { bridge?: boolean }) {
 const COMPARE_ROWS: readonly [string, string][] = [
   ["띠 하나로 봐요", "태어난 해·달·날·시로 봐요"],
   ["몇 줄로 끝나요", "5부 15장으로 써요"],
-  ["오늘 하루 얘기예요", "앞으로 5년은 해마다,\n열두 달은\n좋은 달·피할 달로 짚어요"],
+  ["오늘 하루 얘기예요", "앞으로 5년은 해마다,\n열두 달은 좋은 달·\n피할 달로 짚어요"],
   ["돈은 좋다, 나쁘다", "크게 오르는 해, 새는 해를\n한 장씩 따로 써요"],
 ];
 function PayCompare() {
   return (
-    <section className={styles.card} aria-labelledby="pay-compare" data-pay-compare>
+    <section className={styles.compare} aria-labelledby="pay-compare" data-pay-compare>
       <h2 id="pay-compare" className={`font-myeongjo ${styles.compareTitle}`}>띠별 운세랑<br /><em>뭐가 다르냐고?</em></h2>
+      {/* 1/1 디자인 — 왼쪽 칸 뒤엔 빛바랜 쪽지 한 장, 오른쪽 칸 뒤엔 붉은 책등·겹친 책장의 풀이집(그림만 봐도 두께 차이). 줄은 표 그대로 나란히 읽힌다. */}
+      <div className={styles.compareDesk}>
+      <span className={styles.compareSlip} aria-hidden="true" />
+      <span className={styles.compareBook} aria-hidden="true" />
       <table className={styles.compareTable}>
         <thead><tr><th scope="col">흔한 띠별 운세</th><th scope="col" className={styles.compareMine}>내 사주 전체 풀이</th></tr></thead>
         <tbody>
           {COMPARE_ROWS.map(([free, mine]) => (
-            <tr key={free}><td>{free}</td><td className={styles.compareMine}>{mine.split("\n").map((t, i) => <Fragment key={i}>{i > 0 && <br />}{t}</Fragment>)}</td></tr>
+            <tr key={free}><td>{free}</td><td className={styles.compareMine}>{mine.split("\n").map((t, i) => <span key={i} className={styles.compareLine}>{t}</span>)}</td></tr>
           ))}
         </tbody>
       </table>
+      </div>
     </section>
   );
 }
@@ -936,6 +949,13 @@ function PayBar({ price, listPrice, couponKind, busy, error, onPay, pill, easyLi
   easyPay?: boolean; payMethod?: PayMethodId | null; onPayMethod?: (methodId: PayMethodId) => void;
 }) {
   const bar = useRef<HTMLDivElement | null>(null);
+  // 1/1 강의 판 — 값 없는 바가 값과 결제수단으로 바뀌는 순간만 0.26초 떠오르기(움직임 줄이기 설정이면 없음). 지금 판은 값 없는 바가 없어 그대로.
+  const [revealed, setRevealed] = useState(false);
+  const hiddenBefore = useRef(hidePrice);
+  useLayoutEffect(() => {
+    if (hiddenBefore.current && !hidePrice) setRevealed(true);
+    hiddenBefore.current = hidePrice;
+  }, [hidePrice]);
   // 키보드가 올라와 화면이 낮아져도(360×508 등) 바닥에 붙은 결제 바가 입력칸을 가리지 않게,
   // 바 높이만큼 문서 scroll-padding-bottom 을 준다 — 브라우저가 입력칸을 화면 안으로 굴릴 때 바 위로 올린다.
   // (자체창 큰 버튼 바만 — 위젯·무통장 바는 지금 그대로 둔다)
@@ -957,7 +977,7 @@ function PayBar({ price, listPrice, couponKind, busy, error, onPay, pill, easyLi
     </div>
   );
   return (
-    <div ref={bar} className={`${styles.payBar} ${easyPay ? styles.payBarEasy : ""}`} data-grade-paybar data-grade-paybar-easy={easyPay ? "" : undefined}>
+    <div ref={bar} className={`${styles.payBar} ${easyPay ? styles.payBarEasy : ""}${revealed ? ` ${styles.barReveal}` : ""}`} data-grade-paybar data-grade-paybar-easy={easyPay ? "" : undefined}>
       {pill}
       {listPrice > price && couponKind !== "revisit" && (
         <div role="status" className={styles.couponRow} data-grade-coupon-row>

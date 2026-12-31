@@ -124,3 +124,24 @@
   .slide .binderFix { margin-top: 8px; }
   .slide .binderFirst > b { font-size: 14px; line-height: 21px; }
 }
+
+/* 1/1 결제 화면 강의 판 디자인(book) — 넘기는 책장: 다음 장이 크게 비치고, 장마다 책장이 겹친 두께와 안쪽 접힘 그늘. 지금 판엔 안 붙는다. */
+.book { margin-top: 0; }
+.book .head { padding: 0 2px; }
+.book .pill { padding: 4px 10px; border: 0; border-radius: 3px; background: #9E3B2E; color: #FBF1DC; font-size: 14px; }
+.book .title { font-size: 26px; color: #241C14; }
+.book .sub { margin-top: 6px; font-size: 16px; color: #4A4033; }
+.book .swipeHint { display: inline-block; margin-left: 8px; padding: 2px 10px; border-radius: 999px; background: #241C14; color: #F3E7CC; font-size: 14px; animation: bookNudge 1.4s ease-in-out .9s 2; }
+@keyframes bookNudge { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(6px); } }
+.book .track { gap: 14px; padding: 8px 14px 20px; }
+.book .slide { position: relative; flex-basis: calc(100% - 58px); border-radius: 3px 10px 10px 3px; background: #F4EBD8; box-shadow: 1px 1px 0 #E2D4B5, 3px 3px 0 #FBF5E6, 4px 4px 0 #D4C29C, 6px 6px 0 #F1E6CE, 7px 7px 0 #C8B489, 10px 14px 22px rgba(60, 40, 15, .24); }
+.book .slide::before { content: ""; position: absolute; z-index: 3; top: 0; bottom: 0; left: 0; width: 16px; background: linear-gradient(90deg, rgba(40, 25, 10, .3), rgba(40, 25, 10, 0)); pointer-events: none; }
+.book .dots { margin-top: 4px; }
+.book .dot::before { width: 10px; height: 10px; background: #BBA982; }
+.book .dotOn::before { width: 28px; background: #9E3B2E; }
+.book .foot { margin-top: 10px; font-size: 16px; color: #3B3227; }
+/* 견본 본문 글도 16px 아래로 안 내린다(장 번호·「한 줄 결론」 같은 작은 표시는 유료 결과지 모양 그대로) */
+.book .slide .scene { font-size: 16px; line-height: 26px; }
+.book .slide .binderWho, .book .slide .chip, .book .slide .bubbleGuest, .book .slide .binderFirst > b { font-size: 16px; line-height: 24px; }
+.book .slide .binderWhere { font-size: 16px; }
+@media (prefers-reduced-motion: reduce) { .book .swipeHint { animation: none; } }

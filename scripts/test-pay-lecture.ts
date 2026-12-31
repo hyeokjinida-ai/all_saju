@@ -67,8 +67,18 @@ assert.match(compareJsx, />띠별 운세랑<br \/><em>뭐가 다르냐고\?<\/em
 assert.match(compareJsx, /<th scope="col">흔한 띠별 운세<\/th>/);
 assert.doesNotMatch(compareJsx, /공짜|무료/, "비교 칸에 공짜·무료 운세가 남았다");
 // 1/1 셋째 줄 — 6장은 열두 달에 추진·점검·피함 표시만 있고 달별 풀이 글은 없다 → 「달마다 짚어요」 대신 6장 제목 말 그대로
-assert.ok(rows.includes('"앞으로 5년은 해마다,\\n열두 달은\\n좋은 달·피할 달로 짚어요"'), "셋째 줄 글");
+// 1/1 디자인 — 글은 그대로, 「열두 달은」 한 줄만 짧게 떨어지지 않게 줄나눔만 고르게
+assert.ok(rows.includes('"앞으로 5년은 해마다,\\n열두 달은 좋은 달·\\n피할 달로 짚어요"'), "셋째 줄 글");
 assert.doesNotMatch(rows.replace(/\/\*\*[\s\S]*?\*\//g, ""), /달마다 짚어요/);
 
+// 1/1 디자인 — 모양은 강의 판에서만 바뀐다(지금 판 뿌리·견본·[미공개] 글자·결제 바는 그대로)
+assert.match(src, /className=\{lec \? `\$\{styles\.page\} \$\{styles\.lecPage\}` : styles\.page\}/, "강의 판에서만 풀이집 모양");
+assert.match(src, /book=\{lec\} \/>/, "견본 책장 모양도 강의 판에서만");
+assert.match(src, /const locked = lec \? <span className=\{styles\.lecSeal\}>.*<span className=\{styles\.srOnly\}>\[미공개\]<\/span><\/span> : "\[미공개\]";/, "봉인 표시는 강의 판만, 화면 읽기 글 「[미공개]」는 남긴다");
+assert.equal((src.match(/\{lec && <img /g) ?? []).length, 3, "강의 판 장식 그림 셋(차례 장식·증서 장식·도장)");
+assert.ok(!/<img [^>]*\/products\/saju-grade\/(seal-myeong|ornament-divider|lock-seal)[^>]*>/.test(src.replace(/loading="lazy"/g, "")) || [...src.matchAll(/<img [^>]*\/products\/saju-grade\/(seal-myeong|ornament-divider|lock-seal)[^>]*>/g)].every(m => m[0].includes('loading="lazy"')), "새 장식 그림은 늦게 받는다");
+assert.match(src, /\$\{revealed \? ` \$\{styles\.barReveal\}` : ""\}/, "값 펼침 움직임은 값 없는 바에서 바뀔 때만");
+const css = readFileSync("src/components/products/SajuGradePay.module.css", "utf8");
+assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{ \.barReveal > \* \{ animation: none; \} \}/, "움직임 줄이기면 값 펼침 움직임 없음");
 assert.equal(PAY_LECTURE_SHARE, 0, "강의 판은 형님 확인 전까지 꺼 둔다(12/31 「그림으로 먼저」) — 켤 때는 이 줄도 같이 바꾼다");
 console.log(`통과 · 지금 비율 ${PAY_LECTURE_SHARE}%`);

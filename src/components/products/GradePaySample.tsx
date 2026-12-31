@@ -161,7 +161,8 @@ function SampleHead({ variant, at }: { variant: PaySampleVariant; at: number }) 
   );
 }
 
-export function GradePaySample({ variant, dosa, binderFront, lead = "내 사주로는" }: { variant: PaySampleVariant; dosa: "m" | "f"; binderFront?: string | null; lead?: string }) {
+/** book — 1/1 결제 화면 강의 판 디자인: 넘기는 책장 모양(글·장 순서 그대로). 지금 판은 안 넘겨서 모양 그대로. */
+export function GradePaySample({ variant, dosa, binderFront, lead = "내 사주로는", book = false }: { variant: PaySampleVariant; dosa: "m" | "f"; binderFront?: string | null; lead?: string; book?: boolean }) {
   const seenEl = useRef<HTMLElement | null>(null);
   const track = useRef<HTMLDivElement | null>(null);
   const [at, setAt] = useState(1);
@@ -243,7 +244,7 @@ export function GradePaySample({ variant, dosa, binderFront, lead = "내 사주�
   }
 
   return (
-    <section className={styles.sample} data-pay-sample={variant} aria-labelledby="pay-sample-h">
+    <section className={book ? `${styles.sample} ${styles.book}` : styles.sample} data-pay-sample={variant} aria-labelledby="pay-sample-h">
       <SampleHead variant={variant} at={at} />
       {body}
       {/* W70 3차 — 견본 세 장은 진짜 것 그대로, 밑 한 줄만 가족판이면 부르는 말로(아이 사주로는…) */}
