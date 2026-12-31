@@ -22,5 +22,8 @@
 .price { margin: 14px 0 0; font-size: 16px; color: #D8CDB5; }
 .price s { margin-left: 4px; color: #A2947B; }
 .price b { margin-left: 4px; font-size: 22px; color: #F5C76B; }
+.set { margin: 6px 0 0; font-size: 16px; color: #D8CDB5; }
+.set s { margin-left: 4px; color: #A2947B; }
+.set b { margin-left: 4px; font-size: 19px; color: #F5C76B; }
 .note { margin: 6px 0 0; font-size: 14px; line-height: 1.6; color: #BDB19A; }
 .srOnly { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

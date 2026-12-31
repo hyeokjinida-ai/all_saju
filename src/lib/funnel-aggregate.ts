@@ -5,8 +5,10 @@
 // 시험 방문은 뺀다: 그 세션·방문자의 사건 중 하나라도 qa=true(실험 QA·미리보기 배포·/admin/funnel 을 연 브라우저).
 // 광고 클릭 구분(W53 A2): funnel_land.fb 1=주소에 fbclid 있음(광고 클릭) · 0=없음(심사·미리보기로 보임) · 칸 없음=표시 전 기록(구분 못 함).
 // 광고 꼬리표(utm_content)는 대소문자를 가린다(G01 등급 ≠ g01 귀신) — 손대지 않고 그대로 쓴다.
-import { FUNNEL_POINTS, GRADE_SHORT_POINTS, GRADE_WEBTOON_POINTS, GUISIN_POINTS, LANDING_POINTS, PAY_LOOK_POINTS, READ_POINTS, type FunnelSlug } from "@/lib/funnel-points";
+import { FUNNEL_POINTS, GRADE_SHORT_POINTS, GRADE_WEBTOON_POINTS, GUISIN_POINTS, LANDING_POINTS, MG_FUNNEL_SLUG, PAY_LOOK_POINTS, READ_POINTS, type FunnelSlug } from "@/lib/funnel-points";
 import { GRADE_WEALTH_SKU } from "@/lib/saju/grade-upsell";
+import { isMgPack } from "@/config/myeonggwa";
+import { buildXsell, type FunnelXsell } from "@/lib/funnel-xsell";
 
 export type FunnelEventRow = {
   event: string;
@@ -21,6 +23,8 @@ export type FunnelEventRow = {
 export type FunnelPurchaseRow = { context: Record<string, unknown> | null; product_slug: string | null; paid_at: string | null;
   /** W63 — 등급 결제 화면에서 재물운을 같이 담아 산 주문(saju_inputs 표시로 채운다 · 모르면 비움) */
   addon?: boolean;
+  /** 12/30 — 자식 카드로 산 가족 풀이(saju_inputs 가족 표시로 채운다). 두 길·계단·등급 매출에 안 넣고 「산 뒤 카드」 표에만 센다. */
+  family?: boolean;
   /** 받은 돈 */
   amount?: number | null };
 
@@ -41,11 +45,26 @@ export const FUNNEL_READ_EVENTS = [
   // W61 B·C — 뜻은 funnel-points.ts 맨 위. 업셀은 재물운 상품 이름(slug)으로 남아 등급 쪽에서 따로 읽는다.
   "funnel_hit", "funnel_land_leave", "funnel_input_leave", "funnel_block", "funnel_wait", "funnel_dwell", "funnel_paylook", "funnel_after",
   "client_error", "track_dropped", "wealth_upsell_view", "wealth_upsell_click",
-  "family_upsell_view", "family_upsell_click",
+  "family_upsell_view", "family_upsell_click", "guisin_xsell_view", "guisin_xsell_click",
+  // 12/29 — 명운록 명과학으로 가는 길(등급 결과지 끝 한 줄 · 재물운 결과지 끝 카드). 명과학 이름(slug myeonggwa)으로 남아 등급 쪽 「결제 뒤」에서 placement 별로 센다.
+  "mg_upsell_view", "mg_upsell_click",
+  // 12/30 — 결과지 끝 「한 줄」 칸(누르면 펼침): 줄이 보임 · 눌러 펼침. 등급 이름(slug saju-grade)에 card·placement 가 실린다(funnel-xsell.ts).
+  "after_more_view", "after_more_open",
 ] as const;
+
+/** 명과학 길 placement → 관리자 화면 이름(표에 없는 placement 도 그 이름 그대로 한 줄 보인다) */
+const MG_PLACES: { key: string; label: string; always: boolean }[] = [
+  { key: "grade-result-past", label: "등급 결과지 끝 지나온 해 카드", always: true },
+  { key: "grade-result-line", label: "등급 결과지 끝 한 줄(옛 결과)", always: false },
+  { key: "wealth-result-end", label: "재물운 결과지 끝 카드", always: true },
+  { key: "grade-result-end", label: "등급 결과지 끝 카드(고침3 시안)", always: false },
+];
+export type FunnelMgRow = { key: string; label: string; view: number; click: number };
 
 /** 등급 결제 화면 「나가기 창」을 처음 내보낸 때 — 그 전에 온 손님은 「못 봄」으로 세지 않는다(한국 12/23 12:28) */
 const LEAVE_SINCE = "2026-12-23T03:28:16";
+/** 재물운 카드가 붙는 세 자리 */
+const UPSELL_SPOTS = [["grade-wait", "기다리는 화면"], ["grade-result-mid", "5장 뒤"], ["grade-result-end", "결과지 끝"]] as const;
 /** 나가기 창(12/23) — 계단이 아니라 곁가지라 「결제 단계 자세히」에만 붙인다. 창은 뒤로 가기에만 뜨고 X 로 닫으면 못 뜬다. */
 const LEAVE_ROWS = [
   { key: "pay_leave_ask", label: "나가려다 붙잡는 창을 봄" },
@@ -213,7 +232,9 @@ export type FunnelLook = {
   freeDwell: { people: number; dwell: FunnelDwellRow[]; taps: FunnelCountRow[]; locks: FunnelCountRow[] };
   /** 결제칸 보기(funnel_paylook) — left 아래 숫자는 결제수단을 안 누르고 나간 손님만 */
   pay: FunnelLookStage;
-  after: { came: number; wait: { people: number; medianSec: number | null; rows: FunnelCountRow[] }; read: FunnelLookStage; upsell: { view: number; click: number }; family: { view: number; click: number } };
+  after: { came: number; wait: { people: number; medianSec: number | null; rows: FunnelCountRow[] }; read: FunnelLookStage; upsell: { view: number; click: number }; family: { view: number; click: number }; ghost: { view: number; click: number }; upsellAt: FunnelCountRow[];
+    /** 명과학 길 — placement 별 본 사람(화면에 절반 넘게 들어옴)·누른 사람(세션 수) */
+    mg: FunnelMgRow[] };
   /** W63 — 결제수단 위 「재물운 같이 보기」 체크 줄: 봄 · 체크 · 체크 풀기 · 묶음 구매(사람 수 · 구매는 구매 장부 기준) */
   addon: { view: number; on: number; off: number; paid: number };
   errors: { total: number; rows: (FunnelCountRow & { count: number })[] };
@@ -297,6 +318,10 @@ export type FunnelReport = {
   ad: string | null; who: FunnelWho; way: FunnelWay | null;
   /** 두 길 견주기 — 같은 기간·같은 광고 거르기, 시험에 든 손님만 */
   ways: { key: FunnelWay; label: string; arrive: number; lead: number; result: number; pay: number; method: number; purchase: number; addon: number; revenue: number }[];
+  /** 12/30 명과학(mg-pack-*) 매출 — 두 길·등급 매출에는 안 들어간다. 이 기간에 결제된 것 전부(광고·길 거르기 없이: 결과지를 며칠 뒤 다시 열어 사는 손님은 랜딩 도착이 없다). 등급 화면에서만 센다. */
+  mg: { orders: number; revenue: number };
+  /** 12/30 산 뒤 카드 — 자리 × 카드마다 봄·누름·삼(등급 화면), 귀신 화면은 등급 결과지에서 판 것(out)만. 두 길·계단·광고 매출과 따로. */
+  xsell: FunnelXsell;
   /** before = 이 기간 전체가 새 기록 시작 전 · partial = 기간 중간부터 셈 · ok */
   status: "before" | "partial" | "ok";
   startedAt: string | null; fbStartedAt: string | null;
@@ -317,20 +342,20 @@ export type FunnelReport = {
   note: string[];
 };
 
-type Session = { land: string | null; fb: 0 | 1 | null; way: FunnelWay | null; paid: number; utm: string; visitor: string; reached: Set<string>; stops: Map<string, Omit<FunnelPayStop, "people">>; qa: boolean; otherLand: boolean;
+type Session = { land: string | null; famLand: boolean; fb: 0 | 1 | null; way: FunnelWay | null; paid: number; utm: string; visitor: string; reached: Set<string>; stops: Map<string, Omit<FunnelPayStop, "people">>; qa: boolean; otherLand: boolean;
   /** W61 A */
   ua: string; acts: number; freeLeave: Record<string, unknown> | null; method: string; opened: boolean; returned: boolean;
   /** W61 B·C — 손님당 마지막 기록(시간 순으로 도니 덮어쓰면 마지막이 남는다) */
   hit: { at: string; fb: 0 | 1 | null; utm: string } | null; landP: P | null; landLeave: P | null; inputLeave: P | null;
   inputT: number; lastStep: string; blocks: Set<string>; wait: P | null; dwell: P | null; payLook: P | null; afterWait: P | null; read: P | null;
-  upView: boolean; upClick: boolean; famView: boolean; famClick: boolean;
+  upView: boolean; upClick: boolean; famView: boolean; famClick: boolean; ghostView: boolean; ghostClick: boolean; upAt: Set<string>; mgView: Set<string>; mgClick: Set<string>; mgPaying: boolean;
   /** W63 체크 줄 */
   addonView: boolean; addonOn: boolean; addonOff: boolean; addonPaid: boolean };
 type P = Record<string, unknown>;
-const newSession = (visitor: string): Session => ({ land: null, fb: null, way: null, paid: 0, utm: "", visitor, reached: new Set(), stops: new Map(), qa: false, otherLand: false,
+const newSession = (visitor: string): Session => ({ land: null, famLand: false, fb: null, way: null, paid: 0, utm: "", visitor, reached: new Set(), stops: new Map(), qa: false, otherLand: false,
   ua: "", acts: 0, freeLeave: null, method: "", opened: false, returned: false,
   hit: null, landP: null, landLeave: null, inputLeave: null, inputT: 0, lastStep: "", blocks: new Set(), wait: null, dwell: null,
-  payLook: null, afterWait: null, read: null, upView: false, upClick: false, famView: false, famClick: false,
+  payLook: null, afterWait: null, read: null, upView: false, upClick: false, famView: false, famClick: false, ghostView: false, ghostClick: false, upAt: new Set(), mgView: new Set(), mgClick: new Set(), mgPaying: false,
   addonView: false, addonOn: false, addonOff: false, addonPaid: false });
 /** 손님 흐름이 아닌 사건 — 「바로 나감」 판단에서 뺀다(첫 화면을 보다 나간 기록은 나감 자체다) */
 const PASSIVE = new Set(["funnel_land", "funnel_land_leave", "funnel_hit"]);
@@ -383,15 +408,28 @@ export function buildFunnelReport(input: {
       if (slug === product) { if (e.event === "family_upsell_view") s.famView = true; else s.famClick = true; }
       continue;
     }
+    // 12/26 이어 팔기 — 등급 손님에게 권한 귀신사주(slug = 등급 결과지의 상품)
+    if (e.event === "guisin_xsell_view" || e.event === "guisin_xsell_click") {
+      if (slug === product) { if (e.event === "guisin_xsell_view") s.ghostView = true; else s.ghostClick = true; }
+      continue;
+    }
     // 재물운 업셀은 재물운 상품 이름으로 남는다 — 등급을 산 손님의 결제 뒤 화면이라 등급 쪽에서 센다
     if (product === "saju-grade" && slug === GRADE_WEALTH_SKU && (e.event === "wealth_upsell_view" || e.event === "wealth_upsell_click")) {
       if (e.event === "wealth_upsell_view") s.upView = true; else s.upClick = true;
+      if (str(p.placement)) s.upAt.add(`${str(p.placement)}|${e.event === "wealth_upsell_view" ? "view" : "click"}`);
+      continue;
+    }
+    // 명과학 길도 명과학 이름으로 남는다 — 등급·재물운을 산 손님의 결과지 끝이라 등급 쪽에서 placement 별로 센다(재물운 셈과 따로)
+    if (product === "saju-grade" && slug === MG_FUNNEL_SLUG && (e.event === "mg_upsell_view" || e.event === "mg_upsell_click")) {
+      (e.event === "mg_upsell_view" ? s.mgView : s.mgClick).add(str(p.placement) || "(none)");
       continue;
     }
     if (e.event === "funnel_land") {
       if (slug !== product) { s.otherLand = true; continue; }
       if (!s.land) {
         s.land = e.created_at;
+        // 12/30 — 자식 카드를 눌러 들어온 가족 방문(fam=1)이 이 세션의 첫 도착이면 새 손님이 아니다(아래 거르기에서 뺀다)
+        s.famLand = p.fam === 1 || p.fam === "1";
         s.fb = p.fb === 1 || p.fb === "1" ? 1 : p.fb === 0 || p.fb === "0" ? 0 : null;
         s.way = p.way === "two" || p.way === "old" ? p.way : null;
         s.utm = str(p.utm);
@@ -399,6 +437,9 @@ export function buildFunnelReport(input: {
         s.landP = p;
       }
     }
+    // 결제창에서 돌아온 기록(checkout_fail_view)엔 상품 이름이 없다 — 바로 앞에 연 결제창이 명과학이면 등급의 「돌아옴」으로 세지 않는다.
+    if (e.event === "begin_checkout" || e.event === "funnel_pay") s.mgPaying = slug === MG_FUNNEL_SLUG || isMgPack(slug);
+    if (e.event === "checkout_fail_view" && !slug && s.mgPaying) continue;
     if (slug && slug !== product) continue; // 다른 상품의 사건(같은 세션에서 두 상품을 본 손님)
     if (!s.utm && str(p.utm)) s.utm = str(p.utm);
     // ── W61 A ──
@@ -431,10 +472,19 @@ export function buildFunnelReport(input: {
       else if (p.s === "addon_off") s.addonOff = true;
     }
   }
+  // 명과학 매출은 등급과 섞지 않고 따로 — 시험 표시·운영 아닌 주문은 같은 잣대로 뺀다.
+  const mg = { orders: 0, revenue: 0 };
+  if (product === "saju-grade") for (const row of input.purchases ?? []) {
+    const ctx = (row.context ?? {}) as Record<string, unknown>;
+    if (!row.product_slug || !isMgPack(row.product_slug) || !row.paid_at || !inPeriod(row.paid_at) || ctx.qa === true || ctx.environment !== "production") continue;
+    mg.orders++; mg.revenue += row.amount ?? 0;
+  }
   // 구매 장부(purchase_tracking): 결제 때 남긴 세션 번호로 잇는다. 시험 표시(qa)·운영 아닌 주문은 뺀다.
+  // 12/30 — 산 뒤 카드로 판 주문(가족 풀이·결과지에서 권한 귀신사주 등, context.xsell)은 잇지 않는다: 두 길·광고 매출과 따로 xsell 표에서 센다.
   for (const row of input.purchases ?? []) {
     const ctx = (row.context ?? {}) as Record<string, unknown>;
     if (row.product_slug !== product || !row.paid_at || ctx.qa === true || ctx.environment !== "production") continue;
+    if (row.family || (typeof ctx.xsell === "string" && ctx.xsell)) continue;
     const s = sessions.get(str(ctx.session));
     if (s) { s.reached.add("purchase"); s.paid += row.amount ?? 0; if (row.addon) s.addonPaid = true; }
   }
@@ -443,11 +493,13 @@ export function buildFunnelReport(input: {
   const fromMs = Date.parse(period.from), toMs = Date.parse(period.to);
   const groups = { adClick: 0, review: 0, unknown: 0, qa: 0 };
   const pool: Session[] = [];
+  let famVisits = 0;
   for (const s of sessions.values()) {
     if (!s.land) continue;
     const t = Date.parse(s.land);
     if (t < fromMs || t >= toMs) continue;
     if (s.qa || (s.visitor && qaVisitors.has(s.visitor))) { groups.qa++; continue; }
+    if (s.famLand) { famVisits++; continue; }
     if (s.fb === 1) groups.adClick++; else if (s.fb === 0) groups.review++; else groups.unknown++;
     if (who === "ad" && s.fb !== 1) continue;
     pool.push(s);
@@ -557,8 +609,13 @@ export function buildFunnelReport(input: {
     if (total < FEW) subline = `아직 적음 — ${FEW}명은 넘어야 어디서 나가는지 믿을 만해요.`;
   }
 
+  const xsell = buildXsell({
+    product, events, purchases: input.purchases ?? [], inPeriod, famVisits,
+    isQa: e => { const s = e.session_id ? sessions.get(e.session_id) : undefined; return !!s?.qa || (!!e.visitor_id && qaVisitors.has(e.visitor_id)) || !!e.path?.startsWith("/dev/"); },
+  });
+
   return {
-    product, productLabel: PRODUCT_LABEL[product], period, ad, who, way, ways, status,
+    product, productLabel: PRODUCT_LABEL[product], period, ad, who, way, ways, mg, xsell, status,
     startedAt: input.startedAt, fbStartedAt: input.fbStartedAt,
     headline, subline, total,
     steps: stepRows,
@@ -568,6 +625,18 @@ export function buildFunnelReport(input: {
     adOptions: [...byTag.keys()].sort(),
     groups, quick: scoped.filter(isQuick).length, look, stages, note,
   };
+}
+
+/** 명과학 길 placement 별 — 지금 쓰는 두 곳은 0명이어도 줄을 보이고, 그 밖의 placement 는 기록이 있을 때만 */
+function mgRows(scoped: Session[]): FunnelMgRow[] {
+  const seen = new Set<string>();
+  for (const s of scoped) { for (const k of s.mgView) seen.add(k); for (const k of s.mgClick) seen.add(k); }
+  const keys = [...MG_PLACES.filter(x => x.always || seen.has(x.key)).map(x => x.key), ...[...seen].filter(k => !MG_PLACES.some(x => x.key === k)).sort()];
+  return keys.map(key => ({
+    key, label: MG_PLACES.find(x => x.key === key)?.label ?? (key === "(none)" ? "곳 표시 없음" : key),
+    view: scoped.filter(s => s.mgView.has(key)).length,
+    click: scoped.filter(s => s.mgClick.has(key)).length,
+  }));
 }
 
 /** 「바로 나감(심사 방문일 수 있음)」 — 랜딩 도착 뒤 이 상품 사건이 하나도 없다.
@@ -823,6 +892,9 @@ function buildW61({ product, scoped, sessions, qaVisitors, fromMs, toMs, deepest
     read: lookStage(readRecs, () => true, readPoints, FREE_BUCKETS),
     upsell: { view: scoped.filter(s => s.upView).length, click: scoped.filter(s => s.upClick).length },
     family: { view: scoped.filter(s => s.famView).length, click: scoped.filter(s => s.famClick).length },
+    mg: product === "saju-grade" ? mgRows(scoped) : [],
+    ghost: { view: scoped.filter(s => s.ghostView).length, click: scoped.filter(s => s.ghostClick).length },
+    upsellAt: UPSELL_SPOTS.flatMap(([key, label]) => (["view", "click"] as const).map(k => ({ key: `${key}-${k}`, label: `${label} ${k === "view" ? "봄" : "누름"}`, people: scoped.filter(s => s.upAt.has(`${key}|${k}`)).length }))),
   };
 
   // 화면 오류(사이트 전체 · 시험 방문 뺌) — 화면 · 종류 · 파일:줄

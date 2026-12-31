@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { track } from "@/lib/analytics";
 import { GRADE_WEALTH_SKU, gradeRequestQuote } from "@/lib/saju/grade-upsell";
 import { wealthOrderBody, type WealthUpsellInput } from "@/lib/saju/wealth-order";
+import { xsellPlaceOf } from "@/config/after-buy";
 import {
   WEALTH_UPSELL_TILES,
   wealthLockRows,
@@ -103,7 +104,8 @@ export function WealthUpsellCard({
       const response = await fetch("/api/orders/create", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(wealthOrderBody(saved, price, member ? null : mail)),
+        // 12/30 — 산 뒤 카드 자리(정해진 이름만)를 같이 보내 구매 장부에 남긴다(재물운 단품 매출을 자리별로 센다).
+        body: JSON.stringify({ ...wealthOrderBody(saved, price, member ? null : mail), ...(xsellPlaceOf(placement) ? { xsellAt: placement } : {}) }),
       });
       const json = await response.json().catch(() => ({}));
       if (!response.ok) {

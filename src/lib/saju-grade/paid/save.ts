@@ -11,6 +11,8 @@ import { buildGradeFacts } from "./facts";
 import { generateGradePaidResult, mergeGradeResults, type LlmFn } from "./generate";
 import { parseGradeResult, serializeGradeResult } from "./markdown";
 import { STAR_CHAPTERS } from "./outline";
+import { isFamilyReading } from "@/lib/saju/grade-wealth-addon";
+import { familyRelationOf, familyVoice } from "@/lib/saju-grade/family-voice";
 
 import { GRADE_PAID_SLUG } from "../shared-flow";
 export { GRADE_PAID_SLUG };
@@ -51,10 +53,16 @@ export async function buildAndSaveGradePaid(args: {
     showScores: true, showDaeun: false,
   });
   const grade = buildSajuGrade({ analysis, view, name: input.name, gender: input.gender, birthDate: input.birth_date, birthTime, calendar: input.calendar });
+  // W70 — 가족 카드로 산 주문(표시 「가족 풀이」)만 읽는 사람을 부모·식구로. 관계 표시가 없으면 만 나이로만 가른다(어린아이 = 「이 아이」).
+  const concerns = input.concerns ?? [];
+  const family = isFamilyReading(concerns)
+    ? familyVoice({ relation: familyRelationOf(concerns), birthDate: input.birth_date, now: args.now })
+    : null;
   const facts = buildGradeFacts({
     analysis, grade,
     input: { name: input.name, birthDate: input.birth_date, birthTime, timeUnknown: input.time_unknown, gender: input.gender, calendar: input.calendar },
     now: args.now,
+    ...(family ? { family } : {}),
   });
 
   const out = await generateGradePaidResult({ facts, maxCalls: 12, llm: args.llm });

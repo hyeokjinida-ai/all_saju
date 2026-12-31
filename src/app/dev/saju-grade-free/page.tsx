@@ -9,11 +9,13 @@
 //   &bf=borrow|elder|boss|money|flame|steady|praise  W50 장면 4번 칸 큰 글자 앞 토막을 그 유형으로(일곱 갈래 캡처용)
 //   &set=a|b|c  W50 세 벌(가·나·다) 바꿔 보기 — 개발 미리보기만. 배포판은 grade-blocker-scene.ts 의 GRADE_W50_SET 하나로만 정한다
 //   &mg=jaeseong 그 갈래 손님 흉내(희소 카드 십성만 「정재 셋」으로 덮음) — 그 갈래 실제 원국 표본이 없어 이음매만 보는 용도
+//   &fam=daughter|son|husband|wife|minor  W70 가족 풀이(부모가 읽는 판). minor = 만 12세 아들(생일만 2014-03-02로 바꿈) — 끝 카드 「아직 안 푼 네 가지」 확인용
 //   ?ep=bigyeop|jaeseong|gwanseong|inseong|siksang  만화 한 편만(꺼진 편도) — 그림을 넣고 켜기 전에 자리 확인용
 import fs from "node:fs";
 import path from "node:path";
 import { notFound } from "next/navigation";
 import { buildSajuGrade } from "@/lib/saju/grade";
+import { isFamilyRelation, type FamilyRelation } from "@/lib/saju-grade/family-voice";
 import { gradeMoneyAhead } from "@/lib/saju/grade-money-ahead";
 import { GRADE_BINDER_TYPES, gradeBinderType, type GradeBinderKey } from "@/lib/saju/grade-binder";
 import { allMangaEpisodes, MANGA_MEMBERS, mangaGroundLine } from "@/lib/saju/grade-manga";
@@ -31,9 +33,10 @@ const PEOPLE = {
   inseong: { file: "grade-inseong-1968-analysis.json", birthDate: "1968-08-21", birthTime: "06:10" },
 } as const;
 
-export default async function DevSajuGradeFree({ searchParams }: { searchParams: Promise<{ p?: string; g?: string; ep?: string; n?: string; money?: string; mg?: string; binder?: string; bf?: string; set?: string }> }) {
+export default async function DevSajuGradeFree({ searchParams }: { searchParams: Promise<{ p?: string; g?: string; ep?: string; n?: string; money?: string; mg?: string; binder?: string; bf?: string; set?: string; fam?: string }> }) {
   if (process.env.NODE_ENV !== "development") notFound();
-  const { p, g, ep, n, money, mg, binder, bf, set } = await searchParams;
+  const { p, g, ep, n, money, mg, binder, bf, set, fam } = await searchParams;
+  const family: { relation: FamilyRelation | null } | null = fam === "minor" ? { relation: "son" } : fam && isFamilyRelation(fam) ? { relation: fam } : null;
   const name = (n ?? "").trim() || "검수";
   if (ep) {
     const one = allMangaEpisodes().find(x => x.group === ep);
@@ -52,7 +55,7 @@ export default async function DevSajuGradeFree({ searchParams }: { searchParams:
     binderFront: bf && GRADE_BINDER_TYPES[bf as GradeBinderKey] ? GRADE_BINDER_TYPES[bf as GradeBinderKey].front : gradeBinderType(analysis, gender).front };
   const MG: Record<string, string> = { bigyeop: "비견", jaeseong: "정재", gwanseong: "정관", inseong: "편인", siksang: "식신" };
   if (mg && MG[mg] && grade.rarity) grade.rarity = { ...grade.rarity, sipseong: MG[mg], sipseongCount: 3 };
-  return <Preview grade={grade} name={name} birthDate={who.birthDate} gender={gender} pillars={view.pillars} chartRows={buildChartRows(analysis)}
+  return <Preview grade={grade} name={name} birthDate={fam === "minor" ? "2014-03-02" : who.birthDate} family={family} gender={gender} pillars={view.pillars} chartRows={buildChartRows(analysis)}
     moneyScene={money === "1" ? true : money === "0" ? false : undefined}
     binderScene={binder === "1" ? true : binder === "0" ? false : undefined}
     w50Set={set === "a" || set === "b" || set === "c" ? (set as GradeW50Set) : undefined} />;

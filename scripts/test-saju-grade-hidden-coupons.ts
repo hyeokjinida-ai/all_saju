@@ -76,7 +76,9 @@ const family = issueGradeCoupon("family");
 assert.equal(amount(family.token), 19900);
 assert.equal(kindOf(family.token), "family");
 assert.equal(typeof amount(selfSigned({ k: "family", c: "MYEONGUNROK-FAMILY15000", a: 9900, exp: now + H })), "string", "가족 쿠폰 값 바꿈");
+// W75 — 다른 풀이 손님 「내 등급」 쿠폰(guest)은 이번에 안 옮겼다 → 서명이 맞아도 표에 없는 종류로 거절
+assert.equal(typeof amount(selfSigned({ k: "guest", c: "MYEONGUNROK-GUEST15000", a: 19900, exp: now + H })), "string", "안 옮긴 guest 쿠폰은 거절");
 const api = readFileSync("src/app/api/saju-grade/route.ts", "utf8").match(/action: z\.literal\("coupon"\), kind: z\.enum\(\[(.*?)\]\)/)?.[1] ?? "";
-assert.ok(api.includes("exit") && !api.includes("family"), "가족 쿠폰은 API 로 안 내준다");
+assert.ok(api.includes("exit") && !api.includes("family") && !api.includes("guest"), "가족 쿠폰은 API 로 안 내준다");
 
 console.log("✓ 숨은 쿠폰 서버 값: 없음 34,900 · 머뭇거림 19,900 · 다시 옴 24,900 · 예전 토큰 24,900 · 3시간 만료(승인만 1시간 여유) · 둘이면 큰 할인 하나 · 위조·변조·섞기 거절");

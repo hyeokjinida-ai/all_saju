@@ -35,15 +35,19 @@ import { GRADE_OPEN_FROM } from "@/config/saju-grade-tier";
 import { parseGradeResult } from "@/lib/saju-grade/paid/markdown";
 import { GRADE_PAID_SLUG } from "@/lib/saju-grade/shared-flow";
 import { WealthUpsellCard } from "@/components/products/WealthUpsellCard";
-import { FamilyUpsellCard } from "@/components/products/FamilyUpsellCard";
-import { GRADE_FAMILY_UPSELL } from "@/config/saju-grade-checkout";
-import { issueGradeCoupon } from "@/lib/saju-grade/coupon";
+import { boughtBefore } from "@/lib/saju/bought-before";
 import { WealthOwnedCard } from "@/components/products/WealthOwnedCard";
-import { hasGradeWealthAddon } from "@/lib/saju/grade-wealth-addon";
+import { hasGradeWealthAddon, isFamilyReading, ownWealthOrder } from "@/lib/saju/grade-wealth-addon";
 import { WealthResultScreen } from "@/components/saju/WealthResultScreen";
 import { WEALTH_RESULT_SLUG } from "@/lib/saju/wealth-result";
 import { wealthTeaserFor } from "@/lib/saju/wealth-teaser";
-import { gradeBigYear, gradeLeakYears, gradeMoneyYear } from "@/lib/saju-grade/paid/money-year";
+import { gradeLeakYears, gradeMoneyYear, gradeTurnYear } from "@/lib/saju-grade/paid/money-year";
+import { MgResultView, type MgShelfItem } from "@/components/myeonggwa/MgResultView";
+import { isMgVolumeSlug, MG_VOLUME_SLUGS } from "@/lib/saju/myeonggwa";
+import { mgPickedSlugs } from "@/config/myeonggwa";
+import { countPendingChapters, hasRealInterpretation } from "@/lib/saju/chapters";
+import { afterBuyOn } from "@/config/after-buy";
+import { afterBuyCards, afterBuySafe } from "@/components/saju-grade/after-buy-cards";
 
 export const metadata = { title: "결과지" };
 
@@ -98,17 +102,28 @@ export default async function ResultPage({
         .eq("order_id", result.order_id)
         .maybeSingle();
       // W63 결제 화면에서 재물운까지 같이 산 주문 — 같은 두 자리(5장 뒤·편지 다음)에 추가 판매 카드 대신 「재물운 보기」.
-      const bundled = hasGradeWealthAddon((gradeInput as { concerns?: string[] | null } | null)?.concerns);
+      const concerns = (gradeInput as { concerns?: string[] | null } | null)?.concerns;
+      const bundled = hasGradeWealthAddon(concerns);
+      const own = !!ownWealthOrder(concerns);          // 세트 — 같이 받은 재물운이 산 손님 것
+      const family = isFamilyReading(concerns);        // 이 풀이의 주인이 가족
+      const buyerEmail = realEmail((order as { guest_email?: string | null }).guest_email) ?? memberEmail;
+      // 12/30 산 뒤 카드(src/config/after-buy.ts) — 결과지 끝 스위치(gradeEnd)가 꺼졌거나 카드가 다 꺼져 있으면 「이미 산 것」도 안 읽는다.
+      const endOn = afterBuyOn("gradeEnd") && (afterBuyOn("family") || afterBuyOn("myeonggwa") || afterBuyOn("guisin"));
+      // 12/26 이어 팔기 — 같은 손님(계정·결과 이메일)이 같은 사주로 이미 산 것은 다시 권하지 않는다(재물운·명과학·귀신).
+      const had = gradeInput && endOn ? await boughtBefore(service, { userId: ownerId, email: buyerEmail },
+        { orderUuid: result.order_id, birthDate: gradeInput.birth_date, gender: gradeInput.gender }, [WEALTH_RESULT_SLUG, "guisin-saju", ...MG_VOLUME_SLUGS]) : {} as Record<string, string>;
       const { data: wealthRow } = bundled
         ? await service.from("saju_results").select("id").eq("order_id", result.order_id).eq("product_slug", WEALTH_RESULT_SLUG).maybeSingle()
         : { data: null };
       const upsell = bundled ? (
-        <WealthOwnedCard resultId={(wealthRow as { id?: string } | null)?.id ?? null} gradeResultId={resultId} placement="grade-result-end" />
+        <WealthOwnedCard resultId={(wealthRow as { id?: string } | null)?.id ?? null} gradeResultId={resultId} placement="grade-result-end" own={own} />
+      ) : had[WEALTH_RESULT_SLUG] ? (
+        <WealthOwnedCard resultId={had[WEALTH_RESULT_SLUG]} placement="grade-result-end" bought />
       ) : gradeInput ? (
         <WealthUpsellCard
           input={{ name: gradeInput.name, birthDate: gradeInput.birth_date, birthTime: gradeInput.birth_time,
             timeUnknown: gradeInput.time_unknown, gender: gradeInput.gender as "male" | "female", calendar: gradeInput.calendar as "solar" | "lunar" }}
-          email={realEmail((order as { guest_email?: string | null }).guest_email) ?? memberEmail}
+          email={buyerEmail}
           member={!!ownerId}
           // W29 첫 줄 = 끝 카드는 4장 「돈이 크게 붙는 해」, 5장 뒤 가운데 카드는 5장 「새는 해」 · 미리보기 = 저장된 원국으로 만든 재물운 1부 한 줄(결제 뒤 같은 글). 5장 뒤 가운데 카드도 이 값을 그대로 쓴다.
           hook={{ year: gradeMoneyYear(grade), typeName: grade.summary.typeName, leakYears: gradeLeakYears(grade) }}
@@ -124,11 +139,21 @@ export default async function ResultPage({
           gender: gradeInput.gender as "male" | "female", calendar: gradeInput.calendar as "solar" | "lunar" },
         oldTier: !!result.created_at && Date.parse(result.created_at as string) < Date.parse(GRADE_OPEN_FROM),
       }) : null;
+      // 12/30 산 뒤 한 구역 — 재물운 카드(위 upsell, 편지 다음·지금 그대로) 바로 밑에 큰 카드 하나 + 나머지 한 줄 칸(after-buy-cards.tsx).
+      //   45세 이상이면 자식·가족, 45세 미만이면 귀신사주를 크게(나이는 여기 서버에서만 센다). 이미 산 것은 빼고 다음 카드가 올라온다.
+      //   가족 풀이(이 풀이의 주인이 자식·식구)면 명과학·귀신은 뺀다 — 풀이 주인의 사주로 권하게 되니까(자식 카드만 「다른 식구는」으로).
+      //   명과학은 판매 스위치(MG_SALE_ON)·운영 DB 0020 까지 켜져야 보인다. 귀신 24,900원은 이 등급 주문의 결제 시각(paid_at) + 24시간까지, 지났거나 결제 시각이 없으면 39,900원.
+      const raw = ((result as { raw_analysis?: unknown }).raw_analysis ?? null) as SajuAnalysisResponse | null;
+      //   카드를 만들다 오류가 나면(상품 조회·「나」 칸 계산 …) 카드만 빼고 결과지는 그대로 연다(afterBuySafe).
+      const crossSell = endOn ? await afterBuySafe("grade", () => afterBuyCards(service, {
+        at: "grade", input: gradeInput, own: !family, raw, again: family, had,
+        familyFrom: family || bundled || had[WEALTH_RESULT_SLUG] ? undefined : resultId,
+        mine: { tier: free?.tier ?? null, turn: gradeTurnYear(grade, free?.flowYear), leakYear: gradeLeakYears(grade)[0] ?? null },
+        guisinPaidAt: (order as { paid_at?: string | null }).paid_at ?? null, email: buyerEmail,
+      })) : undefined;
       return (
         <div style={{ minHeight: "100vh", width: "100%", background: "#0F0F12" }}>
-          <GradePaidResult result={grade} upsell={upsell} free={free}
-            crossSell={GRADE_FAMILY_UPSELL ? <FamilyUpsellCard coupon={issueGradeCoupon("family")}
-              mine={{ tier: free?.tier ?? null, moneyYear: gradeBigYear(grade), leakYear: gradeLeakYears(grade)[0] ?? null }} /> : undefined} />
+          <GradePaidResult result={grade} upsell={upsell} free={free} crossSell={crossSell} />
           <ResultReadLook slug="saju-grade" />
         </div>
       );
@@ -138,9 +163,31 @@ export default async function ResultPage({
   if ((result as { product_slug?: string | null }).product_slug === WEALTH_RESULT_SLUG) {
     // W63 등급과 한 주문으로 산 재물운이면 등급 풀이로 돌아가는 길을 둔다(따로 산 재물운 주문엔 등급 행이 없다).
     const { data: gradeRow } = await service.from("saju_results").select("id").eq("order_id", result.order_id).eq("product_slug", GRADE_PAID_SLUG).maybeSingle();
+    // 12/30 결과지 끝 산 뒤 카드(wealthEnd) — 권하는 사주는 산 사람 본인 것. 누가 샀는지(계정·결과 이메일)·결제 시각을 넘긴다.
     return <WealthResultScreen orderId={result.order_id} markdown={result.interpretation_md} gradeResultId={(gradeRow as { id?: string } | null)?.id ?? null}
+      buyer={{ userId: ownerId, email: realEmail((order as { guest_email?: string | null }).guest_email) ?? memberEmail, paidAt: (order as { paid_at?: string | null }).paid_at ?? null }}
       myeongsik={result.myeongsik as unknown as Myeongsik} recordedAt={result.created_at as string | null}
       rawAnalysis={((result as { raw_analysis?: unknown }).raw_analysis ?? null) as SajuAnalysisResponse | null} />;
+  }
+  // 명운록 명과학 — 한 주문의 고른 권들을 오가는 책장 + 이 권 본문 + 인쇄(MgResultView). 크로스셀·추가질문은 붙이지 않는다.
+  if (isMgVolumeSlug((result as { product_slug?: string | null }).product_slug)) {
+    const [{ data: pack }, { data: mgInput }, { data: mgRows }] = await Promise.all([
+      service.from("products").select("slug, name").eq("id", order.product_id).maybeSingle(),
+      service.from("saju_inputs").select("name, concerns").eq("order_id", result.order_id).maybeSingle(),
+      service.from("saju_results").select("id, product_slug, interpretation_md").eq("order_id", result.order_id),
+    ]);
+    const mySlug = (result as { product_slug: string }).product_slug;
+    const picked = (pack && mgPickedSlugs(pack.slug, (mgInput?.concerns as string[] | null) ?? [])) || [mySlug];
+    const rowBySlug = new Map((mgRows ?? []).map((r) => [r.product_slug as string, r]));
+    const shelf: MgShelfItem[] = picked.map((s) => {
+      const r = rowBySlug.get(s);
+      if (!r || !hasRealInterpretation(r.interpretation_md as string)) return { slug: s, resultId: null, status: "writing" };
+      return { slug: s, resultId: r.id as string, status: countPendingChapters(r.interpretation_md as string) ? "partial" : "done" };
+    });
+    return (
+      <MgResultView resultId={resultId} slug={mySlug} markdown={result.interpretation_md as string}
+        name={(mgInput?.name as string | null) ?? null} packName={(pack?.name as string | undefined) ?? "명과학"} shelf={shelf} />
+    );
   }
   // 패키지 주문은 한 주문에 결과지가 여러 장이다 — 이 결과지가 '어느 상품의 것인지'는
   // 주문의 상품(=패키지)이 아니라 결과지 행의 product_slug 가 정답이다.

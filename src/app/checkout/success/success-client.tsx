@@ -41,6 +41,7 @@ export function SuccessClient({
   customerName = null,
   gradeUpsell = null,
   gradeWealthIncluded = false,
+  gradeWealthOwn = false,
   askEmail = false,
   paymentKey,
   orderId,
@@ -56,6 +57,8 @@ export function SuccessClient({
   gradeUpsell?: GradeWaitUpsell | null;
   /** W63 재물운까지 같이 산 사주 등급 주문 — 재물운 카드 대신 「재물운 보기」(결제 없이) */
   gradeWealthIncluded?: boolean;
+  /** 12/26 세트 — 같이 받은 재물운이 산 손님 것(풀이 주인은 가족) */
+  gradeWealthOwn?: boolean;
   /** 이메일을 아직 안 받은 비회원 주문(메일을 보낼 수 있을 때만) — 화면 맨 아래에서 받는다 */
   askEmail?: boolean;
   paymentKey?: string;
@@ -224,7 +227,7 @@ export function SuccessClient({
             등급이 열린 뒤 재물운이 아직이면 「지금 이어서 풀고 있어」 → 다 되면 그 자리에서 단추(WealthOwnedLink 가 묻는다). */}
         {gradeWealthIncluded && (
           <div style={{ maxWidth: 390, margin: "0 auto", padding: "4px 20px 48px" }} data-grade-wait-wealth>
-            <WealthOwnedCard resultId={state === "ready" ? wealthId : null} gradeResultId={state === "ready" ? resultId : null} waiting={state !== "ready"} placement="grade-wait" />
+            <WealthOwnedCard resultId={state === "ready" ? wealthId : null} gradeResultId={state === "ready" ? resultId : null} waiting={state !== "ready"} placement="grade-wait" own={gradeWealthOwn} />
           </div>
         )}
         {!gradeWealthIncluded && gradeUpsell ? (

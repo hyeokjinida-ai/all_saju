@@ -39,6 +39,10 @@ Object.assign(process.env, {
   META_CAPI_API_VERSION: "v21.0",
   META_CAPI_START_AT: new Date(Date.now() - 3600_000).toISOString(),
   NEXT_PUBLIC_META_PIXEL_ID: "123456789012345",
+  MG_SALE_PREVIEW: "1", // 명과학 스위치 켠 상태로 본다 — 끈 상태·상품 행 없는 상태는 아래 「스위치」 검사
+  AFTER_BUY_PREVIEW: "myeonggwa", // W75 산 뒤 명과학 카드 스위치(src/config/after-buy.ts, 운영 기본 꺼짐)도 켠 채로 — 끈 상태는 아래 「스위치」 검사
+  // W76 — 자식·귀신은 운영 기본이 켜짐이라, 명과학 카드만 보는 이 시험에서는 꺼 둔다(켜진 상태는 test-grade-wealth-bundle · test-after-buy-xsell)
+  AFTER_BUY_PREVIEW_OFF: "family,guisin",
 });
 for (const key of ["RESEND_API_KEY", "OPENAI_API_KEY", "ANTHROPIC_API_KEY", "DEEPSEEK_API_KEY", "GOOGLE_GENERATIVE_AI_API_KEY", "TOSS_API_SECRET_KEY"]) {
   delete process.env[key];
@@ -378,6 +382,9 @@ async function main() {
 
   // 3-2. 가짜 DB 준비 — 상품 행(0018 이 켠 상태)과 무료 단계에서 데워진 만세력 캐시
   db.table("products").push({ id: WEALTH_PRODUCT, slug: GRADE_WEALTH_SKU, name: "재물운 사주", price: 14900, is_active: true, is_addon: true, bundle_slugs: null, compare_at_price: null });
+  // 명과학 묶음 넷(0020 이 넣는 행) — 카드는 스위치가 켜져 있고 이 넷이 다 켜져 있을 때만 나온다(lib/mg-sale.ts)
+  const { MG_PACKS } = await import("../src/config/myeonggwa");
+  for (const p of MG_PACKS) db.table("products").push({ id: randomUUID(), slug: p.slug, name: p.name, price: p.price, is_active: true, is_addon: true, bundle_slugs: null, compare_at_price: null });
   db.table("saju_analysis_cache").push({ birth_key: birthCacheKey({ birthYear: "1993", birthMonth: "4", birthDay: "17", birthHour: "14", birthMinute: "20", calendarType: "양력", gender: "female" }, []), analysis: full });
 
   const quote = gradeRequestQuote({ sku: GRADE_WEALTH_SKU });
@@ -565,6 +572,97 @@ async function main() {
     (await inRequest("/results/[resultId]", () => resultPage({ params: Promise.resolve({ resultId: oldResultId }) }))) as ReactNS.ReactElement));
   check("W29 옛 결과(분석값 없음): 카드 두 자리 · 미리보기 0 · 1부 잠금", (oldHtml.match(/data-wealth-buy/g) ?? []).length === 2 &&
     !oldHtml.includes("data-wealth-peek") && (oldHtml.match(/data-wealth-row="open"/g) ?? []).length === 0);
+
+  // 12/29 고침4 — 명운록 명과학 길: 등급 결과지 끝은 작은 한 줄(값 없음, 재물운 카드 다음·바닥글 앞), 재물운 결과지 끝은 큰 카드(바닥글 다음).
+  //   옛 결과(분석값 없음)·세트(사주 등급 + 재물운 묶음)로 산 결과지도 같은 자리에 하나씩 · 주소엔 명식 없음 · 재물운 카드 글은 그대로(위 W29 검사).
+  const { MG_LINE_TEXT } = await import("../src/components/saju-grade/GradeMgCard");
+  const mgBlock = (h: string, place: string) => { const at = h.indexOf(`data-mg-upsell="${place}"`); return at < 0 ? "" : h.slice(at, h.indexOf(place === "grade-result-line" ? "</nav>" : "</section>", at)); };
+  const mgCount = (h: string) => (h.match(/data-mg-upsell="/g) ?? []).length;
+  // 12/29 — 분석값이 있으면 끝 칸은 「지나온 해」 카드: 본인 해 두 줄 · 2027년 달은 가린 글자만(진짜 달 숫자 0) · 주소에 명식 없음
+  const gradePastOk = (h: string) => {
+    const at = h.indexOf('data-mg-upsell="grade-result-past"');
+    const block = mgBlock(h, "grade-result-past");
+    const text = block.replace(/<[^>]+>/g, " ");
+    return mgCount(h) === 1 && at > h.indexOf('data-wealth-upsell="grade-result-end"') && at < h.indexOf("<footer", at) &&
+      (block.match(/data-mg-past="20\d\d"/g) ?? []).length === 2 && !/\d월/.test(text) && /30,000원\s*부터/.test(text) &&
+      block.includes('href="/products/myeonggwa?n=1"') && !block.includes(BUYER.birthDate) && !/\d+\s*%|마감|오늘만|자리/.test(text);
+  };
+  const gradeMgOk = (h: string) => {
+    const at = h.indexOf('data-mg-upsell="grade-result-line"');
+    const block = mgBlock(h, "grade-result-line");
+    return mgCount(h) === 1 && at > h.indexOf('data-wealth-upsell="grade-result-end"') && at < h.indexOf("<footer", at) &&
+      block.replace(/<[^>]+>/g, "").includes(MG_LINE_TEXT) && !/\d원|39,800/.test(block) && block.includes('href="/products/myeonggwa"');
+  };
+  const wealthMgOk = (h: string) => {
+    const at = h.indexOf('data-mg-upsell="wealth-result-end"');
+    const plainCard = mgBlock(h, "wealth-result-end").replace(/<[^>]+>/g, " ");
+    return mgCount(h) === 1 && at > h.lastIndexOf("</footer>") && plainCard.includes("지나온 해가 맞으면,") && plainCard.includes("39,800원") &&
+      plainCard.includes("내 지나온 해 보러 가기 →") && !plainCard.includes("명운록 보러 가기") && mgBlock(h, "wealth-result-end").includes('href="/products/myeonggwa"') &&
+      !/\d+\s*%|마감|남은 수량|오늘만/.test(plainCard);
+  };
+  check("명과학 길 — 등급 결과지: 재물운 끝 카드 다음에 지나온 해 카드 하나 · 해 두 줄 · 달 숫자 없음", gradePastOk(gradeHtml), mgBlock(gradeHtml, "grade-result-past").replace(/<[^>]+>/g, " ").slice(0, 300));
+  check("명과학 길 — 등급 옛 결과(분석값 없음)도 한 줄 하나", gradeMgOk(oldHtml));
+  check("명과학 길 — 재물운 결과지: 바닥글 다음 큰 카드 하나 · 1번 제목 · 39,800원 · 「내 지나온 해 보러 가기 →」", wealthMgOk(html), mgBlock(html, "wealth-result-end").replace(/<[^>]+>/g, " ").slice(0, 200));
+  const renderWealth = async (id: string) => {
+    const el = (await inRequest("/results/[resultId]", () => resultPage({ params: Promise.resolve({ resultId: id }) }))) as ReactNS.ReactElement<Row>;
+    return renderToStaticMarkup((await inRequest("/results/[resultId]", async () => (el.type as (p: Row) => Promise<ReactNS.ReactElement>)(el.props))) as ReactNS.ReactElement);
+  };
+  // 옛 재물운 결과(분석값 없음 → 숫자 카드를 못 만든 행): 8부 글은 그대로 · 숫자 카드 0 · 끝 카드 하나
+  const oldWealthId = randomUUID();
+  db.table("saju_results").push({ ...row, id: oldWealthId, raw_analysis: null, created_at: new Date().toISOString() });
+  const oldWealthHtml = await renderWealth(oldWealthId);
+  check("명과학 길 — 옛 재물운 결과(분석값 없음): 8부 · 숫자 카드 0 · 끝 카드 하나 · 빈 값 없음", (oldWealthHtml.match(/data-testid="wealth-chapter"/g) ?? []).length === 8 &&
+    !oldWealthHtml.includes("data-wealth-card") && wealthMgOk(oldWealthHtml) && !/undefined|NaN/.test(oldWealthHtml.replace(/<[^>]+>/g, " ")));
+  // 세트(사주 등급 + 재물운 묶음 saju-grade-wealth-pack) — 한 주문에 결과지 두 장
+  const PACK_PRODUCT = randomUUID();
+  const packOrderId = randomUUID();
+  db.table("products").push({ id: PACK_PRODUCT, slug: "saju-grade-wealth-pack", name: "사주 등급 + 재물운", price: 44800, is_active: true, is_addon: false, bundle_slugs: ["saju-grade", GRADE_WEALTH_SKU], compare_at_price: null });
+  db.table("orders").push({ id: packOrderId, order_id: "ord_pack_mg", product_id: PACK_PRODUCT, amount: 44800, status: "paid",
+    paid_at: new Date().toISOString(), guest_email: GRADE_EMAIL, user_id: null, toss_payment_key: "tpk_pack_fake" });
+  db.table("saju_inputs").push({ order_id: packOrderId, name: BUYER.name, birth_date: BUYER.birthDate, birth_time: `${BUYER.birthTime}:00`,
+    time_unknown: false, gender: BUYER.gender, calendar: BUYER.calendar });
+  const packGradeId = randomUUID(), packWealthId = randomUUID();
+  db.table("saju_results").push({ id: packGradeId, order_id: packOrderId, product_slug: "saju-grade", interpretation_md: serializeGradeResult(gradeFixture),
+    myeongsik: row.myeongsik, raw_analysis: row.raw_analysis, llm_provider: "anthropic", llm_model: "fixture", created_at: new Date().toISOString() });
+  db.table("saju_results").push({ ...row, id: packWealthId, order_id: packOrderId, created_at: new Date().toISOString() });
+  const packGradeHtml = renderToStaticMarkup(ReactNS.createElement(AppRouterContext.Provider, { value: fakeRouter as never },
+    (await inRequest("/results/[resultId]", () => resultPage({ params: Promise.resolve({ resultId: packGradeId }) }))) as ReactNS.ReactElement));
+  const packWealthHtml = await renderWealth(packWealthId);
+  check("명과학 길 — 세트로 산 결과지: 등급 장은 지나온 해 카드 하나 · 재물운 장은 끝 카드 하나(8부 · 숫자 카드 8)", gradePastOk(packGradeHtml) &&
+    (packGradeHtml.match(/data-chapter="/g) ?? []).length === 15 && wealthMgOk(packWealthHtml) && (packWealthHtml.match(/data-wealth-card/g) ?? []).length === 8);
+
+  // 12/30 스위치 — 「카드가 보이는데 결제가 안 되는」 때가 없어야 한다: 스위치 끔 · 0020 안 넣음 · 묶음 하나 꺼짐이면 카드 셋·상품 화면·주문이 다 막힌다
+  {
+    const renderGrade = async (id: string) => renderToStaticMarkup(ReactNS.createElement(AppRouterContext.Provider, { value: fakeRouter as never },
+      (await inRequest("/results/[resultId]", () => resultPage({ params: Promise.resolve({ resultId: id }) }))) as ReactNS.ReactElement));
+    const mgPage = (await import("../src/app/products/myeonggwa/page")).default;
+    const pageOpen = async () => { try { await inRequest("/products/myeonggwa", () => mgPage({ searchParams: Promise.resolve({}) })); return true; } catch (e) { if (/404|NOT_FOUND/.test(String((e as { digest?: string }).digest ?? e))) return false; throw e; } };
+    const packRow = db.table("products").find((p) => p.slug === "mg-pack-1")!;
+    const mgOrder = () => create({ productId: packRow.id, name: BUYER.name, birthDate: BUYER.birthDate, birthTime: BUYER.birthTime, timeUnknown: false, gender: BUYER.gender, calendar: BUYER.calendar, concerns: ["[권] 평생운"], displayedAmount: 30000 });
+    const state = async () => ({ cards: mgCount(await renderGrade(gradeResultId)) + mgCount(await renderGrade(oldResultId)) + mgCount(await renderWealth(packWealthId)), page: await pageOpen(), order: (await mgOrder()).status });
+    const on = await state();
+    check("명과학 스위치 켬 + 묶음 넷 켜짐: 카드 3 · 상품 화면 열림 · 주문 200", on.cards === 3 && on.page && on.order === 200, on);
+    packRow.is_active = false;
+    const one = await state();
+    check("명과학 묶음 하나가 꺼짐: 카드 0 · 상품 화면 404 · 주문 404", one.cards === 0 && !one.page && one.order === 404, one);
+    packRow.is_active = true;
+    const rows = db.table("products"), mgRows = rows.filter((p) => String(p.slug).startsWith("mg-"));
+    for (const r of mgRows) rows.splice(rows.indexOf(r), 1);
+    const none = await state();
+    check("명과학 상품 행 없음(0020 실행 전 = 지금 운영): 스위치가 켜져도 카드 0 · 상품 화면 404 · 주문 404", none.cards === 0 && !none.page && none.order === 404, none);
+    rows.push(...mgRows);
+    // W75 — 명과학 판매는 켜져 있어도 산 뒤 카드 스위치(after-buy myeonggwa)가 꺼지면 결과지 끝 카드만 0(상품 화면·주문은 판매 스위치를 따른다)
+    delete process.env.AFTER_BUY_PREVIEW;
+    const cardOff = await state();
+    check("W75 산 뒤 명과학 카드 스위치 끔: 카드 0 · 상품 화면·주문은 그대로(판매 스위치 따름)", cardOff.cards === 0 && cardOff.page && cardOff.order === 200, cardOff);
+    delete process.env.MG_SALE_PREVIEW; // 아래 「기본」 = 판매 스위치·산 뒤 카드 스위치 둘 다 꺼짐(지금 운영)
+    const off = await state();
+    const offHtml = await renderGrade(gradeResultId);
+    check("명과학 스위치 끔(기본 · 자식·귀신은 이 시험에서 꺼 둠): 카드 0 · 상품 화면 404 · 주문 404 · 재물운 카드 둘은 그대로", off.cards === 0 && !off.page && off.order === 404 &&
+      (offHtml.match(/data-wealth-buy/g) ?? []).length === 2 && !offHtml.includes("data-grade-cross-sell"), off);
+    process.env.MG_SALE_PREVIEW = "1";
+    process.env.AFTER_BUY_PREVIEW = "myeonggwa";
+  }
 
   // 3-12. 결제 대기 화면(/checkout/success) — 사주 등급 주문이면 15장 진행 표시 아래 재물운 카드(W13c)
   //       서버 렌더 = 대기(loading) 상태. 15장 결과 주소가 나오기 전이라 버튼은 잠겨 있어야 한다.

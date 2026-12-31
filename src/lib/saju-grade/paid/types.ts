@@ -1,6 +1,7 @@
 // 사주 등급 유료 결과지 — v3 「짧은 유료 웹툰」 구조(2026-12-22 형님: 「그 정도로 길지 않아도 되겠다」).
 // 이 JSON 한 덩어리가 saju_results.interpretation_md 맨 앞 HTML 주석 안에 담기고, 뒤에 같은 내용의 마크다운이 붙는다(markdown.ts).
 // 숫자(점수·개수·연도·달)는 전부 코드가 계산해 넣는다. AI는 말풍선·한 줄·직언·자세히 보기·예고·편지 글만 쓴다.
+import type { FamilyVoice } from "@/lib/saju-grade/family-voice";
 
 export type Speaker = "dosa" | "guest";
 
@@ -58,6 +59,8 @@ export type GradeChapter = {
   detail: string[]; // 「자세히 보기」 — 보통 장은 접힘 2문단, 깊은 장(DEEP_CHAPTERS)은 펼친 채 3~4문단
   bold: string[]; // detail 안에 글자 그대로 있는 낱말 2~3개
   next: string; // 다음 장 예고 내레이션
+  /** W70 가족 풀이만 — 장 끝 「부모가 해 줄 한 가지」(어른 식구면 「곁에서 해 줄 한 가지」) 한 줄. 본인 풀이엔 없다 */
+  help?: string;
   pending?: boolean;
 };
 
@@ -111,6 +114,8 @@ export type GradePaidResult = {
   secrets: GradeSecret[];
   parts: GradePart[];
   letter: GradeLetter;
+  /** W70 — 가족 카드로 산 풀이(for=family)만. 읽는 사람이 부모·식구라 화면 고정 글·부르는 말을 이 값으로 바꾼다. 본인 풀이엔 없다 */
+  family?: FamilyVoice;
   /** 검사기 결과 요약(운영 로그용 — 화면에는 안 쓴다) */
   qa?: { rewrites: number; pending: number; calls: number; chars: number; warnings: string[] };
 };

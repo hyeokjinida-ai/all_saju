@@ -33,6 +33,29 @@ function isFamilyAssertion(s: string): boolean {
   return (FAMILY_WORD.test(s) || SPOUSE_EXIST.test(s)) && !CONDITIONAL.test(s);
 }
 
+// 자녀가 **주제인** 글(명과학 자녀운 권)용 좁은 판정 — 자녀 얘기 자체는 막지 않고, 「있다·없다·몇 명」 단정만 잡는다.
+// 넓은 판정(FAMILY_WORD)을 그대로 쓰면 자녀운 한 권의 문장 절반이 지워져 글이 토막 난다(12/28 견본 실측).
+const FAMILY_EXIST =
+  /(자녀|자식|아들|아드님|자제분|딸(?!기|깍|린|려|랑|꾹))(이|가|을|를|은|는|분이|분은)?\s?(있|없|두|둔|낳|하나|둘|셋|넷|[0-9])/;
+function isFamilyExistAssertion(s: string): boolean {
+  return (FAMILY_EXIST.test(s) || SPOUSE_EXIST.test(s)) && !CONDITIONAL.test(s);
+}
+/** 좁은 판정판 — 검출·제거 둘 다. 자녀가 주제인 권만 쓴다(llm.ts generateByChapters familyTopic). */
+export function findFamilyExistAssertions(text: string): string[] {
+  const out: string[] = [];
+  for (const line of text.split("\n")) {
+    if (line.startsWith("#")) continue;
+    for (const s of splitSentences(line)) if (isFamilyExistAssertion(s)) out.push(s.trim());
+  }
+  return out;
+}
+export function stripFamilyExistAssertions(text: string): string {
+  return text
+    .split("\n")
+    .map((line) => (line.startsWith("#") ? line : splitSentences(line).filter((s) => !isFamilyExistAssertion(s)).join(" ")))
+    .join("\n");
+}
+
 // 단정형 가족 문장 목록(검출용).
 export function findFamilyAssertions(text: string): string[] {
   const out: string[] = [];

@@ -26,7 +26,7 @@ Supabase가 placeholder인 프리뷰에서 PaySheet는 **미리보기 · 가상 
 | 다시 옴 쿠폰 | 24,900 | 34,800 |
 | 머뭇거림 쿠폰 | 19,900 | 29,800 |
 
-- **스위치:** `GRADE_WEALTH_ADDON`(`src/config/saju-grade-checkout.ts`). false면 체크 줄을 안 그리고 서버도 묶음 주문을 409 `ADDON_OFF`로 거절한다. 이미 결제된 묶음 주문의 두 풀이·복구·메일은 스위치와 상관없이 나간다. 체크 줄 큰 글 후보 셋은 같은 파일의 `GRADE_WEALTH_ADDON_COPY`, 고르는 값은 `GRADE_WEALTH_ADDON_PICK`이다.
+- **스위치:** `GRADE_ADDON_SWITCH`(`src/config/saju-grade-checkout.ts`) — W70 2차(12/27)부터 둘로 나뉜다. `wealth` = 본인 등급 결제 화면의 체크(지금 false), `familySet` = 가족 풀이 결제 화면의 「내 재물운까지」 세트 29,900원(지금 true). false면 그 줄을 안 그리고 서버도 그 묶음 주문을 409 `ADDON_OFF`로 거절한다. 이미 결제된 묶음 주문의 두 풀이·복구·메일은 스위치와 상관없이 나간다. 체크 줄 큰 글 후보 셋은 같은 파일의 `GRADE_WEALTH_ADDON_COPY`, 고르는 값은 `GRADE_WEALTH_ADDON_PICK`이다.
 - **체크 줄 글(12/24 뮤즈 의견):** 큰 줄은 후보 b 「열두 달 중 돈 들어오는 달·새는 달 짚어 줄게」, 작은 줄은 「재물운 풀이 8부 추가 · 따로 사면 14,900원」이고 오른쪽에 「+9,900원」이 붙는다. 후보는 뜻 단위 조각 배열이다. 한 줄에 다 들어가면 한 줄로 쓰고, 좁으면 조각 사이에서만 줄을 바꾼다. 「+9,900원」은 줄어들지 않고 가려지지 않는다.
 - **값:** `/api/saju-grade/order`가 정한다(`gradeWealthAddonQuote`). 화면은 `addon:"wealth"`와 보인 합계(`displayedAmount`)를 보낸다. 서버 합계와 다르면 주문 행을 만들지 않고 409 `PRICE_MISMATCH`와 새 값을 돌려준다.
 - **상품 행을 쓰지 않는 이유(12/24 운영 DB 읽기):** `saju-grade-wealth-pack` 행은 꺼져 있고 `bundle_slugs`가 비어 있다. 그래서 주문 상품은 `saju-grade` 그대로 두고, 서버가 `saju_inputs.concerns`에 `[프로필] 같이 받는 풀이: 재물운`을 남긴다(`src/lib/saju/grade-wealth-addon.ts`). 표 변경과 운영 DB 쓰기는 없다. 공용 주문(`/api/orders/create`)은 손님이 보낸 concerns에서 이 표시를 지운다.

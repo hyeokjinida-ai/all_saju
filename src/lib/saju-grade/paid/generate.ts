@@ -13,6 +13,7 @@ import { chaptersPrompt, frontPrompt, frontRewritePrompt, partPrompt, rewritePro
 import type { Bubble, GradeChapter, GradeExtra, GradeLetter, GradePaidResult, GradeSecret, GradeSkimLine, GradeTodo, GradeWhy } from "./types";
 import { hasTodo, isDeep } from "./outline";
 import { plainCopies, plainPhrases } from "./plain";
+import { josa as fjosa } from "@/lib/saju-grade/family-voice";
 
 export type LlmFn = (req: LlmRequest) => Promise<LlmResponse>;
 
@@ -122,7 +123,7 @@ const toBanmal = (t: string) => t.replace(/(?<![세예에])요(?=[.!]?$)/, "");
 export function polishChapter(ch: GradeChapter, f: GradeFacts): GradeChapter {
   const bubbles = ch.bubbles.map((b) => {
     if (b.speaker !== "dosa") return b;
-    if (ch.no === 5 && b.slot === 2 && /해(가|는|도)?( 따로)? ?없/.test(b.text)) return { ...b, text: "해가 아니라 네 버릇에서 새고 있어." };
+    if (ch.no === 5 && b.slot === 2 && /해(가|는|도)?( 따로)? ?없/.test(b.text)) return { ...b, text: f.family ? `해가 아니라 ${f.family.self} 버릇에서 새고 있어.` : "해가 아니라 네 버릇에서 새고 있어." };
     const say = ch.no === 10 ? f.binder?.says.find((x) => b.text.startsWith(x)) : undefined;
     if (!say) return b;
     const rest = b.text.slice(say.length).replace(/^[.!?…\s]+/, "");
@@ -147,11 +148,13 @@ export function buildChapter(plan: ChapterPlan, raw: unknown, f: GradeFacts): Gr
   const todo = hasTodo(plan.no) ? normTodo(o.todo) : undefined;
   const extra = buildExtra(plan.no, o, f);
   const card2 = plan.no === 15 ? calendarCard(f) : null;
+  const help = f.family ? lackWord(str(o.help, 120)) : ""; // W70 가족 풀이만 — 장 끝 「해 줄 한 가지」
   return polishChapter({
     no: plan.no, part: plan.part, title: plan.title, star: plan.star,
     bubbles: normBubbles(o.bubbles), card: cardFor(plan.card, f), ...(card2 ? { card2 } : {}),
     ...(todo ? { todo } : {}), ...(extra ? { extra } : {}),
     one_line: plan.no === 15 ? withFocusYear(lackWord(str(o.one_line, 120)), f.person.focusYear) : lackWord(str(o.one_line, 120)), jikeon: str(o.jikeon, 160), detail, bold, next: str(o.next, 120),
+    ...(help ? { help } : {}),
   }, f);
 }
 
@@ -199,6 +202,19 @@ function codeWhy(f: GradeFacts): GradeWhy {
   const weak = (f.ilgan.level ?? 4) <= 3 || /신약|극약/.test(f.ilgan.strength);
   const strong = (f.ilgan.level ?? 4) >= 6 || /태왕|극왕|신강/.test(f.ilgan.strength);
   const best = f.wealth.best;
+  const fam = f.family;
+  if (fam) {
+    // W70 가족 풀이 — 읽는 사람(부모·식구)에게. 「네 탓 아니다」는 읽는 사람 몫까지
+    const S = fam.self, Se = fjosa(S, "은");
+    return {
+      hit: fam.minor ? `남의 집 아이 소식 듣고 괜히 ${S} 얼굴 한참 봤지. ${fjosa(S, "이")} 게을렀던 적은 없어.` : `${Se} 늘 한 발 늦어 보여서, 곁에서 속 끓인 날 많았지. 게을렀던 적은 없어.`,
+      reason: weak ? `${Se} 혼자 버틸 때 제일 안 풀리는 사주야. 누가 곁에서 받쳐 주면 달라져. 네 탓도 아니야.`
+        : strong ? `${Se} 제 뜻대로 할 때만 힘이 나는 사주야. 시키는 대로 하면 늦어 보여. 네 탓도 아니야.`
+          : `${Se} 누구 옆에 서느냐에 따라 달라지는 사주야. 여태 맞는 데 서 있지 못했어.`,
+      turn: best ? (fam.minor ? `${best.year}년. ${S} 앞으로 큰 복이 들어오는 해야. 거기까지 가는 길, 다 열어 줄게.` : `${best.year}년. ${fam.ne} 큰돈은 그때 들어와. 거기까지 가는 길, 다 열어 줄게.`)
+        : `${f.person.focusYear}년부터야. ${fjosa(S, "이")} 어디서부터 풀리는지 다 열어 줄게.`,
+    };
+  }
   return {
     hit: "남들 좋은 소식에 축하한다고 웃어 놓고, 혼자 오래 안 잤지. 네가 게을렀던 적은 없어.",
     reason: weak ? "넌 혼자 버틸 때 제일 안 풀리는 사주야. 근데 여태 다 혼자 했어. 그래서 늦어 보인 거야."
@@ -209,6 +225,11 @@ function codeWhy(f: GradeFacts): GradeWhy {
 }
 
 function codeIntro(f: GradeFacts): Bubble[] {
+  if (f.family) return [
+    { slot: 1, speaker: "dosa", text: `${f.family.ne} 사주, 이제 다 풀어 줄게.` },
+    { slot: 2, speaker: "guest", text: "정말 다 알려 주시는 거예요?" },
+    { slot: 2, speaker: "dosa", text: "바쁘면 위 세 줄이랑 ★ 장만 봐." },
+  ];
   return [
     { slot: 1, speaker: "dosa", text: `${f.grade.typeName}, 이제 다 풀어 줄게.` },
     { slot: 2, speaker: "guest", text: "정말 다 알려 주시는 거예요?" },
@@ -226,8 +247,15 @@ function buildFront(raw: Record<string, unknown> | null, f: GradeFacts): Front {
   const letterBody = Array.isArray(o.letter) ? normParas(o.letter).join(" ") : str(typeof o.letter === "string" ? o.letter : rec(o.letter).body, 700);
   return {
     skim, why, intro: normBubbles(rec(o.intro).bubbles), secrets,
-    letter: { greeting: `${f.person.name}에게`, body: letterBody, sign: "명운록 도사", ...(letterBody ? {} : { pending: true }) },
+    letter: { greeting: f.family ? familyGreeting(f) : `${f.person.name}에게`, body: letterBody, sign: "명운록 도사", ...(letterBody ? {} : { pending: true }) },
   };
+}
+
+/** W70 가족 풀이 편지 머리 — 읽는 사람(부모·식구)에게 */
+function familyGreeting(f: GradeFacts): string {
+  const fam = f.family!;
+  const name = f.person.name && f.person.name !== "고객" ? f.person.name : "";
+  return fam.kind === "child" ? `${name ? `${name} ` : ""}부모님께` : `${name ? `${name} 곁을` : "곁을"} 지키는 분께`;
 }
 
 /** 끝내 걸린 앞부분 조각을 안전한 값으로 — 바쁘면 여기만·들어가며는 코드 문구로, 잠긴 풀이·편지는 pending 으로. */
@@ -448,6 +476,7 @@ export async function generateGradePaidResult(opts: {
       no: i + 1, hanja: PART_HANJA[i], title, sub: PART_SUB[i], chapters: finalChapters.filter((c) => c.part === i + 1),
     })),
     letter: settled.front.letter,
+    ...(f.family ? { family: f.family } : {}),
   };
   const chars = totalChars(result);
   const totalCheck = checkTotal(chars);

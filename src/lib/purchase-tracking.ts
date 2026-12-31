@@ -13,7 +13,8 @@ const contextOf = (row: PurchaseTrackingRow) => (row.context ?? {}) as Record<st
 
 // Called while the order is still pending, before leaving for Toss or approving it.
 // Keep matching context private. Never collect saju input, names, emails or payment keys.
-export async function capturePurchaseContext(service: Service, request: NextRequest, orderId: string, browserDedup = false, newPendingOrder?: { id: string; order_id: string; status: "pending" }) {
+/** extra — 12/30 산 뒤 카드 표시({xsell, xsellAt}). 처음 쓴 값이 남는다(ignoreDuplicates) — 같은 주문을 다시 쓸 때는 바뀌지 않는다. */
+export async function capturePurchaseContext(service: Service, request: NextRequest, orderId: string, browserDedup = false, newPendingOrder?: { id: string; order_id: string; status: "pending" }, extra?: Record<string, Json>) {
   try {
     const { data: order } = newPendingOrder?.id === orderId
       ? { data: newPendingOrder }
@@ -30,6 +31,7 @@ export async function capturePurchaseContext(service: Service, request: NextRequ
       qa: gate?.qa === true || detail?.qa === true || cta?.qa === true || attribution.qa === true,
       ...(gate ? { subject: gate.subject, variant: gate.variant } : {}),
       ...(detail ? detailProps(detail) : {}), ...(cta ? ctaProps(cta) : {}),
+      ...extra,
     };
     const fbp = metaCookie(request.cookies.get("_fbp")?.value, "fbp");
     const fbc = metaCookie(request.cookies.get("_fbc")?.value, "fbc");

@@ -4,6 +4,9 @@ import { redirect } from "next/navigation";
 import { requireAdminPassword } from "@/lib/admin-auth";
 import { loadFunnelReport, parseFunnelQuery, type FunnelQuery } from "@/lib/funnel-report";
 import { PERIOD_LABEL, type FunnelDwellRow, type FunnelLookStage, type FunnelPeriodKey, type FunnelStageRow } from "@/lib/funnel-aggregate";
+import { mgSwitchOn } from "@/lib/mg-sale";
+import { afterBuyOn } from "@/config/after-buy";
+import type { FunnelXsellRow } from "@/lib/funnel-xsell";
 import { FunnelQaMark } from "./FunnelQaMark";
 
 // W53 B — 형님이 휴대폰으로 열어 3초 안에 「어디서 제일 많이 나가는지」. 집계는 lib/funnel-aggregate.ts.
@@ -144,6 +147,19 @@ function LookSection({ id, title, sub, look, leftLabel, children }: { id: string
   );
 }
 
+/** 12/30 — 스위치(src/config/after-buy.ts)를 꺼 둔 줄은 「꺼 둠」: 그 줄의 0은 「안 팔렸다」가 아니라 「손님에게 안 보였다」. */
+function xsellOff(x: FunnelXsellRow): boolean {
+  const end = x.at.startsWith("grade-result") ? afterBuyOn("gradeEnd") : x.at.startsWith("wealth-result") ? afterBuyOn("wealthEnd") : true;
+  if (x.card === "wealth-cp") return !afterBuyOn("pay");
+  if (x.card === "own") return !afterBuyOn("family");
+  if (x.card === "family" || x.card === "guisin") return !afterBuyOn(x.card) || !end;
+  if (x.card === "mg") return !afterBuyOn("myeonggwa");
+  return false;
+}
+/** 이번에 새로 켜는 산 뒤 카드 줄(결과지 끝 자식·귀신 · 살 때 할인 손님·세트)이 모두 0이면 — 올리기 전 날짜이거나 아직 끝까지 본 손님이 없다 */
+const xsellNewEmpty = (rows: FunnelXsellRow[]) => rows.filter(x => (x.card === "family" || x.card === "guisin") && x.at !== "pay" || x.card === "wealth-cp" || x.card === "own")
+  .every(x => !x.view && !x.open && !x.click && !x.buy);
+
 function Pill({ to, on, children }: { to: string; on: boolean; children: React.ReactNode }) {
   return (
     <Link href={to} className={`px-3 h-8 inline-flex items-center rounded-full text-[13px] border whitespace-nowrap ${on ? "bg-ink text-canvas border-ink" : "border-hairline text-ink"}`}>
@@ -200,6 +216,8 @@ export default async function AdminFunnelPage({ searchParams }: { searchParams: 
           <thead><tr className="text-mute"><th className="text-left p-2">길</th><th>도착</th><th>입력 끝</th><th>결제 화면</th><th>구매</th><th>매출</th></tr></thead>
           <tbody>{r.ways.map(w => <tr key={w.key} className="border-t border-hairline text-center"><td className="text-left p-2">{w.label}</td><td>{w.arrive}</td><td>{w.lead}</td><td>{w.pay}</td><td>{w.purchase}</td><td>{w.revenue.toLocaleString("ko-KR")}원</td></tr>)}</tbody>
         </table>}
+        {q.product !== "saju-grade" && r.xsell.out.orders > 0 && <p className="text-[12px] text-mute" data-xsell-out>등급 결과지에서 권해 판 것은 따로 — 이 기간 {r.xsell.out.orders}건 · <b className="tabular-nums text-ink">{r.xsell.out.revenue.toLocaleString("ko-KR")}원</b> (위 계단·광고 매출에 안 들어감)</p>}
+        {(r.mg.orders > 0 || mgSwitchOn()) && q.product === "saju-grade" && <p className="text-[12px] text-mute" data-mg-sales>명과학은 따로 — 이 기간 {r.mg.orders}건 · <b className="tabular-nums text-ink">{r.mg.revenue.toLocaleString("ko-KR")}원</b> (위 매출에 안 들어감 · 광고·길 거르기 없음)</p>}
       </div>
 
       {r.missing === null ? (
@@ -351,7 +369,24 @@ export default async function AdminFunnelPage({ searchParams }: { searchParams: 
           <h2 className="text-[14px] font-semibold">결제 뒤 <span className="text-mute text-[11px] font-normal">· 산 사람 {r.look.after.came}명</span></h2>
           <p className="text-[13px] text-ink">풀이 뜨기까지 가운데값 <b className="tabular-nums">{secLabel(r.look.after.wait.medianSec)}</b> · 기록 {r.look.after.wait.people}명</p>
           <CountList rows={r.look.after.wait.rows} empty="아직 없음" />
-          {q.product === "saju-grade" && <p className="text-[12px] text-mute" data-funnel-upsell>재물운 카드 봄 {r.look.after.upsell.view}명 · 누름 {r.look.after.upsell.click}명 · 가족 카드 봄 {r.look.after.family.view}명 · 누름 {r.look.after.family.click}명</p>}
+          {q.product === "saju-grade" && <p className="text-[12px] text-mute" data-funnel-upsell>재물운 카드 봄 {r.look.after.upsell.view}명 · 누름 {r.look.after.upsell.click}명 · 가족 카드 봄 {r.look.after.family.view}명 · 누름 {r.look.after.family.click}명 · 귀신 카드 봄 {r.look.after.ghost.view}명 · 누름 {r.look.after.ghost.click}명</p>}
+          {q.product === "saju-grade" && <CountList rows={r.look.after.upsellAt} empty="재물운 카드 자리별 기록 아직 없음" />}
+          {q.product === "saju-grade" && r.look.after.mg.map(m => (
+            <p key={m.key} className="text-[12px] text-mute" data-funnel-mg={m.key}>명과학 · {m.label} 봄 {m.view}명 · 누름 {m.click}명</p>
+          ))}
+          {q.product === "saju-grade" && r.xsell.rows.length > 0 && <>
+            <h3 className="text-[13px] font-semibold pt-2">산 뒤 카드 자리별 <span className="text-mute text-[11px] font-normal">· 이 기간 전체(광고·길 거르기 없음) · 사람 = 방문자 · 산 사람 = 결제 건 · 위 두 길·매출에 안 들어감 · 자식 카드로 온 가족 방문 {r.xsell.famVisits}명은 도착에서 뺌</span></h3>
+            <table className="w-full text-[12px] border border-hairline rounded-lg" data-xsell>
+              <thead><tr className="text-mute"><th className="text-left p-2">자리</th><th className="text-left">카드</th><th>봄</th><th>펼침</th><th>누름</th><th>삼</th><th>매출</th></tr></thead>
+              <tbody>{r.xsell.rows.map(x => { const off = xsellOff(x); return <tr key={`${x.at}|${x.card}`} className={`border-t border-hairline text-center${off ? " text-mute" : ""}`} data-xsell-row={`${x.at}|${x.card}`} data-xsell-off={off || undefined}>
+                <td className="text-left p-2">{x.atLabel}</td><td className="text-left">{x.cardLabel}{x.size === "big" ? " · 큰 카드" : ""}{off && <span className="ml-1 px-1 rounded border border-hairline text-[10px] whitespace-nowrap">꺼 둠</span>}</td>
+                <td className="tabular-nums">{x.view}</td><td className="tabular-nums">{x.open ?? "—"}</td><td className="tabular-nums">{x.click}</td>
+                <td className="tabular-nums">{x.buy ?? "—"}</td><td className="tabular-nums">{x.revenue === null ? "—" : `${x.revenue.toLocaleString("ko-KR")}원`}</td>
+              </tr>; })}</tbody>
+            </table>
+            {xsellNewEmpty(r.xsell.rows) && <p className="text-[12px] text-ink" data-xsell-empty>아직 새 산 뒤 카드(결과지 끝 자식·귀신) 기록이 없어요. 올린 뒤 유료 결과지를 끝까지 내린 손님부터 쌓여요 — 올리기 전 날짜는 0이 맞아요.</p>}
+            <p className="text-[11px] text-mute">0 = 그 카드가 화면에 뜬 손님이 아직 없음 · 「꺼 둠」 = 스위치를 꺼서 손님에게 안 보이는 줄(src/config/after-buy.ts) · 살 때 재물운은 더 받은 돈(9,900원·세트 10,000원)만 매출로 셈 · 명과학은 명과학 화면에서 사서 「삼」을 못 셈(위 「명과학은 따로」 줄)</p>
+          </>}
         </section>
       )}
 

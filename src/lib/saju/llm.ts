@@ -5,7 +5,7 @@
 // 각 SDK는 lazy import 하여 미사용 패키지의 init 비용을 줄임.
 
 import { serverEnv } from "@/lib/env";
-import { findFamilyAssertions, stripFamilyAssertions } from "@/lib/saju/quality-gate";
+import { findFamilyAssertions, stripFamilyAssertions, findFamilyExistAssertions, stripFamilyExistAssertions } from "@/lib/saju/quality-gate";
 import { looksLikeDataRequest, PENDING_CHAPTER_NOTE } from "@/lib/saju/chapters";
 
 export type LlmRequest = {
@@ -163,8 +163,12 @@ export async function generateByChapters(
      *  장마다 앞머리(시스템 + 사실 묶음 + 명식)가 같아서, 캐시가 깔리면 나머지 장의 입력 단가가 1/10이 된다.
      *  대가는 첫 장 한 번만큼의 시간(20~30초). */
     warmFirst?: boolean;
+    /** 자녀가 주제인 글(명과학 자녀운) — 가족 게이트를 「있다·없다·몇 명」 단정만 보는 좁은 판정으로 바꾼다 */
+    familyTopic?: boolean;
   },
 ): Promise<LlmResponse> {
+  const findFamily = opts?.familyTopic ? findFamilyExistAssertions : findFamilyAssertions;
+  const stripFamily = opts?.familyTopic ? stripFamilyExistAssertions : stripFamilyAssertions;
   // 이 결과지 한 장에 들어간 토큰 전부(실패분·재시도분 포함) — 저장돼 손익 표의 원가가 된다.
   const spent: LlmUsage = { prompt: 0, cached: 0, completion: 0 };
 
@@ -178,7 +182,7 @@ export async function generateByChapters(
       const r = await genWithBackoff(c, undefined, spent);
       if (!r) return { text: "", provider: "", model: "" };
       let out = r;
-      if (findFamilyAssertions(out.text).length > 0) {
+      if (findFamily(out.text).length > 0) {
         try {
           const retry = await generateInterpretation({ system: c.system, user: c.user + FAMILY_RETRY_NOTE });
           addUsage(spent, retry.usage);
@@ -186,8 +190,8 @@ export async function generateByChapters(
         } catch {
           /* 재시도 실패 시 원본 유지 → 아래에서 문장 제거 */
         }
-        if (findFamilyAssertions(out.text).length > 0) {
-          out = { ...out, text: stripFamilyAssertions(out.text) };
+        if (findFamily(out.text).length > 0) {
+          out = { ...out, text: stripFamily(out.text) };
         }
       }
       return { text: demoteInnerHeadings(out.text), provider: out.provider, model: out.model };

@@ -27,10 +27,25 @@ export function gradeLockFillWord(fillTarget: string | null | undefined): string
   return `${els[0]}${hasBatchim(els[0]) ? "과" : "와"} ${els[1]}`;
 }
 
-/** 네 줄. focusYear = 기준 해 · fillTarget = gradeFillTarget().target */
-export function gradeLockLines(args: { focusYear: number; fillTarget?: string | null }): GradeLockLine[] {
+/** 네 줄. focusYear = 기준 해 · fillTarget = gradeFillTarget().target
+ *  who — W70 가족 풀이만(무료 결과 끝 카드 · 가족 결제 화면): 부모가 읽는 말로. topic = 부르는 말(아이 · 남편 · 며느리 · 모르면 이 사람).
+ *    「아이 큰돈은 20██년. / 그 전까진 ███부터 해 두면 돼.」 · 「아이 앞 막은 사람은」 · 「아이한테 부족한 건 흙.」(W70 3차 작업서)
+ *    미성년이면 돈 말 대신 「아이 큰 복은 20██년.」(「앞길이 크게 트이는 건」은 무료 끝 두루마리 칸을 넘쳤다), 막을 사람은 앞으로의 일로. 가림 폭은 본인 글과 같다.
+ *  who 가 없으면 본인 글 그대로(한 글자도 안 바뀐다 — test-grade-family-voice). */
+export function gradeLockLines(args: { focusYear: number; fillTarget?: string | null; who?: { topic: string; minor: boolean } | null }): GradeLockLine[] {
   const M = GRADE_LOCK_MASK;
   const fill = gradeLockFillWord(args.fillTarget);
+  const who = args.who ?? null;
+  if (who) {
+    const w = who.topic;
+    return [
+      // 「해 두면 돼」는 붙여 둔다(빈칸 = 줄 안 나뉘는 빈칸) — 무료 끝 두루마리 칸(폭 좁음)에서 「두면 돼.」만 셋째 줄로 떨어지던 것.
+      { no: "하나", parts: [who.minor ? `${w} 큰 복은 20` : `${w} 큰돈은 20`, { mask: M.year }, "년.", "\n", "그 전까진 ", { mask: M.before }, "부터 해\u00a0두면\u00a0돼."] },
+      { no: "둘", parts: [who.minor ? `${w} 앞을 막을 사람은` : `${w} 앞 막은 사람은`, "\n", { mask: M.where }, " 쪽 사람이야."] },
+      { no: "셋", parts: [`매듭은 ${args.focusYear}년에 풀려.`, "\n", { mask: M.knot }, "만 끝내면 돼."] },
+      { no: "넷", parts: [fill ? `${w}한테 부족한 건 ${fill}.` : `${w}한테 부족한 기운도`, "\n", "매일 ", { mask: M.habit }, " 하나면 채워져."] },
+    ];
+  }
   return [
     { no: "하나", parts: ["네 큰돈은 20", { mask: M.year }, "년.", "\n", "그 전까진 ", { mask: M.before }, "부터 해 둬."] },
     { no: "둘", parts: ["네 앞 막은 사람은", "\n", { mask: M.where }, " 쪽 사람이야."] },

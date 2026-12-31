@@ -38,6 +38,23 @@ assert.deepEqual(all.ways.map(w => [w.key, w.arrive, w.lead, w.pay, w.method, w.
   const mixed = buildFunnelReport({ ...base, events: read });
   assert.equal(mixed.steps.filter(x => x.key.startsWith("pt:")).every(x => x.people === 1), true, "끝까지 읽은 짧은 길 손님은 지점 계단을 다 내려온 것으로");
 }
+// 12/30 명과학(mg-*) 매출은 두 길·등급 매출에 안 섞이고 따로 한 줄 — 같은 방문에서 산 것도, 며칠 뒤 다른 방문에서 산 것도
+{
+  const iso = (ms: number) => new Date(ms).toISOString();
+  const mgBuy = (session: string, slug: string, amount: number, at = now - 60_000, ctx = {}) => ({ context: { session, environment: "production", ...ctx }, product_slug: slug, paid_at: iso(at), amount });
+  const mgEvents = [ev("a", "purchase", { slug: "mg-pack-2", value: 39800 }, 20), ev("b", "purchase", { slug: "mg-pack-1", value: 30000 }, 21), ev("b", "funnel_pay", { slug: "myeonggwa", s: "order" }, 19)];
+  const mixed = buildFunnelReport({ ...base, events: [...events, ...mgEvents], purchases: [...purchases,
+    mgBuy("a", "mg-pack-2", 39800), mgBuy("b", "mg-pack-1", 30000), mgBuy("late", "mg-pack-10", 149800),
+    mgBuy("a", "mg-pack-6", 99800, now - 60_000, { qa: true }), mgBuy("a", "mg-pack-6", 99800, now - 60_000, { environment: "preview" }), mgBuy("a", "mg-pack-6", 99800, now - 2 * 86400_000)] });
+  assert.deepEqual(mixed.ways, all.ways, "명과학을 사도 두 길 비교표(구매·매출)는 그대로");
+  assert.deepEqual(mixed.steps, all.steps, "명과학 구매는 등급 계단의 구매로 안 센다");
+  assert.deepEqual(mixed.mg, { orders: 3, revenue: 219600 }, "시험 주문·운영 아닌 주문·기간 밖은 빼고 따로 센다");
+  assert.deepEqual(all.mg, { orders: 0, revenue: 0 });
+  assert.deepEqual(buildFunnelReport({ ...base, product: "guisin-saju", purchases: [mgBuy("a", "mg-pack-2", 39800)] }).mg, { orders: 0, revenue: 0 });
+  // 결제창에서 돌아온 기록엔 상품 이름이 없다 — 명과학 결제창이었으면 등급의 「돌아옴」이 아니다
+  const back = (slug: string) => buildFunnelReport({ ...base, events: [...events, ev("a", "begin_checkout", { slug }, 30), ev("a", "checkout_fail_view", { slug: undefined, code: "USER_CANCEL" }, 31)] }).pay.stops.length;
+  assert.deepEqual([back("mg-pack-2"), back("saju-grade")], [0, 1]);
+}
 const r = buildFunnelReport({ ...base, way: "two" });
 assert.equal(r.total, 2);
 assert.equal(r.steps.find(s => s.key === "pt:s_why")?.people, 2);

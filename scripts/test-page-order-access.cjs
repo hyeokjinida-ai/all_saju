@@ -19,9 +19,15 @@ function loadPage(file, mocks) {
   vm.runInNewContext(compiled, { exports, AbortSignal, require: name => {
     if (Object.hasOwn(mocks, name)) return mocks[name];
     if (name === 'react/jsx-runtime') return require(name);
+    // 순수한 글자 도우미 — 표시 주소(@no-email.invalid)를 거르는 규칙만 옮겨 둔다
+    if (name === '@/lib/no-email') return { EMAIL_LATER_SLUGS: ['saju-grade', 'guisin-saju'], realEmail: v => (v && v.trim() && !v.trim().toLowerCase().endsWith('@no-email.invalid') ? v.trim() : null) };
+    // 화면 모양만 고르는 도우미(?look=) — 소유자 검사 앞에서 불린다
+    if (name === '@/lib/saju/guisin-paid') return { guisinLook: () => 'app' };
     if (name === 'next/link' || name.startsWith('@/components/') || name.startsWith('@/lib/saju/')) {
       return new Proxy({}, { get: () => () => { throw new Error('Unexpected content rendering'); } });
     }
+    // 스위치·설정 도우미는 꺼짐(false)으로 답한다 — 소유자 검사 전에 불려도 되는 것들이라 권한 시험과 무관하다
+    if (name.startsWith('@/config/') || /^@\/lib\/(saju-grade|mg-sale|mail|result)/.test(name)) return new Proxy({}, { get: () => () => false });
     throw new Error(`Unexpected test import: ${name}`);
   } });
   return exports.default;

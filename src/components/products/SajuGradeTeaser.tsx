@@ -10,6 +10,7 @@ import type { ChartRow } from "@/lib/saju/teaser";
 import { formatKRW } from "@/lib/utils";
 import { SajuGradePackPicker } from "./SajuGradePackPicker";
 import { SajuGradeWebtoon } from "./SajuGradeWebtoon";
+import type { FamilyRelation } from "@/lib/saju-grade/family-voice";
 import type { GradeResultVariant } from "@/lib/saju-grade/result-variant";
 import { gradeUpsellQuote, type GradePackSelection } from "@/lib/saju/grade-upsell";
 import { track } from "@/lib/analytics";
@@ -72,7 +73,7 @@ function LetterTiles({ shown, focusElements, label = "사주팔자의 지도" }:
 
 export function SajuGradeTeaser({ grade, loading, name, birthDate, gender, price, compareAtPrice, onBuyClick, payInView,
   pillars, chartRows = [], upsellVariant = false, packSelection = "saju", onPackChange,
-  variant = "control" }: {
+  variant = "control", family }: {
   grade: SajuGrade | null; loading: boolean; name: string; birthDate: string;
   /** 사주 주인의 성별 — 웹툰형(v9)에서 성별 반대 도사 컷을 고른다(male→여자 도사, female·미상→남자 도사). */
   gender?: "male" | "female" | "" | null;
@@ -83,6 +84,8 @@ export function SajuGradeTeaser({ grade, loading, name, birthDate, gender, price
   upsellVariant?: boolean; packSelection?: GradePackSelection; onPackChange?: (value: GradePackSelection) => void;
   /** 무료 결과지 판 — control=기존 v6 그래프/카드형, webtoon=웹툰 말풍선형(v9) */
   variant?: GradeResultVariant;
+  /** W70 — 가족 카드에서 온 풀이(for=family)만. 웹툰 도사가 부모(식구)에게 말한다. 결제 화면까지 그대로 넘긴다(localStorage). */
+  family?: { relation: FamilyRelation | null } | null;
 }) {
   const [mounted, setMounted] = useState(false);
   const [barH, setBarH] = useState(0);
@@ -180,7 +183,7 @@ export function SajuGradeTeaser({ grade, loading, name, birthDate, gender, price
       {variant === "webtoon" ? (
         <SajuGradeWebtoon
           grade={grade} name={name} birthDate={birthDate} gender={gender} pillars={pillars} chartRows={chartRows}
-          heroRef={resultHeroRef} person={person} onBuyClick={at => onBuyClick?.(at)}
+          heroRef={resultHeroRef} person={person} onBuyClick={at => onBuyClick?.(at)} family={family}
           ctaLabel={ctaLabel}
           offerPrice={shownPrice} offerRegular={shownRegular} offerDiscount={shownDiscount}
         />

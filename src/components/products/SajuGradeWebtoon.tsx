@@ -20,6 +20,7 @@ import { SajuGradeMoneyYear, SajuGradeMoneyYearSlot } from "./SajuGradeMoneyYear
 import { BrushMask, GradeLockText } from "./GradeLockText";
 import { WtBubbleTail } from "./SajuGradeWtBubbleTail";
 import { SAJU_GRADE_FREE_REVIEWS } from "./SajuGradeWebtoonReviews";
+import { familyKnotLine, familyTocAsk, familyVoice, josa as fjosa, type FamilyRelation } from "@/lib/saju-grade/family-voice";
 import styles from "./SajuGrade.module.css";
 
 // 웹툰 말풍선형 무료 결과(v11 → v11.2 64컷) — 천기문 result-v9 구조를 참고해 명운록 톤으로 다시 쓴 판.
@@ -311,6 +312,8 @@ export type SajuGradeWebtoonProps = {
   binderScene?: boolean;
   /** W50 세 벌(가·나·다) — 개발 미리보기(?set=)만 넘긴다. 배포판은 GRADE_W50_SET 상수 하나로 정해진다 */
   w50Set?: GradeW50Set;
+  /** W70 — 가족 카드에서 온 풀이(for=family)만. 있으면 도사가 부모(식구)에게 「네 아이」「이 아이」로 말한다. 없으면 본인 글 그대로. */
+  family?: { relation: FamilyRelation | null } | null;
 };
 
 /** W50 「네 앞을 막은 사람」 장면(컷 60 뒤 · 컷 62 앞) — 원래 컷 52·61 그림 그대로, 글로 궁금하게. 여자·남자 손님, m·f 도사 모두 같은 장면.
@@ -387,10 +390,12 @@ function BlockerLockCard({ lines, art, onBuyClick }: { lines: GradeLockLine[]; a
 
 export function SajuGradeWebtoon({
   grade, name, birthDate, gender, pillars, chartRows, heroRef,
-  onBuyClick, moneyScene, binderScene, w50Set,
+  onBuyClick, moneyScene, binderScene, w50Set, family,
 }: SajuGradeWebtoonProps) {
   const dosaPrefix = gender === "male" ? "f" : "m";
-  const binderOn = binderScene ?? BINDER_SCENE_ON;
+  // W70 가족 풀이 — 부르는 말(네 아이·이 아이 / 네 남편·이 사람). 미성년이면 「앞을 막은 사람」 장면은 끈다(부모가 자기 얘기로 읽지 않게).
+  const fam = family ? familyVoice({ relation: family.relation, birthDate }) : null;
+  const binderOn = (binderScene ?? BINDER_SCENE_ON) && !fam?.minor;
   // 배포판은 상수 하나로만 정한다 — 개발 미리보기만 ?set= 으로 덮어쓴다(고르지 않은 벌의 그림은 그리지 않으니 내려받지 않는다)
   const set = W50_SETS[process.env.NODE_ENV !== "production" && w50Set ? w50Set : GRADE_W50_SET];
   const allPillars = (pillars ?? []).slice().reverse();
@@ -462,7 +467,7 @@ export function SajuGradeWebtoon({
     rarity, topSip: topSip && topSip.count > 0 ? topSip : null, strength, sinsal,
     dayStem: grade.ilgan?.hanja || day?.gan?.char || "", dayElement, hourStemElement: hourPillar?.gan.element ?? null,
   });
-  const manga = pickGradeManga({ gender, group: mind.group, groundMember: mind.ground.member, chartRows, rarity });
+  const manga = fam ? null : pickGradeManga({ gender, group: mind.group, groundMember: mind.ground.member, chartRows, rarity });
   const br = (t: string) => t.split("\n").map((piece, i) => <Fragment key={i}>{i > 0 && <br />}{piece}</Fragment>);
 
   const strongestJosa = strongest ? josa(strongest.ko, "은", "는") : "는";
@@ -482,7 +487,7 @@ export function SajuGradeWebtoon({
   const moneyEl = (moneyScene ?? MONEY_SCENE_ON)
     ? grade.moneyAhead ? <SajuGradeMoneyYear onBuyClick={() => onBuyClick("money")} /> : <SajuGradeMoneyYearSlot money={grade.moneyAhead === false ? 0 : "na"} />
     : null;
-  const lockLines = gradeLockLines({ focusYear, fillTarget });
+  const lockLines = gradeLockLines({ focusYear, fillTarget, ...(fam ? { who: { topic: fam.topic, minor: fam.minor } } : {}) });
 
 
   // ── v11.2 64컷 대사 — 피그마 tree_119_2_v5(남자 도사)·tree_119_232_v5(여자 도사) 정본.
@@ -613,6 +618,54 @@ export function SajuGradeWebtoon({
     63: ["여기서 덮으면 반만 본 거야."],
   };
 
+  // W70 가족판 — 위 두 표에서 「너·네」로 말하던 칸만 덮어쓴다(계산값·컷 수는 그대로). 미성년이면 돈·일 칸을 어른이 된 뒤 이야기로.
+  if (fam) {
+    const W = fam.ne, S = fam.self;
+    const Se = fjosa(S, "은"), Si = fjosa(S, "이"), So = fjosa(S, "을");
+    const Sya = `${S}${hasBatchim(S) ? "이야" : "야"}`;
+    const kid = fam.minor;
+    Object.assign(bubbleText, {
+      1: [`왔어? ${W} 사주 들고 왔구나.`, "복을 쥐고\n태어난 팔자야."],
+      2: [dateKo ? <><strong className={styles.wtKey}>{dateKo}</strong>생 맞지?{"\n"}하나도 안 빼고 다 봤어.</> : `${W} 사주 하나도 안 빼고 다 봤어.`],
+      9: [ilganText ? <>{Se} <strong className={styles.wtKey}>{ilganText}</strong>.</> : bubbleText[9][0], bubbleText[9][1]],
+      12: [`여기 이 칸이\n${So} 떠받치는 기둥이야.`],
+      13: ["이 칸은 뿌리야.", `${Si} 휘청해도\n이게 있으면 다시 서.`],
+      15: [ilju ? <>{W} 일주는 <strong className={styles.wtKey}>{ilju}</strong>구나?</> : `${W} 일주는 하늘의 한 글자.`],
+      18: [bubbleText[18][0], `그게 ${S}의 결이야. 알겠지?`],
+      23: [kid ? "커서 벌 돈 얘기 해 볼까?" : "그럼 이제 돈 얘기 해 볼까?"],
+      25: jaeseongCount != null && jaeseongCount !== 0
+        ? [bubbleText[25][0], `${W} 사주 안에 돈 글자가\n제대로 들어 있구나?`]
+        : jaeseongCount == null ? [`${W} 사주에서`, "돈 글자부터 세어 볼게."] : bubbleText[25],
+      27: [`솔직히 말하면 ${S}`, "재밌는 일 얘기엔\n눈빛부터 달라져."],
+      28: [`${Se}`, "배우는 데 드는 돈은\n아까워 안 하지?"],
+      30: kid ? ["커서 일을 하면", "일한 만큼 받는 게\n제일 편한 사람이야."] : bubbleText[30],
+      32: [kid ? `커서 돈은 ${S} 손끝에서 나와.` : `돈은 ${S} 손끝에서 나와.`, "그게 언제 터지는지는…\n아직 안 봤지."],
+      35: [bubbleText[35][0], hasSinsal ? `${W} 사주에 복 되는 기운이\n꽤 많이 모였는데?` : bubbleText[35][1]],
+      54: [`${W} 재능이 얼마나 되는지`, "숫자로 뽑아 봤어.\n한번 볼래?"],
+      59: kid ? ["한번 꽂히면", "그것만 붙잡고\n안 놓는 아이야."] : bubbleText[59],
+      62: [`여기까지가 ${W} 사주 첫 부분이야.`, "나머지는 이 자물쇠 안에 있거든."],
+    } satisfies Record<number, ReactNode[]>);
+    Object.assign(gapText, {
+      3: ["가운데 이 글자 보이지?", `이게 바로 ${Sya}.`],
+      8: [ilganText ? `이 글자 하나에\n${W} 성미가 반은 들었어.` : `${W} 성미가 반은 이 글자에 들었어.`],
+      11: ["월주랑 년주가", `${So} 얼마나 받쳐 주는지 볼게.`],
+      16: ["일주 글자 하나에", `${W} 하늘 결이 다 들어 있거든.`],
+      22: [grade.typeLine && plain(grade.typeLine) !== hook
+        ? <>{plain(grade.typeLine)}.{"\n"}그게 딱 {Sya}.</>
+        : gapText[22][0]],
+      29: kid ? ["커서 손으로 만드는 게", `그대로 돈이 돼.\n이게 ${S}의 돈그릇이야.`] : [`${Si} 손으로 만들면`, `그대로 돈이 돼.\n이게 ${S}의 돈그릇이야.`],
+      31: [`${Si} 알고 나서 움직이면\n실수는 없어. 진짜야.`],
+      34: ["귀인 없이 사는 사람도 많은데", hasSinsal ? `${Se} 좀 다르네? 이거 봐.` : `${W} 사주엔 아직 안 보이네.`],
+      47: [yongsinIsExplicit ? "그게 바로 용신이야." : `그게 ${So} 도와주는 기운이야.`],
+      48: [yongsinMeta && yongsinIsExplicit
+        ? <>{W} 사주가 찾는 기운은 <strong className={styles.wtKey}>{yongsinName}</strong>.</>
+        : gapText[48][0]],
+      53: [`${W} 재능 말이지…`, "지금 쓰는 건 맛보기야."],
+      58: kid ? ["반에선 조용해도", `친구들이 따로 찾는 건 ${Sya}.`] : ["단톡방에선 조용해도", `따로 묻는 연락은 ${S}한테 와.`],
+      60: [`남들이 지나친 자리에서\n${S}의 재주가 빛나.`],
+    } satisfies Record<number, ReactNode[]>);
+  }
+
   const u = (v: number) => `calc(var(--wt-u) * ${v})`;
   const bubblePos = (b: WtBubbleGeom, cutH: number): CSSProperties => {
     const style: CSSProperties = {};
@@ -667,7 +720,7 @@ export function SajuGradeWebtoon({
                 </div>
                 <span className={styles.wtGoldCtaGlow} aria-hidden="true" />
                 <button type="button" onClick={() => onBuyClick("end")} className={styles.wtGoldCta} data-webtoon-buy data-webtoon-gold-cta>
-                  <span className={styles.wtGoldCtaCore}>네 사주 전체 풀이, 열어봐.</span>
+                  <span className={styles.wtGoldCtaCore}>{fam ? fam.ne : "네"} 사주 전체 풀이, 열어봐.</span>
                 </button>
               </div>
             )}
@@ -701,7 +754,7 @@ export function SajuGradeWebtoon({
         <div className={styles.wtCard} data-wt-card="chart">
           <p className={styles.wtCardEyebrow}>— 01 · 原 局 —</p>
           <h3 id="wt-chart" className={`font-myeongjo ${styles.wtCardTitle}`}>
-            {name ? `${name}님의 사주팔자` : "네 사주팔자"}
+            {name ? `${name}님의 사주팔자` : fam ? `${fam.ne} 사주팔자` : "네 사주팔자"}
           </h3>
           <div className={styles.wtBadges}>
             <span className={`${styles.wtBadge} ${styles.wtBadgePrimary}`}>{grade.typeName}</span>
@@ -710,8 +763,8 @@ export function SajuGradeWebtoon({
           <p className={styles.wtCardLead}>
             {shown.length
               ? shown.length === 4
-                ? "여덟 글자 · 해·달·날·시. 네 사주가 이렇게 생겼어."
-                : `${knownCount === 6 ? "여섯 글자" : `${knownCount}글자`} · 태어난 시각은 몰라서 시주를 뺐어. 네 사주가 이렇게 생겼어.`
+                ? `여덟 글자 · 해·달·날·시. ${fam ? fam.ne : "네"} 사주가 이렇게 생겼어.`
+                : `${knownCount === 6 ? "여섯 글자" : `${knownCount}글자`} · 태어난 시각은 몰라서 시주를 뺐어. ${fam ? fam.ne : "네"} 사주가 이렇게 생겼어.`
               : "원국을 불러오지 못했어."}
           </p>
           {shown.length > 0 && (
@@ -737,10 +790,10 @@ export function SajuGradeWebtoon({
         <section className={styles.wtSection} aria-labelledby="wt-rarity">
           <div className={styles.wtCaps}>
             <p className={styles.wtCapsule}>일주랑 제일 많은 십성, 그 짝으로 세어 봤어.</p>
-            <p className={styles.wtCapsule}>천 명 가운데 {peopleKo(rarity.perThousand)} 명꼴, 그게 네 조합이야.</p>
+            <p className={styles.wtCapsule}>천 명 가운데 {peopleKo(rarity.perThousand)} 명꼴, 그게 {fam ? fam.ne : "네"} 조합이야.</p>
           </div>
           <div className={`${styles.wtCard} ${styles.wtRareCard}`} data-wt-card="rarity">
-            <p className={styles.wtRareKicker}>너와 같은 조합으로 태어난 사람</p>
+            <p className={styles.wtRareKicker}>{fam ? fjosa(fam.self, "과") : "너와"} 같은 조합으로 태어난 사람</p>
             <h3 id="wt-rarity" className={`font-myeongjo ${styles.wtRareNum}`}>천 명 중 {rarity.perThousand}명</h3>
             <div className={styles.wtRareGrid} role="img" aria-label={`점 1,000개 가운데 ${rarity.perThousand}개만 붉은 점`}>
               {[...rarityDots].map(d => (
@@ -813,7 +866,7 @@ export function SajuGradeWebtoon({
         <div className={styles.wtCard} data-wt-card="sinsal">
           <p className={styles.wtCardEyebrow}>— 03 · 貴 人 · 神 煞 —</p>
           <h3 id="wt-sinsal" className={`font-myeongjo ${styles.wtCardTitle}`}>귀인과 신살</h3>
-          <p className={styles.wtCardLead}>네 사주에 붙은 별과 기운이야.</p>
+          <p className={styles.wtCardLead}>{fam ? fam.ne : "네"} 사주에 붙은 별과 기운이야.</p>
           {sinsal.length > 0 ? (
             <ul className={styles.wtChips} aria-label="귀인과 신살 목록">
               {sinsal.map(s => <li key={s} className={styles.wtChip}>{s}</li>)}
@@ -821,7 +874,7 @@ export function SajuGradeWebtoon({
           ) : (
             <p className={styles.wtCardNote}>이 사주에 붙은 신살은 없어.</p>
           )}
-          <h4 className={`font-myeongjo ${styles.wtSubTitle}`}>네 팔자를 가른 이유</h4>
+          <h4 className={`font-myeongjo ${styles.wtSubTitle}`}>{fam ? `${fam.ne} 유형은 여기서 갈렸어` : "네 팔자를 가른 이유"}</h4>
           <ol className={styles.wtReasons}>
             {grade.reasons.map((reason, i) => (
               <li key={reason} className={styles.wtReason}>
@@ -857,9 +910,19 @@ export function SajuGradeWebtoon({
       ) : (
         <section className={styles.wtSection} data-wt-turn>
           <div className={styles.wtCaps}>
+            {fam ? fam.minor ? <>
+              <p className={styles.wtCapsule}>근데 이렇게 타고났는데<br />왜 마음만큼 안 풀리는 것 같지?</p>
+              <p className={styles.wtCapsule}>남의 집 아이는 척척 하는데<br />{fjosa(fam.self, "은")} 늘 한 박자 늦고.</p>
+              <p className={styles.wtCapsule}>꽉 막힌 데가 있어서야. 이거 봐.</p>
+            </> : <>
+              <p className={styles.wtCapsule}>근데 이렇게 타고났는데<br />왜 {fjosa(fam.self, "은")} 늘 제자리 같지?</p>
+              <p className={styles.wtCapsule}>남들은 하나씩 이뤄 가는데<br />{fjosa(fam.self, "은")} 작년이랑 똑같고.</p>
+              <p className={styles.wtCapsule}>꽉 막힌 데가 있어서야. 이거 봐.</p>
+            </> : <>
             <p className={styles.wtCapsule}>근데 이렇게 타고났는데<br />왜 남들보다 뒤처지는 것 같지?</p>
             <p className={styles.wtCapsule}>누구는 집 샀다는데<br />넌 작년이랑 똑같고.</p>
             <p className={styles.wtCapsule}>꽉 막힌 데가 있어서야. 이거 봐.</p>
+            </>}
           </div>
         </section>
       )}
@@ -867,7 +930,7 @@ export function SajuGradeWebtoon({
       {/* 符 「팔자에 걸린 매듭」 — 천기문판: 여섯 줄 중 셋만 보이고 넷째 줄부터 흐림. W41: 생활 말(line)을 위에 크게, 사주 말(title)을 아래 작게 */}
       <section className={`${styles.wtSection} ${styles.wtPaperSection}`} aria-labelledby="wt-knot">
         <div className={`${styles.wtCard} ${styles.wtScoreCard} ${styles.wtPaper} ${styles.wtPaperKnot} ${styles.wtKnotCard}`} data-wt-card="knot">
-          <h3 id="wt-knot" className={styles.wtKnotTitle}>{name ? `${name}님` : "네"} 팔자에 걸린 매듭</h3>
+          <h3 id="wt-knot" className={styles.wtKnotTitle}>{name ? `${name}님` : fam ? fam.ne : "네"} 팔자에 걸린 매듭</h3>
           <ol className={styles.wtKnotList}>
             {knotRows.slice(0, KNOT_NO.length).map((row, i) => {
               const fillerNo = knotRows.slice(0, i).filter(r => r.filler).length;
@@ -879,13 +942,13 @@ export function SajuGradeWebtoon({
                   <div className={styles.wtKnotBody}>
                     {!lock ? (
                       <>
-                        <p className={styles.wtKnotLife}>{row.line}</p>
+                        <p className={styles.wtKnotLife}>{fam ? familyKnotLine(row.line, fam) : row.line}</p>
                         <p className={styles.wtKnotSaju}>{row.title}</p>
                       </>
                     ) : "ask" in lock ? (
                       <p className={styles.wtKnotLife} data-wt-knot-ask>{lock.ask}</p>
                     ) : (
-                      <p className={styles.wtKnotLife}>{lock.peek} <b className={styles.wtKnotMask} role="img" aria-label="가린 글자">{lock.mask}</b>{lock.after}</p>
+                      <p className={styles.wtKnotLife}>{fam ? familyKnotLine(lock.peek, fam) : lock.peek} <b className={styles.wtKnotMask} role="img" aria-label="가린 글자">{lock.mask}</b>{lock.after}</p>
                     )}
                   </div>
                 </li>
@@ -899,7 +962,12 @@ export function SajuGradeWebtoon({
       <section className={styles.wtSection} data-wt-knot-talk>
         <div className={styles.wtCaps}>
           <p className={styles.wtCapsule}>맨 윗줄부터 풀어 줄게.</p>
-          {knotRows.slice(0, 3).map((row, i) => (row.talk && !row.filler ? (
+          {/* W70 가족판 — 장면 말(talk)은 본인에게 하는 말이라 한 줄로 바꾼다. 미성년이면 어른이 된 뒤 드러날 매듭으로 */}
+          {fam ? (
+            <p className={styles.wtCapsule} data-wt-knot-talk-family>{fam.minor
+              ? <>아직 어려서 다 드러나진 않았어.<br />어른이 되면 이렇게 나타나는 매듭이야.</>
+              : <>곁에서 봤으면 알 거야.<br />{fam.self}한테 이런 모습 있었지?</>}</p>
+          ) : knotRows.slice(0, 3).map((row, i) => (row.talk && !row.filler ? (
             <p key={i} className={styles.wtCapsule} data-wt-knot-talk-no={KNOT_NO[i]}>
               <strong className={`font-myeongjo ${styles.wtKey}`}>{KNOT_NO[i]}</strong> {br(row.talk)}
             </p>
@@ -952,7 +1020,7 @@ export function SajuGradeWebtoon({
                 <span className={styles.wtMetaChip}>방향 · {colorDir.dir}</span>
               </div>
               <p className={styles.wtCardNote}>
-                {yongsinIsExplicit ? "네 사주가 필요로 하는 기운이야. " : "일간을 도와주는 오행이야. "}생활에서 어떻게 채우는지가 진짜 중요해.
+                {yongsinIsExplicit ? `${fam ? fam.ne : "네"} 사주가 필요로 하는 기운이야. ` : "일간을 도와주는 오행이야. "}생활에서 어떻게 채우는지가 진짜 중요해.
               </p>
             </>
           ) : (
@@ -971,7 +1039,7 @@ export function SajuGradeWebtoon({
           <h3 id="wt-potential" className={`font-myeongjo ${styles.wtCardTitle}`}>타고난 잠재력</h3>
           {hook && (
             <p className={styles.wtHook}>
-              <span>네 사주를 한 문장으로 읽으면</span>
+              <span>{fam ? fam.ne : "네"} 사주를 한 문장으로 읽으면</span>
               {hook}
             </p>
           )}
@@ -1004,10 +1072,10 @@ export function SajuGradeWebtoon({
           <div data-wt-blocker-scene>
             <div className={`${styles.wtGap} ${styles.wtBlockerGap}`} data-wt-blocker="so">
               {binderSimile && <p className={styles.wtGapCapsule}>{binderSimile}</p>}
-              <p className={styles.wtGapCapsule}>{BLOCKER_SCENE.so}</p>
+              <p className={styles.wtGapCapsule}>{fam ? `그래서 ${fjosa(fam.self, "은")} 누굴 곁에 두느냐가 커.` : BLOCKER_SCENE.so}</p>
             </div>
             <div className={`${styles.wtGap} ${styles.wtBlockerGap}`} data-wt-blocker="block">
-              <p className={styles.wtGapCapsule}>{br(BLOCKER_SCENE.block)}</p>
+              <p className={styles.wtGapCapsule}>{br(fam ? `근데 ${fam.ne} 앞을\n누가 막고 서 있네.` : BLOCKER_SCENE.block)}</p>
             </div>
             {cutEl(52, { bubbles: BLOCKER_BUBBLES[52], text: [BLOCKER_SCENE.see, BLOCKER_SCENE.know] })}
             {binderFront && (
@@ -1037,7 +1105,7 @@ export function SajuGradeWebtoon({
           <p className={styles.wtSummaryLine}>{grade.typeLine}</p>
           {topFour.length > 0 && (
             <p className={styles.wtSummaryVerdict} data-wt-summary-potential>
-              그러니까 넌 잠재력을 남보다 훨씬 크게 타고났어.{"\n"}
+              그러니까 {fam ? fjosa(fam.self, "은") : "넌"} 잠재력을 남보다 훨씬 크게 타고났어.{"\n"}
               {topFour.map((p, i) => (
                 <Fragment key={p.key}>
                   {i === topFour.length - 1 && topFour.length > 1 ? "그리고 " : ""}
@@ -1050,7 +1118,7 @@ export function SajuGradeWebtoon({
           )}
           {/* W23 다리 글 — 천기문 자리 그대로(지금까지 본 것 → 전체 풀이에서 여는 것), 말투는 도사 반말 */}
           <p className={styles.wtSummaryBridge} data-wt-bridge>
-            {bridgeWho ? <><strong className={styles.wtKey}>{bridgeWho}</strong>, </> : ""}여기까진 네가 뭘 쥐고 태어났는지 본 거야.
+            {bridgeWho ? <><strong className={styles.wtKey}>{bridgeWho}</strong>, </> : ""}여기까진 {fam ? fjosa(fam.self, "이") : "네가"} 뭘 쥐고 태어났는지 본 거야.
             {" "}그걸 언제 꺼내 쓰고, 누구 옆에서 써야 크게 남는지는 아직 안 봤지.
             {" "}전체 풀이에선 <strong className={styles.wtKey}>{focusYear}년</strong>부터 다섯 해를 해마다 짚고,
             {" "}{fillTarget ? `${fillTarget} 기운` : "부족한 기운"} 채우는 법까지 하나씩 일러 줄게.
@@ -1063,11 +1131,11 @@ export function SajuGradeWebtoon({
       {/* 符 총 잠재력 카드(천기문판) — 잠재력 상위 넷 평균을 90~98로 + 메인 CTA. 등급·상위 %는 천기문처럼 무료에 안 보여 준다(형님 결정 12/22·12/23), 원국 지표·금액도 안 쓴다(W23: 금액은 /pay 에서 처음) */}
       <section className={`${styles.wtSection} ${styles.wtPaperSection}`} aria-labelledby="wt-score">
         <div className={`${styles.wtCard} ${styles.wtScoreCard} ${styles.wtPaper} ${styles.wtPaperPotential}`} data-wt-card="score">
-          <p className={styles.wtScoreKicker}>{name ? `${name}님의` : "네"} 타고난 사주팔자</p>
+          <p className={styles.wtScoreKicker}>{name ? `${name}님의` : fam ? fam.ne : "네"} 타고난 사주팔자</p>
           <h3 id="wt-score" className={styles.wtScoreTitle}>총 잠재력</h3>
           <p className={styles.wtScoreNum}><strong>{totalPotential}</strong><span>점</span></p>
           <button type="button" onClick={() => onBuyClick("score")} className={`${styles.cta} ${styles.wtScoreCta}`} data-webtoon-buy>
-            내 사주 전체 풀이 보기 <span aria-hidden="true">→</span>
+            {fam ? `${fam.topic} 사주 전체 풀이 보기` : "내 사주 전체 풀이 보기"} <span aria-hidden="true">→</span>
           </button>
           <p className={styles.wtScoreNote}>1회 결제 · 결제 확인 후 전체 열람</p>
         </div>
@@ -1081,7 +1149,7 @@ export function SajuGradeWebtoon({
             <span className={`font-myeongjo ${styles.wtTocAvatar}`} aria-hidden="true">命</span>
             <div className={styles.wtTocHeadText}>
               <p className={styles.wtCardEyebrow}>— 深 層 報 告 —</p>
-              <h3 id="wt-toc" className={`font-myeongjo ${styles.wtTocTitle} ${styles.wtTocTitleAsk}`}>{gradeTocHeadline(totalItems).replace(/ (\S+ 가지)$/, "\n$1")}</h3>
+              <h3 id="wt-toc" className={`font-myeongjo ${styles.wtTocTitle} ${styles.wtTocTitleAsk}`}>{(fam ? gradeTocHeadline(totalItems).replace(/^네 /, `${fam.ne} `) : gradeTocHeadline(totalItems)).replace(/ (\S+ 가지)$/, "\n$1")}</h3>
             </div>
           </div>
           <p className={styles.wtTocHint}>궁금한 부부터 펼쳐 봐. 5부 {totalItems}장에 나눠 담았어.</p>
@@ -1100,12 +1168,12 @@ export function SajuGradeWebtoon({
                       const open = i === 0 && j < 2;
                       return (
                         <li key={line} className={`${styles.wtTocItem} ${open ? styles.wtTocItemOpen : styles.wtTocItemLock}`}>
-                          <span>{gradeTocAsk(line, focusYear)}</span>
+                          <span>{(fam && familyTocAsk(line, fam, focusYear)) || gradeTocAsk(line, focusYear)}</span>
                         </li>
                       );
                     })}
                   </ul>
-                  <p className={styles.wtTocLockedLine}>{part.locked}</p>
+                  <p className={styles.wtTocLockedLine}>{fam ? part.locked.replace(/^나를 /, `${fjosa(fam.self, "을")} `) : part.locked}</p>
                 </div>
               </details>
             ))}

@@ -34,6 +34,14 @@
 
 export type FunnelSlug = "saju-grade" | "guisin-saju";
 
+/** 12/28 명과학(/products/myeonggwa) — 같은 자체 기록에 상품 이름 하나만 더한다. /admin/funnel 표(FunnelSlug)에는 넣지 않아
+ *  사주 등급·귀신사주 집계는 그대로다. 이 상품 기록은 analytics_events 에서 props.slug = "myeonggwa" 로 센다:
+ *   방문 funnel_land · 단추 funnel_start(at=top|bar|pack) · 입력 창 funnel_step(n=1) · 막힌 칸 funnel_block(field) · 닫음 funnel_close
+ *   · 결제 단계 funnel_pay(s=order|order_fail|return, method) — 구매는 이미 있는 purchase(slug = 묶음 slug, mg-pack-*). */
+export const MG_FUNNEL_SLUG = "myeonggwa" as const;
+/** 기록만 보내는 상품 이름(funnel · funnelPay). 집계 표·지점 표는 FunnelSlug 그대로. */
+export type FunnelTrackSlug = FunnelSlug | typeof MG_FUNNEL_SLUG;
+
 /** /admin/funnel 을 연 브라우저(형님·작업자 휴대폰)를 시험 방문으로 — 값 "1"이면 /api/track 이 그 뒤 사건을 qa=true 로 적는다.
  *  "0"은 「다시 손님으로 세기」를 누른 브라우저(관리 화면을 다시 열어도 자동으로 표시하지 않는다). */
 export const FUNNEL_QA_COOKIE = "mr_qa";

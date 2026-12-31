@@ -269,8 +269,10 @@ function useDropPrice(from: number, to: number) {
 
 /** 나가려 할 때 묻는 창 — 결제 화면 맨 위의 그림자 질문을 그대로 잇고, 할인은 천기문처럼 쿠폰 한 장으로(12/25 형님 「올려」).
  *  앞 판(「내 앞길 막는 사람 / 누군지 모르고 갈 거야?」)은 7일 동안 본 34명 중 3명만 남았다. */
-export function PayLeaveSheet({ ask, applying, onKeep, onClose, onGo }: {
+export function PayLeaveSheet({ ask, applying, onKeep, onClose, onGo, lead = "용인지 호랑이인지" }: {
   ask: LeaveAsk; applying: boolean; onKeep: () => void; onClose: () => void; onGo: () => void;
+  /** W70 3차 — 첫 줄. 가족 결제 화면은 「이 아이가 용인지 호랑이인지」(family-voice.ts gradePayVoice). 없으면 본인 글 그대로 */
+  lead?: string;
 }) {
   return createPortal(<>
     <button type="button" className={s.pexDim} aria-label="닫기" onClick={onClose} />
@@ -278,7 +280,7 @@ export function PayLeaveSheet({ ask, applying, onKeep, onClose, onGo }: {
       <div className={s.leaveArt}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={PAY_LEAVE_ART} alt="" />
-        <h2 className={s.leaveSay}>용인지 호랑이인지<br /><em>안 보고 갈래?</em></h2>
+        <h2 className={s.leaveSay}>{lead}<br /><em>안 보고 갈래?</em></h2>
       </div>
       {ask.coupon && <LeaveTicket coupon={ask.coupon} mode={ask.mode} />}
       <button type="button" className={`${s.pexApply} ${s.leaveKeep}`} disabled={applying} onClick={onKeep} data-pay-leave-keep>

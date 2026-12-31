@@ -1,7 +1,7 @@
 // W53 B — /admin/funnel 로컬 가짜 자료(Supabase 가 없을 때만 — 운영에서는 안 쓰인다).
 // 실제 손님 화면이 보내는 것과 같은 사건·값 모양으로, 고정 씨앗이라 늘 같은 그림이 나온다.
 import type { FunnelEventRow, FunnelPurchaseRow } from "@/lib/funnel-aggregate";
-import { GRADE_WEBTOON_POINTS, GUISIN_POINTS, LANDING_POINTS, PAY_LOOK_POINTS, type FunnelSlug } from "@/lib/funnel-points";
+import { GRADE_WEBTOON_POINTS, GUISIN_POINTS, LANDING_POINTS, MG_FUNNEL_SLUG, PAY_LOOK_POINTS, type FunnelSlug } from "@/lib/funnel-points";
 import { GRADE_WEALTH_SKU } from "@/lib/saju/grade-upsell";
 
 function rng(seed: number) {
@@ -93,6 +93,7 @@ export function demoFunnelData(product: FunnelSlug, now = Date.now()) {
   const purchases: FunnelPurchaseRow[] = [];
   const total = product === "saju-grade" ? 1300 : 900;
   const span = now - Date.parse(startedAt);
+  let mgNth = 0; // 산 손님 차례 — 명과학 길 가짜 숫자를 고르게 뿌린다
   for (let i = 0; i < total; i++) {
     let r = rand() * weight, pick = ads[0];
     for (const a of ads) { if ((r -= a[1]) <= 0) { pick = a; break; } }
@@ -171,6 +172,14 @@ export function demoFunnelData(product: FunnelSlug, now = Date.now()) {
       if (product === "saju-grade" && rand() < 0.7) {
         base("wealth_upsell_view", { slug: GRADE_WEALTH_SKU, placement: "grade-wait" });
         if (rand() < 0.12) base("wealth_upsell_click", { slug: GRADE_WEALTH_SKU, placement: "grade-wait" });
+      }
+      // 12/29 명과학 길 — rand() 를 안 써서(다른 가짜 숫자가 그대로) 산 손님 차례로만 고른다
+      if (product === "saju-grade" && mgNth++ % 2 === 0) {
+        const mg = (event: string, placement: string) => events.push({ event, props: { slug: MG_FUNNEL_SLUG, placement }, session_id: sid, visitor_id: vid,
+          created_at: new Date(Math.min(t, now - 1000)).toISOString(), path: "/results/demo" });
+        mg("mg_upsell_view", "grade-result-past");
+        if (mgNth % 6 === 1) mg("mg_upsell_click", "grade-result-past");
+        if (mgNth % 4 === 1) { mg("mg_upsell_view", "wealth-result-end"); if (mgNth % 12 === 1) mg("mg_upsell_click", "wealth-result-end"); }
       }
     }
     if (rand() < 0.04) {

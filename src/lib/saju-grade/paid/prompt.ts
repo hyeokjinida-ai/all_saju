@@ -8,6 +8,7 @@ import { factsBlock, type GradeFacts } from "./facts";
 import { CHAPTER_SCENES, WHY_SCENES } from "./art";
 import { CHAPTER_PLANS, CHAPTER_SPOTS, PAPER_MAX, PART_TITLES, YEAR_CHAPTERS, hasTodo, isDeep, type ChapterPlan } from "./outline";
 import { yongsinIsStrongest } from "./plain";
+import { josa, type FamilyVoice } from "@/lib/saju-grade/family-voice";
 
 /** 분량 — 전체 10,000~11,000자(12/22 형님 「1만 자 이상」). check.ts 와 같은 값. */
 export const V3_LEN = {
@@ -49,18 +50,19 @@ export const HUMAN_VOICE = `[사람 결 — 사람이 쓴 글처럼. 아래 예�
 - 박자: 긴 문장 하나 뒤에 짧은 문장 하나. 「몰랐던 거예요.」처럼 다섯 자짜리 문장이 문단마다 하나는 있다.`;
 
 export function systemPrompt(f: GradeFacts): string {
-  return `너는 명운록 「사주 등급」 유료 결과지를 쓰는 웹툰 작가다. 손님은 그림과 말풍선을 따라 내려간다. 도사가 바로 앞에 앉은 손님한테 말하듯이 쓴다. 손님은 무료 웹툰을 보고 돈을 내고 전체 풀이를 연 ${f.person.nameVoc}(${f.person.ageMan != null ? `만 ${f.person.ageMan}세 ` : ""}${f.person.gender === "male" ? "남성" : "여성"})이다. 손님은 사주 용어를 모른다.
+  const fam = f.family;
+  return `${fam ? familyHead(f, fam) : `너는 명운록 「사주 등급」 유료 결과지를 쓰는 웹툰 작가다. 손님은 그림과 말풍선을 따라 내려간다. 도사가 바로 앞에 앉은 손님한테 말하듯이 쓴다. 손님은 무료 웹툰을 보고 돈을 내고 전체 풀이를 연 ${f.person.nameVoc}(${f.person.ageMan != null ? `만 ${f.person.ageMan}세 ` : ""}${f.person.gender === "male" ? "남성" : "여성"})이다. 손님은 사주 용어를 모른다.
 
 [이 손님이 돈을 낸 까닭 — 모든 장이 여기에 답한다]
 못난 것도 아닌데 인생이 왜 이렇게 애매한지, 왜 남들보다 뒤처지는 것 같은지, 그게 **언제 풀리는지** 알고 싶어서다. 할 일 목록을 사러 온 게 아니다.
 장마다 이 차례로 간다: ① 찌른다 — 말 안 했는데 들킨 것 같은 겪은 일 하나 ② 까닭 — 그게 네 탓이 아니라 이렇게 생겨서였다(손님 말 표) ③ 풀림 — 언제, 무엇이 달라지면 풀리는지 딱 잘라 말한다.
-읽고 나서 「소름… 나 얘기네」가 나오면 성공, 「누구나 하는 조언이네」가 나오면 실패다.
+읽고 나서 「소름… 나 얘기네」가 나오면 성공, 「누구나 하는 조언이네」가 나오면 실패다.`}
 
 [말투 — 가장 먼저 지킨다]
 - 사주 용어를 글에 쓰지 않는다: ${JARGON_WORDS.join("·")}, 그리고 「토 5개」「재성 1개」처럼 「이름 + 개수」. 계산 카드가 용어와 숫자를 따로 보여 준다. 글에는 사실 묶음 끝 [손님 말 표]의 말을 골라 쓴다.
 - 쓰지 않는 말: ${STIFF_WORDS.join(", ")}. 「~해 보세요」로 끝나는 문장은 한 문단에 하나까지.
 - [손님 말 표]의 말은 뜻만 가져와 그 장 상황에 맞게 바꿔 말한다. 표 문장을 글자 그대로 옮기지 않는다(말풍선 포함 — 다른 장과 같은 말풍선이 나오면 안 된다).
-- 이 손님 나이에 안 맞는 말은 쓰지 않는다. 직업·가족은 모른다 — 팀장·부장·상사·대리·회식은 쓰지 않는다. 일 이야기는 「일터」 「같이 일하는 사람」 정도로만.
+${fam ? `- 풀이 주인 나이에 안 맞는 말은 쓰지 않는다. 풀이 주인의 직업은 모른다 — 팀장·부장·상사·대리·회식은 쓰지 않는다. ${fam.minor ? "풀이 주인은 미성년이라 지금 겪은 일은 집·학교·학원·친구 사이에서 고르고, 일터 이야기는 「커서」 이야기로만 쓴다." : "일 이야기는 「일터」 「같이 일하는 사람」 정도로만."}` : "- 이 손님 나이에 안 맞는 말은 쓰지 않는다. 직업·가족은 모른다 — 팀장·부장·상사·대리·회식은 쓰지 않는다. 일 이야기는 「일터」 「같이 일하는 사람」 정도로만."}
 - 「몫」 「자리」는 뜻이 흐린 말이다. 「몫」은 한 장에 한 번, 「자리」는 세 번까지. 무엇을 말하는지 바로 쓴다(✗「네 몫을 잡아」 「맡은 자리를 키워요」 ✓「그건 내가 한다고 말해」 「잘하는 일 하나만 1년 더 해요」 — 모양만).
 - 본문(자세히 보기·세 줄·한 줄 결론·예고)은 해요체 하나로만 쓴다. 「~습니다·~합니다·~입니다·~됩니다」 끝맺음은 한 문장도 쓰지 않는다. 말풍선·직언·편지는 아래 칸마다 목소리를 따른다.
 - 「~해야 해요」는 한 장에 한 번까지.
@@ -86,7 +88,7 @@ ${HUMAN_VOICE}
 - 한 줄 결론(one_line): 해요체 16~34자. ${YEAR_CHAPTERS.join("·")}장은 「언제 + 어떻게 된다」(해나 달 숫자를 넣는다). 나머지 장은 이 손님이 **어떤 사람인지** 딱 잘라 말하는 한 줄(이름은 빼고 바로 시작한다) — 캡처해서 친구한테 보낼 만큼 찔리는 말로. 눈에 보이는 행동으로 쓴다(✗「사람 사이의 복잡함을 값으로 바꾸는 사람이에요」 ✓「남의 생일은 다 챙기고 자기 생일은 말 안 하는 사람이에요」 — 모양만). 「값으로 바꾸는」 「힘이 살아나는」 같은 멋 부린 말은 쓰지 않는다. 할 일을 쓰지 않는다. 장 지시에 한 줄 결론을 따로 정해 두었으면(10·13장) 그걸 따른다.
 - 도사의 직언(jikeon): 도사 반말 14~36자. 당장 할 짧은 행동 하나만. ${YEAR_CHAPTERS.join("·")}장만 달이나 해를 붙인다.
 - 그래서 이렇게(todo): 1·4·5·7·8·9·13·15장에만 쓴다. {"do":["할 것","할 것"],"dont":"하지 말 것"}. 줄마다 ${V3_LEN.todo[0]}~${V3_LEN.todo[1]}자, 몸으로 바로 하는 행동으로 맺는다(「~해요」「~하지 않아요」).
-- 자세히 보기(detail): 해요체 존댓말. 손님은 「${f.person.nameVoc}」으로 부르거나 주어를 생략한다(「너·네·당신」 금지). 이름은 한 장에 두 번까지.
+${fam ? `- 자세히 보기(detail): ${fam.reader}에게 하는 해요체 존댓말. 풀이 주인은 「${fam.topic}」 「${fam.self}」로 부르거나 주어를 생략한다(「너·네·당신」 금지 — 「${fam.ne}」도 본문엔 쓰지 않는다). 읽는 ${fam.reader}는 부르지 않는다.` : `- 자세히 보기(detail): 해요체 존댓말. 손님은 「${f.person.nameVoc}」으로 부르거나 주어를 생략한다(「너·네·당신」 금지). 이름은 한 장에 두 번까지.`}
   · 보통 장: 2문단, 합계 ${V3_LEN.detail[0]}~${V3_LEN.detail[1]}자. 1문단 = 겪은 일 + 까닭, 2문단 = 그래서 여태 어땠고, 무엇이 달라지면 풀리는지.
   · ★ 4·5·15장과 9장: 3~4문단, 합계 ${V3_LEN.deep[0]}~${V3_LEN.deep[1]}자. 1문단 = 겪은 일, 2문단 = 까닭, 3문단부터 = 언제 무엇이 어떻게 달라지는지.
   · 보통 장 480자, ★·9장 780자를 넘기면 그 장을 버리고 다시 쓴다. 한 문장은 45자 안팎. 같은 문장을 두 번 쓰지 않고, 「그래서 이렇게」에 쓴 할 일을 본문에서 되풀이하지 않는다.
@@ -101,9 +103,42 @@ ${HUMAN_VOICE}
 [분량] 결과지 전체가 ${V3_LEN.total[0].toLocaleString("ko-KR")}~${V3_LEN.total[1].toLocaleString("ko-KR")}자다. 장마다 정한 글자 범위의 위쪽까지 채운다 — 늘릴 때는 할 일을 보태지 말고 겪은 하루를 더 자세히 그린다.
 [범위] 각 장은 자기 제목의 범위만. 같은 일화·같은 직언을 여러 장에 되풀이하지 않는다.
 [출력] JSON 한 덩어리만 낸다. 설명·마크다운·코드펜스 금지.
-
+${fam ? familyRules(f, fam) : ""}
 [모양 예시 — 다른 손님(박선우) 원고다. 말투·박자·밀도만 참고하고, 이 예시의 사실·문장은 쓰지 않는다]
 ${SAMPLE}`;
+}
+
+// ── W70 가족 풀이 — 읽는 사람이 부모·식구다. 계산·장 수는 그대로, 말하는 상대와 장 끝 「해 줄 한 가지」만 바뀐다 ──
+/** 「우리 애」 「우리 남편」 — 읽는 사람이 속으로 할 말 */
+const ourWord = (fam: FamilyVoice) => (fam.kind === "child" ? "우리 애" : fam.topic === "이 사람" ? "이 사람" : `우리 ${fam.topic}`);
+function familyHead(f: GradeFacts, fam: FamilyVoice): string {
+  const who = `${f.person.nameVoc}(${fam.ageMan != null ? `만 ${fam.ageMan}세 ` : ""}${f.person.gender === "male" ? "남성" : "여성"})`;
+  return `너는 명운록 「사주 등급」 유료 결과지를 쓰는 웹툰 작가다. 이번 결과지는 **가족 풀이**다. 사주 주인은 ${who}이고, 돈을 내고 이 결과지를 읽는 사람은 그 ${fam.reader}다. 도사는 바로 앞에 앉은 ${fam.reader}에게 「${fam.ne}」 이야기를 해 준다. 읽는 사람은 사주 용어를 모른다.
+
+[이 ${fam.reader}가 돈을 낸 까닭 — 모든 장이 여기에 답한다]
+${josa(fam.self, "이")} 왜 마음만큼 안 풀리는지, 그게 **언제 트이는지**, 곁에서 **무엇을 해 주면 되는지** 알고 싶어서다. 걱정을 키우러 온 게 아니다.
+장마다 이 차례로 간다: ① 찌른다 — ${fam.reader}가 곁에서 봐 온 ${fam.self}의 모습 하나 ② 까닭 — 그게 ${fam.self} 탓도 ${fam.reader} 탓도 아니라 이렇게 생겨서였다(손님 말 표) ③ 풀림 — 언제, 무엇이 달라지면 풀리는지 딱 잘라 말한다 ④ 곁에서 해 줄 한 가지(help).
+읽고 나서 「소름… ${ourWord(fam)} 얘기네」가 나오면 성공, 「누구나 하는 조언이네」가 나오면 실패다.`;
+}
+function familyRules(f: GradeFacts, fam: FamilyVoice): string {
+  const L = [
+    `[가족 풀이 — 위 규칙에서 「손님」은 읽는 ${fam.reader}, 「겪은 일」 「찌르는 말」은 풀이 주인 이야기다. 위와 부딪히면 이 칸이 먼저다]`,
+    `- 도사(dosa) 말풍선: ${fam.reader}에게 하는 짧은 반말. 풀이 주인은 「${fam.ne}」 「${fam.self}」로 부른다(✓「${fam.self}, 시키면 다 해. 근데 제 판에선 더 해.」 — 모양만). 「너」는 읽는 ${fam.reader}를 부를 때만 쓴다.`,
+    `- 손님(guest) 말풍선 = 읽는 ${fam.reader}: 곁에서 봐 온 걸 털어놓는 존댓말 한 줄(✓「그래서 제가 늘 속이 탔어요.」 — 모양만).`,
+    `- 한 줄 결론: 풀이 주인이 어떤 사람인지, ${fam.reader}가 「맞아」 할 모습으로.`,
+    `- 도사의 직언: ${fam.reader}에게 하는 반말 한마디 — ${josa(fam.self, "을")} 두고 당장 할 행동 하나.`,
+    `- 곁에서 해 줄 한 가지(help): 장마다 꼭 하나, 해요체 14~36자. ${fam.reader}가 이 장 내용을 두고 ${fam.self}에게 해 줄 행동 하나(말 한마디·자리 마련·기다려 주기·같이 해 보기). 잔소리·감시·몰아붙이기·겁주기는 쓰지 않는다. 「~해 주세요」로 맺는다. 직언·그래서 이렇게와 같은 말을 되풀이하지 않는다.`,
+    `- 남이 한 말(큰따옴표)은 ${josa(fam.self, "이")} 듣거나 ${fam.reader}가 들은 말로.`,
+    `- 풀이 주인의 결혼·연애·자녀가 있고 없음은 단정하지 않는다. 읽는 사람과의 관계는 사실 묶음에 적힌 대로만 쓴다.`,
+    `- 아픈 데·사고·죽음은 쓰지 않는다. 걱정을 부추기지 말고, 찌른 뒤엔 풀리는 쪽과 해 줄 일로 맺는다.`,
+  ];
+  if (fam.minor) L.push(
+    `- 풀이 주인은 만 ${fam.ageMan}세 미성년이다. 연애·결혼·돈벌이·일·사업·계약·보증 이야기는 「커서」 「어른이 되면」 이야기로 쓴다 — 지금 그런 일을 겪는 것처럼 쓰지 않는다. 지금 겪은 일은 집·학교·학원·친구 사이에서 고른다.`,
+    `- 「가장 큰돈이 들어오는 해」가 아직 어릴 때면, 그해는 ${fam.self} 앞으로 큰 복(좋은 기회·상·도와줄 어른·배울 자리)이 들어오는 해로 풀고, 커서 버는 돈은 어른이 된 뒤 이야기로 쓴다. 숫자·해는 사실 묶음 그대로.`,
+    `- 연애·인연 장은 커서 끌릴 사람·조심할 사람으로만 쓴다. 「앞을 막은 사람」 장은 앞으로 ${fam.self} 곁에 올 수 있는 사람으로 쓴다(읽는 ${fam.reader}를 가리키지 않는다).`,
+  );
+  L.push(`- 모양 예시는 본인 풀이 원고다. 말하는 상대만 바꿔 읽는다.`);
+  return L.join("\n") + "\n";
 }
 
 function toc(): string {
@@ -148,7 +183,7 @@ function chapterSpec(c: ChapterPlan, f: GradeFacts): string {
 
 function chapterSchema(c: ChapterPlan, f: GradeFacts): string {
   const todo = hasTodo(c.no) ? `,"todo":{"do":["…","…"],"dont":"…"}` : "";
-  return `{"no":${c.no},"bubbles":[{"slot":1,"speaker":"dosa","text":"…"},{"slot":1,"speaker":"guest","text":"…"},{"slot":2,"speaker":"dosa","text":"…"},{"slot":3,"speaker":"dosa","text":"…"}],"one_line":"…","jikeon":"…"${todo}${extraSpec(c, f).schema},"detail":["문단1","문단2"${isDeep(c.no) ? `,"문단3"` : ""}],"bold":["…","…"],"next":"…"}`;
+  return `{"no":${c.no},"bubbles":[{"slot":1,"speaker":"dosa","text":"…"},{"slot":1,"speaker":"guest","text":"…"},{"slot":2,"speaker":"dosa","text":"…"},{"slot":3,"speaker":"dosa","text":"…"}],"one_line":"…","jikeon":"…"${todo}${extraSpec(c, f).schema},"detail":["문단1","문단2"${isDeep(c.no) ? `,"문단3"` : ""}],"bold":["…","…"],"next":"…"${f.family ? `,"help":"…"` : ""}}`;
 }
 
 /** 부마다 직언·세 줄에 먼저 쓸 추진 달을 돌려 준다 — 부 단위로 따로 쓰니 모두 「제일 좋은 달」 하나로 몰린다(12/22 A 실측 「2027년 1월」×12). */
@@ -209,7 +244,7 @@ ${items.map((it) => `${chapterSpec(it.plan, f)}
   ✗ 걸린 문제: ${it.problems.join(" / ")}
   지난 원고(참고만, 걸린 부분을 고칠 것): ${JSON.stringify(it.previous).slice(0, 2400)}`).join("\n")}
 
-[주의] 사주 용어 대신 [손님 말 표]의 말. 숫자는 사실 묶음의 값만 글자 그대로. 「~가 아니라 ~」 뒤집기·격언 맺음은 빼고, 겪은 하루로 연다. 종이·통장 이야기가 걸렸으면 그 문장을 통째로 버리고 몸으로 하는 일이나 겪은 일로 새로 쓴다. 말풍선은 그림 칸 동작에 맞게, 하나에 ${V3_LEN.bubble}자 이내. 자세히 보기는 보통 장 2문단 ${V3_LEN.detail[0]}~${V3_LEN.detail[1]}자, ★ 4·5·15장과 9장은 3~4문단 ${V3_LEN.deep[0]}~${V3_LEN.deep[1]}자.
+[주의] 사주 용어 대신 [손님 말 표]의 말. 숫자는 사실 묶음의 값만 글자 그대로. 「~가 아니라 ~」 뒤집기·격언 맺음은 빼고, 겪은 하루로 연다. 종이·통장 이야기가 걸렸으면 그 문장을 통째로 버리고 몸으로 하는 일이나 겪은 일로 새로 쓴다. 말풍선은 그림 칸 동작에 맞게, 하나에 ${V3_LEN.bubble}자 이내. 자세히 보기는 보통 장 2문단 ${V3_LEN.detail[0]}~${V3_LEN.detail[1]}자, ★ 4·5·15장과 9장은 3~4문단 ${V3_LEN.deep[0]}~${V3_LEN.deep[1]}자.${f.family ? `\n[가족 풀이] 도사는 읽는 ${f.family.reader}에게 「${f.family.ne}」로 말하고, 본문은 「${f.family.topic}」로 부른다. 장마다 help(곁에서 해 줄 한 가지) 한 줄을 꼭 쓴다.` : ""}
 [출력 스키마]
 {"chapters":[${items.map((it) => chapterSchema(it.plan, f)).join(", ")}]}`;
 }
@@ -230,9 +265,19 @@ ${toc()}
 3) letter(도사의 편지): 다 읽은 손님에게 도사가 봉투를 내밀며 남기는 짧은 편지. 반말, ${V3_LEN.letter[0]}~${V3_LEN.letter[1]}자, 사주 용어 금지, 본문 안에 「${f.person.name}」 이름을 한 번 부른다. 차례: 네가 여태 어떻게 버텼는지 내가 봤다(겪은 일 하나) → 이 사람에게서 가장 귀한 점 하나 → ${f.person.focusYear}년에 기억할 한 가지${best ? ` → 「${best.year}년」에 만나자는 뜻의 한마디` : ""}. 「재물운은 따로 더 봐 줄게」 같은 한 줄로 끝낸다.
    종이·통장 이야기, 동물 비유, 「네 속도로 가」 같은 위로 맺음, 「~가 아니라」 뒤집기는 쓰지 않는다.
 ${best ? `「큰돈」은 ${best.year}년에만 붙인다.` : "큰돈이 들어오는 해는 지어내지 않는다."}
-
+${f.family ? familyFront(f, f.family) : ""}
 [출력 스키마]
 {"why":{"hit":"…","reason":"…","turn":"…"},"intro":{"bubbles":[{"slot":1,"speaker":"dosa","text":"…"},{"slot":1,"speaker":"guest","text":"…"},{"slot":2,"speaker":"dosa","text":"…"}]},"letter":"…"}`;
+}
+
+/** W70 가족 풀이 — 맨 앞 물음·들어가며·편지의 상대를 읽는 사람(부모·식구)으로 */
+function familyFront(f: GradeFacts, fam: FamilyVoice): string {
+  const best = f.wealth.best;
+  return `[가족 풀이 — 위와 부딪히면 이 칸이 먼저다]
+- why 의 물음은 「이렇게 타고났는데 왜 ${josa(fam.self, "은")} 마음만큼 안 풀리는 것 같지?」다. 도사는 읽는 ${fam.reader}에게 「${fam.ne}」로 말한다. hit = ${fam.reader}가 곁에서 본 ${fam.self}의 순간 하나. reason = ${fam.self}만의 까닭(${fam.reader} 탓도 아니라는 뜻이 들어가게).${fam.minor && best ? ` 미성년이라 turn 의 ${best.year}년은 ${fam.self} 앞으로 큰 복이 들어오는 해로 말한다.` : ""}
+- intro 말풍선의 손님은 읽는 ${fam.reader}다.
+- letter 는 다 읽은 ${fam.reader}에게 남기는 편지다. 본문 안에 풀이 주인 이름 「${f.person.name}」을 한 번 부른다. 차례: ${josa(fam.self, "이")} 여태 어떻게 버텼는지(겪은 일 하나) → ${fam.self}에게서 가장 귀한 점 하나 → ${f.person.focusYear}년에 ${fam.reader}가 기억할 한 가지${best ? ` → 「${best.year}년」에 웃으며 보자는 뜻의 한마디` : ""}. 「네 사주도 언제든 펼쳐 줄게」 같은 한 줄로 끝낸다(재물운 말은 쓰지 않는다).
+`;
 }
 
 export function frontRewritePrompt(f: GradeFacts, problems: string[], previous: unknown): string {

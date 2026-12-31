@@ -1,0 +1,12 @@
+/* 결과지 끝 한 줄 칸(12/30) — 큰 카드(먹빛 #0F0F12) 밑에 이어 붙는 접힌 줄. 45세 넘는 손님이 많아 글은 크게, 누르는 칸은 넓게. */
+.list { margin: 0; padding: 10px 16px 18px; background: #0F0F12; word-break: keep-all; font-family: "Pretendard Variable", Pretendard, "Noto Sans KR", sans-serif; }
+.list > * + * { margin-top: 10px; }
+.row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 68px; padding: 12px 16px; border: 1px solid #3A3328; border-radius: 14px; background: #1A1916; color: #F6EDD9; text-align: left; cursor: pointer; }
+.row:focus-visible { outline: 2px solid #F5C76B; outline-offset: 2px; }
+.text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.label { font-size: 17px; line-height: 1.4; font-weight: 800; }
+.note { font-size: 14px; line-height: 1.45; color: #BDB19A; }
+.note s { color: #8E826C; }
+.note b { color: #F5C76B; font-weight: 800; }
+.more { flex: none; font-size: 14px; font-weight: 700; color: #F5C76B; white-space: nowrap; }
+.opened { margin: 0 -16px; }

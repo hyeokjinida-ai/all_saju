@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { funnel, funnelOnce, useInputClock } from "@/lib/funnel-track";
 import { isFamilyVisit } from "@/lib/saju-grade/family-visit";
+import { FAMILY_RELATION_GENDER, FAMILY_RELATION_KO, type FamilyRelation } from "@/lib/saju-grade/family-voice";
 import { GRADE_INPUT_STEPS } from "@/lib/funnel-points";
 import styles from "./SajuGrade.module.css";
 
@@ -47,13 +48,16 @@ export const GRADE_STEP_FAMILY_COPY = {
   submit: "무료 풀이 먼저 보기",
 } as const;
 
+/** W70 — 가족 방문 첫 단계: 누구 사주인지 관계로 고른다(성별은 관계에서 정해진다). 풀이가 부르는 말(네 아이·네 남편…)이 이 값으로 갈린다. */
+const FAMILY_PICKS: FamilyRelation[] = ["son", "daughter", "husband", "wife", "son_in_law", "daughter_in_law"];
+
 const pad = (n: number | string) => String(n).padStart(2, "0");
 
 type Gender = "male" | "female";
 type Calendar = "solar" | "lunar";
 
 export function SajuGradeStepForm({ gender, calendar, birthDate, birthTime, timeUnknown, name, loading, submitLabel,
-  onGender, onCalendar, onBirth, onTime, onName, onSubmit, onClose }: {
+  onGender, onCalendar, onBirth, onTime, onName, onSubmit, onClose, relation, onRelation }: {
   gender: Gender | ""; calendar: Calendar | ""; birthDate: string; birthTime: string; timeUnknown: boolean; name: string;
   loading: boolean;
   submitLabel?: string;
@@ -65,6 +69,9 @@ export function SajuGradeStepForm({ gender, calendar, birthDate, birthTime, time
   onName: (v: string) => void;
   onSubmit: () => void;
   onClose: () => void;
+  /** W70 가족 방문만 — 고른 관계 */
+  relation?: FamilyRelation | null;
+  onRelation?: (v: FamilyRelation) => void;
 }) {
   const [family] = useState(isFamilyVisit);
   const C = family ? GRADE_STEP_FAMILY_COPY : GRADE_STEP_COPY;
@@ -143,6 +150,15 @@ export function SajuGradeStepForm({ gender, calendar, birthDate, birthTime, time
 
       {step === 1 && <div className={styles.stepBody}>
         <p id={titleId} className={`font-myeongjo ${styles.stepTitle}`}>{C.gender}</p>
+        {family && onRelation ? (
+          <div className={`${styles.stepGender} ${styles.stepRelation}`}>
+            {FAMILY_PICKS.map((value) =>
+              <button key={value} type="button" data-grade-relation={value} data-grade-gender={FAMILY_RELATION_GENDER[value]} aria-pressed={relation === value}
+                onClick={() => { onGender(FAMILY_RELATION_GENDER[value]); onRelation(value); window.setTimeout(() => setStep(2), 200); }}>
+                {FAMILY_RELATION_KO[value]}
+              </button>)}
+          </div>
+        ) : (
         <div className={styles.stepGender}>
           {([["female", "♀", C.female], ["male", "♂", C.male]] as const).map(([value, mark, label]) =>
             <button key={value} type="button" data-grade-gender={value} aria-pressed={gender === value}
@@ -150,6 +166,7 @@ export function SajuGradeStepForm({ gender, calendar, birthDate, birthTime, time
               <span aria-hidden="true">{mark}</span>{label}
             </button>)}
         </div>
+        )}
       </div>}
 
       {step === 2 && <div className={styles.stepBody}>

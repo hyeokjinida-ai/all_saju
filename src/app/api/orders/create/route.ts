@@ -9,7 +9,11 @@ import { DETAIL_COOKIE } from "@/lib/detail-experiment";
 import { recordGateOrder } from "@/lib/gate-order-attribution";
 import { capturePurchaseContext } from "@/lib/purchase-tracking";
 import { EMAIL_LATER_SLUGS, noEmailFor } from "@/lib/no-email";
+import { mgPack, mgPickedSlugs } from "@/config/myeonggwa";
+import { mgSwitchOn } from "@/lib/mg-sale";
 import { gradeRequestQuote, GRADE_SINGLE_SKU, GRADE_WEALTH_SKU } from "@/lib/saju/grade-upsell";
+import { afterBuyOn, xsellPlaceOf } from "@/config/after-buy";
+import { guisinBuyerAmount } from "@/lib/saju-grade/coupon";
 import { withoutAddonTags } from "@/lib/saju/grade-wealth-addon";
 import { createPreviewOrder, previewEnabled, readPreviewChart, wealthInputSchema, PREVIEW_COOKIE } from "@/lib/saju/wealth-preview-store";
 
@@ -24,6 +28,9 @@ const bodySchema = z.object({
   calendar: z.enum(["solar", "lunar"]),
   concerns: z.array(z.string().max(500)).max(20),
   email: z.string().email().optional(), // 비회원 결과 수령용
+  buyerToken: z.string().max(600).optional(), // 등급 결과지에서 온 손님의 귀신사주 값(서버 서명)
+  // 12/30 산 뒤 카드 자리(결과지 끝 큰 카드·작은 줄·가운데·대기 화면). 구매 장부에만 남겨 귀신 광고 매출·재물운 단품 매출과 따로 센다.
+  xsellAt: z.unknown().transform(xsellPlaceOf), // 모르는 자리 이름은 버린다(주문은 그대로)
 });
 
 export async function POST(request: NextRequest) {
@@ -97,16 +104,42 @@ export async function POST(request: NextRequest) {
   if (productErr || !product || !product.is_active) {
     return respond({ error: "상품을 찾을 수 없습니다" }, 404);
   }
+  // 명과학 묶음(12/28): 고른 권 꼬리표(「[권] 평생운,액운」)를 서버에서 검사한다 — 권수·이름이 틀리면 무엇을 쓸지 모른다.
+  // 값은 서버 표(config/myeonggwa) 그대로 받는다(회원 1,900원 할인을 얹지 않는다 — 묶음 값이 이미 할인가다).
+  const mg = mgPack(product.slug);
+  if (mg && !mgSwitchOn()) return respond({ error: "상품을 찾을 수 없습니다" }, 404); // 판매 스위치(lib/mg-sale.ts)
+  if (mg && !mgPickedSlugs(product.slug, body.concerns)) {
+    return respond({ code: "BAD_PICK", error: `읽을 권을 ${mg.count}권 골라 주세요.` }, 400);
+  }
   // 이메일을 결제 뒤에 받는 상품(귀신사주)만 비회원이 이메일 없이 주문한다.
   if (!user && !guestEmail && !EMAIL_LATER_SLUGS.includes(product.slug)) {
     return respond({ error: "로그인 또는 결과 받을 이메일이 필요합니다" }, 400);
   }
 
+  // 12/26 이어 팔기 — 등급 결과지가 서명해 준 표가 있으면 귀신사주를 24,900원에(회원 할인은 안 얹는다).
+  // W70 — 표의 끝 = 등급 결제 + 24시간. 지났거나 고친 표는 정가(39,900원)다. 화면이 24,900원을 보였으면(displayedAmount) 아래에서
+  // 주문을 만들지 않고 새 값을 알린다(PRICE_CHANGED) — 손님이 모르는 값으로 결제창이 열리지 않는다. 다른 상품에 쓴 표는 거절.
+  if (body.buyerToken !== undefined) {
+    if (product.slug !== "guisin-saju" || !afterBuyOn("guisin")) {
+      return respond({ code: "BUYER_PRICE_EXPIRED", error: "화면을 새로 열고 다시 눌러 주세요." }, 409);
+    }
+    fixedCharge = { productId: product.id, amount: guisinBuyerAmount(body.buyerToken, product.price) };
+  }
+
+  // 12/30 — 산 뒤 카드에서 온 주문 표시(귀신·재물운 단품·명과학). 금액과는 상관없다.
+  const xsell = body.xsellAt
+    ? { xsell: product.slug === "guisin-saju" ? "guisin" : product.slug === GRADE_WEALTH_SKU ? "wealth" : mg ? "mg" : product.slug, xsellAt: body.xsellAt }
+    : undefined;
+
   // 회원 1,900원 할인(비회원은 정가). 금액은 서버에서만 산정.
-  const amount = fixedCharge?.amount ?? chargeFor(product.price, !!user);
+  const amount = fixedCharge?.amount ?? (mg ? mg.price : chargeFor(product.price, !!user));
   // 토스 최소 결제금액 방어 — 가격/할인 오설정으로 0원 위젯 에러 방지.
   if (amount < MIN_CHARGE) {
     return respond({ error: "결제 금액이 올바르지 않습니다" }, 400);
+  }
+  // W70 — 귀신 카드가 보인 값과 서버 값이 다르면(24시간이 지남·고친 표) 만들다 만 주문을 다시 쓰기 전에 먼저 알린다.
+  if (body.buyerToken !== undefined && body.displayedAmount !== undefined && body.displayedAmount !== amount) {
+    return respond({ code: "PRICE_CHANGED", amount, error: "24시간이 지나 값이 바뀌었어요. 새 값을 보고 다시 눌러 주세요." }, 409);
   }
 
   const inputRow = {
@@ -134,6 +167,7 @@ export async function POST(request: NextRequest) {
     .order("created_at", { ascending: false })
     .limit(1);
   if (!user) pendingQuery = pendingQuery.is("user_id", null);
+  if (body.buyerToken) pendingQuery = pendingQuery.eq("amount", amount); // 정가로 만들다 만 주문을 다시 쓰지 않는다
   const { data: existing, error: pendingError } = samePerson
     ? await timed("pending", () => pendingQuery.maybeSingle()) : { data: null, error: null };
   if (pendingError) {
@@ -149,7 +183,7 @@ export async function POST(request: NextRequest) {
     if (inputError) return respond({ error: "사주 정보를 저장하지 못했습니다. 다시 시도해 주세요." }, 503);
     await Promise.all([
       timed("gate", () => recordGateOrder(request.cookies.get(GATE_COOKIE)?.value, existing.order_id, product.slug, request.cookies.get(DETAIL_COOKIE)?.value, request.cookies.get(CTA_COOKIE)?.value)),
-      timed("context", () => capturePurchaseContext(service, request, existing.id)),
+      timed("context", () => capturePurchaseContext(service, request, existing.id, false, undefined, xsell)),
     ]);
     return respond({ orderId: existing.order_id, amount: existing.amount });
   }
@@ -187,7 +221,7 @@ export async function POST(request: NextRequest) {
       }
       return result;
     })(),
-    timed("context", () => capturePurchaseContext(service, request, order.id, false, { id: order.id, order_id: orderId, status: "pending" })),
+    timed("context", () => capturePurchaseContext(service, request, order.id, false, { id: order.id, order_id: orderId, status: "pending" }, xsell)),
   ]);
 
   if (inputErr) {

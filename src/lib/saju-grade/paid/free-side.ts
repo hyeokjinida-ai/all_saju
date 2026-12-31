@@ -2,6 +2,7 @@
 // 결과 화면이 열릴 때 저장된 원국(raw_analysis·myeongsik)과 입력(saju_inputs)으로 무료와 같은 함수를 다시 돌린다.
 //   총 잠재력(grade-potential.ts gradeTotalPotential) · 유형 이름·한 줄 · 잠긴 넷 머리 줄(grade-paywall.ts) · 符 매듭 여섯 줄(grade-knots.ts)
 // 무료 /api/saju/chart 와 유료 save.ts 가 같은 입력(birthTime 앞 다섯 자)으로 buildSajuGrade 를 부르므로 같은 결과면 같은 값이 나온다.
+import { gradeFlowYear } from "./money-year";
 import { buildSajuGrade, gradeTierDrags } from "@/lib/saju/grade";
 import { gradeOpenTier } from "@/config/saju-grade-tier";
 import { gradeTierReason } from "@/lib/saju-grade/paid/tier-why";
@@ -37,6 +38,8 @@ export type GradeFreeSide = {
   fillMissing: string;
   /** 符 「팔자에 걸린 매듭」 여섯 줄 — 무료는 一~三만 보이고 四~六은 흐렸다 */
   knots: GradeKnot[];
+  /** W70 2차 — 가장 좋은 흐름이 시작되는 해(원국 세운 점수 · money-year.ts gradeFlowYear). 가족판 「언제 트이는지」에서 큰돈 해가 없을 때만 쓴다 */
+  flowYear?: number | null;
 };
 
 export function gradeFreeSide(args: {
@@ -77,6 +80,7 @@ export function gradeFreeSide(args: {
         dayFortune: chartRows.find((r) => r.ganSip === "나 자신")?.fortune ?? "",
         birthDate: input.birthDate, nowYear: args.nowYear,
       }),
+      flowYear: gradeFlowYear(analysis),
     };
   } catch {
     return null; // 화면은 저장된 값(summary·장 대목)만으로도 그린다

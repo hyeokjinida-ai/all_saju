@@ -22,7 +22,8 @@ export function SajuGradeFunnel(props: Props) {
   const [phase, setPhase] = useState<Phase>(props.demo ? "result" : "intro");
   const opened = useRef(false);
   // W53 — 랜딩 도착(데모 아님) 한 번. 메타로는 안 나간다(funnel-track → trackOwn).
-  useEffect(() => { if (!props.demo) funnel("funnel_land", "saju-grade", { fb: fromAdClick(), way: readGradeWay() && "old", ...loadTiming() }); }, [props.demo]);
+  // 12/30 fam=1 — 자식 카드로 들어온 가족 방문. 보고서가 등급 새 손님 수·두 길 도착에서 빼고 「산 뒤 카드」 칸에 따로 센다.
+  useEffect(() => { if (!props.demo) funnel("funnel_land", "saju-grade", { fb: fromAdClick(), way: readGradeWay() && "old", ...(isFamilyVisit() ? { fam: 1 } : {}), ...loadTiming() }); }, [props.demo]);
   // W61 B1 — 첫 화면을 얼마나·어디까지 보다 떠났나(시작 단추를 봤나). 입력 창이 열리면 how=start 로 한 번.
   const landLook = useLandingLook("saju-grade", phase === "intro" && !props.demo, "[data-grade-phase]");
 

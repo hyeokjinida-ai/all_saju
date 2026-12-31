@@ -7,6 +7,7 @@
 //                                   푸는 순서 = 15장 「○년에 할 한 가지」 세 단계 + 10년 로드맵
 //   ④ ○ 기운을 어떻게 채우는지       → 13장 한 줄 결론·직언·「그래서 이렇게」 + 채워야 할 기운 카드(색·방향)
 import { KNOT_FILLER_CHAPTERS, KNOT_NO } from "@/lib/saju/grade-knots";
+import { familyKnotLine } from "@/lib/saju-grade/family-voice";
 import { gradeFocusYear, gradeLockedHeads } from "@/lib/saju/grade-paywall";
 import { gradeLockFillWord } from "@/lib/saju/grade-lock-lines";
 import { gradeBigYear } from "./money-year";
@@ -47,7 +48,11 @@ const KNOT_FROM_CHAPTER = KNOT_FILLER_CHAPTERS;
 export function buildGradePromises(result: GradePaidResult, free: GradeFreeSide | null | undefined): GradePromise[] {
   const all = result.parts.flatMap((p) => p.chapters);
   const ch = (no: number): GradeChapter | undefined => all.find((c) => c.no === no && !c.pending);
-  const heads = free?.heads ?? gradeLockedHeads("");
+  // W70 가족 풀이 — 「네」 자리를 부르는 말(네 아이·네 남편·이 사람)로. 본인 풀이는 그대로.
+  const fam = result.family;
+  const ne = fam?.ne ?? "네";
+  const heads0 = free?.heads ?? gradeLockedHeads("");
+  const heads: typeof heads0 = fam ? [heads0[0].replace(/^네 /, `${ne} `), heads0[1], heads0[2], heads0[3]] : heads0;
   const fillTarget = free?.fillTarget ?? "";
   const line = (c: GradeChapter | undefined, label: "한 줄 결론" | "도사의 직언", strong = false): GradePromiseLine[] => {
     const text = c ? (label === "한 줄 결론" ? c.one_line : c.jikeon) : "";
@@ -71,7 +76,7 @@ export function buildGradePromises(result: GradePaidResult, free: GradeFreeSide 
   const binder = c10?.extra?.kind === "binder" ? c10.extra : undefined;
   const person: GradePromise = {
     key: "person", head: heads[1],
-    dosa: binder ? "이 말 하는 사람이 네 앞을 막고 있어. 비켜서게 하는 법이랑, 길 터 줄 사람이 오는 해도 알려 줄게." : "곁에 둘 사람, 만나는 해까지 알려 줄게.",
+    dosa: binder ? (fam ? `이 말 하는 사람이 ${ne} 앞을 ${fam.minor ? "막을 수 있어" : "막고 있어"}. 비켜서게 하는 법이랑, 길 터 줄 사람이 오는 해도 알려 줄게.` : "이 말 하는 사람이 네 앞을 막고 있어. 비켜서게 하는 법이랑, 길 터 줄 사람이 오는 해도 알려 줄게.") : "곁에 둘 사람, 만나는 해까지 알려 줄게.",
     ...(binder ? { binder } : {}),
     lines: [...line(c10, "한 줄 결론", true), ...line(c10, "도사의 직언"), ...line(c11, "한 줄 결론", true)],
     cards: cards(c10?.card, c11?.card),
@@ -86,7 +91,7 @@ export function buildGradePromises(result: GradePaidResult, free: GradeFreeSide 
   (free?.knots ?? []).forEach((k, i) => {
     if (k.filler) fillerNo++;
     if (i < 3 && !k.filler) return; // 一~三 은 무료에서 이미 보였다
-    if (!k.filler) { knots.push({ no: KNOT_NO[i], title: k.title, line: k.line }); return; }
+    if (!k.filler) { knots.push({ no: KNOT_NO[i], title: k.title, line: fam ? familyKnotLine(k.line, fam) : k.line }); return; }
     // W41 — 무료 符 카드가 이 자리에 보여 준 목차 질문(같은 차례의 장)을 먼저 연다. 그 장이 비었으면 남은 장에서.
     const want = KNOT_FROM_CHAPTER[(fillerNo - 1) % KNOT_FROM_CHAPTER.length];
     const pick = fromCh.find((c) => c.no === want.no && !used.includes(c.no)) ?? fromCh.find((c) => !used.includes(c.no));
@@ -127,9 +132,9 @@ export function buildGradePromises(result: GradePaidResult, free: GradeFreeSide 
     const bigYear = gradeBigYear(result);
     const before = c4?.todo?.do[0];
     if (c4) money.open = bigYear
-      ? { pre: "네 큰돈은", big: `${bigYear}년`, ...(before ? { post: "그 전까진 이것부터 해 둬.", sub: before } : {}) }
-      : { pre: "네 돈은 이렇게 들어와.", big: c4.one_line };
-    person.open = { pre: "네 앞 막은 사람은", big: c10.extra.where, post: "사람이야." };
+      ? { pre: `${ne} 큰돈은`, big: `${bigYear}년`, ...(before ? { post: "그 전까진 이것부터 해 둬.", sub: before } : {}) }
+      : { pre: `${ne} 돈은 이렇게 들어와.`, big: c4.one_line };
+    person.open = { pre: fam?.minor ? `${ne} 앞을 막을 사람은` : `${ne} 앞 막은 사람은`, big: c10.extra.where, post: "사람이야." };
     const goal = c15?.extra?.kind === "steps" ? c15.extra.goal : "";
     if (goal) knot.open = { pre: `매듭은 ${Number.isFinite(y15) ? y15 : gradeFocusYear()}년에 풀려.`, big: goal, post: "이것만 끝내면 돼." };
     const habit = c13?.todo?.do[0] || c13?.one_line;
