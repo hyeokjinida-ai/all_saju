@@ -57,7 +57,7 @@ type Gender = "male" | "female";
 type Calendar = "solar" | "lunar";
 
 export function SajuGradeStepForm({ gender, calendar, birthDate, birthTime, timeUnknown, name, loading, submitLabel,
-  onGender, onCalendar, onBirth, onTime, onName, onSubmit, onClose, relation, onRelation }: {
+  onGender, onCalendar, onBirth, onTime, onName, onSubmit, onClose, relation, onRelation, startAt = 1 }: {
   gender: Gender | ""; calendar: Calendar | ""; birthDate: string; birthTime: string; timeUnknown: boolean; name: string;
   loading: boolean;
   submitLabel?: string;
@@ -72,13 +72,16 @@ export function SajuGradeStepForm({ gender, calendar, birthDate, birthTime, time
   /** W70 가족 방문만 — 고른 관계 */
   relation?: FamilyRelation | null;
   onRelation?: (v: FamilyRelation) => void;
+  /** 12/31 ① 입력 중 새로고침 — 적던 값으로 다시 열 때 채운 데까지 건너뛴다. 지나온 단계는 다시 세지 않는다. */
+  startAt?: number;
 }) {
   const [family] = useState(isFamilyVisit);
   const C = family ? GRADE_STEP_FAMILY_COPY : GRADE_STEP_COPY;
   const TOTAL = family ? 3 : 4;
-  const [step, setStep] = useState(1);
+  const first = Math.min(Math.max(1, startAt), TOTAL);
+  const [step, setStep] = useState(first);
   // W53 — 단계가 열릴 때마다 한 번(이 창 수명 동안), 닫으면 어느 단계에서 어떻게 닫았는지. 입력 값은 안 보낸다.
-  const stepSeen = useRef(new Set<string>());
+  const stepSeen = useRef(new Set<string>(first > 1 ? Array.from({ length: first }, (_, i) => String(i + 1)) : []));
   // W61 B2 — 창을 연 뒤 초(t) · 그 단계에 머문 초(st) · 떠날 때 빈 칸 이름(miss, 값 아님)
   const missRef = useRef<() => string>(() => "");
   const clock = useInputClock("saju-grade", { on: true, step, loading, miss: () => missRef.current() });

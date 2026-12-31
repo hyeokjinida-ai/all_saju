@@ -104,6 +104,7 @@ import { SayEditPanel } from "@/components/products/jiknyeo-say-edit";
 import { SAY_BOX_DEFAULT } from "@/lib/jiknyeo-say-box";
 import { JiknyeoTeaserPoints } from "@/components/products/jiknyeo-teaser-points";
 import type { AssetMap, SlotId } from "@/lib/jiknyeo-slots";
+import { draftStartStep, saveFreeDraft, saveFreeKeep, setKeptView, type FreeForm, type pickFreeRestore } from "@/lib/saju-grade/free-keep";
 
 // 티저에 띄우는 원국 4기둥 — /api/saju/chart 의 view.pillars 그대로.
 type Pillar = ResultView["pillars"][number];
@@ -132,6 +133,8 @@ type Props = {
   /** 사주 등급의 한 화면 입력 → 단독 결과 전환에만 사용한다. */
   onGradePhase?: (phase: "form" | "result") => void;
   onGradeBack?: () => void;
+  /** 12/31 ① 사주 등급만 — 이 기기에 남은 무료 결과(result)·적던 입력(draft)으로 연다. 래퍼(SajuGradeFunnel)가 고른다. */
+  gradeRestore?: ReturnType<typeof pickFreeRestore>;
   productId: string;
   productSlug: string;
   productName: string;
@@ -448,8 +451,13 @@ export function SajuWizard({
   reviews = [],
   onGradePhase,
   onGradeBack,
+  gradeRestore = null,
   guisinDirectPay = false,
 }: Props) {
+  // 12/31 ① — 다시 연 무료 결과는 사주 조회를 새로 하지 않고 남은 값으로 그린다(마운트 때 한 번만 읽는다).
+  const [kept] = useState(() => (productSlug === "saju-grade" && !demo ? gradeRestore : null));
+  const keptResult = kept?.kind === "result" ? kept.keep : null;
+  const keptForm = kept?.kind === "result" ? kept.keep.form : kept?.kind === "draft" ? kept.draft.form : null;
   const imm = variant === "immersive";
   const [personalData, setPersonalData] = useState<SangunPersonalData | null>(null);
   const [personalDetailReady, setPersonalDetailReady] = useState(false);
@@ -497,7 +505,7 @@ export function SajuWizard({
   const teaserStep = total - 1;
   // 고민(자유 입력) 칸 — 재회만 뒤로 옮긴다(사연은 이별 얘기를 다 한 뒤에 나온다).
   const concernStep = isReunion ? R_CONCERN_STEP : CONCERN_STEP;
-  const [step, setStep] = useState(0);
+  const [step, setStep] = useState(() => (keptResult ? total - 1 : 0));
   // 산군 콜드오픈(`?cold=1` 일 때만) — 웹툰 몰입 실측(2026-09-03) 4작품 만장일치의 도입 문법:
   // **그림이 먼저**고 이름·설명·UI 는 타이틀 드랍 뒤에 온다. 그때까지는 헤더(이전·진행바)도
   // 하단 고정바도 아예 **안 그린다** — display 토글이 아니라 미렌더다(숨긴 요소가 자리를
@@ -530,16 +538,19 @@ export function SajuWizard({
   }, [inColdOpen]);
   const [submitting, setSubmitting] = useState(false);
   const orderCreationLockRef = useRef(false);
-  const [birthRaw, setBirthRaw] = useState("");
+  const [birthRaw, setBirthRaw] = useState(() => keptForm?.birthDate.replace(/-/g, "") ?? "");
   // 그 사람 생년월일도 같은 8자리 마스크로 받는다(네이티브 date 는 연도 칸이 6자리까지 먹는다).
   const [partnerBirthRaw, setPartnerBirthRaw] = useState("");
   const [teaser, setTeaser] = useState<SajuTeaser | null>(null);
-  const [grade, setGrade] = useState<SajuGrade | null>(null);
+  const [grade, setGrade] = useState<SajuGrade | null>(() => (keptResult?.grade as SajuGrade | undefined) ?? null);
   // 귀신사주 — 무료 「魂 니 넋에 박힌 결」 풀이(/api/saju/chart 가 manseyeok 으로 조립해 내려준다)
   const [guisin, setGuisin] = useState<GuisinReading | null>(null);
   // 무료 결과 끝 A/B 판(W24) — 서버가 결과 열쇠로 정해 준다. ?gv= 덮어쓰기는 화면(GuisinSajuTeaser)이 읽는다.
   const [guisinGv, setGuisinGv] = useState<GuisinGv | null>(null);
-  const [pillars, setPillars] = useState<Pillar[] | null>(null);
+  const [pillars, setPillars] = useState<Pillar[] | null>(() => (keptResult?.pillars as Pillar[] | null | undefined) ?? null);
+  const keptRows = keptResult?.chartRows as SajuTeaser["chartRows"] | undefined;
+  /** 이번에 새로 조회한 결과인가 — 다시 연 결과는 남은 값을 다시 적지 않는다(6시간이 늘어나지 않게) */
+  const freshGrade = useRef(false);
   const [tokens, setTokens] = useState<Record<string, string>>({}); // 웹툰 말풍선에 꽂을 손님 값
   const [teaserLoading, setTeaserLoading] = useState(false);
   const [guestEmail, setGuestEmail] = useState(""); // 비회원 결제 — 결과 수령 이메일
@@ -599,12 +610,12 @@ export function SajuWizard({
   const [form, setForm] = useState<FormState>({
     // demo 가 있으면 첫 렌더부터 채워 둔다 — setState 로 나중에 넣으면 티저 요청이
     // 빈 생일로 한 번 먼저 나가서 실패한다.
-    name: demo?.name ?? "",
-    birthDate: demo?.birthDate ?? "",
-    birthTime: "",
-    timeUnknown: demo?.timeUnknown ?? false,
-    gender: demo?.gender ?? "",
-    calendar: demo?.calendar ?? (productSlug === "saju-grade" || productSlug === "guisin-saju" ? "solar" : ""),
+    name: demo?.name ?? keptForm?.name ?? "",
+    birthDate: demo?.birthDate ?? keptForm?.birthDate ?? "",
+    birthTime: keptForm?.birthTime ?? "",
+    timeUnknown: demo?.timeUnknown ?? keptForm?.timeUnknown ?? false,
+    gender: demo?.gender ?? keptForm?.gender ?? "",
+    calendar: demo?.calendar ?? (keptForm?.calendar || (productSlug === "saju-grade" || productSlug === "guisin-saju" ? "solar" : "")),
     partner: demo?.partner ?? "",
     relationship: demo?.relationship ?? "",
     job: demo?.job ?? "",
@@ -661,7 +672,10 @@ export function SajuWizard({
   // 로그인 버튼을 되살릴 때 저장부만 다시 붙이면 왕복 보존이 그대로 동작한다.
 
   // 퍼널 추적 — 단계별 이탈 지점 파악(개인정보 없이 단계/상품/금액만 전송)
+  // 12/31 ① 다시 연 무료 결과·적던 입력은 이미 센 단계를 다시 세지 않는다(처음 한 번만 건너뜀).
+  const quietStep = useRef(!!kept);
   useEffect(() => {
+    if (quietStep.current) { quietStep.current = false; return; }
     track("wizard_step", { step: step + 1, total, slug: productSlug });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step]);
@@ -769,7 +783,7 @@ export function SajuWizard({
     let outcome = "failed";
     const assignment = productSlug === "sangun-sinjeom" ? assignDetail() : Promise.resolve(null);
     setTeaserLoading(true);
-    if (productSlug === "saju-grade") setGrade(null);
+    if (productSlug === "saju-grade") { setGrade(null); setKeptView(false); freshGrade.current = true; }
     // 웹툰판이면 1컷을 로딩 화면 동안 먼저 받는다 — 결과가 뜨는 순간엔 글꼴 조각이 대역을 다 차지한다(W11b).
     if (productSlug === "saju-grade" && resolveGradeResultVariant() === "webtoon") preloadGradeWebtoonFirstCut(form.gender);
     if (productSlug === "guisin-saju") {
@@ -1392,6 +1406,23 @@ export function SajuWizard({
     onGradePhase?.(demo || (step === teaserStep && !teaserLoading) ? "result" : "form");
   }, [productSlug, demo, step, teaserStep, teaserLoading, onGradePhase]);
 
+  // 12/31 ① — 새로 조회한 무료 결과가 뜨면 이 기기에 짧게 둔다. 입력 창이 열려 있는 동안은 적던 값을 이 탭에.
+  // 가족 카드 풀이(for=family)·데모는 두지 않는다. 결제 단추 표시(saju-grade-latest)와는 저장 이름이 다르다(free-keep.ts).
+  const gradeKeepOn = productSlug === "saju-grade" && !demo && !familyVisit;
+  const freeForm = (): FreeForm => ({ name: form.name.trim(), birthDate: form.birthDate, birthTime: form.birthTime,
+    timeUnknown: form.timeUnknown, gender: form.gender as FreeForm["gender"], calendar: form.calendar as FreeForm["calendar"] });
+  useEffect(() => {
+    if (!gradeKeepOn || !freshGrade.current || step !== teaserStep || teaserLoading || !grade) return;
+    freshGrade.current = false;
+    saveFreeKeep({ form: freeForm(), grade, pillars, chartRows: teaser?.chartRows ?? [] });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gradeKeepOn, step, teaserStep, teaserLoading, grade, pillars, teaser]);
+  useEffect(() => {
+    if (!gradeKeepOn || step === teaserStep) return;
+    saveFreeDraft(freeForm());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gradeKeepOn, step, teaserStep, form.name, form.birthDate, form.birthTime, form.timeUnknown, form.gender, form.calendar]);
+
   // ── 귀신사주(鬼神四柱) — 봉화 안도순 할매(가상 캐릭터) 퍼널 ───────────────────
   // 사주 등급의 한 화면 입력→결과 구조를 그대로 쓰되, 폼 항목이 다르고(연애 상태 포함),
   // 결과는 GuisinSajuTeaser 가 魂 니 넋에 박힌 결 → 잠금 5갈래 → 목차 → 오퍼를 그린다.
@@ -1501,7 +1532,7 @@ export function SajuWizard({
         gender={form.gender as "male" | "female"} calendar={form.calendar as "solar" | "lunar"}
         upsellVariant={gradeUpsellActive} packSelection={gradePackSelection}
         onPackChange={value => { setGradePackSelection(value); if (value === "wealth") setPayOpen(false); }}
-        pillars={pillars} chartRows={teaser?.chartRows} {...(familyVisit ? { family: { relation: familyRelation } } : {})} />
+        pillars={pillars} chartRows={teaser?.chartRows ?? keptRows} {...(familyVisit ? { family: { relation: familyRelation } } : {})} />
       : demo ? <p role="status" className={gradeStyles.demoLoading}>만세력에서 사주를 꺼내는 중이에요…</p>
       // 천기문 랜딩식 단계형 입력 창(성별 → 생년월일 → 시간 → 이름). 랜딩은 창 뒤에 그대로 깔린다.
       : <SajuGradeStepForm gender={form.gender} calendar={form.calendar} birthDate={form.birthDate}
@@ -1519,6 +1550,7 @@ export function SajuWizard({
           void loadTeaser();
         } }}
         onClose={() => onGradeBack?.()}
+        {...(kept?.kind === "draft" ? { startAt: draftStartStep(kept.draft.form) } : {})}
         {...(familyVisit ? { relation: familyRelation, onRelation: setFamilyRelation } : {})} />}
       <PaySheet open={payOpen} onClose={() => {
         try {

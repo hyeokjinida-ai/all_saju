@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useEffect, useRef, type CSSProperties } from "react";
 import { track } from "@/lib/analytics";
+import { isKeptView } from "@/lib/saju-grade/free-keep";
 import { MANGA_W, type MangaEl, type MangaEpisode, type MangaText } from "@/lib/saju/grade-manga/layout";
 import { MANGA_SFX, sfxKey } from "@/lib/saju/grade-manga/sfx-manifest";
 import wt from "./SajuGrade.module.css";
@@ -34,6 +35,7 @@ export function SajuGradeManga({ episode, ground }: { episode: MangaEpisode; gro
     const fire = (at: "first" | "end") => {
       if (sent.has(at)) return;
       sent.add(at);
+      if (isKeptView()) return; // 12/31 ① 다시 그린 무료 결과는 다시 세지 않는다
       const p = { slug: "saju-grade", ep: episode.key, at };
       devLog("grade_manga_view", p);
       track("grade_manga_view", p);

@@ -13,6 +13,7 @@
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { track } from "@/lib/analytics";
+import { isKeptView } from "@/lib/saju-grade/free-keep";
 import styles from "./SajuGrade.module.css";
 
 /** 흐린 자리에 놓는 가짜 두 자리 — 진짜 해와 상관없이 늘 같다 */
@@ -21,6 +22,7 @@ const FAKE_YY = "38";
 type Money = 1 | 0 | "na";
 
 function fire(at: "slot" | "pay", money: Money) {
+  if (at === "slot" && isKeptView()) return; // 12/31 ① 다시 그린 무료 결과는 자리 닿음을 다시 세지 않는다(누름은 센다)
   const p = { slug: "saju-grade", at, money };
   if (typeof window !== "undefined" && (location.pathname.startsWith("/dev/") || ["localhost", "127.0.0.1"].includes(location.hostname))) {
     console.info("[grade-money-year]", JSON.stringify(p)); // 로컬에선 track() 이 안 나간다 — 화면 검사용
