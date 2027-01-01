@@ -8,8 +8,9 @@
 // 기록: 시험 중(비율 > 0)인 손님만 funnel_pay(arrive·price_open·order)와 funnel_paylook 에 pv=lec|now 를 싣는다. 꺼져 있으면 기록도 지금과 같다.
 export type PayLecView = "lec" | "now";
 
-/** 강의 판으로 보내는 비율(%). 0 = 꺼짐(기본). 50 = 반반 시험. */
-export const PAY_LECTURE_SHARE: number = 0;
+// 2027-01-01 09:25 형님 「ㄱㄱ 이거 ab테스트 ㄱ」 — 새 손님 절반에게 강의 판을 켠다(반반 시험).
+/** 강의 판으로 보내는 비율(%). 0 = 꺼짐. 50 = 반반 시험. */
+export const PAY_LECTURE_SHARE: number = 50;
 
 /** 이 기기가 본 판(30일 쿠키 대신 저장소 — 결제 화면만 쓴다). 값은 lec·now 두 글자뿐. */
 export const PAY_LEC_KEY = "mr_paylec";

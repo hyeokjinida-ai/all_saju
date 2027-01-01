@@ -115,5 +115,5 @@ for (const k of ["y", "b", "l"]) for (const g of ["m", "f"]) {
 assert.match(src, /\$\{revealed \? ` \$\{styles\.barReveal\}` : ""\}/, "값 펼침 움직임은 값 없는 바에서 바뀔 때만");
 const css = readFileSync("src/components/products/SajuGradePay.module.css", "utf8");
 assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{ \.barReveal > \* \{ animation: none; \} \}/, "움직임 줄이기면 값 펼침 움직임 없음");
-assert.equal(PAY_LECTURE_SHARE, 0, "강의 판은 형님 확인 전까지 꺼 둔다(12/31 「그림으로 먼저」) — 켤 때는 이 줄도 같이 바꾼다");
+assert.equal(PAY_LECTURE_SHARE, 50, "강의 판은 새 손님 절반에게 켠다(1/1 형님 「ㄱㄱ 이거 ab테스트 ㄱ」, 반반 시험) — 비율을 바꿀 때는 이 줄도 같이 바꾼다");
 console.log(`통과 · 지금 비율 ${PAY_LECTURE_SHARE}%`);
