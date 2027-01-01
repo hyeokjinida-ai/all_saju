@@ -202,9 +202,11 @@ export function SajuGradePay() {
   });
   const lecPickRef = useRef(lecPick); lecPickRef.current = lecPick;
   // 12/31 강의 판 — 결제 단추를 누른 손님(실패 화면에서 돌아온 손님 포함)은 이미 값을 본 손님이니 아래 바를 값으로 둔다. 지금 판에선 아무것도 안 바뀐다.
+  //   1/1 — 판을 보지 않고 남긴다. 실패 화면에서 돌아온 손님은 판이 정해지기 전에 불려서(lecPick 이 아직 null) 강의 판 바가 닫힌 채였다.
+  //   이 값은 강의 판 바(priceHidden)에만 쓰여 지금 판에선 여전히 아무것도 안 바뀐다.
   const { markAction: exitMark } = exit;
   const markAction = useCallback((action: PayAction) => {
-    if (action === "pay_button" && lecPickRef.current?.view === "lec") setLecOpened(cur => cur || "back");
+    if (action === "pay_button") setLecOpened(cur => cur || "back");
     exitMark(action);
   }, [exitMark]);
   // 12/31 ② 실패 화면에서 돌아온 손님 — 떠나기 전 결제 단추를 누른 화면을 이어 받는다(숨은 쿠폰 판정이 떠나기 전과 같게, 기록은 안 보냄).
