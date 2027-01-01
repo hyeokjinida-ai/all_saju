@@ -341,7 +341,9 @@ export function SajuGradePay() {
       if (!entries.some(e => e.isIntersecting || e.boundingClientRect.top < 0)) return;
       io.disconnect();
       openPrice("scroll");
-    }, { rootMargin: `0px 0px -${barH}px 0px` });
+    // 1/1 — 위쪽 여백을 아주 크게: 빠르게 내려 표지가 한 장면 만에 화면 위로 넘어가도 「닿음」으로 잡는다(0px 일 땐 12번 중 1번 놓침).
+    //   아래쪽은 그대로 바 높이만큼 — 견본을 지나기 전에는 펼치지 않는다.
+    }, { rootMargin: `100000px 0px -${barH}px 0px` });
     io.observe(el);
     return () => io.disconnect();
   }, [ready, priceHidden, openPrice]);

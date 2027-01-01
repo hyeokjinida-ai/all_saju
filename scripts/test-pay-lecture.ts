@@ -61,6 +61,8 @@ assert.deepEqual(order(nowBlock), ["sampleEl", "tocCard", "liveRow", "refundCard
 assert.match(src, /if \(action === "pay_button"\) setLecOpened\(cur => cur \|\| "back"\);\n    exitMark\(action\);/);
 assert.equal((src.match(/\blecOpened\b/g) ?? []).length, 2, "lecOpened 는 선언과 강의 판 바(priceHidden)에만");
 assert.match(src, /const priceHidden = payLecPriceHidden\(\{ lec, [^\n]*opened: !!lecOpened \}\);/);
+// 1/1 견본 끝 표지 — 빠르게 내려 한 장면 만에 화면 위로 넘어가도 잡게 위쪽 여백은 크게, 아래쪽은 바 높이만큼(견본 전엔 안 펼침)
+assert.match(src, /\{ rootMargin: `100000px 0px -\$\{barH\}px 0px` \}/, "표지 위쪽 여백 100000px · 아래쪽 바 높이");
 // 시험 중엔 주문 기록에도 어느 판을 봤는지(pv) — 스위치가 꺼져 있으면 payLecTag 가 {} 라 지금 기록과 같다
 assert.equal((src.match(/funnelPay\("order", (?:payLecTag\(lecPickRef\.current\)|\{[^\n]*\.\.\.payLecTag\(lecPickRef\.current\) \})\);/g) ?? []).length, 2, "주문 기록 두 곳에 pv");
 // 비교 칸 글 — 다른 회사·챗GPT 이름, 지어낸 숫자(5·15·12 말고) 없음
