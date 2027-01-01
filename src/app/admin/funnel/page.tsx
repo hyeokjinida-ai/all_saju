@@ -8,6 +8,7 @@ import { mgSwitchOn } from "@/lib/mg-sale";
 import { afterBuyOn } from "@/config/after-buy";
 import type { FunnelXsellRow } from "@/lib/funnel-xsell";
 import { FunnelQaMark } from "./FunnelQaMark";
+import { PayViewsTable } from "./PayViewsTable";
 
 // W53 B — 형님이 휴대폰으로 열어 3초 안에 「어디서 제일 많이 나가는지」. 집계는 lib/funnel-aggregate.ts.
 export const metadata = { title: "관리자 - 어디서 나가나" };
@@ -216,6 +217,8 @@ export default async function AdminFunnelPage({ searchParams }: { searchParams: 
           <thead><tr className="text-mute"><th className="text-left p-2">길</th><th>도착</th><th>입력 끝</th><th>결제 화면</th><th>구매</th><th>매출</th></tr></thead>
           <tbody>{r.ways.map(w => <tr key={w.key} className="border-t border-hairline text-center"><td className="text-left p-2">{w.label}</td><td>{w.arrive}</td><td>{w.lead}</td><td>{w.pay}</td><td>{w.purchase}</td><td>{w.revenue.toLocaleString("ko-KR")}원</td></tr>)}</tbody>
         </table>}
+        {/* 1/1 결제 화면 두 판(강의 판·지금 판) — 판 표시(pv)가 남은 손님만. 위 거르기(기간·광고 손님·꼬리표·길·시험 방문 뺌)를 그대로 따른다. */}
+        <PayViewsTable payViews={r.payViews} />
         {q.product !== "saju-grade" && r.xsell.out.orders > 0 && <p className="text-[12px] text-mute" data-xsell-out>등급 결과지에서 권해 판 것은 따로 — 이 기간 {r.xsell.out.orders}건 · <b className="tabular-nums text-ink">{r.xsell.out.revenue.toLocaleString("ko-KR")}원</b> (위 계단·광고 매출에 안 들어감)</p>}
         {(r.mg.orders > 0 || mgSwitchOn()) && q.product === "saju-grade" && <p className="text-[12px] text-mute" data-mg-sales>명과학은 따로 — 이 기간 {r.mg.orders}건 · <b className="tabular-nums text-ink">{r.mg.revenue.toLocaleString("ko-KR")}원</b> (위 매출에 안 들어감 · 광고·길 거르기 없음)</p>}
       </div>

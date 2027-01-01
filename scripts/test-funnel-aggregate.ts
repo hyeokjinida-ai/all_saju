@@ -397,4 +397,71 @@ async function pageTest() {
   console.log("✓ W63 재물운 같이 담기: 체크 줄 봄 3 · 체크 2 · 체크 풀기 1 · 묶음 구매 1(구매 장부 표시)");
 }
 
+// ⑩ 1/1 결제 화면 두 판(pv=lec|now) — 사람 = 방문자(다시 와도 한 번) · 두 판 다 본 사람은 처음 본 판 · 구매는 구매 장부 · 옛 기록(pv 없음)은 안 넣음 · 다른 숫자는 그대로
+{
+  // 한 세션: 도착 → 결제 화면(pv) → (결제수단 누름) → (주문) — 시간은 오늘 자정 + t분부터 1분씩
+  const pvVisit = (o: { sid: string; vid: string; pv?: "lec" | "now"; fb?: 0 | 1; qa?: boolean; t: number; method?: boolean; order?: boolean; look?: boolean; day?: number }) => {
+    const out: FunnelEventRow[] = [];
+    let t = o.t;
+    const push = (event: string, props: Record<string, unknown>) => {
+      out.push({ event, props: { slug: "saju-grade", ...props, ...(o.qa ? { qa: true } : {}) }, session_id: o.sid, visitor_id: o.vid, created_at: at(t + (o.day ?? 0) * 1440), path: "/products/saju-grade/pay" });
+      t += 1;
+    };
+    const tag = o.pv ? { pv: o.pv } : {};
+    push("funnel_land", { fb: o.fb ?? 1 });
+    push("funnel_pay", { s: "arrive", found: 1, ...tag });
+    if (o.look) push("funnel_paylook", { how: "hide", sec: 12, ...tag });
+    if (o.method) { push("funnel_pay", { s: "price_open", how: "tap", ...tag }); push("pay_view", { via: "pay-page", method: "kakaopay" }); }
+    if (o.order) push("funnel_pay", { s: "order", method: "kakaopay", ...tag });
+    return out;
+  };
+  const events = [
+    ...pvVisit({ sid: "l1a", vid: "L1", pv: "lec", t: 100, method: true, order: true }),
+    ...pvVisit({ sid: "l1b", vid: "L1", pv: "lec", t: 400 }), // 같은 사람이 다시 옴 → 한 명
+    ...pvVisit({ sid: "l2", vid: "L2", pv: "lec", t: 110, look: true }),
+    ...pvVisit({ sid: "n1", vid: "N1", pv: "now", t: 120, method: true, order: true }),
+    ...pvVisit({ sid: "n2", vid: "N2", pv: "now", t: 130 }),
+    ...pvVisit({ sid: "m1a", vid: "M1", pv: "now", t: 140 }), // 지금 판을 먼저 봄
+    ...pvVisit({ sid: "m1b", vid: "M1", pv: "lec", t: 300, method: true, order: true }), // 저장소가 막혀 다음엔 강의 판 → 지금 판으로 셈
+    ...pvVisit({ sid: "o1", vid: "O1", t: 150, method: true, order: true }), // 옛 기록(pv 없음) — 표에 안 들어간다
+    ...pvVisit({ sid: "q1", vid: "Q1", pv: "lec", t: 160, qa: true, method: true, order: true }), // 시험 표시
+    ...pvVisit({ sid: "f1", vid: "F1", pv: "now", t: 170, fb: 0 }), // 광고 클릭 표시 없음
+    ...pvVisit({ sid: "y1", vid: "Y1", pv: "lec", t: 200, day: -1, method: true, order: true }), // 어제 온 손님
+  ];
+  const paid = (sid: string, amount: number, extra: Record<string, unknown> = {}) => ({ context: { session: sid, environment: "production", ...extra }, product_slug: "saju-grade", paid_at: at(500), amount });
+  const purchases: FunnelPurchaseRow[] = [paid("l1a", 34900), paid("n1", 19900), paid("m1b", 34900), paid("o1", 34900), paid("q1", 34900, { qa: true }), paid("y1", 34900)];
+  const r = report(events, { purchases });
+  const row = (rr: ReturnType<typeof report>, k: string) => rr.payViews.rows.find(x => x.key === k)!;
+  assert.deepEqual(r.payViews.rows.map(x => x.key), ["lec", "now"]);
+  assert.deepEqual(row(r, "lec"), { key: "lec", label: "강의 판(새)", arrive: 2, method: 1, order: 1, purchase: 1, revenue: 34900, perVisitor: 17450, mixed: 0 }, "L1(두 번 옴 → 한 명) · L2");
+  assert.deepEqual(row(r, "now"), { key: "now", label: "지금 판", arrive: 3, method: 2, order: 2, purchase: 2, revenue: 54800, perVisitor: 18267, mixed: 1 }, "N1 · N2 · M1(처음 본 지금 판으로, 산 것도 여기)");
+  assert.equal(r.payViews.mixed, 1, "두 판 다 본 사람 따로");
+  // 광고 손님만 보기 · 전체 방문
+  const all = report(events, { purchases, who: "all" });
+  assert.equal(row(all, "now").arrive, 4, "전체 방문이면 광고 표시 없는 F1 도 든다");
+  assert.equal(row(all, "lec").arrive, 2, "시험 표시(qa)는 전체로 봐도 빠진다");
+  // 기간 — 어제 온 Y1 은 어제로만
+  const yday = report(events, { purchases, periodKey: "yesterday" });
+  assert.deepEqual(row(yday, "lec"), { key: "lec", label: "강의 판(새)", arrive: 1, method: 1, order: 1, purchase: 1, revenue: 34900, perVisitor: 34900, mixed: 0 });
+  assert.deepEqual(row(yday, "now"), { key: "now", label: "지금 판", arrive: 0, method: 0, order: 0, purchase: 0, revenue: 0, perVisitor: null, mixed: 0 });
+  // 광고 꼬리표 거르기도 그대로 — 꼬리표 없는 손님뿐이라 다른 꼬리표면 빈 표
+  assert.deepEqual(report(events, { purchases, ad: "G3" }).payViews, { rows: [], mixed: 0 });
+  // 판 표시가 하나도 없으면(꺼짐·옛 기록) 표 없음 · 귀신 화면엔 없음
+  const strip = (ev: FunnelEventRow[]) => ev.map(e => { const { pv: _pv, ...rest } = (e.props ?? {}) as Record<string, unknown>; return { ...e, props: rest }; });
+  const off = report(strip(events), { purchases });
+  assert.deepEqual(off.payViews, { rows: [], mixed: 0 });
+  assert.deepEqual(report(events, { purchases, product: "guisin-saju" }).payViews, { rows: [], mixed: 0 });
+  // 다른 숫자는 하나도 안 바뀐다 — pv 를 지운 기록과 payViews 말고 전부 같다
+  const { payViews: _a, ...withPv } = r; const { payViews: _b, ...withoutPv } = off;
+  assert.deepEqual(withPv, withoutPv, "pv 가 있어도 계단·결제 단계·광고·두 길·더 보기 숫자 그대로");
+  for (const who of ["ad", "all"] as const) {
+    const { payViews: _c, ...x } = report(events, { purchases, who }); const { payViews: _d, ...y } = report(strip(events), { purchases, who });
+    assert.deepEqual(x, y);
+  }
+  // API 답에는 사람 수와 합계만(방문자·세션 번호는 안 실린다)
+  const json = JSON.stringify(r.payViews);
+  for (const id of ["L1", "L2", "N1", "N2", "M1", "l1a", "m1b"]) assert.ok(!json.includes(`"${id}"`), `방문자 번호 ${id} 가 답에 실렸다`);
+  console.log("✓ 결제 화면 두 판: 강의 판 2명(다시 온 사람 한 번) · 지금 판 3명(두 판 다 본 1명은 처음 본 판) · 구매 장부 매출·방문자당 · 광고 손님·기간·시험 표시 거르기 · 옛 기록 안 넣음 · 다른 숫자 그대로");
+}
+
 pageTest().then(() => console.log("PASS test-funnel-aggregate"), e => { console.error(e); process.exit(1); });

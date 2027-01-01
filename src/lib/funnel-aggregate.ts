@@ -32,6 +32,18 @@ export type FunnelPeriodKey = "today" | "yesterday" | "3d" | "7d";
 export type FunnelWho = "ad" | "all";
 /** 사주 등급 두 길 시험 — two 짧은 길 · old 지금 길(시험에 든 손님만). 시험 밖 손님은 표시가 없다. */
 export type FunnelWay = "two" | "old";
+/** 1/1 사주 등급 결제 화면 두 판 시험 — lec 강의 판 · now 지금 판(pay-lecture.ts). 시험 중 손님만 funnel_pay(arrive·price_open·order)·funnel_paylook 에 pv 로 남는다. */
+export type FunnelPayView = "lec" | "now";
+export type FunnelPayViewRow = { key: FunnelPayView; label: string;
+  /** 결제 화면에 온 사람(방문자 — 같은 사람이 다시 와도 한 명) */
+  arrive: number; method: number; order: number;
+  /** 산 사람(두 길 표와 같은 잣대) · 받은 돈(구매 장부 금액) */
+  purchase: number; revenue: number;
+  /** 매출 ÷ 온 사람(원, 반올림) — 온 사람이 0이면 null */
+  perVisitor: number | null;
+  /** 이 줄 사람 중 다른 판도 본 사람(처음 본 판으로 셈) */
+  mixed: number };
+const PAY_VIEW_ROWS: [FunnelPayView, string][] = [["lec", "강의 판(새)"], ["now", "지금 판"]];
 export const FEW = 20; // 이보다 적으면 % 대신 「아직 적음」
 
 /** 집계에 쓰는 사건 이름(DB 에서 이것만 읽는다) */
@@ -318,6 +330,9 @@ export type FunnelReport = {
   ad: string | null; who: FunnelWho; way: FunnelWay | null;
   /** 두 길 견주기 — 같은 기간·같은 광고 거르기, 시험에 든 손님만 */
   ways: { key: FunnelWay; label: string; arrive: number; lead: number; result: number; pay: number; method: number; purchase: number; addon: number; revenue: number }[];
+  /** 1/1 결제 화면 두 판 견주기 — pv 가 남은 사람만(옛 기록·시험 밖은 안 들어간다). 사람 = 방문자(다시 와도 한 번), 두 판이 다 남은 사람은 처음 본 판으로 세고 그 수를 mixed 에.
+   *  계단·광고·두 길 거르기(기간·시험 방문·광고 손님·광고 꼬리표·길)를 그대로 따른다. 사람 수와 합계만(방문자 번호는 안 싣는다). */
+  payViews: { rows: FunnelPayViewRow[]; mixed: number };
   /** 12/30 명과학(mg-pack-*) 매출 — 두 길·등급 매출에는 안 들어간다. 이 기간에 결제된 것 전부(광고·길 거르기 없이: 결과지를 며칠 뒤 다시 열어 사는 손님은 랜딩 도착이 없다). 등급 화면에서만 센다. */
   mg: { orders: number; revenue: number };
   /** 12/30 산 뒤 카드 — 자리 × 카드마다 봄·누름·삼(등급 화면), 귀신 화면은 등급 결과지에서 판 것(out)만. 두 길·계단·광고 매출과 따로. */
@@ -342,7 +357,7 @@ export type FunnelReport = {
   note: string[];
 };
 
-type Session = { land: string | null; famLand: boolean; fb: 0 | 1 | null; way: FunnelWay | null; paid: number; utm: string; visitor: string; reached: Set<string>; stops: Map<string, Omit<FunnelPayStop, "people">>; qa: boolean; otherLand: boolean;
+type Session = { id: string; land: string | null; famLand: boolean; fb: 0 | 1 | null; way: FunnelWay | null; paid: number; utm: string; visitor: string; reached: Set<string>; stops: Map<string, Omit<FunnelPayStop, "people">>; qa: boolean; otherLand: boolean;
   /** W61 A */
   ua: string; acts: number; freeLeave: Record<string, unknown> | null; method: string; opened: boolean; returned: boolean;
   /** W61 B·C — 손님당 마지막 기록(시간 순으로 도니 덮어쓰면 마지막이 남는다) */
@@ -350,13 +365,15 @@ type Session = { land: string | null; famLand: boolean; fb: 0 | 1 | null; way: F
   inputT: number; lastStep: string; blocks: Set<string>; wait: P | null; dwell: P | null; payLook: P | null; afterWait: P | null; read: P | null;
   upView: boolean; upClick: boolean; famView: boolean; famClick: boolean; ghostView: boolean; ghostClick: boolean; upAt: Set<string>; mgView: Set<string>; mgClick: Set<string>; mgPaying: boolean;
   /** W63 체크 줄 */
-  addonView: boolean; addonOn: boolean; addonOff: boolean; addonPaid: boolean };
+  addonView: boolean; addonOn: boolean; addonOff: boolean; addonPaid: boolean;
+  /** 1/1 결제 화면 두 판 — 이 세션에서 처음 남은 판 · 그 때 · 남은 판 모두 */
+  pv: FunnelPayView | null; pvAt: string; pvs: Set<FunnelPayView> };
 type P = Record<string, unknown>;
-const newSession = (visitor: string): Session => ({ land: null, famLand: false, fb: null, way: null, paid: 0, utm: "", visitor, reached: new Set(), stops: new Map(), qa: false, otherLand: false,
+const newSession = (visitor: string, id: string): Session => ({ id, land: null, famLand: false, fb: null, way: null, paid: 0, utm: "", visitor, reached: new Set(), stops: new Map(), qa: false, otherLand: false,
   ua: "", acts: 0, freeLeave: null, method: "", opened: false, returned: false,
   hit: null, landP: null, landLeave: null, inputLeave: null, inputT: 0, lastStep: "", blocks: new Set(), wait: null, dwell: null,
   payLook: null, afterWait: null, read: null, upView: false, upClick: false, famView: false, famClick: false, ghostView: false, ghostClick: false, upAt: new Set(), mgView: new Set(), mgClick: new Set(), mgPaying: false,
-  addonView: false, addonOn: false, addonOff: false, addonPaid: false });
+  addonView: false, addonOn: false, addonOff: false, addonPaid: false, pv: null, pvAt: "", pvs: new Set() });
 /** 손님 흐름이 아닌 사건 — 「바로 나감」 판단에서 뺀다(첫 화면을 보다 나간 기록은 나감 자체다) */
 const PASSIVE = new Set(["funnel_land", "funnel_land_leave", "funnel_hit"]);
 
@@ -392,7 +409,7 @@ export function buildFunnelReport(input: {
     if (!sid) continue;
     let s = sessions.get(sid);
     if (!s) {
-      s = newSession(e.visitor_id ?? "");
+      s = newSession(e.visitor_id ?? "", sid);
       sessions.set(sid, s);
     }
     if (!s.visitor && e.visitor_id) s.visitor = e.visitor_id;
@@ -466,6 +483,11 @@ export function buildFunnelReport(input: {
     if (e.event === "funnel_pay" && p.s === "arrive" && e.created_at >= LEAVE_SINCE) s.reached.add("leave_can");
     const stop = e.event === "funnel_pay" ? payStop(p) : e.event === "checkout_fail_view" ? payStop({ s: "return", code: p.code }) : null;
     if (stop) s.stops.set(`${stop.kind}|${stop.code}`, stop);
+    // 1/1 결제 화면 두 판(pv) — 계단·다른 숫자에는 안 쓰고 payViews 표에만
+    if (product === "saju-grade" && (e.event === "funnel_pay" || e.event === "funnel_paylook") && (p.pv === "lec" || p.pv === "now")) {
+      if (!s.pv) { s.pv = p.pv; s.pvAt = e.created_at; }
+      s.pvs.add(p.pv);
+    }
     if (e.event === "funnel_pay") {
       if (p.s === "addon_view") s.addonView = true;
       else if (p.s === "addon_on") s.addonOn = true;
@@ -533,6 +555,7 @@ export function buildFunnelReport(input: {
       method: upTo("method"), purchase: list.filter(s => s.reached.has("purchase")).length, addon: list.filter(s => s.addonPaid).length,
       revenue: list.reduce((n, s) => n + s.paid, 0) };
   }).filter(w => w.arrive > 0);
+  const payViews = buildPayViews(scoped, deepest, stepIndex);
   const people = staircase(scoped);
   const total = people[0] ?? 0;
   const worst = worstOf(people);
@@ -615,7 +638,7 @@ export function buildFunnelReport(input: {
   });
 
   return {
-    product, productLabel: PRODUCT_LABEL[product], period, ad, who, way, ways, mg, xsell, status,
+    product, productLabel: PRODUCT_LABEL[product], period, ad, who, way, ways, payViews, mg, xsell, status,
     startedAt: input.startedAt, fbStartedAt: input.fbStartedAt,
     headline, subline, total,
     steps: stepRows,
@@ -625,6 +648,33 @@ export function buildFunnelReport(input: {
     adOptions: [...byTag.keys()].sort(),
     groups, quick: scoped.filter(isQuick).length, look, stages, note,
   };
+}
+
+/** 1/1 결제 화면 두 판 — pv 가 남은 세션을 방문자(없으면 세션)로 묶어 한 사람으로 센다. 처음 본 판 = pv 가 처음 남은 때가 가장 이른 세션의 판.
+ *  결제수단 누름·주문은 계단과 같은 「가장 깊이 간 곳」, 구매는 두 길 표와 같은 잣대(구매 장부를 세션 번호로 이은 것 + 브라우저 구매 기록, 겹치면 한 번), 매출은 구매 장부 금액. pv 가 없는 세션(옛 기록)은 안 넣는다. */
+function buildPayViews(scoped: Session[], deepest: (s: Session) => number, stepIndex: Map<string, number>): FunnelReport["payViews"] {
+  const byPerson = new Map<string, Session[]>();
+  for (const s of scoped) {
+    if (!s.pv) continue;
+    const k = s.visitor ? `v:${s.visitor}` : `s:${s.id}`;
+    byPerson.set(k, [...(byPerson.get(k) ?? []), s]);
+  }
+  if (!byPerson.size) return { rows: [], mixed: 0 };
+  const at = (k: string) => stepIndex.get(k) ?? Infinity;
+  const rows: FunnelPayViewRow[] = PAY_VIEW_ROWS.map(([key, label]) => ({ key, label, arrive: 0, method: 0, order: 0, purchase: 0, revenue: 0, perVisitor: null, mixed: 0 }));
+  let mixed = 0;
+  for (const list of byPerson.values()) {
+    const first = list.reduce((a, b) => (b.pvAt < a.pvAt ? b : a));
+    const row = rows.find(r => r.key === first.pv)!;
+    row.arrive++;
+    if (new Set(list.flatMap(s => [...s.pvs])).size > 1) { row.mixed++; mixed++; }
+    if (list.some(s => deepest(s) >= at("method"))) row.method++;
+    if (list.some(s => deepest(s) >= at("order"))) row.order++;
+    if (list.some(s => s.reached.has("purchase"))) row.purchase++;
+    row.revenue += list.reduce((n, s) => n + s.paid, 0);
+  }
+  for (const r of rows) r.perVisitor = r.arrive > 0 ? Math.round(r.revenue / r.arrive) : null;
+  return { rows, mixed };
 }
 
 /** 명과학 길 placement 별 — 지금 쓰는 두 곳은 0명이어도 줄을 보이고, 그 밖의 placement 는 기록이 있을 때만 */
