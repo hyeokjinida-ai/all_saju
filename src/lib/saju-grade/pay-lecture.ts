@@ -9,8 +9,9 @@
 export type PayLecView = "lec" | "now";
 
 // 2027-01-01 09:25 형님 「ㄱㄱ 이거 ab테스트 ㄱ」 — 새 손님 절반에게 강의 판을 켠다(반반 시험).
+// 2027-01-02 21:40 형님 「ㄱㄱ해봐」 — 새 손님 80%에게 강의 판(50 → 80). 이미 판이 정해진 기기는 본 판 그대로.
 /** 강의 판으로 보내는 비율(%). 0 = 꺼짐. 50 = 반반 시험. */
-export const PAY_LECTURE_SHARE: number = 50;
+export const PAY_LECTURE_SHARE: number = 80;
 
 /** 이 기기가 본 판(30일 쿠키 대신 저장소 — 결제 화면만 쓴다). 값은 lec·now 두 글자뿐. */
 export const PAY_LEC_KEY = "mr_paylec";

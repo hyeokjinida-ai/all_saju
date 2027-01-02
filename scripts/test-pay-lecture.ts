@@ -19,6 +19,7 @@ assert.deepEqual(at("", { stored: "뭐" }).save, "lec", "모르는 값은 새로
 assert.deepEqual(at("", { share: 100, roll: () => .999 }).view, "lec");
 let lec = 0; for (let i = 0; i < 20000; i++) if (pickPayLecture({ search: "", share: 50 }).view === "lec") lec++;
 assert.ok(lec > 9600 && lec < 10400, `반반 ${lec}`);
+let lec80 = 0; for (let i = 0; i < 20000; i++) if (pickPayLecture({ search: "" }).view === "lec") lec80++; assert.ok(lec80 > 15600 && lec80 < 16400, `기본 비율(80%)로 굴리면 강의 판 80% 안팎 ${lec80}`);
 
 // ── 기록 값: 시험 밖(꺼짐·미리 보기)이면 아무것도 안 붙는다 = 지금 기록 그대로
 assert.deepEqual(payLecTag(null), {});
@@ -120,5 +121,5 @@ for (const k of ["y", "b", "l"]) for (const g of ["m", "f"]) {
 assert.match(src, /\$\{revealed \? ` \$\{styles\.barReveal\}` : ""\}/, "값 펼침 움직임은 값 없는 바에서 바뀔 때만");
 const css = readFileSync("src/components/products/SajuGradePay.module.css", "utf8");
 assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{ \.barReveal > \* \{ animation: none; \} \}/, "움직임 줄이기면 값 펼침 움직임 없음");
-assert.equal(PAY_LECTURE_SHARE, 50, "강의 판은 새 손님 절반에게 켠다(1/1 형님 「ㄱㄱ 이거 ab테스트 ㄱ」, 반반 시험) — 비율을 바꿀 때는 이 줄도 같이 바꾼다");
+assert.equal(PAY_LECTURE_SHARE, 80, "강의 판은 새 손님 80%에게 켠다(1/2 형님 「ㄱㄱ해봐」, 50 → 80) — 비율을 바꿀 때는 이 줄도 같이 바꾼다");
 console.log(`통과 · 지금 비율 ${PAY_LECTURE_SHARE}%`);
